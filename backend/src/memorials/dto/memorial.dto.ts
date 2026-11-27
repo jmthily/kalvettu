@@ -1,4 +1,5 @@
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class CreateMemorialDto {
   @IsString()
@@ -12,6 +13,10 @@ export class CreateMemorialDto {
   @IsOptional() @IsString() biography?: string;
   @IsOptional() @IsString() lifeHistory?: string;
   @IsOptional() @IsString() profilePhotoUrl?: string;
+  @IsOptional() @IsEnum(['male', 'female', 'other'])
+  gender?: 'male' | 'female' | 'other';
+  @IsOptional() @Type(() => Number) @IsNumber()
+  siblingOrder?: number;
   @IsOptional() @IsEnum(['private', 'family', 'invited', 'public'])
   privacyLevel?: string;
 }
@@ -26,6 +31,10 @@ export class UpdateMemorialDto {
   @IsOptional() @IsString() biography?: string;
   @IsOptional() @IsString() lifeHistory?: string;
   @IsOptional() @IsString() profilePhotoUrl?: string;
+  @IsOptional() @IsEnum(['male', 'female', 'other'])
+  gender?: 'male' | 'female' | 'other';
+  @IsOptional() @Type(() => Number) @IsNumber()
+  siblingOrder?: number;
   @IsOptional() @IsEnum(['private', 'family', 'invited', 'public'])
   privacyLevel?: string;
 }

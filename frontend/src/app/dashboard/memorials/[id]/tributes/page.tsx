@@ -5,21 +5,39 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
+import { TributeForm } from "@/components/TributeEditForm";
 import { formatDate } from "@/lib/utils";
+import { TributeContent } from "@/components/TributeContent";
 import type { Memorial, Tribute } from "@/lib/types";
+
+function sortTributes(tributes: Tribute[]): Tribute[] {
+  return [...tributes].sort((a, b) => {
+    const ao = a.sortOrder ?? Number.MAX_SAFE_INTEGER;
+    const bo = b.sortOrder ?? Number.MAX_SAFE_INTEGER;
+    if (ao !== bo) return ao - bo;
+    return a.createdAt.localeCompare(b.createdAt);
+  });
+}
 
 export default function MemorialTributesPage() {
   const { id } = useParams<{ id: string }>();
   const [memorial, setMemorial] = useState<Memorial | null>(null);
   const [tributes, setTributes] = useState<Tribute[]>([]);
+  const [orderedApproved, setOrderedApproved] = useState<Tribute[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [orderDirty, setOrderDirty] = useState(false);
 
   const load = useCallback(() => {
     Promise.all([api.memorials.get(id), api.tributes.list(id)])
       .then(([m, t]) => {
         setMemorial(m);
         setTributes(t);
+        setOrderedApproved(sortTributes(t.filter((x) => x.approved)));
+        setOrderDirty(false);
       })
       .catch((e) =>
         setError(e instanceof Error ? e.message : "Failed to load tributes")
@@ -35,6 +53,7 @@ export default function MemorialTributesPage() {
     setError(null);
     try {
       await api.tributes.approve(id, tributeId);
+      setEditingId(null);
       load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not approve tribute");
@@ -48,6 +67,7 @@ export default function MemorialTributesPage() {
     setError(null);
     try {
       await api.tributes.reject(id, tributeId);
+      setEditingId(null);
       load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not reject tribute");
@@ -56,8 +76,95 @@ export default function MemorialTributesPage() {
     }
   }
 
-  const pending = tributes.filter((t) => !t.approved);
-  const approved = tributes.filter((t) => t.approved);
+  function moveApproved(index: number, direction: -1 | 1) {
+    const next = [...orderedApproved];
+    const target = index + direction;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    setOrderedApproved(next);
+    setOrderDirty(true);
+  }
+
+  async function saveOrder() {
+    if (orderedApproved.length === 0) return;
+    setSavingOrder(true);
+    setError(null);
+    try {
+      const updated = await api.tributes.reorder(
+        id,
+        orderedApproved.map((t) => t.tributeId)
+      );
+      setTributes(updated);
+      setOrderedApproved(sortTributes(updated.filter((x) => x.approved)));
+      setOrderDirty(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save order");
+    } finally {
+      setSavingOrder(false);
+    }
+  }
+
+  function handleEditSaved() {
+    setEditingId(null);
+    setShowCreateForm(false);
+    load();
+  }
+
+  function renderFromWhom(t: Tribute) {
+    return (
+      <>
+        <p className="font-medium text-maroon-800">
+          Tribute from {t.name || "Anonymous"}
+        </p>
+        {t.relationship && (
+          <p className="text-sm text-stone-500">{t.relationship}</p>
+        )}
+        {t.location && (
+          <p className="text-sm text-stone-500">📍 {t.location}</p>
+        )}
+      </>
+    );
+  }
+
+  function renderActions(
+    t: Tribute,
+    extra?: React.ReactNode,
+    options?: { allowDelete?: boolean }
+  ) {
+    const isEditing = editingId === t.tributeId;
+    return (
+      <div className="mt-4 flex flex-wrap gap-2">
+        {extra}
+        {!isEditing && (
+          <>
+            <button
+              type="button"
+              disabled={busyId === t.tributeId}
+              onClick={() => {
+                setShowCreateForm(false);
+                setEditingId(t.tributeId);
+              }}
+              className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-600 hover:bg-white disabled:opacity-50"
+            >
+              Edit
+            </button>
+            {options?.allowDelete && (
+              <button
+                type="button"
+                disabled={busyId === t.tributeId}
+                onClick={() => handleReject(t.tributeId)}
+                className="rounded-lg border border-red-200 px-4 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
+              >
+                Delete
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
+
+  const pending = sortTributes(tributes.filter((t) => !t.approved));
 
   return (
     <div className="p-6 lg:p-8">
@@ -72,8 +179,35 @@ export default function MemorialTributesPage() {
 
       <SectionTitle
         title={memorial ? `Tributes — ${memorial.fullName}` : "Tributes"}
-        subtitle="Approve family contributions before they appear on the public page"
+        subtitle="Add, edit, approve, and arrange tributes — including ones submitted by others"
       />
+
+      {!showCreateForm && !editingId && (
+        <button
+          type="button"
+          onClick={() => {
+            setEditingId(null);
+            setShowCreateForm(true);
+          }}
+          className="mt-6 rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800"
+        >
+          + Add tribute
+        </button>
+      )}
+
+      {showCreateForm && (
+        <div className="mt-6 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+          <h3 className="font-serif text-lg text-maroon-800">New tribute</h3>
+          <p className="mt-1 text-sm text-stone-500">
+            Admin-added tributes are published immediately on the memorial page.
+          </p>
+          <TributeForm
+            memorialId={id}
+            onSaved={handleEditSaved}
+            onCancel={() => setShowCreateForm(false)}
+          />
+        </div>
+      )}
 
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
 
@@ -97,39 +231,46 @@ export default function MemorialTributesPage() {
                     className="rounded-xl border border-gold-200 bg-gold-50/50 p-5"
                   >
                     <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <p className="font-medium text-maroon-800">
-                          {t.name || "Anonymous"}
-                        </p>
-                        {t.relationship && (
-                          <p className="text-sm text-stone-500">{t.relationship}</p>
-                        )}
-                      </div>
+                      <div>{renderFromWhom(t)}</div>
                       <time className="text-xs text-stone-400">
                         {formatDate(t.createdAt)}
                       </time>
                     </div>
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-700">
-                      {t.message}
-                    </p>
-                    <div className="mt-4 flex gap-2">
-                      <button
-                        type="button"
-                        disabled={busyId === t.tributeId}
-                        onClick={() => handleApprove(t.tributeId)}
-                        className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyId === t.tributeId}
-                        onClick={() => handleReject(t.tributeId)}
-                        className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-600 hover:bg-white disabled:opacity-50"
-                      >
-                        Reject
-                      </button>
-                    </div>
+                    {editingId === t.tributeId ? (
+                      <TributeForm
+                        memorialId={id}
+                        tribute={t}
+                        onSaved={handleEditSaved}
+                        onCancel={() => setEditingId(null)}
+                      />
+                    ) : (
+                      <>
+                        <div className="mt-3 text-sm">
+                          <TributeContent content={t.message} />
+                        </div>
+                        {renderActions(
+                          t,
+                          <>
+                            <button
+                              type="button"
+                              disabled={busyId === t.tributeId}
+                              onClick={() => handleApprove(t.tributeId)}
+                              className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === t.tributeId}
+                              onClick={() => handleReject(t.tributeId)}
+                              className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-600 hover:bg-white disabled:opacity-50"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -137,39 +278,100 @@ export default function MemorialTributesPage() {
           </section>
 
           <section>
-            <h3 className="font-serif text-lg text-maroon-800">
-              Published ({approved.length})
-            </h3>
-            {approved.length === 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="font-serif text-lg text-maroon-800">
+                Published ({orderedApproved.length})
+              </h3>
+              {orderedApproved.length > 1 && (
+                <button
+                  type="button"
+                  onClick={saveOrder}
+                  disabled={!orderDirty || savingOrder}
+                  className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
+                >
+                  {savingOrder ? "Saving…" : "Save order"}
+                </button>
+              )}
+            </div>
+            <p className="mt-2 text-sm text-stone-500">
+              Use the arrows to arrange how tributes appear on the memorial page.
+            </p>
+            {orderedApproved.length === 0 ? (
               <p className="mt-3 text-sm text-stone-500">
                 Approved tributes will appear on the public memorial page.
               </p>
             ) : (
               <ul className="mt-4 space-y-4">
-                {approved.map((t) => (
+                {orderedApproved.map((t, index) => (
                   <li
                     key={t.tributeId}
                     className="rounded-xl border border-stone-200 bg-white p-5"
                   >
-                    <div className="mb-2 flex items-start justify-between">
-                      <div>
-                        <p className="font-medium text-maroon-800">
-                          {t.name || "Anonymous"}
-                        </p>
-                        {t.relationship && (
-                          <p className="text-sm text-stone-500">{t.relationship}</p>
+                    <div className="mb-2 flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        {editingId !== t.tributeId && (
+                          <div className="flex shrink-0 flex-col gap-1">
+                            <button
+                              type="button"
+                              aria-label="Move up"
+                              disabled={index === 0 || savingOrder}
+                              onClick={() => moveApproved(index, -1)}
+                              className="rounded border border-stone-200 px-2 py-0.5 text-xs text-stone-600 hover:bg-cream-50 disabled:opacity-30"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Move down"
+                              disabled={
+                                index === orderedApproved.length - 1 || savingOrder
+                              }
+                              onClick={() => moveApproved(index, 1)}
+                              className="rounded border border-stone-200 px-2 py-0.5 text-xs text-stone-600 hover:bg-cream-50 disabled:opacity-30"
+                            >
+                              ↓
+                            </button>
+                          </div>
                         )}
+                        <div>
+                          <p className="font-medium text-maroon-800">
+                            {index + 1}. Tribute from {t.name || "Anonymous"}
+                          </p>
+                          {t.relationship && (
+                            <p className="text-sm text-stone-500">{t.relationship}</p>
+                          )}
+                          {t.location && (
+                            <p className="text-sm text-stone-500">📍 {t.location}</p>
+                          )}
+                        </div>
                       </div>
-                      <time className="text-xs text-stone-400">
+                      <time className="shrink-0 text-xs text-stone-400">
                         {formatDate(t.createdAt)}
                       </time>
                     </div>
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-700">
-                      {t.message}
-                    </p>
+                    {editingId === t.tributeId ? (
+                      <TributeForm
+                        memorialId={id}
+                        tribute={t}
+                        onSaved={handleEditSaved}
+                        onCancel={() => setEditingId(null)}
+                      />
+                    ) : (
+                      <>
+                        <div className="mt-3 text-sm pl-11">
+                          <TributeContent content={t.message} />
+                        </div>
+                        {renderActions(t, undefined, { allowDelete: true })}
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
+            )}
+            {orderDirty && orderedApproved.length > 1 && (
+              <p className="mt-3 text-sm text-gold-700">
+                Order changed — click Save order to update the public page.
+              </p>
             )}
           </section>
 

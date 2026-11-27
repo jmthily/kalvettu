@@ -47,6 +47,9 @@ export interface ProfileRecord {
   lifeLessons?: string;
   blessings?: string;
   profilePhotoUrl?: string;
+  gender?: 'male' | 'female' | 'other';
+  /** Birth order among siblings (1 = eldest). Used in family tree layout. */
+  siblingOrder?: number;
   privacyLevel: PrivacyLevel;
   createdAt: string;
   updatedAt: string;
@@ -60,12 +63,17 @@ export interface PersonRecord {
   phone?: string;
   relationshipLabel: string;
   relationshipType?: string;
+  relationshipGroup?: 'parent' | 'spouse' | 'sibling' | 'child' | 'other';
+  parentSide?: 'deceased' | 'partner';
+  parentRole?: 'father' | 'mother';
   parentPersonId?: string;
   spousePersonId?: string;
+  gender?: 'male' | 'female' | 'other';
   dateOfBirth?: string;
   isLiving: boolean;
   notes?: string;
   photoUrl?: string;
+  sortOrder?: number;
   inviteStatus: PersonInviteStatus;
   userSub?: string;
   canContribute: boolean;
@@ -108,8 +116,10 @@ export interface StoryRecord {
   mediaUrl?: string;
   contributorName?: string;
   contributorRelationship?: string;
+  contributorLocation?: string;
   privacyLevel: PrivacyLevel;
   approved: boolean;
+  sortOrder?: number;
   createdAt: string;
 }
 

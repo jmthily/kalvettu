@@ -6,13 +6,18 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   UseGuards,
 } from '@nestjs/common';
 import { PeopleService } from '../people/people.service';
 import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
 import { toFamilyMember } from '../common/memorial-mapper';
-import { CreatePersonDto, UpdatePersonDto } from '../people/dto/person.dto';
+import {
+  CreatePersonDto,
+  ReorderPeopleDto,
+  UpdatePersonDto,
+} from '../people/dto/person.dto';
 
 @Controller('memorials/:memorialId/people')
 export class MemorialPeopleController {
@@ -27,6 +32,21 @@ export class MemorialPeopleController {
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Get()
   async list(@Param('memorialId') memorialId: string) {
+    const people = await this.people.list(memorialId);
+    return people.map(toFamilyMember);
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Put('reorder')
+  async reorder(
+    @Param('memorialId') memorialId: string,
+    @Body() dto: ReorderPeopleDto,
+  ) {
+    await this.people.reorderInGroup(
+      memorialId,
+      dto.relationshipGroup,
+      dto.personIds,
+    );
     const people = await this.people.list(memorialId);
     return people.map(toFamilyMember);
   }

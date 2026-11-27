@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -11,41 +12,66 @@ import {
 } from '@nestjs/common';
 import { ProfilesService } from '../profiles/profiles.service';
 import { ContributorsService } from '../contributors/contributors.service';
+import { S3Service } from '../s3/s3.service';
 import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
 import { CurrentUser } from '../auth/user.decorator';
-import type { AuthUserPayload } from '../common/types';
+import type { AuthUserPayload, ProfileRecord } from '../common/types';
 import { ADMIN_USER_SUB } from '../auth/auth.service';
 import { toMemorial } from '../common/memorial-mapper';
 import { CreateMemorialDto, UpdateMemorialDto } from './dto/memorial.dto';
 import {
+  ProfilePhotoConfirmDto,
+  ProfilePhotoPresignDto,
+} from './dto/profile-photo.dto';
+import {
   memorialToCreateProfile,
   memorialToUpdateProfile,
 } from './memorial-mapper.util';
+
+const S3_PHOTO_PREFIX = 's3:';
 
 @Controller('memorials')
 export class MemorialsController {
   constructor(
     private readonly profiles: ProfilesService,
     private readonly contributors: ContributorsService,
+    private readonly s3: S3Service,
   ) {}
+
+  private async resolveProfilePhoto(
+    profile: ProfileRecord,
+  ): Promise<ProfileRecord> {
+    const stored = profile.profilePhotoUrl;
+    if (!stored?.startsWith(S3_PHOTO_PREFIX)) return profile;
+    const fileKey = stored.slice(S3_PHOTO_PREFIX.length);
+    return {
+      ...profile,
+      profilePhotoUrl: await this.s3.getReadUrl(fileKey),
+    };
+  }
+
+  private async toMemorialResponse(profile: ProfileRecord) {
+    return toMemorial(await this.resolveProfilePhoto(profile));
+  }
 
   @Get('public/:slug')
   async getPublic(@Param('slug') slug: string) {
     const profile = await this.profiles.findBySlug(slug);
-    if (!profile || profile.privacyLevel !== 'public') {
+    // Memorials without privacyLevel (legacy records) are treated as public
+    const level = profile?.privacyLevel ?? 'public';
+    if (!profile || level !== 'public') {
       throw new NotFoundException('Memorial not found');
     }
-    return toMemorial(profile);
+    return this.toMemorialResponse(profile);
   }
 
   @UseGuards(AdminAuthGuard)
   @Get()
   async list() {
     const profiles = await this.profiles.listAll();
-    return profiles
-      .filter((p) => p.profileType === 'memorial')
-      .map(toMemorial);
+    const memorials = profiles.filter((p) => p.profileType === 'memorial');
+    return Promise.all(memorials.map((p) => this.toMemorialResponse(p)));
   }
 
   @UseGuards(AdminAuthGuard)
@@ -53,7 +79,7 @@ export class MemorialsController {
   async get(@Param('id') id: string) {
     const profile = await this.profiles.findById(id);
     if (!profile) throw new NotFoundException('Memorial not found');
-    return toMemorial(profile);
+    return this.toMemorialResponse(profile);
   }
 
   @UseGuards(AdminAuthGuard)
@@ -67,7 +93,7 @@ export class MemorialsController {
       memorialToCreateProfile(dto),
     );
     await this.contributors.ensureOwner(profile.profileId, user);
-    return toMemorial(profile);
+    return this.toMemorialResponse(profile);
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
@@ -77,7 +103,37 @@ export class MemorialsController {
       id,
       memorialToUpdateProfile(dto),
     );
-    return toMemorial(profile);
+    return this.toMemorialResponse(profile);
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Post(':id/profile-photo/presign')
+  presignProfilePhoto(
+    @Param('id') id: string,
+    @Body() dto: ProfilePhotoPresignDto,
+  ) {
+    this.s3.validateUpload('photo', dto.contentType, dto.fileSize);
+    const fileKey = this.s3.buildProfilePhotoKey(id, dto.fileExtension);
+    return this.s3.getUploadUrl(fileKey, dto.contentType).then((uploadUrl) => ({
+      fileKey,
+      uploadUrl,
+    }));
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Post(':id/profile-photo/confirm')
+  async confirmProfilePhoto(
+    @Param('id') id: string,
+    @Body() dto: ProfilePhotoConfirmDto,
+  ) {
+    const expectedPrefix = `profiles/${id}/profile-photo.`;
+    if (!dto.fileKey.startsWith(expectedPrefix)) {
+      throw new BadRequestException('Invalid profile photo key');
+    }
+    const profile = await this.profiles.update(id, {
+      profilePhotoUrl: `${S3_PHOTO_PREFIX}${dto.fileKey}`,
+    });
+    return this.toMemorialResponse(profile);
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)

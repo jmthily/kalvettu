@@ -92,6 +92,19 @@ export const api = {
         method: "PATCH",
         body: JSON.stringify(body),
       }),
+    presignProfilePhoto: (
+      id: string,
+      body: { contentType: string; fileSize: number; fileExtension: string }
+    ) =>
+      apiFetch<{ fileKey: string; uploadUrl: string }>(
+        `/memorials/${id}/profile-photo/presign`,
+        { method: "POST", body: JSON.stringify(body) }
+      ),
+    confirmProfilePhoto: (id: string, fileKey: string) =>
+      apiFetch<Memorial>(`/memorials/${id}/profile-photo/confirm`, {
+        method: "POST",
+        body: JSON.stringify({ fileKey }),
+      }),
     listPeoplePublic: (memorialId: string) =>
       apiFetch<FamilyMember[]>(
         `/memorials/${memorialId}/people/public`,
@@ -111,22 +124,126 @@ export const api = {
       apiFetch<Tribute[]>(`/memorials/${memorialId}/tributes`),
     create: (
       memorialId: string,
-      body: { name: string; relationship?: string; message: string }
+      body: { name: string; relationship?: string; location?: string; message: string }
     ) =>
       apiFetch<Tribute>(`/memorials/${memorialId}/tributes`, {
         method: "POST",
         body: JSON.stringify(body),
       }, false),
+    createAdmin: (
+      memorialId: string,
+      body: { name: string; relationship?: string; location?: string; message: string }
+    ) =>
+      apiFetch<Tribute>(`/memorials/${memorialId}/tributes/admin`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
     approve: (memorialId: string, tributeId: string) =>
       apiFetch<Tribute>(`/tributes/${tributeId}/approve`, {
         method: "POST",
         body: JSON.stringify({ memorialId }),
       }),
     reject: (memorialId: string, tributeId: string) =>
-      apiFetch<Tribute>(`/tributes/${tributeId}/reject`, {
+      apiFetch<{ success: boolean }>(`/tributes/${tributeId}/reject`, {
         method: "POST",
         body: JSON.stringify({ memorialId }),
       }),
+    presignImage: (
+      memorialId: string,
+      body: { contentType: string; fileSize: number; fileExtension: string }
+    ) =>
+      apiFetch<{ fileKey: string; uploadUrl: string }>(
+        `/memorials/${memorialId}/tributes/upload/presign`,
+        { method: "POST", body: JSON.stringify(body) },
+        false
+      ),
+    confirmImage: (memorialId: string, fileKey: string) =>
+      apiFetch<{ fileKey: string; imageUrl: string }>(
+        `/memorials/${memorialId}/tributes/upload/confirm`,
+        { method: "POST", body: JSON.stringify({ fileKey }) },
+        false
+      ),
+    reorder: (memorialId: string, tributeIds: string[]) =>
+      apiFetch<Tribute[]>(`/memorials/${memorialId}/tributes/reorder`, {
+        method: "PUT",
+        body: JSON.stringify({ tributeIds }),
+      }),
+    update: (
+      memorialId: string,
+      tributeId: string,
+      body: {
+        name?: string;
+        relationship?: string;
+        location?: string;
+        message?: string;
+      }
+    ) =>
+      apiFetch<Tribute>(`/tributes/${tributeId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ memorialId, ...body }),
+      }),
+  },
+
+  people: {
+    list: (memorialId: string) =>
+      apiFetch<FamilyMember[]>(`/memorials/${memorialId}/people`),
+    create: (
+      memorialId: string,
+      body: {
+        fullName: string;
+        relationshipLabel: string;
+        relationshipGroup?: "parent" | "spouse" | "sibling" | "child" | "other";
+        parentSide?: "deceased" | "partner";
+        parentRole?: "father" | "mother";
+        parentPersonId?: string;
+        spousePersonId?: string;
+        gender?: "male" | "female" | "other";
+        sortOrder?: number;
+        email?: string;
+        dateOfBirth?: string;
+        isLiving?: boolean;
+      }
+    ) =>
+      apiFetch<FamilyMember>(`/memorials/${memorialId}/people`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    update: (
+      memorialId: string,
+      personId: string,
+      body: {
+        fullName?: string;
+        relationshipLabel?: string;
+        relationshipGroup?: "parent" | "spouse" | "sibling" | "child" | "other";
+        parentSide?: "deceased" | "partner";
+        parentRole?: "father" | "mother";
+        parentPersonId?: string;
+        spousePersonId?: string;
+        gender?: "male" | "female" | "other";
+        sortOrder?: number;
+        email?: string;
+        dateOfBirth?: string;
+        isLiving?: boolean;
+      }
+    ) =>
+      apiFetch<FamilyMember>(`/memorials/${memorialId}/people/${personId}`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }),
+    reorder: (
+      memorialId: string,
+      relationshipGroup: "parent" | "spouse" | "sibling" | "child" | "other",
+      personIds: string[]
+    ) =>
+      apiFetch<FamilyMember[]>(`/memorials/${memorialId}/people/reorder`, {
+        method: "PUT",
+        body: JSON.stringify({ relationshipGroup, personIds }),
+      }),
+    delete: (memorialId: string, personId: string) =>
+      apiFetch<{ success: boolean }>(
+        `/memorials/${memorialId}/people/${personId}`,
+        { method: "DELETE" }
+      ),
   },
 
   media: {

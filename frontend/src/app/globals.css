@@ -71,3 +71,397 @@ body {
 html {
   scroll-behavior: smooth;
 }
+
+.rich-text-editor:empty::before {
+  content: attr(data-placeholder);
+  color: #a8a29e;
+  pointer-events: none;
+}
+
+.tribute-content ul,
+.rich-text-editor ul {
+  list-style: disc;
+  margin: 0.5rem 0 0.5rem 1.25rem;
+}
+
+.tribute-content ol,
+.rich-text-editor ol {
+  list-style: decimal;
+  margin: 0.5rem 0 0.5rem 1.25rem;
+}
+
+.tribute-content img,
+.rich-text-editor img {
+  max-width: 100%;
+  height: auto;
+  margin: 0.75rem 0;
+  border-radius: 0.5rem;
+}
+
+.tribute-content a {
+  color: #7f1d1d;
+  text-decoration: underline;
+}
+
+.tribute-content blockquote {
+  border-left: 3px solid #d4a843;
+  margin: 0.75rem 0;
+  padding-left: 1rem;
+  color: #57534e;
+  font-style: italic;
+}
+
+.family-tree-tier + .family-tree-tier {
+  margin-top: 0.25rem;
+}
+
+.family-tree-h-link {
+  width: 2rem;
+  height: 2px;
+  background: linear-gradient(to right, #d4a843, #b8860b);
+  flex-shrink: 0;
+}
+
+@media (min-width: 640px) {
+  .family-tree-h-link {
+    width: 3rem;
+  }
+}
+
+.family-tree-v-stem {
+  width: 2px;
+  background: linear-gradient(to bottom, #d4a843, #b8860b);
+}
+
+.family-tree-placeholder {
+  min-width: 130px;
+  max-width: 170px;
+  height: 1px;
+}
+
+.family-subtree-children {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.5rem 2rem;
+  position: relative;
+  padding-top: 0.5rem;
+}
+
+.family-subtree-children--root {
+  gap: 2rem 2.5rem;
+}
+
+.family-subtree-children--parents-generation {
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 1.25rem 1.75rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.25rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.family-subtree-children--parents-generation::before {
+  left: 5%;
+  right: 5%;
+}
+
+.family-subtree-children--single {
+  justify-content: center;
+  flex-wrap: nowrap;
+}
+
+.family-subtree-children--single::before {
+  display: none;
+}
+
+.family-subtree-children--descendants {
+  flex-wrap: wrap;
+  padding-top: 0.5rem;
+}
+
+.family-subtree-children--descendants::before {
+  left: 15%;
+  right: 15%;
+}
+
+/* Branch columns */
+.family-tree-branch-column {
+  position: relative;
+  padding: 0 0.25rem;
+}
+
+.family-tree-branch-column--sibling {
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.875rem;
+  background: rgb(248 250 252 / 0.85);
+  border: 1px dashed rgb(148 163 184 / 0.45);
+}
+
+.family-tree-branch-column--memorial {
+  padding: 0.5rem 0.65rem;
+  border-radius: 1rem;
+  background: linear-gradient(
+    145deg,
+    rgb(254 242 242 / 0.95),
+    rgb(254 249 231 / 0.6)
+  );
+  border: 2px solid rgb(212 168 67 / 0.45);
+  box-shadow: 0 4px 14px rgb(127 29 29 / 0.08);
+}
+
+.family-tree-couple-row {
+  flex-wrap: nowrap;
+}
+
+/* Person nodes — base */
+.family-tree-node {
+  min-width: 118px;
+  max-width: 150px;
+  border-radius: 0.875rem;
+  border: 1px solid rgb(231 229 228);
+  background: white;
+  padding: 0.65rem 0.75rem;
+  text-align: center;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.06);
+}
+
+.family-tree-node--interactive {
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.family-tree-node--interactive:hover {
+  border-color: rgb(185 28 28 / 0.45);
+  box-shadow: 0 3px 10px rgb(127 29 29 / 0.1);
+}
+
+.family-tree-node--selected {
+  outline: 2px solid rgb(127 29 29);
+  outline-offset: 2px;
+}
+
+/* Sizes */
+.family-tree-node--md {
+  min-width: 128px;
+  max-width: 158px;
+  padding: 0.75rem 0.85rem;
+}
+
+.family-tree-node--lg {
+  min-width: 158px;
+  max-width: 198px;
+  padding: 1rem 1.1rem;
+  border-radius: 1rem;
+}
+
+@media (min-width: 640px) {
+  .family-tree-node--lg {
+    min-width: 172px;
+    max-width: 215px;
+    padding: 1.15rem 1.25rem;
+  }
+}
+
+/* Memorial person — largest, maroon */
+.family-tree-node--memorial {
+  border: 2px solid rgb(185 28 28 / 0.55);
+  background: linear-gradient(160deg, rgb(254 242 242), rgb(254 226 226 / 0.5));
+  box-shadow: 0 4px 12px rgb(127 29 29 / 0.12);
+}
+
+.family-tree-node--memorial .family-tree-node__name {
+  color: rgb(107 21 21);
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+@media (min-width: 640px) {
+  .family-tree-node--memorial .family-tree-node__name {
+    font-size: 1.125rem;
+  }
+}
+
+/* Memorial partner — gold accent, large */
+.family-tree-node--memorial-partner {
+  border: 2px solid rgb(212 168 67 / 0.65);
+  background: linear-gradient(160deg, rgb(254 249 231), rgb(253 230 138 / 0.25));
+  box-shadow: 0 3px 10px rgb(184 134 11 / 0.1);
+}
+
+.family-tree-node--memorial-partner .family-tree-node__name {
+  color: rgb(133 77 14);
+  font-weight: 600;
+}
+
+/* Siblings — slate accent */
+.family-tree-node--sibling {
+  border: 1.5px solid rgb(100 116 139 / 0.45);
+  background: rgb(248 250 252);
+  border-left: 3px solid rgb(100 116 139);
+}
+
+.family-tree-node--sibling .family-tree-node__name {
+  color: rgb(51 65 85);
+  font-weight: 600;
+}
+
+.family-tree-node--sibling .family-tree-node__label {
+  color: rgb(100 116 139);
+}
+
+/* Sibling partners — lighter slate */
+.family-tree-node--sibling-partner {
+  border: 1px dashed rgb(148 163 184 / 0.7);
+  background: white;
+}
+
+.family-tree-node--sibling-partner .family-tree-node__name {
+  color: rgb(71 85 105);
+  font-weight: 500;
+}
+
+.family-tree-node--sibling-partner .family-tree-node__label {
+  color: rgb(148 163 184);
+}
+
+/* Avatars */
+.family-tree-node__avatar {
+  margin: 0 auto 0.5rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+}
+
+.family-tree-node__avatar--sm {
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1rem;
+  border: 2px solid rgb(253 230 138 / 0.8);
+  background: rgb(245 240 232);
+  color: rgb(87 83 78);
+}
+
+@media (min-width: 640px) {
+  .family-tree-node__avatar--sm {
+    width: 3.25rem;
+    height: 3.25rem;
+    font-size: 1.125rem;
+  }
+}
+
+.family-tree-node__avatar--md {
+  width: 3rem;
+  height: 3rem;
+  font-size: 1.05rem;
+  border: 2px solid rgb(148 163 184 / 0.5);
+  background: rgb(241 245 249);
+  color: rgb(51 65 85);
+}
+
+@media (min-width: 640px) {
+  .family-tree-node__avatar--md {
+    width: 3.35rem;
+    height: 3.35rem;
+  }
+}
+
+.family-tree-node__avatar--lg,
+.family-tree-node__avatar--memorial.family-tree-node__avatar--lg {
+  width: 3.75rem;
+  height: 3.75rem;
+  font-size: 1.25rem;
+  border: 2px solid rgb(185 28 28 / 0.35);
+  background: rgb(254 226 226);
+  color: rgb(127 29 29);
+}
+
+@media (min-width: 640px) {
+  .family-tree-node__avatar--lg,
+  .family-tree-node__avatar--memorial.family-tree-node__avatar--lg {
+    width: 4.25rem;
+    height: 4.25rem;
+    font-size: 1.375rem;
+  }
+}
+
+.family-tree-node__avatar--memorial-partner.family-tree-node__avatar--lg {
+  border-color: rgb(212 168 67 / 0.65);
+  background: rgb(254 249 231);
+  color: rgb(133 77 14);
+}
+
+/* Text */
+.family-tree-node__name {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgb(107 21 21);
+  line-height: 1.3;
+}
+
+.family-tree-node__label {
+  margin-top: 0.15rem;
+  font-size: 0.6875rem;
+  color: rgb(120 113 108);
+  line-height: 1.3;
+}
+
+@media (min-width: 640px) {
+  .family-tree-node__label {
+    font-size: 0.75rem;
+  }
+}
+
+.family-tree-node--lg .family-tree-node__label {
+  font-size: 0.75rem;
+}
+
+.family-tree-node__memory {
+  margin-top: 0.25rem;
+  display: inline-block;
+  font-size: 0.6875rem;
+  color: rgb(168 162 158);
+}
+
+.family-tree-node__hint {
+  margin-top: 0.5rem;
+  display: block;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgb(127 29 29 / 0.75);
+}
+
+.family-tree-h-link--prominent {
+  width: 2.25rem;
+  height: 3px;
+  border-radius: 2px;
+}
+
+@media (min-width: 640px) {
+  .family-tree-h-link--prominent {
+    width: 2.75rem;
+  }
+}
+
+.family-subtree-children::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 2px;
+  background: linear-gradient(to right, transparent, #d4a843, #b8860b, transparent);
+}
+
+.family-subtree {
+  position: relative;
+  padding: 0 0.25rem;
+}

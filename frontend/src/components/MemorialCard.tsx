@@ -4,10 +4,7 @@ import { formatLifeDates } from "@/lib/utils";
 
 export function MemorialCard({ memorial }: { memorial: Memorial }) {
   return (
-    <Link
-      href={`/memorial/${memorial.slug}`}
-      className="group block rounded-xl border border-stone-200 bg-cream-50 p-5 shadow-sm transition hover:border-maroon-200 hover:shadow-md"
-    >
+    <div className="rounded-xl border border-stone-200 bg-cream-50 p-5 shadow-sm transition hover:border-maroon-200 hover:shadow-md">
       <div className="flex items-start gap-4">
         {memorial.profilePhotoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -22,9 +19,11 @@ export function MemorialCard({ memorial }: { memorial: Memorial }) {
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <h3 className="font-serif text-lg font-semibold text-stone-900 group-hover:text-maroon-800">
-            {memorial.fullName}
-          </h3>
+          <Link href={`/memorial/${memorial.slug}`} className="group block">
+            <h3 className="font-serif text-lg font-semibold text-stone-900 group-hover:text-maroon-800">
+              {memorial.fullName}
+            </h3>
+          </Link>
           {memorial.knownAs && (
             <p className="text-sm text-stone-500">Known as {memorial.knownAs}</p>
           )}
@@ -32,8 +31,34 @@ export function MemorialCard({ memorial }: { memorial: Memorial }) {
             {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
           </p>
           <p className="mt-2 text-xs capitalize text-stone-400">{memorial.privacyLevel}</p>
+          <div className="mt-3 flex flex-wrap gap-3 text-sm">
+            <Link
+              href={`/memorial/${memorial.slug}`}
+              className="text-maroon-700 underline"
+            >
+              View page
+            </Link>
+            <Link
+              href={`/dashboard/memorials/${memorial.memorialId}/edit`}
+              className="text-maroon-700 underline"
+            >
+              Edit memorial
+            </Link>
+            <Link
+              href={`/dashboard/memorials/${memorial.memorialId}/family`}
+              className="text-maroon-700 underline"
+            >
+              Family tree
+            </Link>
+            <Link
+              href={`/dashboard/memorials/${memorial.memorialId}/tributes`}
+              className="text-maroon-700 underline"
+            >
+              Review tributes
+            </Link>
+          </div>
         </div>
       </div>
-    </Link>
+    </div>
   );
 }

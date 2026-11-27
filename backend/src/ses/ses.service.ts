@@ -14,6 +14,14 @@ export class SesService {
     this.fromEmail = this.config.get<string>('ses.fromEmail') ?? 'noreply@example.com';
   }
 
+  /** In dev, log links to the terminal instead of calling SES (unless SES_SEND_ENABLED=true). */
+  private useDevConsole(): boolean {
+    return (
+      process.env.NODE_ENV !== 'production' &&
+      process.env.SES_SEND_ENABLED !== 'true'
+    );
+  }
+
   async sendFamilyTreeInviteEmail(
     email: string,
     inviteLink: string,
@@ -39,7 +47,7 @@ The Kalvettu Family`;
 <p><a href="${inviteLink}">Accept Invitation</a></p>
 <p>With love,<br/>The Kalvettu Family</p>`;
 
-    if (!process.env.AWS_ACCESS_KEY_ID && process.env.NODE_ENV !== 'production') {
+    if (this.useDevConsole()) {
       console.log(`[SES] Invite to ${email}: ${inviteLink}`);
       return;
     }
@@ -71,7 +79,7 @@ If you did not request this, you can ignore this email.`;
 <p>This link expires in 1 hour.</p>
 <p>If you did not request this, you can ignore this email.</p>`;
 
-    if (!process.env.AWS_ACCESS_KEY_ID && process.env.NODE_ENV !== 'production') {
+    if (this.useDevConsole()) {
       console.log(`[SES] Password reset to ${email}: ${resetLink}`);
       return;
     }
@@ -111,7 +119,7 @@ The Kalvettu Family`;
 <p><a href="${inviteLink}">Accept invitation & share a memory</a></p>
 <p>With gratitude,<br/>The Kalvettu Family</p>`;
 
-    if (!process.env.AWS_ACCESS_KEY_ID && process.env.NODE_ENV !== 'production') {
+    if (this.useDevConsole()) {
       console.log(`[SES] Friend invite to ${email}: ${inviteLink}`);
       return;
     }

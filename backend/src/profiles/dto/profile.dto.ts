@@ -1,4 +1,4 @@
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
 
 export class CreateProfileDto {
   @IsEnum(['living', 'memorial', 'ancestor'])
@@ -26,6 +26,10 @@ export class CreateProfileDto {
   @IsOptional() @IsString() lifeLessons?: string;
   @IsOptional() @IsString() blessings?: string;
   @IsOptional() @IsString() profilePhotoUrl?: string;
+  @IsOptional() @IsEnum(['male', 'female', 'other'])
+  gender?: 'male' | 'female' | 'other';
+  @IsOptional() @IsNumber()
+  siblingOrder?: number;
   @IsOptional() @IsEnum(['private', 'family', 'invited', 'public'])
   privacyLevel?: string;
 }
@@ -51,6 +55,10 @@ export class UpdateProfileDto {
   @IsOptional() @IsString() lifeLessons?: string;
   @IsOptional() @IsString() blessings?: string;
   @IsOptional() @IsString() profilePhotoUrl?: string;
+  @IsOptional() @IsEnum(['male', 'female', 'other'])
+  gender?: 'male' | 'female' | 'other';
+  @IsOptional() @IsNumber()
+  siblingOrder?: number;
   @IsOptional() @IsEnum(['private', 'family', 'invited', 'public'])
   privacyLevel?: string;
 }

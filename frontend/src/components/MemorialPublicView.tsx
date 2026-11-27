@@ -10,17 +10,8 @@ import { MediaGallery } from "@/components/MediaGallery";
 import { SiteHeader, SiteFooter } from "@/components/home/HomeChrome";
 import { SectionTitle } from "@/components/SectionTitle";
 import { formatLifeDates } from "@/lib/utils";
-import type { Memorial, FamilyMember, Tribute, MediaItem, Person } from "@/lib/types";
-
-function toPerson(m: FamilyMember): Person {
-  return {
-    personId: m.personId,
-    fullName: m.fullName,
-    relationshipLabel: m.relationship,
-    photoUrl: m.photoUrl,
-    isLiving: m.isLiving,
-  };
-}
+import { formatGender } from "@/lib/gender";
+import type { Memorial, FamilyMember, Tribute, MediaItem } from "@/lib/types";
 
 export default function MemorialPublicView({ slug }: { slug: string }) {
   const [memorial, setMemorial] = useState<Memorial | null>(null);
@@ -111,6 +102,9 @@ function MemorialContent({ memorial, slug }: { memorial: Memorial; slug: string 
         {memorial.knownAs && (
           <p className="mt-1 text-gold-200">Known as {memorial.knownAs}</p>
         )}
+        {formatGender(memorial.gender) && (
+          <p className="mt-1 text-sm text-gold-200">{formatGender(memorial.gender)}</p>
+        )}
         <p className="mt-3 text-gold-100">
           {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
         </p>
@@ -142,7 +136,7 @@ function MemorialContent({ memorial, slug }: { memorial: Memorial; slug: string 
         {family.length > 0 && (
           <section id="family" className="mb-10 scroll-mt-24">
             <SectionTitle title="Family Tree" />
-            <FamilyTreeView people={family.map(toPerson)} />
+            <FamilyTreeView memorial={memorial} members={family} />
           </section>
         )}
 
@@ -175,7 +169,8 @@ function MemorialContent({ memorial, slug }: { memorial: Memorial; slug: string 
         <section className="rounded-xl border border-maroon-200 bg-maroon-50 p-8 text-center">
           <h3 className="font-serif text-xl text-maroon-800">Share your memory</h3>
           <p className="mt-2 text-sm text-stone-600">
-            Family and friends can leave a tribute — no account needed.
+            Family and friends can leave a tribute — no account needed. Tributes
+            appear after the family admin approves them.
           </p>
           <Link
             href={`/memorial/${slug}/contribute`}

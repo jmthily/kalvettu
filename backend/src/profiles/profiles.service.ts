@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DynamoDbService } from '../dynamodb/dynamodb.service';
 import { ProfileRecord, PrivacyLevel, ProfileType } from '../common/types';
-import { isoNow, newId, slugify } from '../common/utils';
+import { isoNow, newId, omitUndefined, slugify } from '../common/utils';
 import { CreateProfileDto, UpdateProfileDto } from './dto/profile.dto';
 
 @Injectable()
@@ -21,7 +21,11 @@ export class ProfilesService {
     const now = isoNow();
     const privacyLevel: PrivacyLevel =
       (dto.privacyLevel as PrivacyLevel) ??
-      (dto.profileType === 'living' ? 'private' : 'family');
+      (dto.profileType === 'living'
+        ? 'private'
+        : dto.profileType === 'memorial'
+          ? 'public'
+          : 'family');
 
     const record: ProfileRecord = {
       profileId,
@@ -89,7 +93,7 @@ export class ProfilesService {
 
     const updated: ProfileRecord = {
       ...existing,
-      ...dto,
+      ...omitUndefined(dto as Record<string, unknown>),
       updatedAt: isoNow(),
     } as ProfileRecord;
     await this.db.put(this.table(), updated);

@@ -1,0 +1,263 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { useParams, useRouter } from "next/navigation";
+import { api } from "@/lib/api";
+import { FormInput, TextAreaInput } from "@/components/FormInput";
+import { SectionTitle } from "@/components/SectionTitle";
+import type { Memorial } from "@/lib/types";
+
+function fileExtension(name: string): string {
+  const parts = name.split(".");
+  return parts.length > 1 ? parts.pop()!.toLowerCase() : "jpg";
+}
+
+export default function EditMemorialPage() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const [memorial, setMemorial] = useState<Memorial | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [photoUploading, setPhotoUploading] = useState(false);
+
+  const load = useCallback(() => {
+    api.memorials
+      .get(id)
+      .then(setMemorial)
+      .catch((e) =>
+        setError(e instanceof Error ? e.message : "Failed to load memorial")
+      );
+  }, [id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setPhotoUploading(true);
+    setError(null);
+    try {
+      const { fileKey, uploadUrl } = await api.memorials.presignProfilePhoto(id, {
+        contentType: file.type,
+        fileSize: file.size,
+        fileExtension: fileExtension(file.name),
+      });
+
+      const uploadRes = await fetch(uploadUrl, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type },
+      });
+      if (!uploadRes.ok) throw new Error("Upload to storage failed");
+
+      const updated = await api.memorials.confirmProfilePhoto(id, fileKey);
+      setMemorial(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not upload photo");
+    } finally {
+      setPhotoUploading(false);
+      e.target.value = "";
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    const fd = new FormData(e.currentTarget);
+
+    try {
+      const updated = await api.memorials.update(id, {
+        fullName: fd.get("full_name"),
+        tamilName: fd.get("tamil_name") || undefined,
+        knownAs: fd.get("known_as") || undefined,
+        gender: (fd.get("gender") as string) || undefined,
+        siblingOrder: fd.get("sibling_order")
+          ? Number(fd.get("sibling_order"))
+          : undefined,
+        privacyLevel: (fd.get("privacy_level") as string) || undefined,
+        village: fd.get("village") || undefined,
+        dateOfBirth: fd.get("date_of_birth") || undefined,
+        dateOfPassing: fd.get("date_of_passing") || undefined,
+        biography: fd.get("biography") || undefined,
+        lifeHistory: fd.get("life_history") || undefined,
+      });
+      router.push(`/memorial/${updated.slug}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save");
+      setLoading(false);
+    }
+  }
+
+  if (!memorial && !error) {
+    return <p className="p-6 text-stone-500">Loading…</p>;
+  }
+
+  return (
+    <div className="mx-auto max-w-lg p-6">
+      <Link
+        href="/dashboard/memorials"
+        className="text-sm text-maroon-700 underline"
+      >
+        ← Back to memorials
+      </Link>
+
+      <SectionTitle
+        title="Edit memorial"
+        subtitle={memorial?.fullName ?? "Update details and profile photo"}
+      />
+
+      {memorial && (
+        <div className="mt-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+          <p className="text-sm font-medium text-stone-700">Profile photo</p>
+          <div className="mt-3 flex items-center gap-4">
+            {memorial.profilePhotoUrl ? (
+              <div className="h-20 w-20 overflow-hidden rounded-full border-2 border-gold-200">
+                <Image
+                  src={memorial.profilePhotoUrl}
+                  alt={memorial.fullName}
+                  width={80}
+                  height={80}
+                  className="h-full w-full object-cover"
+                  unoptimized
+                />
+              </div>
+            ) : (
+              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-maroon-100 font-serif text-2xl text-maroon-700">
+                {memorial.fullName.charAt(0)}
+              </div>
+            )}
+            <div>
+              <label className="inline-block cursor-pointer rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700 hover:bg-cream-50">
+                {photoUploading ? "Uploading…" : "Upload photo"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  className="hidden"
+                  disabled={photoUploading}
+                  onChange={handlePhotoChange}
+                />
+              </label>
+              <p className="mt-2 text-xs text-stone-500">JPEG, PNG, WebP or GIF</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {memorial && (
+        <form
+          onSubmit={handleSubmit}
+          className="mt-6 space-y-4 rounded-xl border border-stone-200 bg-white p-6 shadow-sm"
+        >
+          <FormInput
+            label="Full name"
+            name="full_name"
+            required
+            defaultValue={memorial.fullName}
+          />
+          <FormInput
+            label="Tamil name"
+            name="tamil_name"
+            defaultValue={memorial.tamilName ?? ""}
+          />
+          <FormInput
+            label="Known as"
+            name="known_as"
+            defaultValue={memorial.knownAs ?? ""}
+          />
+          <div className="space-y-1.5">
+            <label htmlFor="gender" className="block text-sm font-medium text-stone-700">
+              Gender
+            </label>
+            <select
+              id="gender"
+              name="gender"
+              defaultValue={memorial.gender ?? ""}
+              className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-stone-900"
+            >
+              <option value="">Not specified</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+              <option value="other">Other</option>
+            </select>
+            <p className="text-xs text-stone-500">
+              Used on the family tree to label the partner as Wife or Husband.
+            </p>
+          </div>
+          <FormInput
+            label="Birth order among siblings"
+            name="sibling_order"
+            type="number"
+            min={1}
+            defaultValue={
+              memorial.siblingOrder != null ? String(memorial.siblingOrder) : "1"
+            }
+          />
+          <p className="-mt-2 text-xs text-stone-500">
+            1 = eldest. Controls where the memorial person sits among siblings in
+            the family tree (left, centre, or right).
+          </p>
+          <div className="space-y-1.5">
+            <label htmlFor="privacy_level" className="block text-sm font-medium text-stone-700">
+              Public visibility
+            </label>
+            <select
+              id="privacy_level"
+              name="privacy_level"
+              defaultValue={memorial.privacyLevel ?? "public"}
+              className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-stone-900"
+            >
+              <option value="public">Public — anyone can view the memorial page</option>
+              <option value="family">Family only — hidden from public page</option>
+              <option value="private">Private — hidden from public page</option>
+            </select>
+          </div>
+          <FormInput
+            label="Village"
+            name="village"
+            defaultValue={memorial.village ?? ""}
+          />
+          <FormInput
+            label="Date of birth"
+            name="date_of_birth"
+            type="date"
+            defaultValue={memorial.dateOfBirth ?? ""}
+          />
+          <FormInput
+            label="Date of passing"
+            name="date_of_passing"
+            type="date"
+            defaultValue={memorial.dateOfPassing ?? ""}
+          />
+          <TextAreaInput
+            label="Biography"
+            name="biography"
+            rows={4}
+            defaultValue={memorial.biography ?? ""}
+          />
+          <TextAreaInput
+            label="Life history"
+            name="life_history"
+            rows={6}
+            defaultValue={memorial.lifeHistory ?? ""}
+          />
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-lg bg-maroon-700 py-2.5 text-white disabled:opacity-50"
+          >
+            {loading ? "Saving…" : "Save changes"}
+          </button>
+        </form>
+      )}
+
+      {!memorial && error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+    </div>
+  );
+}

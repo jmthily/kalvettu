@@ -22,9 +22,11 @@ export class CreateStoryDto {
   privacyLevel?: string;
   @IsOptional() @IsString() contributorName?: string;
   @IsOptional() @IsString() contributorRelationship?: string;
+  @IsOptional() @IsString() contributorLocation?: string;
   /** MVP tribute form aliases */
   @IsOptional() @IsString() name?: string;
   @IsOptional() @IsString() relationship?: string;
+  @IsOptional() @IsString() location?: string;
   @IsOptional() @IsString() message?: string;
 }
 

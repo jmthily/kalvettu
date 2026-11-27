@@ -34,3 +34,12 @@ export function addDays(days: number): string {
   d.setDate(d.getDate() + days);
   return d.toISOString();
 }
+
+/** Omit undefined values so PATCH merges do not wipe existing fields. */
+export function omitUndefined<T extends Record<string, unknown>>(
+  obj: T,
+): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(obj).filter(([, value]) => value !== undefined),
+  ) as Partial<T>;
+}

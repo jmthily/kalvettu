@@ -10,6 +10,9 @@ export interface Memorial {
   biography?: string | null;
   lifeHistory?: string | null;
   profilePhotoUrl?: string | null;
+  gender?: "male" | "female" | "other" | null;
+  /** Birth order among siblings (1 = eldest). */
+  siblingOrder?: number | null;
   privacyLevel: string;
   createdAt: string;
   updatedAt: string;
@@ -20,6 +23,13 @@ export interface FamilyMember {
   memorialId: string;
   fullName: string;
   relationship: string;
+  relationshipGroup?: "parent" | "spouse" | "sibling" | "child" | "other";
+  parentSide?: "deceased" | "partner" | null;
+  parentRole?: "father" | "mother" | null;
+  parentPersonId?: string | null;
+  spousePersonId?: string | null;
+  gender?: "male" | "female" | "other" | null;
+  sortOrder?: number | null;
   email?: string | null;
   isLiving: boolean;
   photoUrl?: string | null;
@@ -30,8 +40,10 @@ export interface Tribute {
   memorialId: string;
   name?: string | null;
   relationship?: string | null;
+  location?: string | null;
   message: string;
   approved: boolean;
+  sortOrder?: number | null;
   createdAt: string;
 }
 

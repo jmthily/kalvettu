@@ -13,6 +13,8 @@ export function memorialToCreateProfile(dto: CreateMemorialDto): CreateProfileDt
     shortBio: dto.biography,
     lifeHistory: dto.lifeHistory,
     profilePhotoUrl: dto.profilePhotoUrl,
+    gender: dto.gender,
+    siblingOrder: dto.siblingOrder,
     privacyLevel: dto.privacyLevel ?? 'public',
   };
 }
@@ -28,6 +30,8 @@ export function memorialToUpdateProfile(dto: UpdateMemorialDto): UpdateProfileDt
     shortBio: dto.biography,
     lifeHistory: dto.lifeHistory,
     profilePhotoUrl: dto.profilePhotoUrl,
+    gender: dto.gender,
+    siblingOrder: dto.siblingOrder,
     privacyLevel: dto.privacyLevel,
   };
 }
