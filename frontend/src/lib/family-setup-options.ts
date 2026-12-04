@@ -265,6 +265,116 @@ export function childRelationshipOptions(): PartnerRelationshipOption[] {
   ];
 }
 
+function greats(count: number): string {
+  return "Great-".repeat(count);
+}
+
+/**
+ * Relationship options for a new descendant, by generation below the
+ * memorial person (auto): 1 = Son/Daughter, 2 = Grandson/Granddaughter,
+ * 3 = Great-grand…, 4 = Great-great-grand… Sibling line: Nephew/Niece,
+ * Grandnephew/Grandniece, Great-grandnephew/…
+ */
+export function descendantRelationshipOptions(
+  generation: number,
+  line: "memorial" | "sibling" = "memorial"
+): PartnerRelationshipOption[] {
+  if (line === "sibling") {
+    if (generation <= 1) {
+      return [
+        { value: "Nephew", label: "Nephew" },
+        { value: "Niece", label: "Niece" },
+        { value: "Marumagan", label: "Marumagan (மருமகன்)" },
+        { value: "Marumagal", label: "Marumagal (மருமகள்)" },
+      ];
+    }
+    const prefix = generation === 2 ? "Grand" : `${greats(generation - 2)}grand`;
+    return [
+      { value: `${prefix}nephew`, label: `${prefix}nephew` },
+      { value: `${prefix}niece`, label: `${prefix}niece` },
+    ];
+  }
+
+  if (generation <= 1) return childRelationshipOptions();
+  if (generation === 2) {
+    return [
+      { value: "Grandson", label: "Grandson" },
+      { value: "Granddaughter", label: "Granddaughter" },
+      { value: "Peran", label: "Peran (பேரன்)" },
+      { value: "Pethi", label: "Pethi (பேத்தி)" },
+    ];
+  }
+  const prefix = `${greats(generation - 2)}grand`;
+  const options: PartnerRelationshipOption[] = [
+    { value: `${prefix}son`, label: `${prefix}son` },
+    { value: `${prefix}daughter`, label: `${prefix}daughter` },
+  ];
+  if (generation === 3) {
+    options.push(
+      { value: "Kollu Peran", label: "Kollu Peran (கொள்ளுப்பேரன்)" },
+      { value: "Kollu Pethi", label: "Kollu Pethi (கொள்ளுப்பேத்தி)" }
+    );
+  }
+  if (generation === 4) {
+    options.push(
+      { value: "Ellu Peran", label: "Ellu Peran (எள்ளுப்பேரன்)" },
+      { value: "Ellu Pethi", label: "Ellu Pethi (எள்ளுப்பேத்தி)" }
+    );
+  }
+  return options;
+}
+
+/** Generation (below the memorial person) of a family member in the tree. */
+function descendantGenerationOf(
+  member: FamilyMember,
+  members: FamilyMember[]
+): { generation: number; line: "memorial" | "sibling" } {
+  let generation = 1;
+  let current: FamilyMember | undefined = member;
+  const seen = new Set<string>();
+  while (current?.parentPersonId && !seen.has(current.personId)) {
+    seen.add(current.personId);
+    const parent: FamilyMember | undefined = members.find(
+      (m) => m.personId === current!.parentPersonId
+    );
+    if (!parent) break;
+    if (parent.relationshipGroup === "child") {
+      generation += 1;
+      current = parent;
+      continue;
+    }
+    if (parent.relationshipGroup === "sibling") {
+      return { generation, line: "sibling" };
+    }
+    break;
+  }
+  return { generation, line: "memorial" };
+}
+
+/** Options for "Add child" on a tree tile, based on who was clicked. */
+export function childRelationshipOptionsForContext(
+  ctx: TreeTileContext,
+  members: FamilyMember[]
+): PartnerRelationshipOption[] {
+  if (ctx.role === "memorial" || ctx.role === "main_partner") {
+    return descendantRelationshipOptions(1, "memorial");
+  }
+  if (ctx.role === "sibling") {
+    return descendantRelationshipOptions(1, "sibling");
+  }
+  if (ctx.role === "child_partner") {
+    const parent = members.find((m) => m.personId === ctx.childParentId);
+    if (!parent) return descendantRelationshipOptions(1, "memorial");
+    const { generation, line } = descendantGenerationOf(parent, members);
+    return descendantRelationshipOptions(generation + 1, line);
+  }
+  if (ctx.role === "child" && ctx.member) {
+    const { generation, line } = descendantGenerationOf(ctx.member, members);
+    return descendantRelationshipOptions(generation + 1, line);
+  }
+  return childRelationshipOptions();
+}
+
 export function siblingRelationshipOptions(
   role: TreeTileRole
 ): PartnerRelationshipOption[] {

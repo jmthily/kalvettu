@@ -53,6 +53,30 @@ Phase 1 admin login (email + bcrypt password hash).
 | PK: `profileId` | String |
 | SK: `mediaId` | String |
 
+## KalvettuHistory
+
+Audit history per memorial (who changed what, when). Writes are
+best-effort in code — the app runs without this table, history just
+stays empty until it is created.
+
+| Key | Type |
+|-----|------|
+| PK: `memorialId` | String |
+| SK: `historyId` | String (`<createdAt>_<uuid>`) |
+
+```bash
+aws dynamodb create-table \
+  --table-name KalvettuHistory \
+  --attribute-definitions \
+    AttributeName=memorialId,AttributeType=S \
+    AttributeName=historyId,AttributeType=S \
+  --key-schema \
+    AttributeName=memorialId,KeyType=HASH \
+    AttributeName=historyId,KeyType=RANGE \
+  --billing-mode PAY_PER_REQUEST \
+  --region ap-southeast-2
+```
+
 ## AWS CLI example (Profiles)
 
 ```bash

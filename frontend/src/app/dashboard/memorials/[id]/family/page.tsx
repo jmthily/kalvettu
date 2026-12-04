@@ -188,7 +188,7 @@ export default function MemorialFamilyPage() {
       gender: person.gender ?? "",
       sortOrder: person.sortOrder != null ? String(person.sortOrder) : "",
       email: person.email ?? "",
-      dateOfBirth: "",
+      dateOfBirth: person.dateOfBirth ?? "",
       isLiving: person.isLiving,
     });
     setShowForm(true);

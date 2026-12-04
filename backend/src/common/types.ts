@@ -147,8 +147,38 @@ export interface AuthUserPayload {
   tokenHash?: string;
 }
 
+/** One audit-history entry for a memorial (see KalvettuHistory table). */
+export interface HistoryRecord {
+  memorialId: string;
+  /** Sortable: `${createdAt}_${uuid}` */
+  historyId: string;
+  actorEmail: string;
+  action: 'create' | 'update' | 'delete' | 'approve' | 'reorder';
+  entity: 'memorial' | 'person' | 'tribute' | 'media';
+  entityId?: string;
+  summary: string;
+  createdAt: string;
+}
+
+/** Pages of a memorial an invited admin may be granted, per memorial. */
+export type MemorialPermission = 'memorial' | 'family' | 'tributes' | 'media';
+
+export const ALL_MEMORIAL_PERMISSIONS: MemorialPermission[] = [
+  'memorial',
+  'family',
+  'tributes',
+  'media',
+];
+
 export interface AdminRecord {
   email: string;
   passwordHash: string;
   createdAt: string;
+  /** Site owner: full access to all memorials and can invite/grant admins. */
+  isOwner?: boolean;
+  /** Memorial (profile) IDs this admin has any access to. Owner ignores this. */
+  memorialIds?: string[];
+  /** Per-memorial page permissions. Legacy records without this = full access to memorialIds. */
+  grants?: Record<string, MemorialPermission[]>;
+  invitedBy?: string;
 }

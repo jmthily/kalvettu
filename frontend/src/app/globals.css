@@ -115,6 +115,16 @@ html {
   margin-top: 0.25rem;
 }
 
+/* The tree grows to its natural width inside the single outer scroller
+   (.family-tree). width:max-content makes overflowing rows start at the
+   left edge so they can be scrolled to; min-width:100% + auto margins
+   keep a narrower tree centred. */
+.family-tree-inner {
+  width: max-content;
+  min-width: 100%;
+  margin-inline: auto;
+}
+
 .family-tree-h-link {
   width: 2rem;
   height: 2px;
@@ -158,8 +168,10 @@ html {
   gap: 1.25rem 1.75rem;
   padding-top: 0.5rem;
   padding-bottom: 0.25rem;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
+  /* No nested scroller: .family-tree-inner expands to this row's width,
+     and the outer .family-tree handles horizontal scrolling. A centred
+     nowrap row in its own overflow container clips its left edge. */
+  overflow-x: visible;
 }
 
 .family-subtree-children--parents-generation::before {

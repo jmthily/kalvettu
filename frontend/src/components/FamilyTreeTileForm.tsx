@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { FormInput } from "@/components/FormInput";
 import {
   childPartnerRelationshipOptions,
-  childRelationshipOptions,
+  childRelationshipOptionsForContext,
   defaultPartnerRelationship,
   partnerRelationshipOptions,
   siblingPartnerRelationshipOptions,
@@ -59,9 +59,9 @@ export function FamilyTreeTileForm({
       }
       return partnerRelationshipOptions(memorial.gender);
     }
-    if (action === "child") return childRelationshipOptions();
+    if (action === "child") return childRelationshipOptionsForContext(context, members);
     return siblingRelationshipOptions(context.role);
-  }, [action, context, memorial.gender]);
+  }, [action, context, memorial.gender, members]);
 
   const defaultRel = useMemo(() => {
     if (action === "partner") {

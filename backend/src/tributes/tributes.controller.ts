@@ -13,6 +13,7 @@ import {
 import { StoriesService } from '../stories/stories.service';
 import { ProfilesService } from '../profiles/profiles.service';
 import { S3Service } from '../s3/s3.service';
+import { HistoryService } from '../history/history.service';
 import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { OptionalAuthGuard } from '../auth/optional-auth.guard';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
@@ -38,6 +39,7 @@ export class MemorialTributesController {
     private readonly stories: StoriesService,
     private readonly profiles: ProfilesService,
     private readonly s3: S3Service,
+    private readonly history: HistoryService,
   ) {}
 
   private async assertPublicMemorial(memorialId: string) {
@@ -73,10 +75,18 @@ export class MemorialTributesController {
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Put('reorder')
   async reorder(
+    @CurrentUser() user: AuthUserPayload,
     @Param('memorialId') memorialId: string,
     @Body() dto: ReorderTributesDto,
   ) {
     await this.stories.reorderTributes(memorialId, dto.tributeIds);
+    await this.history.record({
+      memorialId,
+      actorEmail: user.email ?? user.sub,
+      action: 'reorder',
+      entity: 'tribute',
+      summary: 'Reordered tributes',
+    });
     const tributes = await this.stories.listTributes(memorialId);
     return Promise.all(tributes.map((t) => this.toTributeResolved(t)));
   }
@@ -132,6 +142,14 @@ export class MemorialTributesController {
       },
       false,
     );
+    await this.history.record({
+      memorialId,
+      actorEmail: user?.email ?? 'public-visitor',
+      action: 'create',
+      entity: 'tribute',
+      entityId: story.storyId,
+      summary: `Tribute submitted by ${dto.name} (awaiting approval)`,
+    });
     return this.toTributeResolved(story);
   }
 
@@ -156,6 +174,14 @@ export class MemorialTributesController {
       },
       true,
     );
+    await this.history.record({
+      memorialId,
+      actorEmail: user.email ?? user.sub,
+      action: 'create',
+      entity: 'tribute',
+      entityId: story.storyId,
+      summary: `Added tribute from ${dto.name}`,
+    });
     return this.toTributeResolved(story);
   }
 }
@@ -165,6 +191,7 @@ export class TributesActionController {
   constructor(
     private readonly stories: StoriesService,
     private readonly s3: S3Service,
+    private readonly history: HistoryService,
   ) {}
 
   private async toTributeResolved(story: StoryRecord) {
@@ -178,6 +205,7 @@ export class TributesActionController {
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Patch(':tributeId')
   async update(
+    @CurrentUser() user: AuthUserPayload,
     @Param('tributeId') tributeId: string,
     @Body() dto: UpdateTributeDto,
   ) {
@@ -191,12 +219,21 @@ export class TributesActionController {
       location: dto.location,
       message,
     });
+    await this.history.record({
+      memorialId: dto.memorialId,
+      actorEmail: user.email ?? user.sub,
+      action: 'update',
+      entity: 'tribute',
+      entityId: tributeId,
+      summary: `Edited tribute from ${story.contributorName ?? dto.name ?? tributeId}`,
+    });
     return this.toTributeResolved(story);
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Post(':tributeId/approve')
   async approve(
+    @CurrentUser() user: AuthUserPayload,
     @Param('tributeId') tributeId: string,
     @Body() dto: TributeActionDto,
   ) {
@@ -205,16 +242,33 @@ export class TributesActionController {
       tributeId,
       true,
     );
+    await this.history.record({
+      memorialId: dto.memorialId,
+      actorEmail: user.email ?? user.sub,
+      action: 'approve',
+      entity: 'tribute',
+      entityId: tributeId,
+      summary: `Approved tribute from ${story.contributorName ?? tributeId}`,
+    });
     return this.toTributeResolved(story);
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Post(':tributeId/reject')
   async reject(
+    @CurrentUser() user: AuthUserPayload,
     @Param('tributeId') tributeId: string,
     @Body() dto: TributeActionDto,
   ) {
     await this.stories.delete(dto.memorialId, tributeId);
+    await this.history.record({
+      memorialId: dto.memorialId,
+      actorEmail: user.email ?? user.sub,
+      action: 'delete',
+      entity: 'tribute',
+      entityId: tributeId,
+      summary: `Rejected/deleted tribute ${tributeId}`,
+    });
     return { success: true };
   }
 }

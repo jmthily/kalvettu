@@ -17,7 +17,8 @@ import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
 import { CurrentUser } from '../auth/user.decorator';
 import type { AuthUserPayload, ProfileRecord } from '../common/types';
-import { ADMIN_USER_SUB } from '../auth/auth.service';
+import { ADMIN_USER_SUB, AuthService } from '../auth/auth.service';
+import { HistoryService } from '../history/history.service';
 import { toMemorial } from '../common/memorial-mapper';
 import { CreateMemorialDto, UpdateMemorialDto } from './dto/memorial.dto';
 import {
@@ -37,6 +38,8 @@ export class MemorialsController {
     private readonly profiles: ProfilesService,
     private readonly contributors: ContributorsService,
     private readonly s3: S3Service,
+    private readonly auth: AuthService,
+    private readonly history: HistoryService,
   ) {}
 
   private async resolveProfilePhoto(
@@ -68,13 +71,19 @@ export class MemorialsController {
 
   @UseGuards(AdminAuthGuard)
   @Get()
-  async list() {
+  async list(@CurrentUser() user: AuthUserPayload) {
     const profiles = await this.profiles.listAll();
     const memorials = profiles.filter((p) => p.profileType === 'memorial');
-    return Promise.all(memorials.map((p) => this.toMemorialResponse(p)));
+    const accessible = [];
+    for (const p of memorials) {
+      if (await this.auth.canAccessMemorial(user, p.profileId)) {
+        accessible.push(p);
+      }
+    }
+    return Promise.all(accessible.map((p) => this.toMemorialResponse(p)));
   }
 
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Get(':id')
   async get(@Param('id') id: string) {
     const profile = await this.profiles.findById(id);
@@ -88,21 +97,45 @@ export class MemorialsController {
     @CurrentUser() user: AuthUserPayload,
     @Body() dto: CreateMemorialDto,
   ) {
+    await this.auth.assertOwner(user);
     const profile = await this.profiles.create(
       ADMIN_USER_SUB,
       memorialToCreateProfile(dto),
     );
     await this.contributors.ensureOwner(profile.profileId, user);
+    await this.history.record({
+      memorialId: profile.profileId,
+      actorEmail: user.email ?? user.sub,
+      action: 'create',
+      entity: 'memorial',
+      entityId: profile.profileId,
+      summary: `Created memorial ${profile.fullName}`,
+    });
     return this.toMemorialResponse(profile);
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Patch(':id')
-  async update(@Param('id') id: string, @Body() dto: UpdateMemorialDto) {
+  async update(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('id') id: string,
+    @Body() dto: UpdateMemorialDto,
+  ) {
     const profile = await this.profiles.update(
       id,
       memorialToUpdateProfile(dto),
     );
+    const fields = Object.entries(dto)
+      .filter(([, v]) => v !== undefined)
+      .map(([k]) => k);
+    await this.history.record({
+      memorialId: id,
+      actorEmail: user.email ?? user.sub,
+      action: 'update',
+      entity: 'memorial',
+      entityId: id,
+      summary: `Updated memorial details${fields.length ? ` (${fields.join(', ')})` : ''}`,
+    });
     return this.toMemorialResponse(profile);
   }
 
@@ -123,6 +156,7 @@ export class MemorialsController {
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Post(':id/profile-photo/confirm')
   async confirmProfilePhoto(
+    @CurrentUser() user: AuthUserPayload,
     @Param('id') id: string,
     @Body() dto: ProfilePhotoConfirmDto,
   ) {
@@ -133,13 +167,33 @@ export class MemorialsController {
     const profile = await this.profiles.update(id, {
       profilePhotoUrl: `${S3_PHOTO_PREFIX}${dto.fileKey}`,
     });
+    await this.history.record({
+      memorialId: id,
+      actorEmail: user.email ?? user.sub,
+      action: 'update',
+      entity: 'media',
+      entityId: id,
+      summary: 'Updated profile photo',
+    });
     return this.toMemorialResponse(profile);
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Delete(':id')
-  async remove(@Param('id') id: string) {
+  async remove(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('id') id: string,
+  ) {
+    const profile = await this.profiles.findById(id);
     await this.profiles.delete(id);
+    await this.history.record({
+      memorialId: id,
+      actorEmail: user.email ?? user.sub,
+      action: 'delete',
+      entity: 'memorial',
+      entityId: id,
+      summary: `Deleted memorial ${profile?.fullName ?? id}`,
+    });
     return { success: true };
   }
 }

@@ -5,14 +5,20 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { ProfilesService } from '../../profiles/profiles.service';
-import { AuthUserPayload } from '../types';
-import { ADMIN_USER_SUB } from '../../auth/auth.service';
+import { AuthUserPayload, type MemorialPermission } from '../types';
+import { MEMORIAL_PERMISSION_KEY } from '../require-permission.decorator';
+import { AuthService } from '../../auth/auth.service';
 
-/** Phase 1: single admin owns all memorials. */
+/** Admin access to a memorial, honouring @RequirePermission page grants. */
 @Injectable()
 export class ProfileOwnerGuard implements CanActivate {
-  constructor(private readonly profiles: ProfilesService) {}
+  constructor(
+    private readonly profiles: ProfilesService,
+    private readonly auth: AuthService,
+    private readonly reflector: Reflector,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest();
@@ -28,7 +34,22 @@ export class ProfileOwnerGuard implements CanActivate {
     const profile = await this.profiles.findById(profileId);
     if (!profile) throw new NotFoundException('Profile not found');
 
-    if (user.role === 'admin' && user.sub === ADMIN_USER_SUB) return true;
+    if (user.role === 'admin') {
+      const permission = this.reflector.getAllAndOverride<
+        MemorialPermission | undefined
+      >(MEMORIAL_PERMISSION_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+      if (await this.auth.canAccessMemorial(user, profileId, permission)) {
+        return true;
+      }
+      throw new ForbiddenException(
+        permission
+          ? `No ${permission} permission for this memorial`
+          : 'No access to this memorial',
+      );
+    }
     throw new ForbiddenException('Not authorized for this profile');
   }
 }

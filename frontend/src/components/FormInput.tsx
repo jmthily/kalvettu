@@ -1,49 +1,254 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import {
+  TamilKeyboard,
+  TamilTypingControls,
+  type TamilTypingMode,
+} from "@/components/TamilKeyboard";
+import { transliterateTanglishToTamil } from "@/lib/tamil-transliterate";
 
 interface FormInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label: string;
 }
 
-export function FormInput({ label, className, id, ...props }: FormInputProps) {
+const inputClassName = (className?: string) =>
+  cn(
+    "w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-stone-900",
+    "placeholder:text-stone-400 focus:border-maroon-400 focus:outline-none focus:ring-2 focus:ring-maroon-100",
+    className
+  );
+
+function inserted(current: string, start: number, end: number, text: string) {
+  return {
+    value: current.slice(0, start) + text + current.slice(end),
+    cursor: start + text.length,
+  };
+}
+
+function backspaced(current: string, start: number, end: number) {
+  if (start !== end) {
+    return { value: current.slice(0, start) + current.slice(end), cursor: start };
+  }
+  if (start === 0) return { value: current, cursor: 0 };
+  const before = Array.from(current.slice(0, start));
+  const removed = before.pop() ?? "";
+  return {
+    value: before.join("") + current.slice(end),
+    cursor: start - removed.length,
+  };
+}
+
+function TamilFormInput({
+  label,
+  className,
+  id,
+  value,
+  defaultValue,
+  onChange,
+  ...props
+}: FormInputProps) {
   const inputId = id || label.toLowerCase().replace(/\s+/g, "-");
+  const controlled = value !== undefined;
+  const [inner, setInner] = useState(() => String(defaultValue ?? ""));
+  const display = controlled ? String(value ?? "") : inner;
+  const [mode, setMode] = useState<TamilTypingMode>("off");
+  const ref = useRef<HTMLInputElement>(null);
+  const pendingCursor = useRef<number | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    const pos = pendingCursor.current;
+    if (el && pos !== null && document.activeElement === el) {
+      el.setSelectionRange(pos, pos);
+    }
+    pendingCursor.current = null;
+  }, [display]);
+
+  function commit(next: string, cursor: number | null) {
+    pendingCursor.current = cursor;
+    if (!controlled) setInner(next);
+    if (onChange) {
+      const synthetic = {
+        target: { value: next },
+        currentTarget: { value: next },
+      } as unknown as React.ChangeEvent<HTMLInputElement>;
+      onChange(synthetic);
+    }
+  }
+
+  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const raw = e.target.value;
+    const next = mode === "tanglish" ? transliterateTanglishToTamil(raw) : raw;
+    const caret = e.target.selectionStart;
+    pendingCursor.current =
+      caret === null
+        ? null
+        : mode === "tanglish"
+          ? transliterateTanglishToTamil(raw.slice(0, caret)).length
+          : caret;
+    if (!controlled) setInner(next);
+    if (onChange) {
+      if (next !== raw) e.target.value = next;
+      onChange(e);
+    }
+  }
+
+  function handleInsert(text: string) {
+    const el = ref.current;
+    const start = el?.selectionStart ?? display.length;
+    const end = el?.selectionEnd ?? start;
+    const { value: next, cursor } = inserted(display, start, end, text);
+    el?.focus();
+    commit(next, cursor);
+  }
+
+  function handleBackspace() {
+    const el = ref.current;
+    const start = el?.selectionStart ?? display.length;
+    const end = el?.selectionEnd ?? start;
+    const { value: next, cursor } = backspaced(display, start, end);
+    el?.focus();
+    commit(next, cursor);
+  }
+
   return (
     <div className="space-y-1.5">
       <label htmlFor={inputId} className="block text-sm font-medium text-stone-700">
         {label}
       </label>
       <input
+        ref={ref}
         id={inputId}
-        className={cn(
-          "w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-stone-900",
-          "placeholder:text-stone-400 focus:border-maroon-400 focus:outline-none focus:ring-2 focus:ring-maroon-100",
-          className
-        )}
+        className={inputClassName(className)}
         {...props}
+        value={display}
+        onChange={handleChange}
       />
+      <TamilTypingControls mode={mode} onModeChange={setMode} />
+      {mode === "keyboard" && (
+        <TamilKeyboard onInsert={handleInsert} onBackspace={handleBackspace} />
+      )}
     </div>
   );
+}
+
+export function FormInput(props: FormInputProps) {
+  const { label, className, id, type, ...rest } = props;
+  // Tamil typing only makes sense for free-text fields.
+  if (type !== undefined && type !== "text") {
+    const inputId = id || label.toLowerCase().replace(/\s+/g, "-");
+    return (
+      <div className="space-y-1.5">
+        <label htmlFor={inputId} className="block text-sm font-medium text-stone-700">
+          {label}
+        </label>
+        <input id={inputId} type={type} className={inputClassName(className)} {...rest} />
+      </div>
+    );
+  }
+  return <TamilFormInput {...props} />;
 }
 
 interface TextAreaInputProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   label: string;
 }
 
-export function TextAreaInput({ label, className, id, ...props }: TextAreaInputProps) {
+function TamilTextAreaInput({
+  label,
+  className,
+  id,
+  value,
+  defaultValue,
+  onChange,
+  ...props
+}: TextAreaInputProps) {
   const inputId = id || label.toLowerCase().replace(/\s+/g, "-");
+  const controlled = value !== undefined;
+  const [inner, setInner] = useState(() => String(defaultValue ?? ""));
+  const display = controlled ? String(value ?? "") : inner;
+  const [mode, setMode] = useState<TamilTypingMode>("off");
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const pendingCursor = useRef<number | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    const pos = pendingCursor.current;
+    if (el && pos !== null && document.activeElement === el) {
+      el.setSelectionRange(pos, pos);
+    }
+    pendingCursor.current = null;
+  }, [display]);
+
+  function commit(next: string, cursor: number | null) {
+    pendingCursor.current = cursor;
+    if (!controlled) setInner(next);
+    if (onChange) {
+      const synthetic = {
+        target: { value: next },
+        currentTarget: { value: next },
+      } as unknown as React.ChangeEvent<HTMLTextAreaElement>;
+      onChange(synthetic);
+    }
+  }
+
+  function handleChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
+    const raw = e.target.value;
+    const next = mode === "tanglish" ? transliterateTanglishToTamil(raw) : raw;
+    const caret = e.target.selectionStart;
+    pendingCursor.current =
+      caret === null
+        ? null
+        : mode === "tanglish"
+          ? transliterateTanglishToTamil(raw.slice(0, caret)).length
+          : caret;
+    if (!controlled) setInner(next);
+    if (onChange) {
+      if (next !== raw) e.target.value = next;
+      onChange(e);
+    }
+  }
+
+  function handleInsert(text: string) {
+    const el = ref.current;
+    const start = el?.selectionStart ?? display.length;
+    const end = el?.selectionEnd ?? start;
+    const { value: next, cursor } = inserted(display, start, end, text);
+    el?.focus();
+    commit(next, cursor);
+  }
+
+  function handleBackspace() {
+    const el = ref.current;
+    const start = el?.selectionStart ?? display.length;
+    const end = el?.selectionEnd ?? start;
+    const { value: next, cursor } = backspaced(display, start, end);
+    el?.focus();
+    commit(next, cursor);
+  }
+
   return (
     <div className="space-y-1.5">
       <label htmlFor={inputId} className="block text-sm font-medium text-stone-700">
         {label}
       </label>
       <textarea
+        ref={ref}
         id={inputId}
-        className={cn(
-          "w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-stone-900",
-          "placeholder:text-stone-400 focus:border-maroon-400 focus:outline-none focus:ring-2 focus:ring-maroon-100",
-          className
-        )}
+        className={inputClassName(className)}
         {...props}
+        value={display}
+        onChange={handleChange}
       />
+      <TamilTypingControls mode={mode} onModeChange={setMode} />
+      {mode === "keyboard" && (
+        <TamilKeyboard onInsert={handleInsert} onBackspace={handleBackspace} />
+      )}
     </div>
   );
+}
+
+export function TextAreaInput(props: TextAreaInputProps) {
+  return <TamilTextAreaInput {...props} />;
 }

@@ -15,6 +15,7 @@ import { MembershipModule } from './membership/membership.module';
 import { GuardsModule } from './common/guards/guards.module';
 import { MemorialsModule } from './memorials/memorials.module';
 import { TributesModule } from './tributes/tributes.module';
+import { HistoryModule } from './history/history.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { TributesModule } from './tributes/tributes.module';
     ProfilesModule,
     MemorialsModule,
     TributesModule,
+    HistoryModule,
     GuardsModule,
     MembershipModule,
     PeopleModule,

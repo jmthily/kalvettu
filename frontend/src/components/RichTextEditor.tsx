@@ -3,6 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { persistTributeHtml, stripHtml } from "@/lib/tribute-html";
+import {
+  TamilKeyboard,
+  TamilTypingControls,
+  type TamilTypingMode,
+} from "@/components/TamilKeyboard";
+import { transliterateTanglishToTamil } from "@/lib/tamil-transliterate";
 
 type RichTextEditorProps = {
   memorialId: string;
@@ -34,6 +40,7 @@ export function RichTextEditor({
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isEmpty, setIsEmpty] = useState(!stripHtml(initialHtml));
+  const [tamilMode, setTamilMode] = useState<TamilTypingMode>("off");
 
   useEffect(() => {
     if (initializedRef.current || !editorRef.current) return;
@@ -55,6 +62,46 @@ export function RichTextEditor({
   function applyFormat(command: FormatCommand) {
     editorRef.current?.focus();
     document.execCommand(command, false);
+    syncValue();
+  }
+
+  function insertTamilText(text: string) {
+    editorRef.current?.focus();
+    document.execCommand("insertText", false, text);
+    syncValue();
+  }
+
+  function deleteTamilChar() {
+    editorRef.current?.focus();
+    document.execCommand("delete", false);
+    syncValue();
+  }
+
+  /** Tanglish: when a word is finished (space/punctuation), convert it. */
+  function convertWordBeforeCaret() {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !sel.isCollapsed) return;
+    const node = sel.anchorNode;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    if (!editorRef.current?.contains(node)) return;
+    const text = node.textContent ?? "";
+    const before = text.slice(0, sel.anchorOffset);
+    const match = before.match(/([A-Za-z]+)([ \u00A0,.!?;:])$/);
+    if (!match) return;
+    const tamil = transliterateTanglishToTamil(match[1]);
+    if (tamil === match[1]) return;
+    const range = document.createRange();
+    range.setStart(node, sel.anchorOffset - match[1].length - 1);
+    range.setEnd(node, sel.anchorOffset - 1);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    document.execCommand("insertText", false, tamil);
+    // Caret lands before the separator — step over it.
+    window.getSelection()?.modify("move", "forward", "character");
+  }
+
+  function handleEditorInput() {
+    if (tamilMode === "tanglish") convertWordBeforeCaret();
     syncValue();
   }
 
@@ -161,10 +208,19 @@ export function RichTextEditor({
           aria-required={required}
           data-placeholder={placeholder}
           className="rich-text-editor min-h-[180px] px-3 py-3 text-sm leading-relaxed text-stone-700 outline-none"
-          onInput={syncValue}
+          onInput={handleEditorInput}
           onBlur={syncValue}
           suppressContentEditableWarning
         />
+      </div>
+
+      <div className="mt-1.5">
+        <TamilTypingControls mode={tamilMode} onModeChange={setTamilMode} />
+        {tamilMode === "keyboard" && (
+          <div className="mt-1.5">
+            <TamilKeyboard onInsert={insertTamilText} onBackspace={deleteTamilChar} />
+          </div>
+        )}
       </div>
 
       {uploadError && <p className="mt-1 text-xs text-red-600">{uploadError}</p>}

@@ -7,7 +7,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { DynamoDbService } from '../dynamodb/dynamodb.service';
 import { SesService } from '../ses/ses.service';
-import { AuthUserPayload, AdminRecord } from '../common/types';
+import {
+  AuthUserPayload,
+  AdminRecord,
+  ALL_MEMORIAL_PERMISSIONS,
+  type MemorialPermission,
+} from '../common/types';
 import { isoNow } from '../common/utils';
 import * as bcrypt from 'bcryptjs';
 import * as jwt from 'jsonwebtoken';
@@ -48,6 +53,8 @@ export class AuthService {
       email: normalized,
       passwordHash,
       createdAt: isoNow(),
+      isOwner: true,
+      memorialIds: [],
     });
     return { success: true };
   }
@@ -175,6 +182,224 @@ export class AuthService {
 
     admin.passwordHash = await bcrypt.hash(newPassword, 10);
     await this.db.put(this.adminsTable(), admin);
+    return { success: true };
+  }
+
+  // ---- Multiple admins, owner & per-memorial grants ----
+
+  /** Email of the site owner: flagged isOwner, else earliest admin (legacy). */
+  private ownerEmailOf(admins: AdminRecord[]): string | null {
+    const flagged = admins.find((a) => a.isOwner);
+    if (flagged) return flagged.email;
+    const sorted = [...admins].sort((a, b) =>
+      (a.createdAt ?? '').localeCompare(b.createdAt ?? '')
+    );
+    return sorted[0]?.email ?? null;
+  }
+
+  /** Normalised per-memorial page permissions for an admin record. */
+  private grantsOf(admin: AdminRecord): Record<string, MemorialPermission[]> {
+    const grants: Record<string, MemorialPermission[]> = {};
+    for (const id of admin.memorialIds ?? []) {
+      grants[id] = [...ALL_MEMORIAL_PERMISSIONS];
+    }
+    for (const [id, perms] of Object.entries(admin.grants ?? {})) {
+      grants[id] = (perms ?? []).filter((p) =>
+        ALL_MEMORIAL_PERMISSIONS.includes(p),
+      );
+    }
+    return grants;
+  }
+
+  private sanitizeAdmin(admin: AdminRecord, ownerEmail: string | null) {
+    const grants = this.grantsOf(admin);
+    return {
+      email: admin.email,
+      isOwner: admin.email === ownerEmail,
+      memorialIds: Object.keys(grants).filter((id) => grants[id].length > 0),
+      grants,
+      createdAt: admin.createdAt,
+    };
+  }
+
+  private normalizeGrants(input: {
+    memorialIds?: string[];
+    grants?: Record<string, MemorialPermission[]>;
+  }): Record<string, MemorialPermission[]> {
+    const grants: Record<string, MemorialPermission[]> = {};
+    for (const id of input.memorialIds ?? []) {
+      grants[id] = [...ALL_MEMORIAL_PERMISSIONS];
+    }
+    for (const [id, perms] of Object.entries(input.grants ?? {})) {
+      grants[id] = [...new Set(perms ?? [])].filter((p) =>
+        ALL_MEMORIAL_PERMISSIONS.includes(p),
+      );
+    }
+    return grants;
+  }
+
+  async getAdminContext(email: string) {
+    const admins = await this.db.scan<AdminRecord>(this.adminsTable());
+    const mine = admins.find((a) => a.email === email);
+    if (!mine) return null;
+    const ownerEmail = this.ownerEmailOf(admins);
+    return this.sanitizeAdmin(mine, ownerEmail);
+  }
+
+  async getMe(user: AuthUserPayload) {
+    const email = this.assertAdmin(user);
+    const me = await this.getAdminContext(email);
+    if (!me) throw new UnauthorizedException('Admin not found');
+    return me;
+  }
+
+  async assertOwner(user: AuthUserPayload) {
+    const me = await this.getMe(user);
+    if (!me.isOwner) {
+      throw new ForbiddenException('Only the site owner can manage admins');
+    }
+    return me;
+  }
+
+  /**
+   * Owner can access every page of every memorial. Others need a grant
+   * for that memorial — and, when a page permission is required, that page.
+   */
+  async canAccessMemorial(
+    user: AuthUserPayload,
+    memorialId: string | undefined | null,
+    permission?: MemorialPermission,
+  ): Promise<boolean> {
+    if (user.role !== 'admin' || !user.email || !memorialId) return false;
+    const me = await this.getAdminContext(user.email);
+    if (!me) return false;
+    if (me.isOwner) return true;
+    const perms = me.grants[memorialId] ?? [];
+    if (!permission) return perms.length > 0;
+    return perms.includes(permission);
+  }
+
+  async listAdmins(user: AuthUserPayload) {
+    await this.assertOwner(user);
+    const admins = await this.db.scan<AdminRecord>(this.adminsTable());
+    const ownerEmail = this.ownerEmailOf(admins);
+    return admins
+      .map((a) => this.sanitizeAdmin(a, ownerEmail))
+      .sort((a, b) => a.email.localeCompare(b.email));
+  }
+
+  async inviteAdmin(
+    user: AuthUserPayload,
+    email: string,
+    input: {
+      memorialIds?: string[];
+      grants?: Record<string, MemorialPermission[]>;
+    } = {},
+  ): Promise<{ success: boolean; alreadyAdmin?: boolean }> {
+    const owner = await this.assertOwner(user);
+    const normalized = email.trim().toLowerCase();
+    const grants = this.normalizeGrants(input);
+
+    const existing = await this.db.get<AdminRecord>(this.adminsTable(), {
+      email: normalized,
+    });
+    if (existing) {
+      existing.grants = grants;
+      existing.memorialIds = Object.keys(grants);
+      await this.db.put(this.adminsTable(), existing);
+      return { success: true, alreadyAdmin: true };
+    }
+
+    const token = jwt.sign(
+      {
+        email: normalized,
+        purpose: 'admin_invite',
+        grants,
+        memorialIds: Object.keys(grants),
+      },
+      this.jwtSecret(),
+      { expiresIn: '7d' },
+    );
+    const siteUrl =
+      this.config.get<string>('app.publicUrl') ?? 'http://localhost:3020';
+    const inviteLink = `${siteUrl.replace(/\/$/, '')}/accept-admin-invite?token=${encodeURIComponent(token)}`;
+    void owner;
+    await this.ses.sendAdminInviteEmail(normalized, inviteLink);
+    return { success: true };
+  }
+
+  async acceptAdminInvite(
+    token: string,
+    password: string,
+  ): Promise<{ success: boolean; email: string }> {
+    let payload: {
+      email?: string;
+      purpose?: string;
+      memorialIds?: string[];
+      grants?: Record<string, MemorialPermission[]>;
+    };
+    try {
+      payload = jwt.verify(token, this.jwtSecret()) as typeof payload;
+    } catch {
+      throw new BadRequestException('Invalid or expired invite link');
+    }
+    if (payload.purpose !== 'admin_invite' || !payload.email) {
+      throw new BadRequestException('Invalid or expired invite link');
+    }
+    const email = payload.email.trim().toLowerCase();
+    const existing = await this.db.get<AdminRecord>(this.adminsTable(), {
+      email,
+    });
+    if (existing) {
+      throw new BadRequestException(
+        'An account already exists for this email — please sign in instead',
+      );
+    }
+    const grants = this.normalizeGrants(payload);
+    await this.db.put(this.adminsTable(), {
+      email,
+      passwordHash: await bcrypt.hash(password, 10),
+      createdAt: isoNow(),
+      isOwner: false,
+      memorialIds: Object.keys(grants),
+      grants,
+    });
+    return { success: true, email };
+  }
+
+  async updateAdminGrants(
+    user: AuthUserPayload,
+    targetEmail: string,
+    input: {
+      memorialIds?: string[];
+      grants?: Record<string, MemorialPermission[]>;
+    },
+  ) {
+    await this.assertOwner(user);
+    const normalized = targetEmail.trim().toLowerCase();
+    const target = await this.db.get<AdminRecord>(this.adminsTable(), {
+      email: normalized,
+    });
+    if (!target) throw new BadRequestException('Admin not found');
+    const admins = await this.db.scan<AdminRecord>(this.adminsTable());
+    if (normalized === this.ownerEmailOf(admins)) {
+      throw new BadRequestException('The site owner already has full access');
+    }
+    const grants = this.normalizeGrants(input);
+    target.grants = grants;
+    target.memorialIds = Object.keys(grants);
+    await this.db.put(this.adminsTable(), target);
+    return this.sanitizeAdmin(target, this.ownerEmailOf(admins));
+  }
+
+  async removeAdmin(user: AuthUserPayload, targetEmail: string) {
+    await this.assertOwner(user);
+    const normalized = targetEmail.trim().toLowerCase();
+    const admins = await this.db.scan<AdminRecord>(this.adminsTable());
+    if (normalized === this.ownerEmailOf(admins)) {
+      throw new BadRequestException('The site owner cannot be removed');
+    }
+    await this.db.delete(this.adminsTable(), { email: normalized });
     return { success: true };
   }
 }

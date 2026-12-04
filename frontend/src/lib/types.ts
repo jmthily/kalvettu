@@ -31,8 +31,27 @@ export interface FamilyMember {
   gender?: "male" | "female" | "other" | null;
   sortOrder?: number | null;
   email?: string | null;
+  dateOfBirth?: string | null;
   isLiving: boolean;
   photoUrl?: string | null;
+}
+
+export interface AdminAccount {
+  email: string;
+  isOwner: boolean;
+  memorialIds: string[];
+  createdAt: string;
+}
+
+export interface HistoryEntry {
+  memorialId: string;
+  historyId: string;
+  actorEmail: string;
+  action: "create" | "update" | "delete" | "approve" | "reorder";
+  entity: "memorial" | "person" | "tribute" | "media";
+  entityId?: string;
+  summary: string;
+  createdAt: string;
 }
 
 export interface Tribute {

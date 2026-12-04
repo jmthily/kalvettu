@@ -38,6 +38,7 @@ export interface FamilyMemberDto {
   gender?: 'male' | 'female' | 'other';
   sortOrder?: number;
   email?: string;
+  dateOfBirth?: string;
   isLiving: boolean;
   photoUrl?: string;
 }
@@ -100,6 +101,7 @@ export function toFamilyMember(p: PersonRecord): FamilyMemberDto {
     gender: p.gender,
     sortOrder: p.sortOrder,
     email: p.email,
+    dateOfBirth: p.dateOfBirth,
     isLiving: p.isLiving,
     photoUrl: p.photoUrl,
   };

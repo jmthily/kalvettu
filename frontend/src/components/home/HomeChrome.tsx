@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AuthHomeLink, AuthSignLink } from "@/components/AuthNav";
 
 const homeNavLinks = [
   { href: "/#mission", label: "Mission" },
@@ -44,9 +45,7 @@ export function SiteHeader({ memorialSlug, memorialName }: SiteHeaderProps = {})
           className="hidden items-center gap-5 text-sm lg:flex"
           aria-label="Main navigation"
         >
-          <Link href="/" className="text-stone-600 transition hover:text-maroon-700">
-            Home
-          </Link>
+          <AuthHomeLink className="text-stone-600 transition hover:text-maroon-700" />
           {!onMemorial &&
             homeNavLinks.map((l) => (
               <Link
@@ -94,15 +93,8 @@ export function SiteHeader({ memorialSlug, memorialName }: SiteHeaderProps = {})
         </nav>
 
         <div className="flex shrink-0 items-center gap-2 text-sm sm:gap-3">
-          <Link
-            href="/"
-            className="text-stone-600 hover:text-maroon-700 lg:hidden"
-          >
-            Home
-          </Link>
-          <Link href="/login" className="text-stone-600 hover:text-maroon-700">
-            Sign in
-          </Link>
+          <AuthHomeLink className="text-stone-600 hover:text-maroon-700 lg:hidden" />
+          <AuthSignLink className="text-stone-600 hover:text-maroon-700" />
           {!onMemorial && (
             <Link
               href="/#explore"

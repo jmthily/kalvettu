@@ -9,6 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { MediaService } from './media.service';
+import { HistoryService } from '../history/history.service';
 import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { ContributorGuard } from '../common/guards/contributor.guard';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
@@ -18,7 +19,10 @@ import { ApproveMediaDto, ConfirmUploadDto, PresignUploadDto } from './dto/media
 
 @Controller('profiles/:profileId/media')
 export class MediaController {
-  constructor(private readonly media: MediaService) {}
+  constructor(
+    private readonly media: MediaService,
+    private readonly history: HistoryService,
+  ) {}
 
   @Get('public')
   listPublic(@Param('profileId') profileId: string) {
@@ -39,31 +43,59 @@ export class MediaController {
 
   @UseGuards(AdminAuthGuard, ContributorGuard)
   @Post('confirm')
-  confirm(
+  async confirm(
     @Param('profileId') profileId: string,
     @CurrentUser() user: AuthUserPayload,
     @Body() dto: ConfirmUploadDto,
   ) {
-    return this.media.confirmUpload(profileId, user.sub, dto);
+    const item = await this.media.confirmUpload(profileId, user.sub, dto);
+    await this.history.record({
+      memorialId: profileId,
+      actorEmail: user.email ?? user.sub,
+      action: 'create',
+      entity: 'media',
+      entityId: dto.mediaId,
+      summary: `Uploaded ${dto.mediaType}${dto.caption ? ` (${dto.caption})` : ''}`,
+    });
+    return item;
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Patch(':mediaId/approve')
-  approve(
+  async approve(
+    @CurrentUser() user: AuthUserPayload,
     @Param('profileId') profileId: string,
     @Param('mediaId') mediaId: string,
     @Body() dto: ApproveMediaDto,
   ) {
-    return this.media.setApproved(profileId, mediaId, dto.approved);
+    const item = await this.media.setApproved(profileId, mediaId, dto.approved);
+    await this.history.record({
+      memorialId: profileId,
+      actorEmail: user.email ?? user.sub,
+      action: 'approve',
+      entity: 'media',
+      entityId: mediaId,
+      summary: `${dto.approved ? 'Approved' : 'Unapproved'} media ${mediaId}`,
+    });
+    return item;
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Delete(':mediaId')
   async remove(
+    @CurrentUser() user: AuthUserPayload,
     @Param('profileId') profileId: string,
     @Param('mediaId') mediaId: string,
   ) {
     await this.media.delete(profileId, mediaId);
+    await this.history.record({
+      memorialId: profileId,
+      actorEmail: user.email ?? user.sub,
+      action: 'delete',
+      entity: 'media',
+      entityId: mediaId,
+      summary: `Deleted media ${mediaId}`,
+    });
     return { success: true };
   }
 }

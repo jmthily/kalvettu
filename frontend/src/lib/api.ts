@@ -1,5 +1,12 @@
 import { getAuthToken } from "./auth";
-import type { FamilyMember, MediaItem, Memorial, Tribute } from "./types";
+import type {
+  AdminAccount,
+  FamilyMember,
+  HistoryEntry,
+  MediaItem,
+  Memorial,
+  Tribute,
+} from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3021/api";
 
@@ -75,6 +82,35 @@ export const api = {
         { method: "POST", body: JSON.stringify({ token, newPassword }) },
         false
       ),
+
+    me: () => apiFetch<AdminAccount>("/auth/me"),
+
+    admins: () => apiFetch<AdminAccount[]>("/auth/admins"),
+
+    inviteAdmin: (email: string, memorialIds: string[]) =>
+      apiFetch<{ success: boolean; alreadyAdmin?: boolean }>(
+        "/auth/invite-admin",
+        { method: "POST", body: JSON.stringify({ email, memorialIds }) }
+      ),
+
+    acceptInvite: (token: string, password: string) =>
+      apiFetch<{ success: boolean; email: string }>(
+        "/auth/accept-invite",
+        { method: "POST", body: JSON.stringify({ token, password }) },
+        false
+      ),
+
+    updateAdminGrants: (email: string, memorialIds: string[]) =>
+      apiFetch<AdminAccount>(
+        `/auth/admins/${encodeURIComponent(email)}/grants`,
+        { method: "PATCH", body: JSON.stringify({ memorialIds }) }
+      ),
+
+    removeAdmin: (email: string) =>
+      apiFetch<{ success: boolean }>(
+        `/auth/admins/${encodeURIComponent(email)}`,
+        { method: "DELETE" }
+      ),
   },
 
   memorials: {
@@ -111,6 +147,8 @@ export const api = {
         {},
         false
       ),
+    history: (memorialId: string) =>
+      apiFetch<HistoryEntry[]>(`/memorials/${memorialId}/history`),
   },
 
   tributes: {

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AuthSignLink } from "@/components/AuthNav";
 
 export function Navbar() {
   return (
@@ -8,9 +9,7 @@ export function Navbar() {
           Kalvettu
         </Link>
         <nav className="flex items-center gap-4 text-sm">
-          <Link href="/login" className="text-stone-600 hover:text-maroon-700">
-            Sign in
-          </Link>
+          <AuthSignLink className="text-stone-600 hover:text-maroon-700" />
           <Link
             href="/setup"
             className="rounded-lg bg-maroon-700 px-4 py-2 text-white hover:bg-maroon-800"
@@ -57,6 +56,7 @@ export function DashboardNav() {
     { href: "/dashboard", label: "Overview" },
     { href: "/dashboard/memorials", label: "Memorials" },
     { href: "/dashboard/memorials/new", label: "Create New" },
+    { href: "/dashboard/admins", label: "Admins" },
     { href: "/dashboard/change-password", label: "Change password" },
   ];
 

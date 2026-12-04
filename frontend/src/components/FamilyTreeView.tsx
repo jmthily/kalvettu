@@ -452,6 +452,7 @@ export function FamilyTreeView({
         </p>
       )}
 
+      <div className="family-tree-inner">
       <GrandparentsRow
         deceasedParents={layout.deceasedParents}
         partnerParents={layout.partnerParents}
@@ -516,6 +517,7 @@ export function FamilyTreeView({
           />
         </div>
       )}
+      </div>
     </div>
   );
 }

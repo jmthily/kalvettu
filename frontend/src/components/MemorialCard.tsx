@@ -56,6 +56,12 @@ export function MemorialCard({ memorial }: { memorial: Memorial }) {
             >
               Review tributes
             </Link>
+            <Link
+              href={`/dashboard/memorials/${memorial.memorialId}/history`}
+              className="text-maroon-700 underline"
+            >
+              History
+            </Link>
           </div>
         </div>
       </div>

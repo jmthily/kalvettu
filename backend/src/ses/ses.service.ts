@@ -96,6 +96,38 @@ If you did not request this, you can ignore this email.`;
     );
   }
 
+  async sendAdminInviteEmail(email: string, inviteLink: string): Promise<void> {
+    const subject = "You've been invited to help manage Kalvettu memorials";
+    const text = `You have been invited to help manage one or more memorial pages on Kalvettu.
+
+Click the link below to set your password and accept. This link expires in 7 days.
+
+${inviteLink}
+
+If you did not expect this, you can ignore this email.`;
+
+    const html = `<p>You have been invited to help manage one or more memorial pages on Kalvettu.</p>
+<p><a href="${inviteLink}">Accept invitation &amp; set password</a></p>
+<p>This link expires in 7 days.</p>
+<p>If you did not expect this, you can ignore this email.</p>`;
+
+    if (this.useDevConsole()) {
+      console.log(`[SES] Admin invite to ${email}: ${inviteLink}`);
+      return;
+    }
+
+    await this.client.send(
+      new SendEmailCommand({
+        Source: this.fromEmail,
+        Destination: { ToAddresses: [email] },
+        Message: {
+          Subject: { Data: subject },
+          Body: { Text: { Data: text }, Html: { Data: html } },
+        },
+      }),
+    );
+  }
+
   async sendFriendTributeInviteEmail(
     email: string,
     inviteLink: string,

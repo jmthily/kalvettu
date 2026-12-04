@@ -15,13 +15,14 @@ import type { AuthUserPayload } from '../common/types';
 import { CreateProfileDto, UpdateProfileDto } from './dto/profile.dto';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
 import { ContributorsService } from '../contributors/contributors.service';
-import { ADMIN_USER_SUB } from '../auth/auth.service';
+import { ADMIN_USER_SUB, AuthService } from '../auth/auth.service';
 
 @Controller('profiles')
 export class ProfilesController {
   constructor(
     private readonly profiles: ProfilesService,
     private readonly contributors: ContributorsService,
+    private readonly auth: AuthService,
   ) {}
 
   @Get('public/:slug')
@@ -35,11 +36,18 @@ export class ProfilesController {
 
   @UseGuards(AdminAuthGuard)
   @Get()
-  list() {
-    return this.profiles.listAll();
+  async list(@CurrentUser() user: AuthUserPayload) {
+    const all = await this.profiles.listAll();
+    const accessible = [];
+    for (const p of all) {
+      if (await this.auth.canAccessMemorial(user, p.profileId)) {
+        accessible.push(p);
+      }
+    }
+    return accessible;
   }
 
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Get(':id')
   get(@Param('id') id: string) {
     return this.profiles.findById(id);
@@ -51,6 +59,7 @@ export class ProfilesController {
     @CurrentUser() user: AuthUserPayload,
     @Body() dto: CreateProfileDto,
   ) {
+    await this.auth.assertOwner(user);
     const profile = await this.profiles.create(ADMIN_USER_SUB, dto);
     await this.contributors.ensureOwner(profile.profileId, user);
     return profile;
