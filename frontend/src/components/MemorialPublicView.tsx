@@ -107,12 +107,16 @@ function MemorialContent({
   const [view, setView] = useState<MemorialViewMode>(initialView);
 
   useEffect(() => {
+    // Care/Events may 404 on older API deploys — don't let that hide family/tributes/media.
+    const settled = <T,>(p: Promise<T>, fallback: T) =>
+      p.catch(() => fallback);
+
     Promise.all([
-      api.memorials.listPeoplePublic(memorial.memorialId),
-      api.tributes.listPublic(memorial.memorialId),
-      api.media.listPublic(memorial.memorialId),
-      api.care.listPublic(memorial.memorialId),
-      api.events.listPublic(memorial.memorialId),
+      settled(api.memorials.listPeoplePublic(memorial.memorialId), []),
+      settled(api.tributes.listPublic(memorial.memorialId), []),
+      settled(api.media.listPublic(memorial.memorialId), []),
+      settled(api.care.listPublic(memorial.memorialId), []),
+      settled(api.events.listPublic(memorial.memorialId), []),
     ]).then(([fam, trib, med, careRows, eventRows]) => {
       setFamily(fam);
       setTributes(trib);
