@@ -107,18 +107,28 @@ export const api = {
     admins: () => apiFetch<AdminAccount[]>("/auth/admins"),
 
     inviteAdmin: (email: string, grants: MemorialGrants) =>
-      apiFetch<{ success: boolean; alreadyAdmin?: boolean }>(
-        "/auth/invite-admin",
-        { method: "POST", body: JSON.stringify({ email, grants }) }
-      ),
+      apiFetch<{
+        success: boolean;
+        alreadyAdmin?: boolean;
+        inviteLink?: string;
+        emailDelivered?: boolean;
+        emailError?: string;
+      }>("/auth/invite-admin", {
+        method: "POST",
+        body: JSON.stringify({ email, grants }),
+      }),
 
     listAdminInvites: () => apiFetch<AdminInvite[]>("/auth/admin-invites"),
 
     resendAdminInvite: (inviteId: string) =>
-      apiFetch<{ success: boolean }>(
-        `/auth/admin-invites/${encodeURIComponent(inviteId)}/resend`,
-        { method: "POST" }
-      ),
+      apiFetch<{
+        success: boolean;
+        inviteLink?: string;
+        emailDelivered?: boolean;
+        emailError?: string;
+      }>(`/auth/admin-invites/${encodeURIComponent(inviteId)}/resend`, {
+        method: "POST",
+      }),
 
     acceptInvite: (token: string, password: string) =>
       apiFetch<{ success: boolean; email: string }>(

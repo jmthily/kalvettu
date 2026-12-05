@@ -58,44 +58,45 @@ export function SiteHeader({ memorialSlug, memorialName }: SiteHeaderProps = {})
             ))}
           {onMemorial && (
             <>
-              <a
-                href="#biography"
+              <Link
+                href={`/memorial/${memorialSlug}#biography`}
                 className="text-stone-600 transition hover:text-maroon-700"
               >
                 Biography
-              </a>
-              <a
-                href="#family"
+              </Link>
+              <Link
+                href={`/memorial/${memorialSlug}#family`}
                 className="text-stone-600 transition hover:text-maroon-700"
               >
                 Family
-              </a>
-              <a
-                href="#gallery"
+              </Link>
+              <Link
+                href={`/memorial/${memorialSlug}#gallery`}
                 className="text-stone-600 transition hover:text-maroon-700"
               >
                 Photos
-              </a>
-              <a
-                href="#events"
+              </Link>
+              <Link
+                href={`/memorial/${memorialSlug}#events`}
                 className="text-stone-600 transition hover:text-maroon-700"
               >
                 Events
-              </a>
-              <a
-                href="#tributes"
+              </Link>
+              <Link
+                href={`/memorial/${memorialSlug}#tributes`}
                 className="text-stone-600 transition hover:text-maroon-700"
               >
                 Tributes
-              </a>
-              <a
-                href="#care"
+              </Link>
+              <Link
+                href={`/memorial/${memorialSlug}#care`}
                 className="text-stone-600 transition hover:text-maroon-700"
               >
                 Care
-              </a>
+              </Link>
               <Link
                 href={`/memorial/${memorialSlug}?view=book`}
+                scroll={false}
                 className="text-stone-600 transition hover:text-maroon-700"
               >
                 Book view

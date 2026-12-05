@@ -33,6 +33,14 @@ export function stripHtml(html: string): string {
   return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 
+/** Max images allowed in one tribute / shared memory. */
+export const MAX_TRIBUTE_IMAGES = 3;
+
+export function countTributeImages(html: string): number {
+  const matches = html.match(/<img\b[^>]*>/gi);
+  return matches?.length ?? 0;
+}
+
 /** Replace temporary preview URLs with s3: keys before saving. */
 export function persistTributeHtml(
   html: string,

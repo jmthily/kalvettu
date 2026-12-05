@@ -34,6 +34,17 @@ import {
   TributeImagePresignDto,
 } from './dto/tribute-image.dto';
 
+const MAX_TRIBUTE_IMAGES = 3;
+
+function assertTributeImageLimit(message: string) {
+  const count = (message.match(/<img\b[^>]*>/gi) ?? []).length;
+  if (count > MAX_TRIBUTE_IMAGES) {
+    throw new BadRequestException(
+      `A memory may include at most ${MAX_TRIBUTE_IMAGES} images`,
+    );
+  }
+}
+
 @Controller('memorials/:memorialId/tributes')
 export class MemorialTributesController {
   constructor(
@@ -132,6 +143,7 @@ export class MemorialTributesController {
     @Body() dto: CreateTributeDto,
     @CurrentUser() user?: AuthUserPayload,
   ) {
+    assertTributeImageLimit(dto.message);
     const story = await this.stories.create(
       memorialId,
       user?.sub,
@@ -165,6 +177,7 @@ export class MemorialTributesController {
     @Body() dto: CreateTributeDto,
     @CurrentUser() user: AuthUserPayload,
   ) {
+    assertTributeImageLimit(dto.message);
     const story = await this.stories.create(
       memorialId,
       user.sub,
@@ -214,6 +227,7 @@ export class TributesActionController {
     @Param('tributeId') tributeId: string,
     @Body() dto: UpdateTributeDto,
   ) {
+    if (dto.message != null) assertTributeImageLimit(dto.message);
     const message =
       dto.message != null
         ? normalizeTributeHtmlForStorage(dto.message)

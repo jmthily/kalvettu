@@ -96,7 +96,10 @@ If you did not request this, you can ignore this email.`;
     );
   }
 
-  async sendAdminInviteEmail(email: string, inviteLink: string): Promise<void> {
+  async sendAdminInviteEmail(
+    email: string,
+    inviteLink: string,
+  ): Promise<{ delivered: boolean; mode: 'ses' | 'console'; error?: string }> {
     const subject = "You've been invited to help manage Kalvettu memorials";
     const text = `You have been invited to help manage one or more memorial pages on Kalvettu.
 
@@ -113,19 +116,26 @@ If you did not expect this, you can ignore this email.`;
 
     if (this.useDevConsole()) {
       console.log(`[SES] Admin invite to ${email}: ${inviteLink}`);
-      return;
+      return { delivered: false, mode: 'console' };
     }
 
-    await this.client.send(
-      new SendEmailCommand({
-        Source: this.fromEmail,
-        Destination: { ToAddresses: [email] },
-        Message: {
-          Subject: { Data: subject },
-          Body: { Text: { Data: text }, Html: { Data: html } },
-        },
-      }),
-    );
+    try {
+      await this.client.send(
+        new SendEmailCommand({
+          Source: this.fromEmail,
+          Destination: { ToAddresses: [email] },
+          Message: {
+            Subject: { Data: subject },
+            Body: { Text: { Data: text }, Html: { Data: html } },
+          },
+        }),
+      );
+      return { delivered: true, mode: 'ses' };
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      console.error(`[SES] Admin invite failed for ${email}: ${error}`);
+      return { delivered: false, mode: 'ses', error };
+    }
   }
 
   async sendFriendTributeInviteEmail(

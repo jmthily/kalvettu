@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { persistTributeHtml, stripHtml } from "@/lib/tribute-html";
+import {
+  countTributeImages,
+  MAX_TRIBUTE_IMAGES,
+  persistTributeHtml,
+  stripHtml,
+} from "@/lib/tribute-html";
 import {
   TamilKeyboard,
   TamilTypingControls,
@@ -40,6 +45,7 @@ export function RichTextEditor({
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isEmpty, setIsEmpty] = useState(!stripHtml(initialHtml));
+  const [imageCount, setImageCount] = useState(() => countTributeImages(initialHtml));
   const [tamilMode, setTamilMode] = useState<TamilTypingMode>("off");
 
   useEffect(() => {
@@ -47,6 +53,7 @@ export function RichTextEditor({
     if (initialHtml) {
       editorRef.current.innerHTML = initialHtml;
       setIsEmpty(stripHtml(initialHtml).length === 0);
+      setImageCount(countTributeImages(initialHtml));
     }
     initializedRef.current = true;
   }, [initialHtml]);
@@ -56,6 +63,7 @@ export function RichTextEditor({
     if (!el) return;
     const html = persistTributeHtml(el.innerHTML, urlToKeyRef.current);
     setIsEmpty(stripHtml(html).length === 0);
+    setImageCount(countTributeImages(el.innerHTML));
     onChange(html);
   }, [onChange]);
 
@@ -116,6 +124,12 @@ export function RichTextEditor({
   async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    if (imageCount >= MAX_TRIBUTE_IMAGES) {
+      setUploadError(`You can add up to ${MAX_TRIBUTE_IMAGES} images per memory.`);
+      e.target.value = "";
+      return;
+    }
 
     setUploading(true);
     setUploadError(null);
@@ -186,15 +200,19 @@ export function RichTextEditor({
             🔗
           </ToolbarButton>
           <label
-            title="Insert image"
-            className="cursor-pointer rounded px-2 py-1 text-sm text-stone-600 hover:bg-white"
+            title={`Insert image (max ${MAX_TRIBUTE_IMAGES})`}
+            className={`rounded px-2 py-1 text-sm text-stone-600 hover:bg-white ${
+              imageCount >= MAX_TRIBUTE_IMAGES
+                ? "cursor-not-allowed opacity-40"
+                : "cursor-pointer"
+            }`}
           >
             {uploading ? "…" : "🖼"}
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
               className="hidden"
-              disabled={uploading}
+              disabled={uploading || imageCount >= MAX_TRIBUTE_IMAGES}
               onChange={handleImageUpload}
             />
           </label>
@@ -223,6 +241,10 @@ export function RichTextEditor({
         )}
       </div>
 
+      <p className="mt-1 text-xs text-stone-500">
+        Up to {MAX_TRIBUTE_IMAGES} images per memory
+        {imageCount > 0 ? ` · ${imageCount} of ${MAX_TRIBUTE_IMAGES} used` : ""}
+      </p>
       {uploadError && <p className="mt-1 text-xs text-red-600">{uploadError}</p>}
       {required && isEmpty && (
         <p className="mt-1 text-xs text-stone-400">Required</p>

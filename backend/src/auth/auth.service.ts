@@ -360,7 +360,13 @@ export class AuthService {
       memorialIds?: string[];
       grants?: Record<string, MemorialPermission[]>;
     } = {},
-  ): Promise<{ success: boolean; alreadyAdmin?: boolean }> {
+  ): Promise<{
+    success: boolean;
+    alreadyAdmin?: boolean;
+    inviteLink?: string;
+    emailDelivered?: boolean;
+    emailError?: string;
+  }> {
     await this.assertOwner(user);
     const normalized = email.trim().toLowerCase();
     const grants = this.normalizeGrants(input);
@@ -375,8 +381,13 @@ export class AuthService {
       return { success: true, alreadyAdmin: true };
     }
 
-    await this.createAndSendAdminInvite(normalized, grants);
-    return { success: true };
+    const sent = await this.createAndSendAdminInvite(normalized, grants);
+    return {
+      success: true,
+      inviteLink: sent.inviteLink,
+      emailDelivered: sent.emailDelivered,
+      emailError: sent.emailError,
+    };
   }
 
   async listAdminInvites(user: AuthUserPayload): Promise<AdminInviteListItem[]> {
@@ -392,7 +403,12 @@ export class AuthService {
   async resendAdminInvite(
     user: AuthUserPayload,
     inviteId: string,
-  ): Promise<{ success: boolean }> {
+  ): Promise<{
+    success: boolean;
+    inviteLink?: string;
+    emailDelivered?: boolean;
+    emailError?: string;
+  }> {
     await this.assertOwner(user);
     const existing = await this.db.get<InviteRecord>(this.invitesTable(), {
       tokenHash: inviteId,
@@ -412,22 +428,32 @@ export class AuthService {
         'An account already exists for this email — invite is no longer needed',
       );
     }
-    await this.createAndSendAdminInvite(
+    const sent = await this.createAndSendAdminInvite(
       existing.email,
       existing.grants ?? {},
       existing.createdAt,
     );
-    return { success: true };
+    return {
+      success: true,
+      inviteLink: sent.inviteLink,
+      emailDelivered: sent.emailDelivered,
+      emailError: sent.emailError,
+    };
   }
 
   private async createAndSendAdminInvite(
     email: string,
     grants: Record<string, MemorialPermission[]>,
     createdAt?: string,
-  ) {
+  ): Promise<{
+    inviteLink: string;
+    emailDelivered: boolean;
+    emailError?: string;
+  }> {
     await this.revokePendingAdminInvites(email);
     const { token, tokenHash } = generateInviteToken();
     const now = isoNow();
+    const inviteLink = this.adminInviteLink(token);
     const record: InviteRecord = {
       tokenHash,
       profileId: ADMIN_INVITE_PROFILE_ID,
@@ -440,7 +466,12 @@ export class AuthService {
       grants,
     };
     await this.db.put(this.invitesTable(), record);
-    await this.ses.sendAdminInviteEmail(email, this.adminInviteLink(token));
+    const delivery = await this.ses.sendAdminInviteEmail(email, inviteLink);
+    return {
+      inviteLink,
+      emailDelivered: delivery.delivered,
+      emailError: delivery.error,
+    };
   }
 
   async acceptAdminInvite(

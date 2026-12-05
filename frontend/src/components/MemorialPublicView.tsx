@@ -106,6 +106,27 @@ function MemorialContent({
   const [events, setEvents] = useState<MemorialEvent[]>([]);
   const [view, setView] = useState<MemorialViewMode>(initialView);
 
+  // Keep in sync when nav uses ?view=book / classic (searchParams change without remount).
+  useEffect(() => {
+    setView(initialView);
+  }, [initialView]);
+
+  // Scroll to #section after classic view is shown (Next Link often skips hash scroll).
+  useEffect(() => {
+    if (view !== "classic") return;
+    const scrollToHash = () => {
+      const hash = window.location.hash.replace(/^#/, "");
+      if (!hash) return;
+      document.getElementById(hash)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    const t = window.setTimeout(scrollToHash, 60);
+    window.addEventListener("hashchange", scrollToHash);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("hashchange", scrollToHash);
+    };
+  }, [view]);
+
   useEffect(() => {
     // Care/Events may 404 on older API deploys — don't let that hide family/tributes/media.
     const settled = <T,>(p: Promise<T>, fallback: T) =>
@@ -154,13 +175,17 @@ function MemorialContent({
         <p className="mt-3 text-gold-100">{formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}</p>
         {memorial.village && <p className="mt-1 text-sm text-gold-200">{memorial.village}</p>}
         <div className="mt-6">
-          <button
-            type="button"
-            onClick={() => setView((v) => (v === "classic" ? "book" : "classic"))}
-            className="rounded-lg border border-gold-200 bg-maroon-900/20 px-5 py-2.5 text-sm text-white hover:bg-maroon-900/35"
+          <Link
+            href={
+              view === "classic"
+                ? `/memorial/${slug}?view=book`
+                : `/memorial/${slug}`
+            }
+            scroll={false}
+            className="inline-block rounded-lg border border-gold-200 bg-maroon-900/20 px-5 py-2.5 text-sm text-white hover:bg-maroon-900/35"
           >
             {view === "classic" ? "📖 View as book" : "↩ Back to classic view"}
-          </button>
+          </Link>
         </div>
       </header>
 
@@ -219,51 +244,57 @@ function ClassicMemorial({
 }) {
   return (
     <>
-      {(memorial.biography || memorial.lifeHistory) && (
-        <section id="biography" className="mb-10 scroll-mt-24">
-          {memorial.biography && (
-            <>
-              <SectionTitle title="Biography" />
-              <p className="leading-relaxed text-stone-700">{memorial.biography}</p>
-            </>
-          )}
-          {memorial.lifeHistory && (
-            <div className={memorial.biography ? "mt-8" : ""}>
-              <SectionTitle title="Life History" />
-              <p className="whitespace-pre-wrap leading-relaxed text-stone-700">{memorial.lifeHistory}</p>
-            </div>
-          )}
-        </section>
-      )}
+      <section id="biography" className="mb-10 scroll-mt-24">
+        {memorial.biography || memorial.lifeHistory ? (
+          <>
+            {memorial.biography && (
+              <>
+                <SectionTitle title="Biography" />
+                <p className="leading-relaxed text-stone-700">{memorial.biography}</p>
+              </>
+            )}
+            {memorial.lifeHistory && (
+              <div className={memorial.biography ? "mt-8" : ""}>
+                <SectionTitle title="Life History" />
+                <p className="whitespace-pre-wrap leading-relaxed text-stone-700">{memorial.lifeHistory}</p>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <SectionTitle title="Biography" />
+            <p className="text-sm text-stone-500">Biography will appear here when the family adds it.</p>
+          </>
+        )}
+      </section>
 
-      {family.length > 0 && (
-        <section id="family" className="mb-10 scroll-mt-24">
-          <SectionTitle title="Family Tree" />
+      <section id="family" className="mb-10 scroll-mt-24">
+        <SectionTitle title="Family Tree" />
+        {family.length > 0 ? (
           <FamilyTreeView memorial={memorial} members={family} />
-        </section>
-      )}
+        ) : (
+          <p className="text-sm text-stone-500">Family members will appear here when added.</p>
+        )}
+      </section>
 
-      {(photos.length > 0 || videos.length > 0) && (
-        <section id="gallery" className="mb-10 scroll-mt-24">
-          {photos.length > 0 && (
-            <>
-              <SectionTitle title="Photos" />
-              <MediaGallery items={photos} />
-            </>
-          )}
-          {videos.length > 0 && (
-            <div className={photos.length > 0 ? "mt-10" : ""}>
-              <SectionTitle title="Videos" />
-              <MediaGallery items={videos} />
-            </div>
-          )}
-        </section>
-      )}
+      <section id="gallery" className="mb-10 scroll-mt-24">
+        <SectionTitle title="Photos" />
+        {photos.length > 0 ? (
+          <MediaGallery items={photos} />
+        ) : (
+          <p className="text-sm text-stone-500">No photos published yet.</p>
+        )}
+        {videos.length > 0 && (
+          <div className="mt-10">
+            <SectionTitle title="Videos" />
+            <MediaGallery items={videos} />
+          </div>
+        )}
+      </section>
 
-
-      {events.length > 0 && (
-        <section id="events" className="mb-10 scroll-mt-24">
-          <SectionTitle title="Events & RSVP" />
+      <section id="events" className="mb-10 scroll-mt-24">
+        <SectionTitle title="Events & RSVP" />
+        {events.length > 0 ? (
           <div className="space-y-3">
             {events.map((ev) => {
               const rsvpPath = `/memorial/${slug}/events/${ev.eventId}/rsvp`;
@@ -295,22 +326,24 @@ function ClassicMemorial({
               );
             })}
           </div>
-        </section>
-      )}
+        ) : (
+          <p className="text-sm text-stone-500">No remembrance events listed yet.</p>
+        )}
+      </section>
 
       <section id="care" className="mb-10 scroll-mt-24">
         <SectionTitle title="Care & Remembrance" />
         <CarePanel memorialId={memorial.memorialId} care={care} onCreated={onCareCreated} compact={false} />
       </section>
 
-      {tributes.length > 0 && (
-        <section id="tributes" className="mb-10 scroll-mt-24 space-y-4">
-          <SectionTitle title="Tribute Wall" />
-          {tributes.map((t) => (
-            <TributeCard key={t.tributeId} tribute={t} />
-          ))}
-        </section>
-      )}
+      <section id="tributes" className="mb-10 scroll-mt-24 space-y-4">
+        <SectionTitle title="Tribute Wall" />
+        {tributes.length > 0 ? (
+          tributes.map((t) => <TributeCard key={t.tributeId} tribute={t} />)
+        ) : (
+          <p className="text-sm text-stone-500">No tributes published yet. Be the first to share a memory.</p>
+        )}
+      </section>
 
       <section className="rounded-xl border border-maroon-200 bg-maroon-50 p-8 text-center">
         <h3 className="font-serif text-xl text-maroon-800">Share your memory</h3>

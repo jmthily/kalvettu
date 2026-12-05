@@ -114,6 +114,7 @@ export default function AdminsPage() {
   const [inviteGrants, setInviteGrants] = useState<MemorialGrants>({});
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lastInviteLink, setLastInviteLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [resendingId, setResendingId] = useState<string | null>(null);
 
@@ -146,13 +147,25 @@ export default function AdminsPage() {
     setBusy(true);
     setError(null);
     setMessage(null);
+    setLastInviteLink(null);
     try {
       const res = await api.auth.inviteAdmin(inviteEmail.trim(), inviteGrants);
-      setMessage(
-        res.alreadyAdmin
-          ? `${inviteEmail} already had an account — their page permissions have been updated.`
-          : `Invite sent to ${inviteEmail}. They set their own password from the invite link (valid 7 days). Locally, the link is printed in the backend terminal.`
-      );
+      if (res.alreadyAdmin) {
+        setMessage(
+          `${inviteEmail} already had an account — their page permissions have been updated. No email was sent.`
+        );
+      } else if (res.emailDelivered) {
+        setMessage(
+          `Invite email sent to ${inviteEmail}. Link is valid for 7 days.`
+        );
+      } else {
+        setMessage(
+          `Invite created for ${inviteEmail}, but email was not delivered${
+            res.emailError ? ` (${res.emailError})` : " (local/dev mode or SES not configured)"
+          }. Copy the link below and share it manually.`
+        );
+      }
+      if (res.inviteLink) setLastInviteLink(res.inviteLink);
       setInviteEmail("");
       setInviteGrants({});
       await load();
@@ -167,9 +180,19 @@ export default function AdminsPage() {
     setResendingId(invite.inviteId);
     setError(null);
     setMessage(null);
+    setLastInviteLink(null);
     try {
-      await api.auth.resendAdminInvite(invite.inviteId);
-      setMessage(`Invite resent to ${invite.email}. Previous link is no longer valid.`);
+      const res = await api.auth.resendAdminInvite(invite.inviteId);
+      if (res.emailDelivered) {
+        setMessage(`Invite email resent to ${invite.email}. Previous link is no longer valid.`);
+      } else {
+        setMessage(
+          `Invite recreated for ${invite.email}, but email was not delivered${
+            res.emailError ? ` (${res.emailError})` : ""
+          }. Copy the new link below.`
+        );
+      }
+      if (res.inviteLink) setLastInviteLink(res.inviteLink);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not resend invite");
@@ -287,6 +310,19 @@ export default function AdminsPage() {
             >
               {busy ? "Sending…" : "Send invite"}
             </button>
+            {lastInviteLink && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+                <p className="font-medium">Invite link (share manually if email did not arrive)</p>
+                <p className="mt-1 break-all text-xs">{lastInviteLink}</p>
+                <button
+                  type="button"
+                  className="mt-2 text-maroon-800 underline"
+                  onClick={() => navigator.clipboard.writeText(lastInviteLink)}
+                >
+                  Copy link
+                </button>
+              </div>
+            )}
           </form>
 
           <div className="mt-8">

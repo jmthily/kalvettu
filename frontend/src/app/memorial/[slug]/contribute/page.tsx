@@ -8,7 +8,7 @@ import { FormInput } from "@/components/FormInput";
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { LocationInput } from "@/components/LocationInput";
 import { SiteHeader, SiteFooter } from "@/components/home/HomeChrome";
-import { stripHtml } from "@/lib/tribute-html";
+import { countTributeImages, MAX_TRIBUTE_IMAGES, stripHtml } from "@/lib/tribute-html";
 import type { Memorial } from "@/lib/types";
 
 export default function ContributePage() {
@@ -30,6 +30,10 @@ export default function ContributePage() {
 
     if (stripHtml(message).length === 0) {
       setError("Please write your memory before submitting.");
+      return;
+    }
+    if (countTributeImages(message) > MAX_TRIBUTE_IMAGES) {
+      setError(`Please use at most ${MAX_TRIBUTE_IMAGES} images in your memory.`);
       return;
     }
 
