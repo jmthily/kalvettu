@@ -70,6 +70,11 @@ export interface RSVPDto {
   respondedAt: string;
 }
 
+export interface MemorialEventPhotoDto {
+  fileKey: string;
+  url: string;
+}
+
 export interface MemorialEventDto {
   eventId: string;
   memorialId: string;
@@ -86,6 +91,7 @@ export interface MemorialEventDto {
   rsvps: RSVPDto[];
   autoRemindersEnabled: boolean;
   remindersSent: { day7?: string; day1?: string };
+  photos: MemorialEventPhotoDto[];
   createdByEmail: string;
   createdAt: string;
   updatedAt: string;
@@ -182,7 +188,10 @@ function toRsvp(r: RSVPRecord): RSVPDto {
   };
 }
 
-export function toMemorialEvent(e: MemorialEventRecord): MemorialEventDto {
+export function toMemorialEvent(
+  e: MemorialEventRecord,
+  photos: MemorialEventPhotoDto[] = [],
+): MemorialEventDto {
   return {
     eventId: e.eventId,
     memorialId: e.memorialId,
@@ -199,6 +208,7 @@ export function toMemorialEvent(e: MemorialEventRecord): MemorialEventDto {
     rsvps: (e.rsvps ?? []).map(toRsvp),
     autoRemindersEnabled: e.autoRemindersEnabled !== false,
     remindersSent: e.remindersSent ?? {},
+    photos,
     createdByEmail: e.createdByEmail,
     createdAt: e.createdAt,
     updatedAt: e.updatedAt,

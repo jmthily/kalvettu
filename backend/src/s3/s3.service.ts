@@ -58,6 +58,15 @@ export class S3Service {
     return `profiles/${profileId}/people/${personId}/photo.${ext}`;
   }
 
+  buildEventPhotoKey(
+    profileId: string,
+    eventId: string,
+    photoId: string,
+    ext: string,
+  ): string {
+    return `profiles/${profileId}/events/${eventId}/photos/${photoId}.${ext}`;
+  }
+
   buildTributeUploadKey(profileId: string, mediaId: string, ext: string): string {
     return `profiles/${profileId}/tribute-uploads/${mediaId}.${ext}`;
   }

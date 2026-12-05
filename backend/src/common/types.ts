@@ -175,6 +175,8 @@ export interface MemorialEventRecord {
   /** When true (default), hourly job may send 7-day and 1-day email reminders. */
   autoRemindersEnabled?: boolean;
   remindersSent?: MemorialEventRemindersSent;
+  /** Stored as `s3:<fileKey>` — resolved to signed URLs in API responses. */
+  photoUrls?: string[];
   createdByEmail: string;
   createdAt: string;
   updatedAt: string;

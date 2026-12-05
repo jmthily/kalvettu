@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
@@ -99,6 +100,18 @@ export default function EventRsvpPage() {
           >
             Share this event on WhatsApp
           </a>
+        )}
+        {(event.photos ?? []).length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {event.photos.map((photo) => (
+              <div
+                key={photo.fileKey}
+                className="relative h-28 w-28 overflow-hidden rounded-lg border border-stone-200"
+              >
+                <Image src={photo.url} alt="" fill className="object-cover" unoptimized />
+              </div>
+            ))}
+          </div>
         )}
         <form onSubmit={submit} className="mt-6 space-y-4 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
           <label className="block text-sm text-stone-700">Name

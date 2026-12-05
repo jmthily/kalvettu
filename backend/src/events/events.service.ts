@@ -1,4 +1,10 @@
-import { Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DynamoDbService } from '../dynamodb/dynamodb.service';
 import { isoNow, newId, omitUndefined } from '../common/utils';
@@ -6,6 +12,9 @@ import type { MemorialEventRecord, RSVPRecord } from '../common/types';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { RSVPDto } from './dto/rsvp.dto';
+
+export const MAX_EVENT_PHOTOS = 8;
+const S3_PHOTO_PREFIX = 's3:';
 
 function isMissingTable(err: unknown): boolean {
   const name = (err as { name?: string })?.name ?? '';
@@ -113,6 +122,7 @@ export class EventsService {
       rsvps: [],
       autoRemindersEnabled: dto.autoRemindersEnabled !== false,
       remindersSent: {},
+      photoUrls: [],
       createdByEmail: userEmail,
       createdAt: now,
       updatedAt: now,
@@ -173,6 +183,33 @@ export class EventsService {
     await this.get(memorialId, eventId);
     await this.db.delete(this.table(), { memorialId, eventId });
     return { success: true };
+  }
+
+  async addPhoto(memorialId: string, eventId: string, fileKey: string) {
+    const event = await this.get(memorialId, eventId);
+    const stored = `${S3_PHOTO_PREFIX}${fileKey}`;
+    const existing = event.photoUrls ?? [];
+    if (existing.includes(stored)) return event;
+    if (existing.length >= MAX_EVENT_PHOTOS) {
+      throw new BadRequestException(`Each event can have at most ${MAX_EVENT_PHOTOS} photos`);
+    }
+    event.photoUrls = [...existing, stored];
+    event.updatedAt = isoNow();
+    await this.db.put(this.table(), event);
+    return event;
+  }
+
+  async removePhoto(memorialId: string, eventId: string, fileKey: string) {
+    const event = await this.get(memorialId, eventId);
+    const stored = fileKey.startsWith(S3_PHOTO_PREFIX) ? fileKey : `${S3_PHOTO_PREFIX}${fileKey}`;
+    const next = (event.photoUrls ?? []).filter((x) => x !== stored);
+    if (next.length === (event.photoUrls ?? []).length) {
+      throw new NotFoundException('Event photo not found');
+    }
+    event.photoUrls = next;
+    event.updatedAt = isoNow();
+    await this.db.put(this.table(), event);
+    return event;
   }
 
   async rsvp(memorialId: string, eventId: string, dto: RSVPDto) {

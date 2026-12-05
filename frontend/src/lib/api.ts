@@ -438,6 +438,33 @@ export const api = {
         method: "POST",
         body: JSON.stringify(body ?? {}),
       }),
+    presignPhoto: (
+      memorialId: string,
+      eventId: string,
+      body: { contentType: string; fileSize: number; fileExtension: string }
+    ) =>
+      apiFetch<{ fileKey: string; uploadUrl: string }>(
+        `/memorials/${memorialId}/events/${eventId}/photos/presign`,
+        { method: "POST", body: JSON.stringify(body) }
+      ),
+    confirmPhoto: (
+      memorialId: string,
+      eventId: string,
+      body: { fileKey: string }
+    ) =>
+      apiFetch<MemorialEvent>(
+        `/memorials/${memorialId}/events/${eventId}/photos/confirm`,
+        { method: "POST", body: JSON.stringify(body) }
+      ),
+    removePhoto: (
+      memorialId: string,
+      eventId: string,
+      body: { fileKey: string }
+    ) =>
+      apiFetch<MemorialEvent>(
+        `/memorials/${memorialId}/events/${eventId}/photos/remove`,
+        { method: "POST", body: JSON.stringify(body) }
+      ),
   },
 
   media: {

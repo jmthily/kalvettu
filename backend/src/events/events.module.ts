@@ -6,9 +6,10 @@ import { ProfilesModule } from '../profiles/profiles.module';
 import { GuardsModule } from '../common/guards/guards.module';
 import { SesModule } from '../ses/ses.module';
 import { HistoryModule } from '../history/history.module';
+import { S3Module } from '../s3/s3.module';
 
 @Module({
-  imports: [ProfilesModule, GuardsModule, SesModule, HistoryModule],
+  imports: [ProfilesModule, GuardsModule, SesModule, HistoryModule, S3Module],
   controllers: [EventsController],
   providers: [EventsService, EventsReminderService],
   exports: [EventsService],

@@ -20,6 +20,7 @@ import type {
   MediaItem,
   Memorial,
   MemorialEvent,
+  MemorialEventPhoto,
   Tribute,
 } from "@/lib/types";
 
@@ -303,6 +304,7 @@ function ClassicMemorial({
                   <p className="font-medium text-maroon-800">{ev.title}</p>
                   <p className="text-sm text-stone-600">{formatDate(ev.date)}{ev.startTime ? ` · ${ev.startTime}` : ""}</p>
                   {ev.location && <p className="text-sm text-stone-500">{ev.location}</p>}
+                  <EventPhotoStrip photos={ev.photos} />
                   <div className="mt-2 flex flex-wrap gap-3">
                     <Link href={rsvpPath} className="text-sm text-maroon-700 underline">RSVP</Link>
                     <button
@@ -447,6 +449,7 @@ function BookMemorial({
                   <p className="font-medium text-maroon-800">{ev.title}</p>
                   <p className="text-sm text-stone-600">{formatDate(ev.date)}{ev.startTime ? ` · ${ev.startTime}` : ""}</p>
                   {ev.location && <p className="text-sm text-stone-500">{ev.location}</p>}
+                  <EventPhotoStrip photos={ev.photos} />
                   <div className="mt-2 flex flex-wrap gap-3">
                     <Link href={rsvpPath} className="text-sm text-maroon-700 underline">RSVP</Link>
                     <button
@@ -554,6 +557,19 @@ function BookMemorial({
         </button>
       </div>
     </section>
+  );
+}
+
+function EventPhotoStrip({ photos }: { photos?: MemorialEventPhoto[] }) {
+  if (!photos?.length) return null;
+  return (
+    <div className="mt-3 flex flex-wrap gap-2">
+      {photos.map((photo) => (
+        <div key={photo.fileKey} className="relative h-20 w-20 overflow-hidden rounded-lg border border-stone-200">
+          <Image src={photo.url} alt="" fill className="object-cover" unoptimized />
+        </div>
+      ))}
+    </div>
   );
 }
 

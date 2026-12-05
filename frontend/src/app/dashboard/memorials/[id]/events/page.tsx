@@ -2,14 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { formatDate } from "@/lib/utils";
+import { fileExtension } from "@/lib/file-hash";
 import { buildEventWhatsAppShare } from "@/lib/whatsapp";
 import { downloadRsvpCsv } from "@/lib/rsvp-csv";
 import type { EventType, Memorial, MemorialEvent } from "@/lib/types";
+
+const MAX_EVENT_PHOTOS = 8;
 
 const EVENT_TEMPLATES: { type: EventType; title: string }[] = [
   { type: "day_31", title: "31st Day Remembrance" },
@@ -48,6 +52,7 @@ export default function MemorialEventsPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sendingId, setSendingId] = useState<string | null>(null);
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -154,6 +159,45 @@ export default function MemorialEventsPage() {
       importantGuestEmails: (event.importantGuestEmails ?? []).join("\n"),
       autoRemindersEnabled: event.autoRemindersEnabled !== false,
     });
+  }
+
+  async function uploadPhoto(eventId: string, e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingId(eventId);
+    setError(null);
+    try {
+      const ext = fileExtension(file.name);
+      const { fileKey, uploadUrl } = await api.events.presignPhoto(id, eventId, {
+        contentType: file.type || "image/jpeg",
+        fileSize: file.size,
+        fileExtension: ext,
+      });
+      const put = await fetch(uploadUrl, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type || "image/jpeg" },
+      });
+      if (!put.ok) throw new Error("Upload to storage failed");
+      await api.events.confirmPhoto(id, eventId, { fileKey });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not upload event photo");
+    } finally {
+      setUploadingId(null);
+      e.target.value = "";
+    }
+  }
+
+  async function removePhoto(eventId: string, fileKey: string) {
+    if (!window.confirm("Remove this event photo?")) return;
+    setError(null);
+    try {
+      await api.events.removePhoto(id, eventId, { fileKey });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove photo");
+    }
   }
 
   return (
@@ -269,6 +313,43 @@ export default function MemorialEventsPage() {
                 <div className="text-xs text-stone-500">{ev.rsvps.length} RSVP(s)</div>
               </div>
               {ev.description && <p className="mt-3 text-sm text-stone-700">{ev.description}</p>}
+              <div className="mt-4">
+                <p className="text-xs font-medium uppercase tracking-wider text-stone-500">
+                  Photos ({(ev.photos ?? []).length}/{MAX_EVENT_PHOTOS})
+                </p>
+                <div className="mt-2 flex flex-wrap gap-3">
+                  {(ev.photos ?? []).map((photo) => (
+                    <div key={photo.fileKey} className="relative h-24 w-24 overflow-hidden rounded-lg border border-stone-200">
+                      <Image
+                        src={photo.url}
+                        alt=""
+                        fill
+                        className="object-cover"
+                        unoptimized
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removePhoto(ev.eventId, photo.fileKey)}
+                        className="absolute right-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                  {(ev.photos ?? []).length < MAX_EVENT_PHOTOS && (
+                    <label className="flex h-24 w-24 cursor-pointer items-center justify-center rounded-lg border border-dashed border-stone-300 text-center text-xs text-stone-600 hover:border-maroon-400 hover:text-maroon-700">
+                      {uploadingId === ev.eventId ? "Uploading…" : "Add photo"}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        className="hidden"
+                        disabled={uploadingId === ev.eventId}
+                        onChange={(e) => uploadPhoto(ev.eventId, e)}
+                      />
+                    </label>
+                  )}
+                </div>
+              </div>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" onClick={() => startEdit(ev)} className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700">Edit</button>
                 <button type="button" onClick={() => sendReminder(ev)} disabled={sendingId===ev.eventId} className="rounded-lg bg-maroon-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">{sendingId===ev.eventId ? "Sending…" : "Send reminder"}</button>

@@ -104,6 +104,11 @@ export interface EventRsvp {
   respondedAt: string;
 }
 
+export interface MemorialEventPhoto {
+  fileKey: string;
+  url: string;
+}
+
 export interface MemorialEvent {
   eventId: string;
   memorialId: string;
@@ -120,6 +125,7 @@ export interface MemorialEvent {
   rsvps: EventRsvp[];
   autoRemindersEnabled: boolean;
   remindersSent: { day7?: string; day1?: string };
+  photos: MemorialEventPhoto[];
   createdByEmail: string;
   createdAt: string;
   updatedAt: string;
