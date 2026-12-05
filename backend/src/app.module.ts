@@ -16,6 +16,8 @@ import { GuardsModule } from './common/guards/guards.module';
 import { MemorialsModule } from './memorials/memorials.module';
 import { TributesModule } from './tributes/tributes.module';
 import { HistoryModule } from './history/history.module';
+import { CareModule } from './care/care.module';
+import { EventsModule } from './events/events.module';
 
 @Module({
   imports: [
@@ -35,6 +37,8 @@ import { HistoryModule } from './history/history.module';
     InvitesModule,
     StoriesModule,
     MediaModule,
+    CareModule,
+    EventsModule,
   ],
 })
 export class AppModule {}

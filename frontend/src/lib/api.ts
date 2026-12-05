@@ -1,10 +1,14 @@
 import { getAuthToken } from "./auth";
 import type {
   AdminAccount,
+  AdminInvite,
   FamilyMember,
   HistoryEntry,
   MediaItem,
+  CareGesture,
   Memorial,
+  MemorialEvent,
+  MemorialGrants,
   Tribute,
 } from "./types";
 
@@ -34,14 +38,29 @@ async function apiFetch<T>(
     if (token) headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_URL}${path}`, { ...options, headers });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { ...options, headers });
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : String(err);
+    // Safari often reports network/CORS failures as "Load failed".
+    const network =
+      /failed to fetch|load failed|networkerror|network request failed/i.test(raw);
+    throw new ApiError(
+      network
+        ? `Cannot reach the API at ${API_URL}. Is the backend running on port 3021?`
+        : raw || "Request failed",
+      0
+    );
+  }
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new ApiError(
-      (body as { message?: string }).message || res.statusText,
-      res.status
-    );
+    const raw = (body as { message?: string | string[] }).message;
+    const message = Array.isArray(raw)
+      ? raw.join(", ")
+      : raw || res.statusText || "Request failed";
+    throw new ApiError(message, res.status);
   }
 
   if (res.status === 204) return {} as T;
@@ -87,10 +106,18 @@ export const api = {
 
     admins: () => apiFetch<AdminAccount[]>("/auth/admins"),
 
-    inviteAdmin: (email: string, memorialIds: string[]) =>
+    inviteAdmin: (email: string, grants: MemorialGrants) =>
       apiFetch<{ success: boolean; alreadyAdmin?: boolean }>(
         "/auth/invite-admin",
-        { method: "POST", body: JSON.stringify({ email, memorialIds }) }
+        { method: "POST", body: JSON.stringify({ email, grants }) }
+      ),
+
+    listAdminInvites: () => apiFetch<AdminInvite[]>("/auth/admin-invites"),
+
+    resendAdminInvite: (inviteId: string) =>
+      apiFetch<{ success: boolean }>(
+        `/auth/admin-invites/${encodeURIComponent(inviteId)}/resend`,
+        { method: "POST" }
       ),
 
     acceptInvite: (token: string, password: string) =>
@@ -100,10 +127,10 @@ export const api = {
         false
       ),
 
-    updateAdminGrants: (email: string, memorialIds: string[]) =>
+    updateAdminGrants: (email: string, grants: MemorialGrants) =>
       apiFetch<AdminAccount>(
         `/auth/admins/${encodeURIComponent(email)}/grants`,
-        { method: "PATCH", body: JSON.stringify({ memorialIds }) }
+        { method: "PATCH", body: JSON.stringify({ grants }) }
       ),
 
     removeAdmin: (email: string) =>
@@ -282,6 +309,111 @@ export const api = {
         `/memorials/${memorialId}/people/${personId}`,
         { method: "DELETE" }
       ),
+  },
+
+
+
+  care: {
+    listPublic: (memorialId: string) =>
+      apiFetch<CareGesture[]>(`/memorials/${memorialId}/care/public`, {}, false),
+    list: (memorialId: string) =>
+      apiFetch<CareGesture[]>(`/memorials/${memorialId}/care`),
+    create: (
+      memorialId: string,
+      body: { gesture: "candle" | "flowers" | "prayer" | "incense"; name?: string; note?: string }
+    ) =>
+      apiFetch<CareGesture>(`/memorials/${memorialId}/care`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }, false),
+    approve: (memorialId: string, careId: string) =>
+      apiFetch<CareGesture>(`/memorials/${memorialId}/care/${careId}/approve`, {
+        method: "POST",
+        body: JSON.stringify({ memorialId }),
+      }),
+    reject: (memorialId: string, careId: string) =>
+      apiFetch<{ success: boolean }>(`/memorials/${memorialId}/care/${careId}/reject`, {
+        method: "POST",
+        body: JSON.stringify({ memorialId }),
+      }),
+  },
+
+
+  events: {
+    list: (memorialId: string) =>
+      apiFetch<MemorialEvent[]>(`/memorials/${memorialId}/events`),
+    listPublic: (memorialId: string) =>
+      apiFetch<MemorialEvent[]>(`/memorials/${memorialId}/events/public`, {}, false),
+    create: (
+      memorialId: string,
+      body: {
+        eventType: "day_31" | "death_anniversary" | "birthday_remembrance" | "custom";
+        title: string;
+        date: string;
+        startTime?: string;
+        endTime?: string;
+        location?: string;
+        description?: string;
+        reminderNote?: string;
+        guestEmails?: string[];
+        importantGuestEmails?: string[];
+        autoRemindersEnabled?: boolean;
+      }
+    ) =>
+      apiFetch<MemorialEvent>(`/memorials/${memorialId}/events`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    update: (
+      memorialId: string,
+      eventId: string,
+      body: Partial<{
+        eventType: "day_31" | "death_anniversary" | "birthday_remembrance" | "custom";
+        title: string;
+        date: string;
+        startTime: string;
+        endTime: string;
+        location: string;
+        description: string;
+        reminderNote: string;
+        guestEmails: string[];
+        importantGuestEmails: string[];
+        autoRemindersEnabled: boolean;
+      }>
+    ) =>
+      apiFetch<MemorialEvent>(`/memorials/${memorialId}/events/${eventId}`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }),
+    remove: (memorialId: string, eventId: string) =>
+      apiFetch<{ success: boolean }>(`/memorials/${memorialId}/events/${eventId}`, {
+        method: "DELETE",
+      }),
+    rsvp: (
+      memorialId: string,
+      eventId: string,
+      body: {
+        email: string;
+        name?: string;
+        phone?: string;
+        status: "attending" | "maybe" | "not_attending";
+        guestCount?: number;
+        note?: string;
+      }
+    ) =>
+      apiFetch<MemorialEvent>(`/memorials/${memorialId}/events/${eventId}/rsvp`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }, false),
+    sendReminder: (
+      memorialId: string,
+      eventId: string,
+      body?: { recipients?: string[]; note?: string }
+    ) =>
+      apiFetch<{ success: boolean; sent: number }>(`/memorials/${memorialId}/events/${eventId}/send-reminder`, {
+        method: "POST",
+        body: JSON.stringify(body ?? {}),
+      }),
   },
 
   media: {

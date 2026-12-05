@@ -24,6 +24,7 @@ export class DynamoDbService implements OnModuleInit {
     media: string;
     admins: string;
     history: string;
+    events: string;
   };
 
   constructor(private readonly config: ConfigService) {}

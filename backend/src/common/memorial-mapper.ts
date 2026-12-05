@@ -3,6 +3,8 @@ import type {
   PersonRecord,
   ProfileRecord,
   StoryRecord,
+  MemorialEventRecord,
+  RSVPRecord,
 } from './types';
 
 /** API-facing memorial shape (maps from KalvettuProfiles). */
@@ -52,6 +54,50 @@ export interface TributeDto {
   message: string;
   approved: boolean;
   sortOrder?: number;
+  createdAt: string;
+}
+
+
+
+export interface RSVPDto {
+  email: string;
+  name?: string;
+  phone?: string;
+  status: 'attending' | 'maybe' | 'not_attending';
+  guestCount?: number;
+  note?: string;
+  isImportant?: boolean;
+  respondedAt: string;
+}
+
+export interface MemorialEventDto {
+  eventId: string;
+  memorialId: string;
+  title: string;
+  eventType: 'day_31' | 'death_anniversary' | 'birthday_remembrance' | 'custom';
+  description?: string;
+  date: string;
+  startTime?: string;
+  endTime?: string;
+  location?: string;
+  reminderNote?: string;
+  guestEmails: string[];
+  importantGuestEmails: string[];
+  rsvps: RSVPDto[];
+  autoRemindersEnabled: boolean;
+  remindersSent: { day7?: string; day1?: string };
+  createdByEmail: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CareGestureDto {
+  careId: string;
+  memorialId: string;
+  gesture: 'candle' | 'flowers' | 'prayer' | 'incense';
+  name?: string;
+  note?: string;
+  approved: boolean;
   createdAt: string;
 }
 
@@ -117,6 +163,62 @@ export function toTribute(s: StoryRecord): TributeDto {
     message: s.content,
     approved: s.approved,
     sortOrder: s.sortOrder,
+    createdAt: s.createdAt,
+  };
+}
+
+
+
+function toRsvp(r: RSVPRecord): RSVPDto {
+  return {
+    email: r.email,
+    name: r.name,
+    phone: r.phone,
+    status: r.status,
+    guestCount: r.guestCount,
+    note: r.note,
+    isImportant: r.isImportant,
+    respondedAt: r.respondedAt,
+  };
+}
+
+export function toMemorialEvent(e: MemorialEventRecord): MemorialEventDto {
+  return {
+    eventId: e.eventId,
+    memorialId: e.memorialId,
+    title: e.title,
+    eventType: e.eventType,
+    description: e.description,
+    date: e.date,
+    startTime: e.startTime,
+    endTime: e.endTime,
+    location: e.location,
+    reminderNote: e.reminderNote,
+    guestEmails: e.guestEmails ?? [],
+    importantGuestEmails: e.importantGuestEmails ?? [],
+    rsvps: (e.rsvps ?? []).map(toRsvp),
+    autoRemindersEnabled: e.autoRemindersEnabled !== false,
+    remindersSent: e.remindersSent ?? {},
+    createdByEmail: e.createdByEmail,
+    createdAt: e.createdAt,
+    updatedAt: e.updatedAt,
+  };
+}
+
+export function toCareGesture(s: StoryRecord): CareGestureDto {
+  let parsed: { gesture?: CareGestureDto['gesture']; note?: string } = {};
+  try {
+    parsed = JSON.parse(s.content || '{}') as typeof parsed;
+  } catch {
+    parsed = { note: s.content };
+  }
+  return {
+    careId: s.storyId,
+    memorialId: s.profileId,
+    gesture: parsed.gesture ?? 'flowers',
+    name: s.contributorName,
+    note: parsed.note,
+    approved: s.approved,
     createdAt: s.createdAt,
   };
 }

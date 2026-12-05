@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
+import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import type { HistoryEntry, Memorial } from "@/lib/types";
 
 const ACTION_LABEL: Record<HistoryEntry["action"], string> = {
@@ -42,6 +43,7 @@ export default function MemorialHistoryPage() {
       >
         ← Back to memorials
       </Link>
+      <MemorialAdminTabs memorialId={id} active="history" />
       <div className="mt-4">
         <SectionTitle
           title="History"

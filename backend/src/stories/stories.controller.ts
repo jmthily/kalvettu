@@ -14,6 +14,7 @@ import { OptionalAuthGuard } from '../auth/optional-auth.guard';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
 import { ContributorGuard } from '../common/guards/contributor.guard';
 import { TributeContributorGuard } from '../common/guards/tribute-contributor.guard';
+import { RequirePermission } from '../common/require-permission.decorator';
 import { CurrentUser } from '../auth/user.decorator';
 import type { AuthUserPayload } from '../common/types';
 import { ApproveStoryDto, CreateStoryDto } from './dto/story.dto';
@@ -28,6 +29,7 @@ export class StoriesController {
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @RequirePermission('tributes')
   @Get()
   list(@Param('profileId') profileId: string) {
     return this.stories.list(profileId);
@@ -44,6 +46,7 @@ export class StoriesController {
   }
 
   @UseGuards(AdminAuthGuard, TributeContributorGuard)
+  @RequirePermission('tributes')
   @Post()
   create(
     @Param('profileId') profileId: string,
@@ -54,6 +57,7 @@ export class StoriesController {
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @RequirePermission('tributes')
   @Patch(':storyId/approve')
   approve(
     @Param('profileId') profileId: string,
@@ -64,6 +68,7 @@ export class StoriesController {
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @RequirePermission('tributes')
   @Delete(':storyId')
   async remove(
     @Param('profileId') profileId: string,

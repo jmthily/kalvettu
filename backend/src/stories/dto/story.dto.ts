@@ -10,6 +10,7 @@ export class CreateStoryDto {
     'funny_story',
     'blessing',
     'migration_story',
+    'care',
   ])
   storyType?: string;
 

@@ -77,6 +77,11 @@ export class StoriesService {
     return stories.filter((s) => s.storyType === 'tribute');
   }
 
+  async listCare(profileId: string, approvedOnly = false): Promise<StoryRecord[]> {
+    const stories = await this.list(profileId, approvedOnly);
+    return stories.filter((s) => s.storyType === 'care');
+  }
+
   async findOne(profileId: string, storyId: string): Promise<StoryRecord | null> {
     return this.db.get<StoryRecord>(this.table(), { profileId, storyId });
   }

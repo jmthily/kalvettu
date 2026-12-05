@@ -17,6 +17,7 @@ import { HistoryService } from '../history/history.service';
 import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { OptionalAuthGuard } from '../auth/optional-auth.guard';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
+import { RequirePermission } from '../common/require-permission.decorator';
 import { CurrentUser } from '../auth/user.decorator';
 import type { AuthUserPayload, StoryRecord } from '../common/types';
 import { toTribute } from '../common/memorial-mapper';
@@ -66,6 +67,7 @@ export class MemorialTributesController {
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @RequirePermission('tributes')
   @Get()
   async list(@Param('memorialId') memorialId: string) {
     const tributes = await this.stories.listTributes(memorialId);
@@ -73,6 +75,7 @@ export class MemorialTributesController {
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @RequirePermission('tributes')
   @Put('reorder')
   async reorder(
     @CurrentUser() user: AuthUserPayload,
@@ -155,6 +158,7 @@ export class MemorialTributesController {
 
   /** Admin creates a tribute — auto-approved and published immediately. */
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @RequirePermission('tributes')
   @Post('admin')
   async createAdmin(
     @Param('memorialId') memorialId: string,
@@ -203,6 +207,7 @@ export class TributesActionController {
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @RequirePermission('tributes')
   @Patch(':tributeId')
   async update(
     @CurrentUser() user: AuthUserPayload,
@@ -231,6 +236,7 @@ export class TributesActionController {
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @RequirePermission('tributes')
   @Post(':tributeId/approve')
   async approve(
     @CurrentUser() user: AuthUserPayload,
@@ -254,6 +260,7 @@ export class TributesActionController {
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @RequirePermission('tributes')
   @Post(':tributeId/reject')
   async reject(
     @CurrentUser() user: AuthUserPayload,

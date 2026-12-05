@@ -8,8 +8,8 @@ export type PersonInviteStatus =
   | 'accepted'
   | 'declined'
   | 'needs_correction';
-export type InviteStatus = 'pending' | 'accepted' | 'declined' | 'expired';
-export type InviteType = 'family' | 'friend' | 'share';
+export type InviteStatus = 'pending' | 'accepted' | 'declined' | 'expired' | 'revoked';
+export type InviteType = 'family' | 'friend' | 'share' | 'admin';
 export type ContributorRole = 'owner' | 'admin' | 'contributor' | 'viewer' | 'friend';
 export type MembershipKind = 'owner' | 'family' | 'friend';
 export type StoryType =
@@ -19,7 +19,8 @@ export type StoryType =
   | 'lesson'
   | 'funny_story'
   | 'blessing'
-  | 'migration_story';
+  | 'migration_story'
+  | 'care';
 export type MediaType = 'photo' | 'video' | 'audio' | 'document';
 
 export interface ProfileRecord {
@@ -81,6 +82,9 @@ export interface PersonRecord {
   createdAt: string;
 }
 
+/** Sentinel profileId for site-level admin invites (KalvettuInvites PK is tokenHash). */
+export const ADMIN_INVITE_PROFILE_ID = '__admin__';
+
 export interface InviteRecord {
   tokenHash: string;
   profileId: string;
@@ -94,6 +98,10 @@ export interface InviteRecord {
   expiresAt: string;
   createdAt: string;
   acceptedAt?: string;
+  /** Last time the invite email was sent (admin invites). */
+  lastSentAt?: string;
+  /** Per-memorial page grants for admin invites. */
+  grants?: Record<string, MemorialPermission[]>;
 }
 
 export interface ContributorRecord {
@@ -121,6 +129,55 @@ export interface StoryRecord {
   approved: boolean;
   sortOrder?: number;
   createdAt: string;
+}
+
+
+
+export type MemorialEventType =
+  | 'day_31'
+  | 'death_anniversary'
+  | 'birthday_remembrance'
+  | 'custom';
+export type RSVPStatus = 'attending' | 'maybe' | 'not_attending';
+
+export interface RSVPRecord {
+  email: string;
+  name?: string;
+  phone?: string;
+  status: RSVPStatus;
+  guestCount?: number;
+  note?: string;
+  isImportant?: boolean;
+  respondedAt: string;
+}
+
+export interface MemorialEventRemindersSent {
+  /** ISO timestamp when the 7-day-before reminder was sent */
+  day7?: string;
+  /** ISO timestamp when the 1-day-before reminder was sent */
+  day1?: string;
+}
+
+export interface MemorialEventRecord {
+  memorialId: string;
+  eventId: string;
+  title: string;
+  eventType: MemorialEventType;
+  description?: string;
+  date: string;
+  startTime?: string;
+  endTime?: string;
+  location?: string;
+  reminderNote?: string;
+  guestEmails?: string[];
+  importantGuestEmails?: string[];
+  rsvps?: RSVPRecord[];
+  /** When true (default), hourly job may send 7-day and 1-day email reminders. */
+  autoRemindersEnabled?: boolean;
+  remindersSent?: MemorialEventRemindersSent;
+  createdByEmail: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface MediaRecord {
@@ -154,7 +211,7 @@ export interface HistoryRecord {
   historyId: string;
   actorEmail: string;
   action: 'create' | 'update' | 'delete' | 'approve' | 'reorder';
-  entity: 'memorial' | 'person' | 'tribute' | 'media';
+  entity: 'memorial' | 'person' | 'tribute' | 'care' | 'media';
   entityId?: string;
   summary: string;
   createdAt: string;

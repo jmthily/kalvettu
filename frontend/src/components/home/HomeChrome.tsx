@@ -77,11 +77,29 @@ export function SiteHeader({ memorialSlug, memorialName }: SiteHeaderProps = {})
                 Photos
               </a>
               <a
+                href="#events"
+                className="text-stone-600 transition hover:text-maroon-700"
+              >
+                Events
+              </a>
+              <a
                 href="#tributes"
                 className="text-stone-600 transition hover:text-maroon-700"
               >
                 Tributes
               </a>
+              <a
+                href="#care"
+                className="text-stone-600 transition hover:text-maroon-700"
+              >
+                Care
+              </a>
+              <Link
+                href={`/memorial/${memorialSlug}?view=book`}
+                className="text-stone-600 transition hover:text-maroon-700"
+              >
+                Book view
+              </Link>
               <Link
                 href={`/memorial/${memorialSlug}/contribute`}
                 className="text-stone-600 transition hover:text-maroon-700"

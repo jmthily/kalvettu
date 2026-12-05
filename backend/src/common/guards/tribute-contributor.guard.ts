@@ -5,8 +5,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { ProfilesService } from '../../profiles/profiles.service';
-import { AuthUserPayload } from '../types';
+import { AuthUserPayload, type MemorialPermission } from '../types';
+import { MEMORIAL_PERMISSION_KEY } from '../require-permission.decorator';
 import { AuthService } from '../../auth/auth.service';
 
 /** Admin or share contributor — for stories and tributes. */
@@ -15,6 +17,7 @@ export class TributeContributorGuard implements CanActivate {
   constructor(
     private readonly profiles: ProfilesService,
     private readonly auth: AuthService,
+    private readonly reflector: Reflector,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -30,8 +33,20 @@ export class TributeContributorGuard implements CanActivate {
     if (!profile) throw new NotFoundException('Profile not found');
 
     if (user.role === 'admin') {
-      if (await this.auth.canAccessMemorial(user, profileId)) return true;
-      throw new ForbiddenException('No access to this memorial');
+      const permission = this.reflector.getAllAndOverride<
+        MemorialPermission | undefined
+      >(MEMORIAL_PERMISSION_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+      if (await this.auth.canAccessMemorial(user, profileId, permission)) {
+        return true;
+      }
+      throw new ForbiddenException(
+        permission
+          ? `No ${permission} permission for this memorial`
+          : 'No access to this memorial',
+      );
     }
     if (user.role === 'share' && user.profileId === profileId) return true;
 

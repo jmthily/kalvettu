@@ -18,6 +18,7 @@ export default () => ({
     media: process.env.DYNAMODB_MEDIA_TABLE ?? 'KalvettuMedia',
     admins: process.env.DYNAMODB_ADMINS_TABLE ?? 'KalvettuAdmins',
     history: process.env.DYNAMODB_HISTORY_TABLE ?? 'KalvettuHistory',
+    events: process.env.DYNAMODB_EVENTS_TABLE ?? 'KalvettuEvents',
   },
   s3: {
     bucket: process.env.S3_BUCKET_NAME ?? 'kalvettu-media',

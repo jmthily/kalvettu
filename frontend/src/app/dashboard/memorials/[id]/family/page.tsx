@@ -23,6 +23,7 @@ import { familyTreeOrderKey } from "@/lib/family-tree-builder";
 import { FamilyTreeTileForm } from "@/components/FamilyTreeTileForm";
 import { FamilyMemberBirthOrderControl } from "@/components/FamilyMemberBirthOrderControl";
 import { MemorialSiblingOrderControl } from "@/components/MemorialSiblingOrderControl";
+import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import type { FamilyMember, Memorial } from "@/lib/types";
 
 type PersonFormData = {
@@ -277,6 +278,8 @@ export default function MemorialFamilyPage() {
       >
         ← Back to memorials
       </Link>
+
+      <MemorialAdminTabs memorialId={id} active="family" />
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <SectionTitle

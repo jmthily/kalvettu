@@ -7,6 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { FormInput, TextAreaInput } from "@/components/FormInput";
 import { SectionTitle } from "@/components/SectionTitle";
+import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import type { Memorial } from "@/lib/types";
 
 function fileExtension(name: string): string {
@@ -106,6 +107,8 @@ export default function EditMemorialPage() {
       >
         ← Back to memorials
       </Link>
+
+      <MemorialAdminTabs memorialId={id} active="edit" />
 
       <SectionTitle
         title="Edit memorial"

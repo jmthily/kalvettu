@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { FormInput, TextAreaInput } from "@/components/FormInput";
 import { SectionTitle } from "@/components/SectionTitle";
+import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 
 export default function NewMemorialPage() {
   const router = useRouter();
@@ -38,6 +39,7 @@ export default function NewMemorialPage() {
 
   return (
     <div className="mx-auto max-w-lg p-6">
+      <MemorialAdminTabs active="edit" placeholder />
       <SectionTitle title="Create a Memorial" subtitle="Honour a loved one" />
       <form
         onSubmit={handleSubmit}

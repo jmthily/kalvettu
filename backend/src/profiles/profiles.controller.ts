@@ -14,6 +14,7 @@ import { CurrentUser } from '../auth/user.decorator';
 import type { AuthUserPayload } from '../common/types';
 import { CreateProfileDto, UpdateProfileDto } from './dto/profile.dto';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
+import { RequirePermission } from '../common/require-permission.decorator';
 import { ContributorsService } from '../contributors/contributors.service';
 import { ADMIN_USER_SUB, AuthService } from '../auth/auth.service';
 
@@ -66,12 +67,14 @@ export class ProfilesController {
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @RequirePermission('memorial')
   @Patch(':id')
   update(@Param('id') id: string, @Body() dto: UpdateProfileDto) {
     return this.profiles.update(id, dto);
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @RequirePermission('memorial')
   @Delete(':id')
   async remove(@Param('id') id: string) {
     await this.profiles.delete(id);

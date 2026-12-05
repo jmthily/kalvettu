@@ -8,6 +8,7 @@ import { SectionTitle } from "@/components/SectionTitle";
 import { TributeForm } from "@/components/TributeEditForm";
 import { formatDate } from "@/lib/utils";
 import { TributeContent } from "@/components/TributeContent";
+import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import type { Memorial, Tribute } from "@/lib/types";
 
 function sortTributes(tributes: Tribute[]): Tribute[] {
@@ -176,6 +177,8 @@ export default function MemorialTributesPage() {
           ← Back to memorials
         </Link>
       </div>
+
+      <MemorialAdminTabs memorialId={id} active="tributes" />
 
       <SectionTitle
         title={memorial ? `Tributes — ${memorial.fullName}` : "Tributes"}

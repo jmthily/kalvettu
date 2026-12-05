@@ -14,6 +14,7 @@ import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { CurrentUser } from '../auth/user.decorator';
 import type { AuthUserPayload } from '../common/types';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
+import { RequirePermission } from '../common/require-permission.decorator';
 import { HistoryService } from '../history/history.service';
 import { toFamilyMember } from '../common/memorial-mapper';
 import {
@@ -23,6 +24,7 @@ import {
 } from '../people/dto/person.dto';
 
 @Controller('memorials/:memorialId/people')
+@RequirePermission('family')
 export class MemorialPeopleController {
   constructor(
     private readonly people: PeopleService,

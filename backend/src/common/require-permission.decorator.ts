@@ -1,5 +1,5 @@
 import { SetMetadata } from '@nestjs/common';
-import type { MemorialPermission } from '../types';
+import type { MemorialPermission } from './types';
 
 export const MEMORIAL_PERMISSION_KEY = 'memorial_permission';
 

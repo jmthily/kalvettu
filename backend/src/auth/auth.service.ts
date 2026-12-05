@@ -10,14 +10,27 @@ import { SesService } from '../ses/ses.service';
 import {
   AuthUserPayload,
   AdminRecord,
+  ADMIN_INVITE_PROFILE_ID,
   ALL_MEMORIAL_PERMISSIONS,
+  type InviteRecord,
   type MemorialPermission,
 } from '../common/types';
-import { isoNow } from '../common/utils';
+import { addDays, generateInviteToken, hashToken, isoNow } from '../common/utils';
 import * as bcrypt from 'bcryptjs';
 import * as jwt from 'jsonwebtoken';
 
 export const ADMIN_USER_SUB = 'admin';
+
+export type AdminInviteListItem = {
+  inviteId: string;
+  email: string;
+  grants: Record<string, MemorialPermission[]>;
+  status: 'pending' | 'accepted' | 'expired' | 'revoked';
+  createdAt: string;
+  lastSentAt: string;
+  expiresAt: string;
+  acceptedAt?: string;
+};
 
 @Injectable()
 export class AuthService {
@@ -29,6 +42,58 @@ export class AuthService {
 
   private adminsTable() {
     return this.config.get<string>('dynamodb.admins') ?? 'KalvettuAdmins';
+  }
+
+  private invitesTable() {
+    return this.config.get<string>('dynamodb.invites') ?? 'KalvettuInvites';
+  }
+
+  private inviteExpiryDays() {
+    return this.config.get<number>('app.inviteExpiryDays') ?? 7;
+  }
+
+  private adminInviteLink(token: string): string {
+    const siteUrl =
+      this.config.get<string>('app.publicUrl') ?? 'http://localhost:3020';
+    return `${siteUrl.replace(/\/$/, '')}/accept-admin-invite?token=${encodeURIComponent(token)}`;
+  }
+
+  private displayInviteStatus(
+    invite: InviteRecord,
+  ): AdminInviteListItem['status'] {
+    if (invite.status === 'accepted') return 'accepted';
+    if (invite.status === 'revoked') return 'revoked';
+    if (new Date(invite.expiresAt) < new Date()) return 'expired';
+    return 'pending';
+  }
+
+  private toAdminInviteListItem(invite: InviteRecord): AdminInviteListItem {
+    return {
+      inviteId: invite.tokenHash,
+      email: invite.email,
+      grants: invite.grants ?? {},
+      status: this.displayInviteStatus(invite),
+      createdAt: invite.createdAt,
+      lastSentAt: invite.lastSentAt ?? invite.createdAt,
+      expiresAt: invite.expiresAt,
+      acceptedAt: invite.acceptedAt,
+    };
+  }
+
+  /** Revoke any still-open admin invites for this email (before a fresh send). */
+  private async revokePendingAdminInvites(email: string) {
+    const rows = await this.db.scan<InviteRecord>(this.invitesTable());
+    const open = rows.filter(
+      (r) =>
+        r.inviteType === 'admin' &&
+        r.email === email &&
+        r.status === 'pending',
+    );
+    for (const row of open) {
+      await this.db.update(this.invitesTable(), { tokenHash: row.tokenHash }, {
+        status: 'revoked',
+      });
+    }
   }
 
   private jwtSecret(): string {
@@ -296,7 +361,7 @@ export class AuthService {
       grants?: Record<string, MemorialPermission[]>;
     } = {},
   ): Promise<{ success: boolean; alreadyAdmin?: boolean }> {
-    const owner = await this.assertOwner(user);
+    await this.assertOwner(user);
     const normalized = email.trim().toLowerCase();
     const grants = this.normalizeGrants(input);
 
@@ -310,43 +375,121 @@ export class AuthService {
       return { success: true, alreadyAdmin: true };
     }
 
-    const token = jwt.sign(
-      {
-        email: normalized,
-        purpose: 'admin_invite',
-        grants,
-        memorialIds: Object.keys(grants),
-      },
-      this.jwtSecret(),
-      { expiresIn: '7d' },
-    );
-    const siteUrl =
-      this.config.get<string>('app.publicUrl') ?? 'http://localhost:3020';
-    const inviteLink = `${siteUrl.replace(/\/$/, '')}/accept-admin-invite?token=${encodeURIComponent(token)}`;
-    void owner;
-    await this.ses.sendAdminInviteEmail(normalized, inviteLink);
+    await this.createAndSendAdminInvite(normalized, grants);
     return { success: true };
+  }
+
+  async listAdminInvites(user: AuthUserPayload): Promise<AdminInviteListItem[]> {
+    await this.assertOwner(user);
+    const rows = await this.db.scan<InviteRecord>(this.invitesTable());
+    return rows
+      .filter((r) => r.inviteType === 'admin')
+      .map((r) => this.toAdminInviteListItem(r))
+      .filter((r) => r.status !== 'revoked')
+      .sort((a, b) => b.lastSentAt.localeCompare(a.lastSentAt));
+  }
+
+  async resendAdminInvite(
+    user: AuthUserPayload,
+    inviteId: string,
+  ): Promise<{ success: boolean }> {
+    await this.assertOwner(user);
+    const existing = await this.db.get<InviteRecord>(this.invitesTable(), {
+      tokenHash: inviteId,
+    });
+    if (!existing || existing.inviteType !== 'admin') {
+      throw new BadRequestException('Invite not found');
+    }
+    const status = this.displayInviteStatus(existing);
+    if (status === 'accepted' || status === 'revoked') {
+      throw new BadRequestException('This invite can no longer be resent');
+    }
+    const admin = await this.db.get<AdminRecord>(this.adminsTable(), {
+      email: existing.email,
+    });
+    if (admin) {
+      throw new BadRequestException(
+        'An account already exists for this email — invite is no longer needed',
+      );
+    }
+    await this.createAndSendAdminInvite(
+      existing.email,
+      existing.grants ?? {},
+      existing.createdAt,
+    );
+    return { success: true };
+  }
+
+  private async createAndSendAdminInvite(
+    email: string,
+    grants: Record<string, MemorialPermission[]>,
+    createdAt?: string,
+  ) {
+    await this.revokePendingAdminInvites(email);
+    const { token, tokenHash } = generateInviteToken();
+    const now = isoNow();
+    const record: InviteRecord = {
+      tokenHash,
+      profileId: ADMIN_INVITE_PROFILE_ID,
+      inviteType: 'admin',
+      email,
+      status: 'pending',
+      expiresAt: addDays(this.inviteExpiryDays()),
+      createdAt: createdAt ?? now,
+      lastSentAt: now,
+      grants,
+    };
+    await this.db.put(this.invitesTable(), record);
+    await this.ses.sendAdminInviteEmail(email, this.adminInviteLink(token));
   }
 
   async acceptAdminInvite(
     token: string,
     password: string,
   ): Promise<{ success: boolean; email: string }> {
-    let payload: {
-      email?: string;
-      purpose?: string;
-      memorialIds?: string[];
-      grants?: Record<string, MemorialPermission[]>;
-    };
-    try {
-      payload = jwt.verify(token, this.jwtSecret()) as typeof payload;
-    } catch {
-      throw new BadRequestException('Invalid or expired invite link');
+    const hashed = hashToken(token);
+    let invite = await this.db.get<InviteRecord>(this.invitesTable(), {
+      tokenHash: hashed,
+    });
+
+    let email: string;
+    let grants: Record<string, MemorialPermission[]>;
+
+    if (invite && invite.inviteType === 'admin') {
+      if (invite.status === 'accepted') {
+        throw new BadRequestException(
+          'This invite was already used — please sign in instead',
+        );
+      }
+      if (invite.status === 'revoked') {
+        throw new BadRequestException('This invite is no longer valid');
+      }
+      if (new Date(invite.expiresAt) < new Date()) {
+        throw new BadRequestException('Invalid or expired invite link');
+      }
+      email = invite.email.trim().toLowerCase();
+      grants = this.normalizeGrants({ grants: invite.grants });
+    } else {
+      // Legacy JWT invite links (sent before invites were persisted).
+      let payload: {
+        email?: string;
+        purpose?: string;
+        memorialIds?: string[];
+        grants?: Record<string, MemorialPermission[]>;
+      };
+      try {
+        payload = jwt.verify(token, this.jwtSecret()) as typeof payload;
+      } catch {
+        throw new BadRequestException('Invalid or expired invite link');
+      }
+      if (payload.purpose !== 'admin_invite' || !payload.email) {
+        throw new BadRequestException('Invalid or expired invite link');
+      }
+      email = payload.email.trim().toLowerCase();
+      grants = this.normalizeGrants(payload);
+      invite = null;
     }
-    if (payload.purpose !== 'admin_invite' || !payload.email) {
-      throw new BadRequestException('Invalid or expired invite link');
-    }
-    const email = payload.email.trim().toLowerCase();
+
     const existing = await this.db.get<AdminRecord>(this.adminsTable(), {
       email,
     });
@@ -355,7 +498,7 @@ export class AuthService {
         'An account already exists for this email — please sign in instead',
       );
     }
-    const grants = this.normalizeGrants(payload);
+
     await this.db.put(this.adminsTable(), {
       email,
       passwordHash: await bcrypt.hash(password, 10),
@@ -364,6 +507,14 @@ export class AuthService {
       memorialIds: Object.keys(grants),
       grants,
     });
+
+    if (invite) {
+      await this.db.update(this.invitesTable(), { tokenHash: invite.tokenHash }, {
+        status: 'accepted',
+        acceptedAt: isoNow(),
+      });
+    }
+
     return { success: true, email };
   }
 

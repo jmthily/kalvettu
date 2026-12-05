@@ -36,10 +36,30 @@ export interface FamilyMember {
   photoUrl?: string | null;
 }
 
+/** Pages of a memorial an admin can be granted, per memorial. */
+export type MemorialPermission = "memorial" | "family" | "tributes" | "media";
+
+export type MemorialGrants = Record<string, MemorialPermission[]>;
+
+export type AdminInviteStatus = "pending" | "accepted" | "expired" | "revoked";
+
+export interface AdminInvite {
+  inviteId: string;
+  email: string;
+  grants: MemorialGrants;
+  status: AdminInviteStatus;
+  createdAt: string;
+  lastSentAt: string;
+  expiresAt: string;
+  acceptedAt?: string;
+}
+
 export interface AdminAccount {
   email: string;
   isOwner: boolean;
   memorialIds: string[];
+  /** Per-memorial page permissions. Owner implicitly has all. */
+  grants: MemorialGrants;
   createdAt: string;
 }
 
@@ -63,6 +83,55 @@ export interface Tribute {
   message: string;
   approved: boolean;
   sortOrder?: number | null;
+  createdAt: string;
+}
+
+
+export type CareGestureKind = "candle" | "flowers" | "prayer" | "incense";
+
+
+export type EventType = "day_31" | "death_anniversary" | "birthday_remembrance" | "custom";
+export type RSVPStatus = "attending" | "maybe" | "not_attending";
+
+export interface EventRsvp {
+  email: string;
+  name?: string;
+  phone?: string;
+  status: RSVPStatus;
+  guestCount?: number;
+  note?: string;
+  isImportant?: boolean;
+  respondedAt: string;
+}
+
+export interface MemorialEvent {
+  eventId: string;
+  memorialId: string;
+  title: string;
+  eventType: EventType;
+  description?: string;
+  date: string;
+  startTime?: string;
+  endTime?: string;
+  location?: string;
+  reminderNote?: string;
+  guestEmails: string[];
+  importantGuestEmails: string[];
+  rsvps: EventRsvp[];
+  autoRemindersEnabled: boolean;
+  remindersSent: { day7?: string; day1?: string };
+  createdByEmail: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CareGesture {
+  careId: string;
+  memorialId: string;
+  gesture: CareGestureKind;
+  name?: string | null;
+  note?: string | null;
+  approved: boolean;
   createdAt: string;
 }
 

@@ -13,11 +13,13 @@ import { HistoryService } from '../history/history.service';
 import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { ContributorGuard } from '../common/guards/contributor.guard';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
+import { RequirePermission } from '../common/require-permission.decorator';
 import { CurrentUser } from '../auth/user.decorator';
 import type { AuthUserPayload } from '../common/types';
 import { ApproveMediaDto, ConfirmUploadDto, PresignUploadDto } from './dto/media.dto';
 
 @Controller('profiles/:profileId/media')
+@RequirePermission('media')
 export class MediaController {
   constructor(
     private readonly media: MediaService,

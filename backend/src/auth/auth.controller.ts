@@ -87,6 +87,23 @@ export class AuthController {
     });
   }
 
+  /** Owner only: pending / expired / accepted admin invite emails. */
+  @UseGuards(AdminAuthGuard)
+  @Get('admin-invites')
+  listAdminInvites(@CurrentUser() user: AuthUserPayload) {
+    return this.auth.listAdminInvites(user);
+  }
+
+  /** Owner only: resend a pending or expired admin invite (new link + expiry). */
+  @UseGuards(AdminAuthGuard)
+  @Post('admin-invites/:inviteId/resend')
+  resendAdminInvite(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('inviteId') inviteId: string,
+  ) {
+    return this.auth.resendAdminInvite(user, decodeURIComponent(inviteId));
+  }
+
   /** Invited admin sets a password and activates their account. */
   @Post('accept-invite')
   acceptInvite(@Body() dto: AcceptAdminInviteDto) {

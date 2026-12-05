@@ -4,18 +4,118 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { FormInput } from "@/components/FormInput";
 import { SectionTitle } from "@/components/SectionTitle";
-import type { AdminAccount, Memorial } from "@/lib/types";
+import { formatDate } from "@/lib/utils";
+import type {
+  AdminAccount,
+  AdminInvite,
+  Memorial,
+  MemorialGrants,
+  MemorialPermission,
+} from "@/lib/types";
+
+const PAGE_PERMISSIONS: { id: MemorialPermission; label: string; hint: string }[] = [
+  { id: "memorial", label: "Memorial", hint: "Edit details & profile photo" },
+  { id: "family", label: "Family tree", hint: "Add, edit & remove family members" },
+  { id: "tributes", label: "Tributes", hint: "Approve, edit, delete & add tributes" },
+  { id: "media", label: "Media", hint: "Approve, delete & upload photos" },
+];
+
+const ALL: MemorialPermission[] = PAGE_PERMISSIONS.map((p) => p.id);
+
+function togglePerm(
+  grants: MemorialGrants,
+  memorialId: string,
+  perm: MemorialPermission
+): MemorialGrants {
+  const current = grants[memorialId] ?? [];
+  const next = current.includes(perm)
+    ? current.filter((p) => p !== perm)
+    : [...current, perm];
+  return { ...grants, [memorialId]: next };
+}
+
+function GrantsMatrix({
+  memorials,
+  value,
+  onChange,
+}: {
+  memorials: Memorial[];
+  value: MemorialGrants;
+  onChange: (g: MemorialGrants) => void;
+}) {
+  if (memorials.length === 0) {
+    return <p className="text-sm text-stone-500">No memorials yet.</p>;
+  }
+  return (
+    <div className="space-y-4">
+      {memorials.map((m) => {
+        const perms = value[m.memorialId] ?? [];
+        const allOn = ALL.every((p) => perms.includes(p));
+        return (
+          <div
+            key={m.memorialId}
+            className="rounded-lg border border-stone-100 bg-stone-50 p-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-medium text-stone-800">{m.fullName}</p>
+              <button
+                type="button"
+                className="text-xs font-medium text-maroon-700 hover:underline"
+                onClick={() =>
+                  onChange({
+                    ...value,
+                    [m.memorialId]: allOn ? [] : [...ALL],
+                  })
+                }
+              >
+                {allOn ? "Clear all" : "All pages"}
+              </button>
+            </div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {PAGE_PERMISSIONS.map((page) => (
+                <label
+                  key={page.id}
+                  className="flex items-start gap-2 text-sm text-stone-700"
+                >
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={perms.includes(page.id)}
+                    onChange={() => onChange(togglePerm(value, m.memorialId, page.id))}
+                  />
+                  <span>
+                    {page.label}
+                    <span className="block text-xs text-stone-500">{page.hint}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function inviteStatusLabel(status: AdminInvite["status"]) {
+  if (status === "pending") return "Pending";
+  if (status === "expired") return "Expired";
+  if (status === "accepted") return "Activated";
+  return "Revoked";
+}
 
 export default function AdminsPage() {
   const [me, setMe] = useState<AdminAccount | null>(null);
   const [admins, setAdmins] = useState<AdminAccount[]>([]);
+  const [invites, setInvites] = useState<AdminInvite[]>([]);
   const [memorials, setMemorials] = useState<Memorial[]>([]);
-  const [grants, setGrants] = useState<Record<string, string[]>>({});
+  const [grants, setGrants] = useState<Record<string, MemorialGrants>>({});
   const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteMemorialIds, setInviteMemorialIds] = useState<string[]>([]);
+  const [inviteGrants, setInviteGrants] = useState<MemorialGrants>({});
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [resendingId, setResendingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const current = await api.auth.me();
@@ -23,10 +123,14 @@ export default function AdminsPage() {
     const mems = await api.memorials.list();
     setMemorials(mems);
     if (current.isOwner) {
-      const all = await api.auth.admins();
+      const [all, inviteList] = await Promise.all([
+        api.auth.admins(),
+        api.auth.listAdminInvites(),
+      ]);
       setAdmins(all);
+      setInvites(inviteList);
       setGrants(
-        Object.fromEntries(all.map((a) => [a.email, a.memorialIds ?? []]))
+        Object.fromEntries(all.map((a) => [a.email, a.grants ?? {}]))
       );
     }
   }, []);
@@ -37,27 +141,20 @@ export default function AdminsPage() {
     );
   }, [load]);
 
-  function toggle(list: string[], id: string): string[] {
-    return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
-  }
-
   async function handleInvite(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
-      const res = await api.auth.inviteAdmin(
-        inviteEmail.trim(),
-        inviteMemorialIds
-      );
+      const res = await api.auth.inviteAdmin(inviteEmail.trim(), inviteGrants);
       setMessage(
         res.alreadyAdmin
-          ? `${inviteEmail} already had an account — their memorial access has been updated.`
+          ? `${inviteEmail} already had an account — their page permissions have been updated.`
           : `Invite sent to ${inviteEmail}. They set their own password from the invite link (valid 7 days). Locally, the link is printed in the backend terminal.`
       );
       setInviteEmail("");
-      setInviteMemorialIds([]);
+      setInviteGrants({});
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send invite");
@@ -66,16 +163,31 @@ export default function AdminsPage() {
     }
   }
 
+  async function resendInvite(invite: AdminInvite) {
+    setResendingId(invite.inviteId);
+    setError(null);
+    setMessage(null);
+    try {
+      await api.auth.resendAdminInvite(invite.inviteId);
+      setMessage(`Invite resent to ${invite.email}. Previous link is no longer valid.`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not resend invite");
+    } finally {
+      setResendingId(null);
+    }
+  }
+
   async function saveGrants(admin: AdminAccount) {
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
-      await api.auth.updateAdminGrants(admin.email, grants[admin.email] ?? []);
-      setMessage(`Saved memorial access for ${admin.email}.`);
+      await api.auth.updateAdminGrants(admin.email, grants[admin.email] ?? {});
+      setMessage(`Saved page permissions for ${admin.email}.`);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save access");
+      setError(err instanceof Error ? err.message : "Could not save permissions");
     } finally {
       setBusy(false);
     }
@@ -102,7 +214,7 @@ export default function AdminsPage() {
     <div className="mx-auto max-w-3xl p-6 lg:p-8">
       <SectionTitle
         title="Admins"
-        subtitle="Invite other admins and choose which memorial pages each one can fully manage"
+        subtitle="Invite other admins and choose which pages of each memorial they can manage"
       />
 
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
@@ -111,18 +223,29 @@ export default function AdminsPage() {
       {me && !me.isOwner && (
         <div className="mt-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
           <p className="text-sm text-stone-700">
-            You are signed in as <strong>{me.email}</strong>. You have full
-            admin control of these memorial pages:
+            You are signed in as <strong>{me.email}</strong>. Your page
+            permissions:
           </p>
-          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-stone-700">
+          <div className="mt-3 space-y-3">
             {memorials.map((m) => (
-              <li key={m.memorialId}>{m.fullName}</li>
+              <div key={m.memorialId}>
+                <p className="text-sm font-medium text-stone-800">{m.fullName}</p>
+                <p className="text-sm text-stone-600">
+                  {(me.grants?.[m.memorialId] ?? [])
+                    .map(
+                      (p) => PAGE_PERMISSIONS.find((x) => x.id === p)?.label ?? p
+                    )
+                    .join(", ") || "No pages"}
+                </p>
+              </div>
             ))}
-            {memorials.length === 0 && <li>No memorials granted yet.</li>}
-          </ul>
+            {memorials.length === 0 && (
+              <p className="text-sm text-stone-600">No memorials granted yet.</p>
+            )}
+          </div>
           <p className="mt-3 text-xs text-stone-500">
-            Only the site owner can invite new admins or change who manages
-            which page.
+            Only the site owner can invite new admins or change page
+            permissions.
           </p>
         </div>
       )}
@@ -145,28 +268,17 @@ export default function AdminsPage() {
             />
             <div>
               <p className="text-sm font-medium text-stone-700">
-                They can fully manage these memorial pages
+                Pages they can manage, per memorial
               </p>
-              <div className="mt-2 space-y-2">
-                {memorials.map((m) => (
-                  <label
-                    key={m.memorialId}
-                    className="flex items-center gap-2 text-sm text-stone-700"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={inviteMemorialIds.includes(m.memorialId)}
-                      onChange={() =>
-                        setInviteMemorialIds((prev) => toggle(prev, m.memorialId))
-                      }
-                    />
-                    {m.fullName}
-                  </label>
-                ))}
-                {memorials.length === 0 && (
-                  <p className="text-sm text-stone-500">No memorials yet.</p>
-                )}
-              </div>
+              <p className="mb-2 text-xs text-stone-500">
+                For example, tick only <strong>Tributes</strong> if they should
+                just approve, edit and delete tributes on that memorial.
+              </p>
+              <GrantsMatrix
+                memorials={memorials}
+                value={inviteGrants}
+                onChange={setInviteGrants}
+              />
             </div>
             <button
               type="submit"
@@ -177,7 +289,75 @@ export default function AdminsPage() {
             </button>
           </form>
 
+          <div className="mt-8">
+            <h3 className="font-serif text-lg text-maroon-800">Invite emails</h3>
+            <p className="mt-1 text-sm text-stone-600">
+              Sent admin invites with expiry. Resend if the link was not activated.
+            </p>
+            {invites.length === 0 ? (
+              <p className="mt-3 text-sm text-stone-500">No invites sent yet.</p>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {invites.map((invite) => {
+                  const memorialCount = Object.keys(invite.grants ?? {}).length;
+                  const canResend =
+                    invite.status === "pending" || invite.status === "expired";
+                  return (
+                    <div
+                      key={invite.inviteId}
+                      className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <p className="font-medium text-stone-800">{invite.email}</p>
+                          <p className="mt-1 text-xs text-stone-500">
+                            Sent {formatDate(invite.lastSentAt)} · Expires{" "}
+                            {formatDate(invite.expiresAt)}
+                            {invite.acceptedAt
+                              ? ` · Activated ${formatDate(invite.acceptedAt)}`
+                              : ""}
+                          </p>
+                          <p className="mt-1 text-xs text-stone-500">
+                            {memorialCount === 0
+                              ? "No memorial pages granted yet"
+                              : `${memorialCount} memorial${memorialCount === 1 ? "" : "s"} granted`}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                              invite.status === "pending"
+                                ? "bg-amber-50 text-amber-800"
+                                : invite.status === "expired"
+                                  ? "bg-red-50 text-red-700"
+                                  : invite.status === "accepted"
+                                    ? "bg-green-50 text-green-700"
+                                    : "bg-stone-100 text-stone-600"
+                            }`}
+                          >
+                            {inviteStatusLabel(invite.status)}
+                          </span>
+                          {canResend && (
+                            <button
+                              type="button"
+                              disabled={resendingId === invite.inviteId || busy}
+                              onClick={() => resendInvite(invite)}
+                              className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                            >
+                              {resendingId === invite.inviteId ? "Resending…" : "Resend"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           <div className="mt-6 space-y-4">
+            <h3 className="font-serif text-lg text-maroon-800">Active admins</h3>
             {admins.map((admin) => (
               <div
                 key={admin.email}
@@ -197,30 +377,14 @@ export default function AdminsPage() {
                 </div>
                 {!admin.isOwner && (
                   <>
-                    <div className="mt-3 space-y-2">
-                      {memorials.map((m) => (
-                        <label
-                          key={m.memorialId}
-                          className="flex items-center gap-2 text-sm text-stone-700"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={(grants[admin.email] ?? []).includes(
-                              m.memorialId
-                            )}
-                            onChange={() =>
-                              setGrants((prev) => ({
-                                ...prev,
-                                [admin.email]: toggle(
-                                  prev[admin.email] ?? [],
-                                  m.memorialId
-                                ),
-                              }))
-                            }
-                          />
-                          {m.fullName}
-                        </label>
-                      ))}
+                    <div className="mt-3">
+                      <GrantsMatrix
+                        memorials={memorials}
+                        value={grants[admin.email] ?? {}}
+                        onChange={(g) =>
+                          setGrants((prev) => ({ ...prev, [admin.email]: g }))
+                        }
+                      />
                     </div>
                     <div className="mt-4 flex gap-2">
                       <button
@@ -229,7 +393,7 @@ export default function AdminsPage() {
                         onClick={() => saveGrants(admin)}
                         className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
                       >
-                        Save access
+                        Save permissions
                       </button>
                       <button
                         type="button"

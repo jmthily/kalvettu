@@ -167,4 +167,39 @@ The Kalvettu Family`;
       }),
     );
   }
+  async sendEventReminderEmail(
+    email: string,
+    memorialName: string,
+    eventTitle: string,
+    eventDate: string,
+    location?: string,
+    note?: string,
+  ): Promise<void> {
+    const subject = `${eventTitle} reminder — ${memorialName}`;
+    const text = `This is a reminder for ${eventTitle} in memory of ${memorialName}.
+
+Date: ${eventDate}${location ? `
+Location: ${location}` : ''}${note ? `
+
+Note: ${note}` : ''}`;
+
+    const html = `<p>This is a reminder for <strong>${eventTitle}</strong> in memory of <strong>${memorialName}</strong>.</p><p><strong>Date:</strong> ${eventDate}</p>${location ? `<p><strong>Location:</strong> ${location}</p>` : ''}${note ? `<p><strong>Note:</strong> ${note}</p>` : ''}`;
+
+    if (this.useDevConsole()) {
+      console.log(`[SES] Event reminder to ${email}: ${eventTitle} (${eventDate})`);
+      return;
+    }
+
+    await this.client.send(
+      new SendEmailCommand({
+        Source: this.fromEmail,
+        Destination: { ToAddresses: [email] },
+        Message: {
+          Subject: { Data: subject },
+          Body: { Text: { Data: text }, Html: { Data: html } },
+        },
+      }),
+    );
+  }
+
 }

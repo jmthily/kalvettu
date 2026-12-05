@@ -2,7 +2,15 @@ import Link from "next/link";
 import type { Memorial } from "@/lib/types";
 import { formatLifeDates } from "@/lib/utils";
 
-export function MemorialCard({ memorial }: { memorial: Memorial }) {
+export function MemorialCard({
+  memorial,
+  permissions,
+}: {
+  memorial: Memorial;
+  /** Page permissions for this memorial; undefined = show all (owner). */
+  permissions?: string[];
+}) {
+  const can = (p: string) => !permissions || permissions.includes(p);
   return (
     <div className="rounded-xl border border-stone-200 bg-cream-50 p-5 shadow-sm transition hover:border-maroon-200 hover:shadow-md">
       <div className="flex items-start gap-4">
@@ -38,24 +46,46 @@ export function MemorialCard({ memorial }: { memorial: Memorial }) {
             >
               View page
             </Link>
-            <Link
-              href={`/dashboard/memorials/${memorial.memorialId}/edit`}
-              className="text-maroon-700 underline"
-            >
-              Edit memorial
-            </Link>
-            <Link
-              href={`/dashboard/memorials/${memorial.memorialId}/family`}
-              className="text-maroon-700 underline"
-            >
-              Family tree
-            </Link>
-            <Link
-              href={`/dashboard/memorials/${memorial.memorialId}/tributes`}
-              className="text-maroon-700 underline"
-            >
-              Review tributes
-            </Link>
+            {can("memorial") && (
+              <Link
+                href={`/dashboard/memorials/${memorial.memorialId}/edit`}
+                className="text-maroon-700 underline"
+              >
+                Edit memorial
+              </Link>
+            )}
+            {can("family") && (
+              <Link
+                href={`/dashboard/memorials/${memorial.memorialId}/family`}
+                className="text-maroon-700 underline"
+              >
+                Family tree
+              </Link>
+            )}
+            {can("memorial") && (
+              <Link
+                href={`/dashboard/memorials/${memorial.memorialId}/events`}
+                className="text-maroon-700 underline"
+              >
+                Events & RSVP
+              </Link>
+            )}
+            {can("tributes") && (
+              <>
+                <Link
+                  href={`/dashboard/memorials/${memorial.memorialId}/tributes`}
+                  className="text-maroon-700 underline"
+                >
+                  Review tributes
+                </Link>
+                <Link
+                  href={`/dashboard/memorials/${memorial.memorialId}/care`}
+                  className="text-maroon-700 underline"
+                >
+                  Review care
+                </Link>
+              </>
+            )}
             <Link
               href={`/dashboard/memorials/${memorial.memorialId}/history`}
               className="text-maroon-700 underline"

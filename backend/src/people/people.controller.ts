@@ -11,9 +11,11 @@ import {
 import { PeopleService } from './people.service';
 import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
+import { RequirePermission } from '../common/require-permission.decorator';
 import { CreatePersonDto, UpdatePersonDto } from './dto/person.dto';
 
 @Controller('profiles/:profileId/people')
+@RequirePermission('family')
 export class PeopleController {
   constructor(private readonly people: PeopleService) {}
 

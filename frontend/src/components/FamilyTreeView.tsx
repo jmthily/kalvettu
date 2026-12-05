@@ -19,7 +19,13 @@ type NodeVariant =
   | "sibling"
   | "sibling-partner";
 
-type NodeSize = "sm" | "md" | "lg";
+type NodeSize =
+  | "sm"
+  | "md"
+  | "lg"
+  | "child"
+  | "grandchild"
+  | "great-grandchild";
 
 type PersonNodeProps = {
   person: TreePerson;
@@ -134,6 +140,7 @@ function CoupleRow({
   right,
   leftVariant = "default",
   rightVariant,
+  size,
   interactive,
   selectedId,
   onTileClick,
@@ -142,6 +149,7 @@ function CoupleRow({
   right: TreePerson | null;
   leftVariant?: NodeVariant;
   rightVariant?: NodeVariant;
+  size?: NodeSize;
   interactive?: boolean;
   selectedId?: string | null;
   onTileClick?: (personId: string) => void;
@@ -154,6 +162,7 @@ function CoupleRow({
   ): PersonNodeProps => ({
     person,
     variant,
+    size,
     interactive,
     selected: selectedId === person.id,
     onClick: onTileClick,
@@ -194,6 +203,7 @@ function ParentPairRow({
   const nodeProps = (person: TreePerson): PersonNodeProps => ({
     person,
     variant: "default",
+    size: "sm",
     interactive,
     selected: selectedId === person.id,
     onClick: onTileClick,
@@ -315,6 +325,7 @@ function MemorialBranch({
               <SubtreeBranch
                 key={node.person.id}
                 node={node}
+                depth={1}
                 interactive={interactive}
                 selectedId={selectedId}
                 onTileClick={onTileClick}
@@ -330,12 +341,15 @@ function MemorialBranch({
 function SubtreeBranch({
   node,
   branchVariant = "default",
+  depth = 0,
   interactive,
   selectedId,
   onTileClick,
 }: {
   node: SubtreeNode;
   branchVariant?: "default" | "sibling";
+  /** Descendant generation below the memorial/sibling generation. */
+  depth?: number;
   interactive?: boolean;
   selectedId?: string | null;
   onTileClick?: (personId: string) => void;
@@ -343,6 +357,14 @@ function SubtreeBranch({
   const hasChildren = node.children.length > 0;
   const leftVariant: NodeVariant =
     branchVariant === "sibling" ? "sibling" : "default";
+  const descendantSize: NodeSize | undefined =
+    depth === 1
+      ? "child"
+      : depth === 2
+        ? "grandchild"
+        : depth >= 3
+          ? "great-grandchild"
+          : undefined;
 
   return (
     <div
@@ -354,6 +376,7 @@ function SubtreeBranch({
         left={node.person}
         right={node.spouse}
         leftVariant={leftVariant}
+        size={descendantSize}
         interactive={interactive}
         selectedId={selectedId}
         onTileClick={onTileClick}
@@ -366,6 +389,7 @@ function SubtreeBranch({
               <SubtreeBranch
                 key={child.person.id}
                 node={child}
+                depth={depth + 1}
                 interactive={interactive}
                 selectedId={selectedId}
                 onTileClick={onTileClick}
@@ -399,6 +423,7 @@ function TreeRow({
           {linked && index > 0 && <HorizontalLink />}
           <PersonNode
             person={person}
+            size="sm"
             interactive={interactive}
             selected={selectedId === person.id}
             onClick={onTileClick}

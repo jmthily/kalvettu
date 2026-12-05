@@ -15,6 +15,7 @@ import { ContributorsService } from '../contributors/contributors.service';
 import { S3Service } from '../s3/s3.service';
 import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
+import { RequirePermission } from '../common/require-permission.decorator';
 import { CurrentUser } from '../auth/user.decorator';
 import type { AuthUserPayload, ProfileRecord } from '../common/types';
 import { ADMIN_USER_SUB, AuthService } from '../auth/auth.service';
@@ -115,6 +116,7 @@ export class MemorialsController {
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @RequirePermission('memorial')
   @Patch(':id')
   async update(
     @CurrentUser() user: AuthUserPayload,
@@ -140,6 +142,7 @@ export class MemorialsController {
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @RequirePermission('memorial')
   @Post(':id/profile-photo/presign')
   presignProfilePhoto(
     @Param('id') id: string,
@@ -154,6 +157,7 @@ export class MemorialsController {
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @RequirePermission('memorial')
   @Post(':id/profile-photo/confirm')
   async confirmProfilePhoto(
     @CurrentUser() user: AuthUserPayload,
@@ -184,6 +188,7 @@ export class MemorialsController {
     @CurrentUser() user: AuthUserPayload,
     @Param('id') id: string,
   ) {
+    await this.auth.assertOwner(user);
     const profile = await this.profiles.findById(id);
     await this.profiles.delete(id);
     await this.history.record({

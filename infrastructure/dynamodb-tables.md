@@ -77,6 +77,29 @@ aws dynamodb create-table \
   --region ap-southeast-2
 ```
 
+## KalvettuEvents
+
+Memorial remembrance events + RSVPs. Required for the Events dashboard
+and public RSVP pages.
+
+| Key | Type |
+|-----|------|
+| PK: `memorialId` | String |
+| SK: `eventId` | String |
+
+```bash
+aws dynamodb create-table \
+  --table-name KalvettuEvents \
+  --attribute-definitions \
+    AttributeName=memorialId,AttributeType=S \
+    AttributeName=eventId,AttributeType=S \
+  --key-schema \
+    AttributeName=memorialId,KeyType=HASH \
+    AttributeName=eventId,KeyType=RANGE \
+  --billing-mode PAY_PER_REQUEST \
+  --region ap-southeast-2
+```
+
 ## AWS CLI example (Profiles)
 
 ```bash
