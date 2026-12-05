@@ -144,6 +144,8 @@ export interface MediaItem {
   fileUrl?: string;
   caption?: string | null;
   approved: boolean;
+  contentHash?: string;
+  duplicate?: boolean;
 }
 
 export interface Person {

@@ -83,6 +83,23 @@ export class MediaController {
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Post('dedupe')
+  async dedupe(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('profileId') profileId: string,
+  ) {
+    const result = await this.media.dedupe(profileId);
+    await this.history.record({
+      memorialId: profileId,
+      actorEmail: user.email ?? user.sub,
+      action: 'delete',
+      entity: 'media',
+      summary: `Removed ${result.removed} duplicate media item(s)`,
+    });
+    return result;
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Delete(':mediaId')
   async remove(
     @CurrentUser() user: AuthUserPayload,

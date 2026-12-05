@@ -1,8 +1,10 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
   Get,
+  NotFoundException,
   Param,
   Patch,
   Post,
@@ -12,7 +14,7 @@ import {
 import { PeopleService } from '../people/people.service';
 import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { CurrentUser } from '../auth/user.decorator';
-import type { AuthUserPayload } from '../common/types';
+import type { AuthUserPayload, PersonRecord } from '../common/types';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
 import { RequirePermission } from '../common/require-permission.decorator';
 import { HistoryService } from '../history/history.service';
@@ -22,6 +24,13 @@ import {
   ReorderPeopleDto,
   UpdatePersonDto,
 } from '../people/dto/person.dto';
+import { S3Service } from '../s3/s3.service';
+import {
+  PersonPhotoConfirmDto,
+  PersonPhotoPresignDto,
+} from './dto/person-photo.dto';
+
+const S3_PHOTO_PREFIX = 's3:';
 
 @Controller('memorials/:memorialId/people')
 @RequirePermission('family')
@@ -29,19 +38,30 @@ export class MemorialPeopleController {
   constructor(
     private readonly people: PeopleService,
     private readonly history: HistoryService,
+    private readonly s3: S3Service,
   ) {}
+
+  private async toFamilyMemberWithPhoto(person: PersonRecord) {
+    const dto = toFamilyMember(person);
+    if (person.photoUrl?.startsWith(S3_PHOTO_PREFIX)) {
+      dto.photoUrl = await this.s3.getReadUrl(
+        person.photoUrl.slice(S3_PHOTO_PREFIX.length),
+      );
+    }
+    return dto;
+  }
 
   @Get('public')
   async listPublic(@Param('memorialId') memorialId: string) {
     const people = await this.people.list(memorialId, true);
-    return people.map(toFamilyMember);
+    return Promise.all(people.map((p) => this.toFamilyMemberWithPhoto(p)));
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Get()
   async list(@Param('memorialId') memorialId: string) {
     const people = await this.people.list(memorialId);
-    return people.map(toFamilyMember);
+    return Promise.all(people.map((p) => this.toFamilyMemberWithPhoto(p)));
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
@@ -64,7 +84,7 @@ export class MemorialPeopleController {
       summary: `Reordered family members (${dto.relationshipGroup})`,
     });
     const people = await this.people.list(memorialId);
-    return people.map(toFamilyMember);
+    return Promise.all(people.map((p) => this.toFamilyMemberWithPhoto(p)));
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
@@ -83,7 +103,7 @@ export class MemorialPeopleController {
       entityId: person.personId,
       summary: `Added family member ${person.fullName} (${person.relationshipLabel})`,
     });
-    return toFamilyMember(person);
+    return this.toFamilyMemberWithPhoto(person);
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
@@ -103,7 +123,52 @@ export class MemorialPeopleController {
       entityId: personId,
       summary: `Updated family member ${person.fullName} (${person.relationshipLabel})`,
     });
-    return toFamilyMember(person);
+    return this.toFamilyMemberWithPhoto(person);
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Post(':personId/photo/presign')
+  async presignPersonPhoto(
+    @Param('memorialId') memorialId: string,
+    @Param('personId') personId: string,
+    @Body() dto: PersonPhotoPresignDto,
+  ) {
+    const person = await this.people.findOne(memorialId, personId);
+    if (!person) throw new NotFoundException('Person not found');
+    this.s3.validateUpload('photo', dto.contentType, dto.fileSize);
+    const fileKey = this.s3.buildPersonPhotoKey(
+      memorialId,
+      personId,
+      dto.fileExtension,
+    );
+    const uploadUrl = await this.s3.getUploadUrl(fileKey, dto.contentType);
+    return { fileKey, uploadUrl };
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Post(':personId/photo/confirm')
+  async confirmPersonPhoto(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('memorialId') memorialId: string,
+    @Param('personId') personId: string,
+    @Body() dto: PersonPhotoConfirmDto,
+  ) {
+    const expectedPrefix = `profiles/${memorialId}/people/${personId}/photo.`;
+    if (!dto.fileKey.startsWith(expectedPrefix)) {
+      throw new BadRequestException('Invalid person photo key');
+    }
+    const person = await this.people.update(memorialId, personId, {
+      photoUrl: `${S3_PHOTO_PREFIX}${dto.fileKey}`,
+    });
+    await this.history.record({
+      memorialId,
+      actorEmail: user.email ?? user.sub,
+      action: 'update',
+      entity: 'person',
+      entityId: personId,
+      summary: `Updated photo for ${person.fullName}`,
+    });
+    return this.toFamilyMemberWithPhoto(person);
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)

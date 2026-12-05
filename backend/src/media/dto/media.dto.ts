@@ -24,6 +24,9 @@ export class ConfirmUploadDto extends PresignUploadDto {
   @IsOptional() @IsString() caption?: string;
   @IsOptional() @IsEnum(['private', 'family', 'invited', 'public'])
   privacyLevel?: string;
+
+  /** SHA-256 hex of file bytes — used to reject/reuse duplicates. */
+  @IsOptional() @IsString() contentHash?: string;
 }
 
 import { IsBoolean } from 'class-validator';

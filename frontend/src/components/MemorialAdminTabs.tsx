@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-type TabKey = "edit" | "family" | "events" | "tributes" | "care" | "history";
+type TabKey = "edit" | "family" | "events" | "tributes" | "care" | "photos" | "history";
 
 const tabs: { key: TabKey; label: string; path: (id: string) => string }[] = [
   { key: "edit", label: "Edit", path: (id) => `/dashboard/memorials/${id}/edit` },
@@ -8,6 +8,7 @@ const tabs: { key: TabKey; label: string; path: (id: string) => string }[] = [
   { key: "events", label: "Events", path: (id) => `/dashboard/memorials/${id}/events` },
   { key: "tributes", label: "Tributes", path: (id) => `/dashboard/memorials/${id}/tributes` },
   { key: "care", label: "Care", path: (id) => `/dashboard/memorials/${id}/care` },
+  { key: "photos", label: "Photos", path: (id) => `/dashboard/memorials/${id}/photos` },
   { key: "history", label: "History", path: (id) => `/dashboard/memorials/${id}/history` },
 ];
 

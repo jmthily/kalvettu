@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { FormInput } from "@/components/FormInput";
 import { SectionTitle } from "@/components/SectionTitle";
+import { fileExtension } from "@/lib/file-hash";
 import {
   RELATIONSHIP_GROUPS,
   orderHintFor,
@@ -78,6 +80,8 @@ export default function MemorialFamilyPage() {
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
   const [tileAction, setTileAction] = useState<TreeAddAction | null>(null);
   const [orderDirty, setOrderDirty] = useState<Partial<Record<RelationshipGroup, boolean>>>({});
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [editingPhotoUrl, setEditingPhotoUrl] = useState<string | null>(null);
   const [groupLists, setGroupLists] = useState<
     Record<RelationshipGroup, FamilyMember[]>
   >({
@@ -176,8 +180,37 @@ export default function MemorialFamilyPage() {
     return orders.length > 0 ? Math.max(...orders) + 1 : list.length + 1;
   }, [form.relationshipGroup, groupLists, editingId]);
 
+  async function handlePersonPhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !editingId) return;
+    setPhotoUploading(true);
+    setError(null);
+    try {
+      const { fileKey, uploadUrl } = await api.people.presignPhoto(id, editingId, {
+        contentType: file.type || "image/jpeg",
+        fileSize: file.size,
+        fileExtension: fileExtension(file.name),
+      });
+      const put = await fetch(uploadUrl, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type || "image/jpeg" },
+      });
+      if (!put.ok) throw new Error("Upload to storage failed");
+      const updated = await api.people.confirmPhoto(id, editingId, fileKey);
+      setEditingPhotoUrl(updated.photoUrl ?? null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not upload person photo");
+    } finally {
+      setPhotoUploading(false);
+      e.target.value = "";
+    }
+  }
+
   function openEditForm(person: FamilyMember) {
     setEditingId(person.personId);
+    setEditingPhotoUrl(person.photoUrl ?? null);
     setForm({
       fullName: person.fullName,
       relationshipLabel: person.relationship,
@@ -470,6 +503,42 @@ export default function MemorialFamilyPage() {
             value={form.fullName}
             onChange={(e) => setForm({ ...form, fullName: e.target.value })}
           />
+          {editingId ? (
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-stone-700">Photo</p>
+              <div className="flex items-center gap-3">
+                {editingPhotoUrl ? (
+                  <div className="relative h-16 w-16 overflow-hidden rounded-full ring-2 ring-gold-200">
+                    <Image
+                      src={editingPhotoUrl}
+                      alt={form.fullName || "Family member"}
+                      fill
+                      className="object-cover"
+                      unoptimized
+                    />
+                  </div>
+                ) : (
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-maroon-100 font-serif text-xl text-maroon-700">
+                    {(form.fullName || "?").charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <label className="cursor-pointer rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 hover:bg-stone-50">
+                  {photoUploading ? "Uploading…" : editingPhotoUrl ? "Change photo" : "Add photo"}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    className="hidden"
+                    disabled={photoUploading}
+                    onChange={handlePersonPhotoChange}
+                  />
+                </label>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-stone-500">
+              Save this person first, then edit them to add a photo.
+            </p>
+          )}
           {form.relationshipGroup === "spouse" && !form.spousePersonId ? (
             <div className="space-y-1.5">
               <label htmlFor="spouse-rel-pick" className="block text-sm font-medium text-stone-700">
@@ -675,6 +744,7 @@ export default function MemorialFamilyPage() {
               onClick={() => {
                 setShowForm(false);
                 setEditingId(null);
+                setEditingPhotoUrl(null);
                 setForm(emptyForm);
               }}
               className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-600"

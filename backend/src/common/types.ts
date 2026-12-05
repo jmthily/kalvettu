@@ -190,6 +190,8 @@ export interface MediaRecord {
   caption?: string;
   privacyLevel: PrivacyLevel;
   approved: boolean;
+  /** SHA-256 of file bytes — used to skip duplicate gallery uploads. */
+  contentHash?: string;
   createdAt: string;
 }
 

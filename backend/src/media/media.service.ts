@@ -31,29 +31,63 @@ export class MediaService {
     profileId: string,
     userSub: string,
     dto: ConfirmUploadDto,
-  ): Promise<MediaRecord> {
-    const readUrl = await this.s3.getReadUrl(dto.fileKey);
+  ): Promise<MediaRecord & { duplicate?: boolean }> {
+    const existing = await this.listRaw(profileId);
+
+    // Prefer content hash; also catch exact same fileKey re-confirm.
+    if (dto.contentHash) {
+      const match = existing.find(
+        (m) =>
+          m.contentHash === dto.contentHash &&
+          m.mediaType === (dto.mediaType as MediaType),
+      );
+      if (match) {
+        if (match.fileKey !== dto.fileKey) {
+          await this.s3.deleteObject(dto.fileKey).catch(() => undefined);
+        }
+        return {
+          ...match,
+          fileUrl: await this.s3.getReadUrl(match.fileKey),
+          duplicate: true,
+        };
+      }
+    }
+
+    const sameKey = existing.find((m) => m.fileKey === dto.fileKey);
+    if (sameKey) {
+      return {
+        ...sameKey,
+        fileUrl: await this.s3.getReadUrl(sameKey.fileKey),
+        duplicate: true,
+      };
+    }
+
     const record: MediaRecord = {
       profileId,
       mediaId: dto.mediaId,
       uploadedByUserSub: userSub,
       mediaType: dto.mediaType as MediaType,
       fileKey: dto.fileKey,
-      fileUrl: readUrl,
+      fileUrl: await this.s3.getReadUrl(dto.fileKey),
       caption: dto.caption,
-      privacyLevel: (dto.privacyLevel as PrivacyLevel) ?? 'family',
+      privacyLevel: (dto.privacyLevel as PrivacyLevel) ?? 'public',
       approved: false,
+      contentHash: dto.contentHash,
       createdAt: isoNow(),
     };
     await this.db.put(this.table(), record);
     return record;
   }
 
-  async list(profileId: string, publicApprovedOnly = false): Promise<MediaRecord[]> {
-    const items = await this.db.query<MediaRecord>(this.table(), {
+  private async listRaw(profileId: string): Promise<MediaRecord[]> {
+    return this.db.query<MediaRecord>(this.table(), {
       KeyConditionExpression: 'profileId = :pid',
       ExpressionAttributeValues: { ':pid': profileId },
     });
+  }
+
+  async list(profileId: string, publicApprovedOnly = false): Promise<MediaRecord[]> {
+    const items = await this.listRaw(profileId);
     if (!publicApprovedOnly) {
       return Promise.all(
         items.map(async (m) => ({
@@ -80,6 +114,58 @@ export class MediaService {
   }
 
   async delete(profileId: string, mediaId: string): Promise<void> {
+    const item = await this.db.get<MediaRecord>(this.table(), { profileId, mediaId });
     await this.db.delete(this.table(), { profileId, mediaId });
+    if (item?.fileKey) {
+      await this.s3.deleteObject(item.fileKey).catch(() => undefined);
+    }
+  }
+
+  /**
+   * Keep one copy per contentHash (or fileKey). Prefer approved, then oldest.
+   * Deletes duplicate Dynamo rows and their S3 objects.
+   */
+  async dedupe(profileId: string): Promise<{ removed: number; kept: number }> {
+    const items = await this.listRaw(profileId);
+    const groups = new Map<string, MediaRecord[]>();
+
+    for (const item of items) {
+      const key =
+        item.contentHash != null && item.contentHash.length > 0
+          ? `hash:${item.mediaType}:${item.contentHash}`
+          : `file:${item.fileKey}`;
+      const list = groups.get(key) ?? [];
+      list.push(item);
+      groups.set(key, list);
+    }
+
+    let removed = 0;
+    let kept = 0;
+
+    for (const group of groups.values()) {
+      if (group.length === 1) {
+        kept += 1;
+        continue;
+      }
+      const ranked = [...group].sort((a, b) => {
+        if (a.approved !== b.approved) return a.approved ? -1 : 1;
+        return a.createdAt.localeCompare(b.createdAt);
+      });
+      const keep = ranked[0];
+      kept += 1;
+      for (const dup of ranked.slice(1)) {
+        await this.db.delete(this.table(), {
+          profileId,
+          mediaId: dup.mediaId,
+        });
+        // Only delete S3 if no other kept record shares the same key.
+        if (dup.fileKey !== keep.fileKey) {
+          await this.s3.deleteObject(dup.fileKey).catch(() => undefined);
+        }
+        removed += 1;
+      }
+    }
+
+    return { removed, kept };
   }
 }

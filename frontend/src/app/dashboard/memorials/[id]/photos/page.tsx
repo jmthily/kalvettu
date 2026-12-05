@@ -1,0 +1,281 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { useParams } from "next/navigation";
+import { api } from "@/lib/api";
+import { SectionTitle } from "@/components/SectionTitle";
+import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
+import { fileExtension, sha256Hex } from "@/lib/file-hash";
+import type { MediaItem, Memorial } from "@/lib/types";
+
+export default function MemorialPhotosPage() {
+  const { id } = useParams<{ id: string }>();
+  const [memorial, setMemorial] = useState<Memorial | null>(null);
+  const [items, setItems] = useState<MediaItem[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [caption, setCaption] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const [m, media] = await Promise.all([
+        api.memorials.get(id),
+        api.media.list(id),
+      ]);
+      setMemorial(m);
+      setItems(media.filter((x) => x.mediaType === "photo"));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load photos");
+    }
+  }, [id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const pending = useMemo(() => items.filter((x) => !x.approved), [items]);
+  const approved = useMemo(() => items.filter((x) => x.approved), [items]);
+
+  async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const ext = fileExtension(file.name);
+      const contentHash = await sha256Hex(file);
+      const { mediaId, fileKey, uploadUrl } = await api.media.presign(id, {
+        mediaType: "photo",
+        contentType: file.type || "image/jpeg",
+        fileSize: file.size,
+        fileExtension: ext,
+      });
+      const put = await fetch(uploadUrl, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type || "image/jpeg" },
+      });
+      if (!put.ok) throw new Error("Upload to storage failed");
+
+      const saved = await api.media.confirm(id, {
+        mediaId,
+        fileKey,
+        mediaType: "photo",
+        contentType: file.type || "image/jpeg",
+        fileSize: file.size,
+        fileExtension: ext,
+        caption: caption.trim() || undefined,
+        privacyLevel: "public",
+        contentHash,
+      });
+      setCaption("");
+      setMessage(
+        saved.duplicate
+          ? "This photo was already in the gallery — duplicate not kept."
+          : "Photo uploaded. It will appear publicly after approval."
+      );
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not upload photo");
+    } finally {
+      setBusy(false);
+      e.target.value = "";
+    }
+  }
+
+  async function setApproved(mediaId: string, next: boolean) {
+    setError(null);
+    try {
+      await api.media.approve(id, mediaId, next);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update approval");
+    }
+  }
+
+  async function remove(mediaId: string) {
+    if (!window.confirm("Delete this photo permanently?")) return;
+    setError(null);
+    try {
+      await api.media.remove(id, mediaId);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete photo");
+    }
+  }
+
+  async function dedupe() {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await api.media.dedupe(id);
+      setMessage(
+        res.removed > 0
+          ? `Removed ${res.removed} duplicate photo(s). Kept ${res.kept}.`
+          : "No duplicate photos found."
+      );
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove duplicates");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="p-6 lg:p-8">
+      <div className="mb-6">
+        <Link href="/dashboard/memorials" className="text-sm text-maroon-700 underline">
+          ← Back to memorials
+        </Link>
+      </div>
+
+      <MemorialAdminTabs memorialId={id} active="photos" />
+
+      <SectionTitle
+        title={memorial ? `Photos — ${memorial.fullName}` : "Photos"}
+        subtitle="Admins with Media permission can upload. New photos need approval before they appear on the public memorial."
+      />
+
+      {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+      {message && <p className="mt-4 text-sm text-green-700">{message}</p>}
+
+      <div className="mt-6 space-y-3 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+        <h3 className="font-serif text-lg text-maroon-800">Upload photo</h3>
+        <label className="block text-sm text-stone-700">
+          Caption (optional)
+          <input
+            className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2"
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+          />
+        </label>
+        <label className="inline-flex cursor-pointer items-center rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50">
+          {busy ? "Working…" : "Choose photo"}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            className="hidden"
+            disabled={busy}
+            onChange={handleUpload}
+          />
+        </label>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={dedupe}
+          className="ml-2 rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700 disabled:opacity-50"
+        >
+          Remove duplicates
+        </button>
+      </div>
+
+      <section className="mt-8">
+        <h3 className="font-serif text-lg text-maroon-800">
+          Pending approval ({pending.length})
+        </h3>
+        {pending.length === 0 ? (
+          <p className="mt-2 text-sm text-stone-500">No photos waiting.</p>
+        ) : (
+          <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {pending.map((item) => (
+              <PhotoCard
+                key={item.mediaId}
+                item={item}
+                onApprove={() => setApproved(item.mediaId, true)}
+                onDelete={() => remove(item.mediaId)}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="mt-8">
+        <h3 className="font-serif text-lg text-maroon-800">
+          Approved ({approved.length})
+        </h3>
+        {approved.length === 0 ? (
+          <p className="mt-2 text-sm text-stone-500">No approved photos yet.</p>
+        ) : (
+          <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {approved.map((item) => (
+              <PhotoCard
+                key={item.mediaId}
+                item={item}
+                onUnapprove={() => setApproved(item.mediaId, false)}
+                onDelete={() => remove(item.mediaId)}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function PhotoCard({
+  item,
+  onApprove,
+  onUnapprove,
+  onDelete,
+}: {
+  item: MediaItem;
+  onApprove?: () => void;
+  onUnapprove?: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
+      <div className="relative aspect-square bg-stone-100">
+        {item.fileUrl ? (
+          <Image
+            src={item.fileUrl}
+            alt={item.caption || "Memorial photo"}
+            fill
+            className="object-cover"
+            unoptimized
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center text-sm text-stone-400">
+            No preview
+          </div>
+        )}
+      </div>
+      <div className="space-y-2 p-3">
+        {item.caption && <p className="text-sm text-stone-700">{item.caption}</p>}
+        <div className="flex flex-wrap gap-2">
+          {onApprove && (
+            <button
+              type="button"
+              onClick={onApprove}
+              className="rounded-lg bg-maroon-700 px-3 py-1.5 text-xs text-white"
+            >
+              Approve
+            </button>
+          )}
+          {onUnapprove && (
+            <button
+              type="button"
+              onClick={onUnapprove}
+              className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs text-stone-700"
+            >
+              Unapprove
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onDelete}
+            className="rounded-lg border border-red-200 px-3 py-1.5 text-xs text-red-700"
+          >
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

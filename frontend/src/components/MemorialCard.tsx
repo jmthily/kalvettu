@@ -86,6 +86,14 @@ export function MemorialCard({
                 </Link>
               </>
             )}
+            {can("media") && (
+              <Link
+                href={`/dashboard/memorials/${memorial.memorialId}/photos`}
+                className="text-maroon-700 underline"
+              >
+                Photos
+              </Link>
+            )}
             <Link
               href={`/dashboard/memorials/${memorial.memorialId}/history`}
               className="text-maroon-700 underline"

@@ -309,6 +309,20 @@ export const api = {
         `/memorials/${memorialId}/people/${personId}`,
         { method: "DELETE" }
       ),
+    presignPhoto: (
+      memorialId: string,
+      personId: string,
+      body: { contentType: string; fileSize: number; fileExtension: string }
+    ) =>
+      apiFetch<{ fileKey: string; uploadUrl: string }>(
+        `/memorials/${memorialId}/people/${personId}/photo/presign`,
+        { method: "POST", body: JSON.stringify(body) }
+      ),
+    confirmPhoto: (memorialId: string, personId: string, fileKey: string) =>
+      apiFetch<FamilyMember>(
+        `/memorials/${memorialId}/people/${personId}/photo/confirm`,
+        { method: "POST", body: JSON.stringify({ fileKey }) }
+      ),
   },
 
 
@@ -422,6 +436,54 @@ export const api = {
         `/profiles/${memorialId}/media/public`,
         {},
         false
+      ),
+    list: (memorialId: string) =>
+      apiFetch<MediaItem[]>(`/profiles/${memorialId}/media`),
+    presign: (
+      memorialId: string,
+      body: {
+        mediaType: "photo" | "video" | "audio" | "document";
+        contentType: string;
+        fileSize: number;
+        fileExtension: string;
+      }
+    ) =>
+      apiFetch<{ mediaId: string; fileKey: string; uploadUrl: string }>(
+        `/profiles/${memorialId}/media/presign`,
+        { method: "POST", body: JSON.stringify(body) }
+      ),
+    confirm: (
+      memorialId: string,
+      body: {
+        mediaId: string;
+        fileKey: string;
+        mediaType: "photo" | "video" | "audio" | "document";
+        contentType: string;
+        fileSize: number;
+        fileExtension: string;
+        caption?: string;
+        privacyLevel?: "private" | "family" | "invited" | "public";
+        contentHash?: string;
+      }
+    ) =>
+      apiFetch<MediaItem & { duplicate?: boolean }>(
+        `/profiles/${memorialId}/media/confirm`,
+        { method: "POST", body: JSON.stringify(body) }
+      ),
+    approve: (memorialId: string, mediaId: string, approved: boolean) =>
+      apiFetch<MediaItem>(`/profiles/${memorialId}/media/${mediaId}/approve`, {
+        method: "PATCH",
+        body: JSON.stringify({ approved }),
+      }),
+    remove: (memorialId: string, mediaId: string) =>
+      apiFetch<{ success: boolean }>(
+        `/profiles/${memorialId}/media/${mediaId}`,
+        { method: "DELETE" }
+      ),
+    dedupe: (memorialId: string) =>
+      apiFetch<{ removed: number; kept: number }>(
+        `/profiles/${memorialId}/media/dedupe`,
+        { method: "POST", body: JSON.stringify({}) }
       ),
   },
 };
