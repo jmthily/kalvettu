@@ -2,9 +2,10 @@ import Link from "next/link";
 import { AuthHomeLink, AuthSignLink } from "@/components/AuthNav";
 
 const homeNavLinks = [
-  { href: "/#mission", label: "Mission" },
-  { href: "/#explore", label: "Heritage" },
-  { href: "/#roadmap", label: "Roadmap" },
+  { href: "/tamilmarabu/#mission", label: "Mission" },
+  { href: "/tamilmarabu/rituals", label: "Rituals" },
+  { href: "/tamilmarabu/#explore", label: "Heritage" },
+  { href: "/tamilmarabu/#roadmap", label: "Roadmap" },
 ];
 
 type SiteHeaderProps = {

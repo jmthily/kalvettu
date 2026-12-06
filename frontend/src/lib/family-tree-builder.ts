@@ -26,10 +26,32 @@ export type SubtreeNode = {
   children: SubtreeNode[];
 };
 
+export type SiblingSlot = {
+  side: "deceased" | "partner";
+  order: number;
+  node: SubtreeNode;
+};
+
+/** @deprecated Prefer memorialSiblings / partnerSiblings */
+export type ParentsGenerationSlot =
+  | { kind: "sibling"; order: number; node: SubtreeNode }
+  | {
+      kind: "memorial";
+      order: number;
+      deceased: TreePerson;
+      spouse: TreePerson | null;
+      children: SubtreeNode[];
+    };
+
 const FATHER_RE = /\b(father|appa|appan|dad|daddy|thatha)\b/i;
 const MOTHER_RE = /\b(mother|amma|ammah|mom|mummy)\b/i;
 const HUSBAND_RE = /\b(husband|kanavan|mappillai)\b/i;
 const WIFE_RE = /\b(wife|manaivi|pengal)\b/i;
+const PARTNER_SIBLING_RE =
+  /\b(brother[- ]?in[- ]?law|sister[- ]?in[- ]?law|partner.?s?\s+(brother|sister)|in[- ]?law)\b/i;
+
+/** Split partner onto its own row when this many people would share one generation. */
+const SPLIT_GENERATION_THRESHOLD = 5;
 
 export function inferParentRole(
   member: FamilyMember
@@ -47,6 +69,17 @@ export function inferParentSide(
   if (/\b(partner|spouse|in[- ]?law|wife|husband)\b/i.test(member.relationship)) {
     return "partner";
   }
+  return "deceased";
+}
+
+/** Memorial-side vs partner-side siblings (reuses parentSide when set). */
+export function inferSiblingSide(
+  member: FamilyMember
+): "deceased" | "partner" {
+  if (member.parentSide === "partner" || member.parentSide === "deceased") {
+    return member.parentSide;
+  }
+  if (PARTNER_SIBLING_RE.test(member.relationship)) return "partner";
   return "deceased";
 }
 
@@ -211,30 +244,35 @@ function buildSubtree(
   };
 }
 
-export type ParentsGenerationSlot =
-  | { kind: "sibling"; order: number; node: SubtreeNode }
-  | {
-      kind: "memorial";
-      order: number;
-      deceased: TreePerson;
-      spouse: TreePerson | null;
-      children: SubtreeNode[];
-    };
+function buildSiblingSlots(
+  members: FamilyMember[],
+  side: "deceased" | "partner",
+  memorialGender?: Memorial["gender"]
+): SiblingSlot[] {
+  const siblings = sortByOrder(
+    members.filter(
+      (m) =>
+        (m.relationshipGroup ?? "other") === "sibling" &&
+        inferSiblingSide(m) === side
+    )
+  );
 
-function compareGenerationSlots(
-  a: ParentsGenerationSlot,
-  b: ParentsGenerationSlot
-): number {
-  if (a.order !== b.order) return a.order - b.order;
-  if (a.kind === "memorial" && b.kind !== "memorial") return -1;
-  if (b.kind === "memorial" && a.kind !== "memorial") return 1;
-  const nameA =
-    a.kind === "memorial" ? a.deceased.fullName : a.node.person.fullName;
-  const nameB =
-    b.kind === "memorial" ? b.deceased.fullName : b.node.person.fullName;
-  return nameA.localeCompare(nameB);
+  return siblings
+    .map((s) => ({
+      side,
+      order: siblingBirthOrder(s),
+      node: buildSubtree(s, members, memorialGender),
+    }))
+    .sort((a, b) => {
+      if (a.order !== b.order) return a.order - b.order;
+      return a.node.person.fullName.localeCompare(b.node.person.fullName);
+    });
 }
 
+/**
+ * Legacy combined slots (memorial + memorial-side siblings only).
+ * Partner sits separately so the UI can split rows.
+ */
 export function buildParentsGenerationSlots(
   memorial: Memorial,
   members: FamilyMember[],
@@ -243,14 +281,12 @@ export function buildParentsGenerationSlots(
   spouse: TreePerson | null
 ): ParentsGenerationSlot[] {
   const memorialOrder = resolveMemorialSiblingOrder(memorial);
-  const siblings = sortByOrder(
-    members.filter((m) => (m.relationshipGroup ?? "other") === "sibling")
-  );
+  const memorialSiblings = buildSiblingSlots(members, "deceased", memorial.gender);
 
-  const slots: ParentsGenerationSlot[] = siblings.map((s) => ({
+  const slots: ParentsGenerationSlot[] = memorialSiblings.map((s) => ({
     kind: "sibling",
-    order: siblingBirthOrder(s),
-    node: buildSubtree(s, members, memorial.gender),
+    order: s.order,
+    node: s.node,
   }));
 
   slots.push({
@@ -261,7 +297,16 @@ export function buildParentsGenerationSlots(
     children,
   });
 
-  return slots.sort(compareGenerationSlots);
+  return slots.sort((a, b) => {
+    if (a.order !== b.order) return a.order - b.order;
+    if (a.kind === "memorial" && b.kind !== "memorial") return -1;
+    if (b.kind === "memorial" && a.kind !== "memorial") return 1;
+    const nameA =
+      a.kind === "memorial" ? a.deceased.fullName : a.node.person.fullName;
+    const nameB =
+      b.kind === "memorial" ? b.deceased.fullName : b.node.person.fullName;
+    return nameA.localeCompare(nameB);
+  });
 }
 
 export function familyTreeOrderKey(
@@ -272,7 +317,7 @@ export function familyTreeOrderKey(
   const siblingPart = members
     .filter((m) => m.relationshipGroup === "sibling")
     .sort((a, b) => a.personId.localeCompare(b.personId))
-    .map((m) => `${m.personId}:${m.sortOrder ?? 0}`)
+    .map((m) => `${m.personId}:${m.sortOrder ?? 0}:${m.parentSide ?? ""}`)
     .join(",");
   return `m${memorialOrder}|${siblingPart}`;
 }
@@ -282,9 +327,15 @@ export type FamilyTreeLayout = {
   spouse: TreePerson | null;
   deceasedParents: ParentPair;
   partnerParents: ParentPair;
+  /** Kids & grandkids of the memorial couple only (shown under memorial). */
   children: SubtreeNode[];
-  parentsGenerationSlots: ParentsGenerationSlot[];
+  memorialSiblings: SiblingSlot[];
+  partnerSiblings: SiblingSlot[];
+  /** True when partner + their siblings should sit on a separate row. */
+  splitPartnerRow: boolean;
   memorialSiblingOrder: number;
+  /** Legacy combined view — kept for any older callers. */
+  parentsGenerationSlots: ParentsGenerationSlot[];
   others: TreePerson[];
 };
 
@@ -307,7 +358,20 @@ export function buildFamilyTreeLayout(
     buildSubtree(c, members, memorial.gender)
   );
 
-  const memorialOrder = resolveMemorialSiblingOrder(memorial);
+  const memorialSiblingOrder = resolveMemorialSiblingOrder(memorial);
+  const memorialSiblings = buildSiblingSlots(members, "deceased", memorial.gender);
+  const partnerSiblings = buildSiblingSlots(members, "partner", memorial.gender);
+
+  const combinedCount =
+    memorialSiblings.length +
+    1 +
+    (spouse ? 1 : 0) +
+    partnerSiblings.length;
+  const splitPartnerRow =
+    Boolean(spouse) &&
+    (combinedCount > SPLIT_GENERATION_THRESHOLD ||
+      (memorialSiblings.length >= 2 && partnerSiblings.length >= 1));
+
   const parentsGenerationSlots = buildParentsGenerationSlots(
     memorial,
     members,
@@ -331,8 +395,11 @@ export function buildFamilyTreeLayout(
     deceasedParents,
     partnerParents,
     children,
+    memorialSiblings,
+    partnerSiblings,
+    splitPartnerRow,
+    memorialSiblingOrder,
     parentsGenerationSlots,
-    memorialSiblingOrder: memorialOrder,
     others,
   };
 }
@@ -352,7 +419,8 @@ export function treeHasContent(layout: FamilyTreeLayout): boolean {
     layout.partnerParents.father != null ||
     layout.partnerParents.mother != null ||
     layout.children.length > 0 ||
-    layout.parentsGenerationSlots.some((s) => s.kind === "sibling") ||
+    layout.memorialSiblings.length > 0 ||
+    layout.partnerSiblings.length > 0 ||
     layout.others.length > 0
   );
 }

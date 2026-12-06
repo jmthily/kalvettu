@@ -250,7 +250,11 @@ export function availableActions(ctx: TreeTileContext): TreeAddAction[] {
     actions.push("partner");
   }
   actions.push("child");
-  if (ctx.role === "memorial" || ctx.role === "child") {
+  if (
+    ctx.role === "memorial" ||
+    ctx.role === "main_partner" ||
+    ctx.role === "child"
+  ) {
     actions.push("sibling");
   }
   return actions;
@@ -386,6 +390,16 @@ export function siblingRelationshipOptions(
       { value: "Akka", label: "Akka (அக்கா)" },
       { value: "Thambi", label: "Thambi (தம்பி)" },
       { value: "Thangachi", label: "Thangachi (தங்கை)" },
+    ];
+  }
+  if (role === "main_partner") {
+    return [
+      { value: "Brother-in-law", label: "Partner's brother (Brother-in-law)" },
+      { value: "Sister-in-law", label: "Partner's sister (Sister-in-law)" },
+      { value: "Anna", label: "Anna (அண்ணா) — partner's side" },
+      { value: "Akka", label: "Akka (அக்கா) — partner's side" },
+      { value: "Thambi", label: "Thambi (தம்பி) — partner's side" },
+      { value: "Thangachi", label: "Thangachi (தங்கை) — partner's side" },
     ];
   }
   return [

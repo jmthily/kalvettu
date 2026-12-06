@@ -79,7 +79,8 @@ export function FamilyTreeTileForm({
   const [fullName, setFullName] = useState("");
   const [relationship, setRelationship] = useState(defaultRel);
   const [sortOrder, setSortOrder] = useState(() =>
-    action === "sibling" && context.role === "memorial"
+    action === "sibling" &&
+    (context.role === "memorial" || context.role === "main_partner")
       ? String(suggestNewSiblingOrder(memorial, members))
       : ""
   );
@@ -127,12 +128,13 @@ export function FamilyTreeTileForm({
           isLiving,
         });
       } else {
-        if (context.role === "memorial") {
+        if (context.role === "memorial" || context.role === "main_partner") {
           const order = sortOrder ? Number(sortOrder) : undefined;
           await api.people.create(memorialId, {
             fullName: fullName.trim(),
             relationshipLabel: relationship,
             relationshipGroup: "sibling",
+            parentSide: context.role === "main_partner" ? "partner" : "deceased",
             sortOrder: order,
             isLiving,
           });
@@ -160,13 +162,15 @@ export function FamilyTreeTileForm({
       ? context.role === "memorial" || context.role === "main_partner"
         ? `Child of ${memorial.fullName} & partner (shown below them)`
         : context.role === "sibling"
-          ? `Child of ${context.fullName} (shown below sibling, under memorial's parents)`
+          ? `Child of ${context.fullName} (shown when hovering that sibling on the tree)`
           : `Child of ${context.fullName} (shown below ${context.fullName}'s row)`
       : action === "partner"
         ? `Partner on the same row as ${context.fullName}`
         : context.role === "memorial"
           ? `Sibling of ${memorial.fullName} — use birth order: lower than memorial's (${resolveMemorialSiblingOrder(memorial)}) for left, higher for right`
-          : `Sibling of ${context.fullName} (same row)`;
+          : context.role === "main_partner"
+            ? `Sibling of the partner — shown on the partner row; their children appear on hover`
+            : `Sibling of ${context.fullName} (same row)`;
 
   return (
     <form
@@ -201,7 +205,8 @@ export function FamilyTreeTileForm({
           ))}
         </select>
       </div>
-      {action === "sibling" && context.role === "memorial" && (
+      {action === "sibling" &&
+        (context.role === "memorial" || context.role === "main_partner") && (
         <FormInput
           label="Birth order in family"
           name="tile_sort_order"
@@ -216,6 +221,11 @@ export function FamilyTreeTileForm({
         <p className="-mt-1 text-xs text-stone-500">
           1 = eldest. Memorial person is order {resolveMemorialSiblingOrder(memorial)}.
           Siblings with a lower number appear left; higher numbers appear right.
+        </p>
+      )}
+      {action === "sibling" && context.role === "main_partner" && (
+        <p className="-mt-1 text-xs text-stone-500">
+          1 = eldest among the partner&apos;s siblings. Lower numbers appear left of the partner.
         </p>
       )}
       <label className="flex items-center gap-2 text-sm text-stone-700">

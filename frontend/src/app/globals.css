@@ -204,6 +204,36 @@ html {
   padding: 0 0.25rem;
 }
 
+.family-tree-sibling-hover {
+  position: relative;
+}
+
+.family-tree-sibling-popover {
+  display: none;
+  position: absolute;
+  z-index: 30;
+  left: 50%;
+  top: calc(100% - 0.25rem);
+  transform: translateX(-50%);
+  min-width: 12rem;
+  max-width: 18rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.75rem;
+  border: 1px solid #e7e5e4;
+  background: #fffefb;
+  box-shadow: 0 10px 28px rgba(68, 28, 28, 0.12);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: #44403c;
+  text-align: left;
+  pointer-events: none;
+}
+
+.family-tree-sibling-hover:hover .family-tree-sibling-popover,
+.family-tree-sibling-hover:focus-within .family-tree-sibling-popover {
+  display: block;
+}
+
 .family-tree-branch-column--sibling {
   padding: 0.35rem 0.5rem;
   border-radius: 0.875rem;

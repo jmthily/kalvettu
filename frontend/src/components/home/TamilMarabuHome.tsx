@@ -4,8 +4,9 @@ import { HomeNavbar, HomeFooter, PatternDivider } from "@/components/home/HomeCh
 const features = [
   {
     title: "Rituals",
-    desc: "Learn about Tamil religious, cultural, and family rituals with verified guidance from community elders and priests.",
+    desc: "Occasion guides in Tamil & English — Sri Lankan Tamil and Indian Tamil notes where practices differ.",
     icon: "🪔",
+    href: "/tamilmarabu/rituals",
   },
   {
     title: "Festivals",
@@ -42,7 +43,11 @@ const roadmap = [
   },
   {
     phase: "Phase 2",
-    items: ["Ritual Knowledge Base", "Festival Library", "Recipe Collection"],
+    items: [
+      "Ritual Knowledge Base (started)",
+      "Festival Library",
+      "Recipe Collection",
+    ],
   },
   {
     phase: "Phase 3",
@@ -72,9 +77,12 @@ export default function TamilMarabuHome() {
           className="border-b border-gold-200/60 bg-gold-100/80 px-4 py-3 text-center text-sm text-maroon-800"
           role="status"
         >
-          <strong>Coming Soon:</strong> A growing collection of Tamil rituals,
-          festivals, family histories, recipes, memorials, cultural traditions,
-          and community knowledge.
+          <strong>Now open:</strong>{" "}
+          <Link href="/tamilmarabu/rituals" className="underline">
+            Ritual occasion guides
+          </Link>{" "}
+          (Sri Lankan Tamil & Indian Tamil notes). Festivals, recipes, and more
+          continue to grow.
         </div>
 
         {/* Hero */}
