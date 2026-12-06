@@ -137,7 +137,7 @@ export default function MemorialEventsPage() {
       const raw = err instanceof Error ? err.message : String(err);
       throw new Error(
         /load failed|failed to fetch|networkerror/i.test(raw)
-          ? "Could not reach photo storage (S3). Check bucket CORS allows PUT from http://localhost:3020."
+          ? `Could not reach photo storage (S3). Check bucket CORS allows PUT from ${typeof window !== "undefined" ? window.location.origin : "this site"}.`
           : raw || "Upload to storage failed"
       );
     }

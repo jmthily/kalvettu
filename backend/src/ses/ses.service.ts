@@ -174,16 +174,22 @@ The Kalvettu Family`;
       return;
     }
 
-    await this.client.send(
-      new SendEmailCommand({
-        Source: this.fromEmail,
-        Destination: { ToAddresses: [email] },
-        Message: {
-          Subject: { Data: subject },
-          Body: { Text: { Data: text }, Html: { Data: html } },
-        },
-      }),
-    );
+    try {
+      await this.client.send(
+        new SendEmailCommand({
+          Source: this.fromEmail,
+          Destination: { ToAddresses: [email] },
+          Message: {
+            Subject: { Data: subject },
+            Body: { Text: { Data: text }, Html: { Data: html } },
+          },
+        }),
+      );
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      console.error(`[SES] Family editor invite failed for ${email}: ${error}`);
+      throw err;
+    }
   }
 
   async sendFriendTributeInviteEmail(
