@@ -10,6 +10,14 @@ import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { fileExtension, sha256Hex } from "@/lib/file-hash";
 import type { MediaItem, Memorial } from "@/lib/types";
 
+type UploadKind = "photo" | "video" | "audio";
+
+const ACCEPT: Record<UploadKind, string> = {
+  photo: "image/jpeg,image/png,image/webp,image/gif",
+  video: "video/mp4,video/webm,video/quicktime",
+  audio: "audio/mpeg,audio/wav,audio/webm,audio/ogg,audio/mp4",
+};
+
 export default function MemorialPhotosPage() {
   const { id } = useParams<{ id: string }>();
   const [memorial, setMemorial] = useState<Memorial | null>(null);
@@ -18,6 +26,7 @@ export default function MemorialPhotosPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [caption, setCaption] = useState("");
+  const [uploadKind, setUploadKind] = useState<UploadKind>("photo");
 
   const load = useCallback(async () => {
     try {
@@ -26,9 +35,9 @@ export default function MemorialPhotosPage() {
         api.media.list(id),
       ]);
       setMemorial(m);
-      setItems(media.filter((x) => x.mediaType === "photo"));
+      setItems(media.filter((x) => x.mediaType === "photo" || x.mediaType === "video" || x.mediaType === "audio"));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load photos");
+      setError(e instanceof Error ? e.message : "Failed to load media");
     }
   }, [id]);
 
@@ -48,24 +57,31 @@ export default function MemorialPhotosPage() {
     try {
       const ext = fileExtension(file.name);
       const contentHash = await sha256Hex(file);
+      const contentType =
+        (file.type || "").split(";")[0].trim() ||
+        (uploadKind === "photo"
+          ? "image/jpeg"
+          : uploadKind === "video"
+            ? "video/mp4"
+            : "audio/mpeg");
       const { mediaId, fileKey, uploadUrl } = await api.media.presign(id, {
-        mediaType: "photo",
-        contentType: file.type || "image/jpeg",
+        mediaType: uploadKind,
+        contentType,
         fileSize: file.size,
         fileExtension: ext,
       });
       const put = await fetch(uploadUrl, {
         method: "PUT",
         body: file,
-        headers: { "Content-Type": file.type || "image/jpeg" },
+        headers: { "Content-Type": contentType },
       });
       if (!put.ok) throw new Error("Upload to storage failed");
 
       const saved = await api.media.confirm(id, {
         mediaId,
         fileKey,
-        mediaType: "photo",
-        contentType: file.type || "image/jpeg",
+        mediaType: uploadKind,
+        contentType,
         fileSize: file.size,
         fileExtension: ext,
         caption: caption.trim() || undefined,
@@ -73,14 +89,16 @@ export default function MemorialPhotosPage() {
         contentHash,
       });
       setCaption("");
+      const label =
+        uploadKind === "photo" ? "Photo" : uploadKind === "video" ? "Video" : "Audio";
       setMessage(
         saved.duplicate
-          ? "This photo was already in the gallery — duplicate not kept."
-          : "Photo uploaded. It will appear publicly after approval."
+          ? `This ${label.toLowerCase()} was already in the gallery — duplicate not kept.`
+          : `${label} uploaded. It will appear publicly after approval.`
       );
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not upload photo");
+      setError(err instanceof Error ? err.message : "Could not upload media");
     } finally {
       setBusy(false);
       e.target.value = "";
@@ -98,13 +116,13 @@ export default function MemorialPhotosPage() {
   }
 
   async function remove(mediaId: string) {
-    if (!window.confirm("Delete this photo permanently?")) return;
+    if (!window.confirm("Delete this media item permanently?")) return;
     setError(null);
     try {
       await api.media.remove(id, mediaId);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete photo");
+      setError(err instanceof Error ? err.message : "Could not delete media");
     }
   }
 
@@ -116,8 +134,8 @@ export default function MemorialPhotosPage() {
       const res = await api.media.dedupe(id);
       setMessage(
         res.removed > 0
-          ? `Removed ${res.removed} duplicate photo(s). Kept ${res.kept}.`
-          : "No duplicate photos found."
+          ? `Removed ${res.removed} duplicate item(s). Kept ${res.kept}.`
+          : "No duplicates found."
       );
       await load();
     } catch (err) {
@@ -138,15 +156,32 @@ export default function MemorialPhotosPage() {
       <MemorialAdminTabs memorialId={id} active="photos" />
 
       <SectionTitle
-        title={memorial ? `Photos — ${memorial.fullName}` : "Photos"}
-        subtitle="Admins with Media permission can upload. New photos need approval before they appear on the public memorial."
+        title={memorial ? `Media — ${memorial.fullName}` : "Media"}
+        subtitle="Upload photos, videos, or voice recordings. New items need approval before they appear on the public memorial."
       />
 
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
       {message && <p className="mt-4 text-sm text-green-700">{message}</p>}
 
       <div className="mt-6 space-y-3 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
-        <h3 className="font-serif text-lg text-maroon-800">Upload photo</h3>
+        <h3 className="font-serif text-lg text-maroon-800">Upload</h3>
+        <div className="flex flex-wrap gap-2">
+          {(["photo", "video", "audio"] as UploadKind[]).map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              disabled={busy}
+              onClick={() => setUploadKind(kind)}
+              className={`rounded-lg px-3 py-1.5 text-sm capitalize ${
+                uploadKind === kind
+                  ? "bg-maroon-700 text-white"
+                  : "border border-stone-300 text-stone-700"
+              }`}
+            >
+              {kind}
+            </button>
+          ))}
+        </div>
         <label className="block text-sm text-stone-700">
           Caption (optional)
           <input
@@ -156,10 +191,10 @@ export default function MemorialPhotosPage() {
           />
         </label>
         <label className="inline-flex cursor-pointer items-center rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50">
-          {busy ? "Working…" : "Choose photo"}
+          {busy ? "Working…" : `Choose ${uploadKind}`}
           <input
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
+            accept={ACCEPT[uploadKind]}
             className="hidden"
             disabled={busy}
             onChange={handleUpload}
@@ -180,11 +215,11 @@ export default function MemorialPhotosPage() {
           Pending approval ({pending.length})
         </h3>
         {pending.length === 0 ? (
-          <p className="mt-2 text-sm text-stone-500">No photos waiting.</p>
+          <p className="mt-2 text-sm text-stone-500">Nothing waiting.</p>
         ) : (
           <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {pending.map((item) => (
-              <PhotoCard
+              <MediaCard
                 key={item.mediaId}
                 item={item}
                 onApprove={() => setApproved(item.mediaId, true)}
@@ -200,11 +235,11 @@ export default function MemorialPhotosPage() {
           Approved ({approved.length})
         </h3>
         {approved.length === 0 ? (
-          <p className="mt-2 text-sm text-stone-500">No approved photos yet.</p>
+          <p className="mt-2 text-sm text-stone-500">No approved media yet.</p>
         ) : (
           <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {approved.map((item) => (
-              <PhotoCard
+              <MediaCard
                 key={item.mediaId}
                 item={item}
                 onUnapprove={() => setApproved(item.mediaId, false)}
@@ -218,7 +253,7 @@ export default function MemorialPhotosPage() {
   );
 }
 
-function PhotoCard({
+function MediaCard({
   item,
   onApprove,
   onUnapprove,
@@ -232,7 +267,7 @@ function PhotoCard({
   return (
     <div className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
       <div className="relative aspect-square bg-stone-100">
-        {item.fileUrl ? (
+        {item.mediaType === "photo" && item.fileUrl ? (
           <Image
             src={item.fileUrl}
             alt={item.caption || "Memorial photo"}
@@ -240,6 +275,12 @@ function PhotoCard({
             className="object-cover"
             unoptimized
           />
+        ) : item.mediaType === "video" && item.fileUrl ? (
+          <video src={item.fileUrl} controls className="h-full w-full object-contain" />
+        ) : item.mediaType === "audio" && item.fileUrl ? (
+          <div className="flex h-full items-center justify-center p-4">
+            <audio src={item.fileUrl} controls className="w-full" />
+          </div>
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-stone-400">
             No preview
@@ -247,6 +288,7 @@ function PhotoCard({
         )}
       </div>
       <div className="space-y-2 p-3">
+        <p className="text-xs uppercase tracking-wide text-stone-400">{item.mediaType}</p>
         {item.caption && <p className="text-sm text-stone-700">{item.caption}</p>}
         <div className="flex flex-wrap gap-2">
           {onApprove && (

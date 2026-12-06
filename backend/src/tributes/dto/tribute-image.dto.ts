@@ -1,4 +1,4 @@
-import { IsNumber, IsString } from 'class-validator';
+import { IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
 
 export class TributeImagePresignDto {
   @IsString()
@@ -9,6 +9,11 @@ export class TributeImagePresignDto {
 
   @IsString()
   fileExtension!: string;
+
+  /** Defaults to photo for backwards compatibility. */
+  @IsOptional()
+  @IsEnum(['photo', 'video', 'audio'])
+  mediaType?: 'photo' | 'video' | 'audio';
 }
 
 export class TributeImageConfirmDto {

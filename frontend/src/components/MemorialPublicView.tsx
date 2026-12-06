@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { api } from "@/lib/api";
@@ -153,11 +153,14 @@ function MemorialContent({
 
   const photos = media.filter((m) => m.mediaType === "photo" && m.approved);
   const videos = media.filter((m) => m.mediaType === "video" && m.approved);
+  const audios = media.filter((m) => m.mediaType === "audio" && m.approved);
 
   return (
     <div className="flex min-h-screen flex-col bg-cream-50">
-      <SiteHeader memorialSlug={slug} memorialName={memorial.fullName} />
-      <header className="bg-gradient-to-b from-maroon-800 to-maroon-700 px-4 py-16 text-center text-white">
+      <div className="no-print">
+        <SiteHeader memorialSlug={slug} memorialName={memorial.fullName} />
+      </div>
+      <header className="no-print bg-gradient-to-b from-maroon-800 to-maroon-700 px-4 py-16 text-center text-white">
         <div className="mb-6">
           <MemorialPortraitGestures
             photoUrl={memorial.profilePhotoUrl}
@@ -198,6 +201,7 @@ function MemorialContent({
             family={family}
             photos={photos}
             videos={videos}
+            audios={audios}
             tributes={tributes}
             care={care}
             events={events}
@@ -217,6 +221,7 @@ function MemorialContent({
             family={family}
             photos={photos}
             videos={videos}
+            audios={audios}
             tributes={tributes}
             care={care}
             events={events}
@@ -232,7 +237,9 @@ function MemorialContent({
           />
         )}
       </main>
-      <SiteFooter />
+      <div className="no-print">
+        <SiteFooter />
+      </div>
     </div>
   );
 }
@@ -242,6 +249,7 @@ function ClassicMemorial({
   family,
   photos,
   videos,
+  audios,
   tributes,
   care,
   events,
@@ -252,6 +260,7 @@ function ClassicMemorial({
   family: FamilyMember[];
   photos: MediaItem[];
   videos: MediaItem[];
+  audios: MediaItem[];
   tributes: Tribute[];
   care: CareGesture[];
   events: MemorialEvent[];
@@ -304,6 +313,12 @@ function ClassicMemorial({
           <div className="mt-10">
             <SectionTitle title="Videos" />
             <MediaGallery items={videos} />
+          </div>
+        )}
+        {audios.length > 0 && (
+          <div className="mt-10">
+            <SectionTitle title="Voice recordings" />
+            <MediaGallery items={audios} />
           </div>
         )}
       </section>
@@ -369,17 +384,92 @@ function ClassicMemorial({
       <section className="rounded-xl border border-maroon-200 bg-maroon-50 p-8 text-center">
         <h3 className="font-serif text-xl text-maroon-800">Share your memory</h3>
         <p className="mt-2 text-sm text-stone-600">
-          Family and friends can leave a tribute — no account needed. Tributes appear after the family admin approves them.
+          Family and friends can leave a tribute — write it, speak it, or both. Tributes appear after the family admin approves them.
         </p>
-        <Link
-          href={`/memorial/${slug}/contribute`}
-          className="mt-4 inline-block rounded-lg bg-maroon-700 px-6 py-2.5 text-white hover:bg-maroon-800"
-        >
-          Add a tribute
-        </Link>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+          <Link
+            href={`/memorial/${slug}/contribute`}
+            className="inline-block rounded-lg bg-maroon-700 px-6 py-2.5 text-white hover:bg-maroon-800"
+          >
+            Write a tribute
+          </Link>
+          <Link
+            href={`/memorial/${slug}/contribute?voice=1`}
+            className="inline-block rounded-lg border border-maroon-300 bg-white px-6 py-2.5 text-maroon-800 hover:bg-maroon-50"
+          >
+            Voice a new memory
+          </Link>
+        </div>
       </section>
     </>
   );
+}
+
+type Speakable =
+  | { kind: "text"; text: string }
+  | { kind: "media"; el: HTMLMediaElement };
+
+function collectSpeakable(root: HTMLElement): Speakable[] {
+  const out: Speakable[] = [];
+  function walk(node: Node) {
+    if (node instanceof HTMLElement) {
+      if (node.matches("audio, video")) {
+        out.push({ kind: "media", el: node as HTMLMediaElement });
+        return;
+      }
+      if (node.matches("button, a, script, style, .no-read, .no-print")) return;
+      for (const child of Array.from(node.childNodes)) walk(child);
+      return;
+    }
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent?.replace(/\s+/g, " ").trim();
+      if (text) out.push({ kind: "text", text });
+    }
+  }
+  walk(root);
+  const merged: Speakable[] = [];
+  for (const item of out) {
+    const last = merged[merged.length - 1];
+    if (item.kind === "text" && last?.kind === "text") {
+      last.text = `${last.text} ${item.text}`;
+    } else {
+      merged.push(item);
+    }
+  }
+  return merged;
+}
+
+function speakText(text: string): Promise<void> {
+  return new Promise((resolve) => {
+    if (!text.trim() || typeof window === "undefined" || !window.speechSynthesis) {
+      resolve();
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 0.95;
+    utterance.onend = () => resolve();
+    utterance.onerror = () => resolve();
+    window.speechSynthesis.speak(utterance);
+  });
+}
+
+function playMediaElement(el: HTMLMediaElement): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      el.removeEventListener("ended", done);
+      el.removeEventListener("error", done);
+      resolve();
+    };
+    el.addEventListener("ended", done);
+    el.addEventListener("error", done);
+    try {
+      el.currentTime = 0;
+    } catch {
+      // ignore seek errors on some streams
+    }
+    void el.play().catch(() => done());
+  });
 }
 
 function BookMemorial({
@@ -387,6 +477,7 @@ function BookMemorial({
   family,
   photos,
   videos,
+  audios,
   tributes,
   care,
   events,
@@ -397,6 +488,7 @@ function BookMemorial({
   family: FamilyMember[];
   photos: MediaItem[];
   videos: MediaItem[];
+  audios: MediaItem[];
   tributes: Tribute[];
   care: CareGesture[];
   events: MemorialEvent[];
@@ -427,7 +519,9 @@ function BookMemorial({
         content: (
           <div className="space-y-6">
             {memorial.biography && <p className="leading-relaxed text-stone-700">{memorial.biography}</p>}
-            {memorial.lifeHistory && <p className="whitespace-pre-wrap leading-relaxed text-stone-700">{memorial.lifeHistory}</p>}
+            {memorial.lifeHistory && (
+              <p className="whitespace-pre-wrap leading-relaxed text-stone-700">{memorial.lifeHistory}</p>
+            )}
           </div>
         ),
       });
@@ -437,23 +531,23 @@ function BookMemorial({
       result.push({
         id: "family",
         title: "Family",
-        content: <FamilyTreeView memorial={memorial} members={family} />, 
+        content: <FamilyTreeView memorial={memorial} members={family} />,
       });
     }
 
-    if (photos.length > 0 || videos.length > 0) {
+    if (photos.length > 0 || videos.length > 0 || audios.length > 0) {
       result.push({
         id: "gallery",
-        title: "Photos & Videos",
+        title: "Photos & Media",
         content: (
           <div className="space-y-8">
             {photos.length > 0 && <MediaGallery items={photos} />}
             {videos.length > 0 && <MediaGallery items={videos} />}
+            {audios.length > 0 && <MediaGallery items={audios} />}
           </div>
         ),
       });
     }
-
 
     if (events.length > 0) {
       result.push({
@@ -467,14 +561,19 @@ function BookMemorial({
                 <div key={ev.eventId} className="rounded-xl border border-stone-200 bg-white p-4">
                   <Link href={rsvpPath} className="block">
                     <p className="font-medium text-maroon-800 hover:underline">{ev.title}</p>
-                    <p className="text-sm text-stone-600">{formatDate(ev.date)}{ev.startTime ? ` · ${ev.startTime}` : ""}</p>
+                    <p className="text-sm text-stone-600">
+                      {formatDate(ev.date)}
+                      {ev.startTime ? ` · ${ev.startTime}` : ""}
+                    </p>
                     {ev.location && <p className="text-sm text-stone-500">{ev.location}</p>}
                   </Link>
                   <div className="mt-3">
                     <EventPhotoGallery photos={ev.photos} size="md" />
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-3">
-                    <Link href={rsvpPath} className="text-sm text-maroon-700 underline">View event &amp; RSVP</Link>
+                  <div className="mt-2 flex flex-wrap gap-3 no-print">
+                    <Link href={rsvpPath} className="text-sm text-maroon-700 underline">
+                      View event &amp; RSVP
+                    </Link>
                     <button
                       type="button"
                       className="text-sm text-emerald-800 underline"
@@ -527,44 +626,126 @@ function BookMemorial({
       title: "Share Memory",
       content: (
         <div className="rounded-xl border border-maroon-200 bg-maroon-50 p-6 text-center">
-          <p className="text-sm text-stone-700">Add a tribute and memory for this memorial page.</p>
-          <Link
-            href={`/memorial/${slug}/contribute`}
-            className="mt-4 inline-block rounded-lg bg-maroon-700 px-5 py-2 text-sm text-white hover:bg-maroon-800"
-          >
-            Add a tribute
-          </Link>
+          <p className="text-sm text-stone-700">Add a written or spoken memory for this memorial page.</p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3 no-print">
+            <Link
+              href={`/memorial/${slug}/contribute`}
+              className="inline-block rounded-lg bg-maroon-700 px-5 py-2 text-sm text-white hover:bg-maroon-800"
+            >
+              Write a tribute
+            </Link>
+            <Link
+              href={`/memorial/${slug}/contribute?voice=1`}
+              className="inline-block rounded-lg border border-maroon-300 bg-white px-5 py-2 text-sm text-maroon-800 hover:bg-maroon-50"
+            >
+              Voice a new memory
+            </Link>
+          </div>
         </div>
       ),
     });
 
     return result;
-  }, [care, events, family, memorial, onCareCreated, photos, slug, tributes, videos]);
+  }, [audios, care, events, family, memorial, onCareCreated, photos, slug, tributes, videos]);
 
   const [page, setPage] = useState(0);
+  const [reading, setReading] = useState(false);
+  const articleRef = useRef<HTMLElement>(null);
+  const abortReadRef = useRef(false);
 
   useEffect(() => {
     setPage(0);
   }, [pages.length]);
 
-  const current = pages[page];
+  useEffect(() => {
+    return () => {
+      abortReadRef.current = true;
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
+
+  const current = pages[page] ?? pages[0];
+
+  function stopReading() {
+    abortReadRef.current = true;
+    window.speechSynthesis?.cancel();
+    articleRef.current?.querySelectorAll("audio, video").forEach((node) => {
+      const media = node as HTMLMediaElement;
+      media.pause();
+    });
+    setReading(false);
+  }
+
+  async function readAloud() {
+    if (reading) {
+      stopReading();
+      return;
+    }
+    const root = articleRef.current;
+    if (!root) return;
+    abortReadRef.current = false;
+    setReading(true);
+    root.querySelectorAll("audio, video").forEach((node) => {
+      (node as HTMLMediaElement).pause();
+    });
+    const items = collectSpeakable(root);
+    for (const item of items) {
+      if (abortReadRef.current) break;
+      if (item.kind === "text") {
+        await speakText(item.text);
+      } else {
+        await playMediaElement(item.el);
+      }
+    }
+    setReading(false);
+  }
+
+  function printAsPdf() {
+    stopReading();
+    window.print();
+  }
 
   return (
     <section className="mx-auto max-w-3xl">
-      <div className="mb-3 flex items-center justify-between text-sm text-stone-600">
+      <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-stone-600">
         <span>
           Page {page + 1} of {pages.length}
+          <span className="mx-2 text-stone-300">·</span>
+          {current?.title}
         </span>
-        <span>{current.title}</span>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void readAloud()}
+            className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 hover:bg-white"
+          >
+            {reading ? "Stop reading" : "Read aloud"}
+          </button>
+          <button
+            type="button"
+            onClick={printAsPdf}
+            className="rounded-lg border border-maroon-300 px-3 py-1.5 text-sm text-maroon-800 hover:bg-maroon-50"
+          >
+            Print / Save as PDF
+          </button>
+        </div>
       </div>
-      <article className="min-h-[28rem] rounded-2xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8">
-        <h2 className="mb-6 font-serif text-2xl text-maroon-800">{current.title}</h2>
-        {current.content}
+
+      <article
+        ref={articleRef}
+        className="no-print min-h-[28rem] rounded-2xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8"
+      >
+        <h2 className="mb-6 font-serif text-2xl text-maroon-800">{current?.title}</h2>
+        {current?.content}
       </article>
-      <div className="mt-4 flex justify-between">
+
+      <div className="no-print mt-4 flex justify-between">
         <button
           type="button"
-          onClick={() => setPage((p) => Math.max(0, p - 1))}
+          onClick={() => {
+            stopReading();
+            setPage((p) => Math.max(0, p - 1));
+          }}
           disabled={page === 0}
           className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700 disabled:opacity-40"
         >
@@ -572,12 +753,32 @@ function BookMemorial({
         </button>
         <button
           type="button"
-          onClick={() => setPage((p) => Math.min(pages.length - 1, p + 1))}
+          onClick={() => {
+            stopReading();
+            setPage((p) => Math.min(pages.length - 1, p + 1));
+          }}
           disabled={page === pages.length - 1}
           className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white disabled:opacity-40"
         >
           Next →
         </button>
+      </div>
+
+      <div className="book-print-only" aria-hidden>
+        <header className="mb-8 text-center">
+          <p className="text-sm uppercase tracking-widest text-stone-500">In loving memory</p>
+          <h1 className="mt-2 font-serif text-3xl text-maroon-800">{memorial.fullName}</h1>
+          {memorial.tamilName && <p className="mt-1 text-lg text-stone-700">{memorial.tamilName}</p>}
+          <p className="mt-2 text-stone-600">
+            {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
+          </p>
+        </header>
+        {pages.map((p) => (
+          <article key={p.id} className="book-print-page">
+            <h2 className="mb-4 font-serif text-2xl text-maroon-800">{p.title}</h2>
+            {p.content}
+          </article>
+        ))}
       </div>
     </section>
   );

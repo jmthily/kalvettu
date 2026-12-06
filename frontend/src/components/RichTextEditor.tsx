@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { api } from "@/lib/api";
 import {
+  countTributeAv,
   countTributeImages,
+  MAX_TRIBUTE_AV,
   MAX_TRIBUTE_IMAGES,
   persistTributeHtml,
   stripHtml,
@@ -15,6 +17,10 @@ import {
 } from "@/components/TamilKeyboard";
 import { transliterateTanglishToTamil } from "@/lib/tamil-transliterate";
 
+export type RichTextEditorHandle = {
+  appendHtml: (html: string) => void;
+};
+
 type RichTextEditorProps = {
   memorialId: string;
   onChange: (html: string) => void;
@@ -22,6 +28,8 @@ type RichTextEditorProps = {
   label?: string;
   placeholder?: string;
   required?: boolean;
+  /** Optional imperative handle for attaching recorded media HTML. */
+  editorApiRef?: MutableRefObject<RichTextEditorHandle | null>;
 };
 
 function fileExtension(name: string): string {
@@ -38,22 +46,27 @@ export function RichTextEditor({
   label = "Your memory",
   placeholder = "Share a story, blessing, or message…",
   required,
+  editorApiRef,
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const urlToKeyRef = useRef<Map<string, string>>(new Map());
   const initializedRef = useRef(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [isEmpty, setIsEmpty] = useState(!stripHtml(initialHtml));
+  const [isEmpty, setIsEmpty] = useState(
+    !stripHtml(initialHtml) && countTributeAv(initialHtml) === 0
+  );
   const [imageCount, setImageCount] = useState(() => countTributeImages(initialHtml));
+  const [avCount, setAvCount] = useState(() => countTributeAv(initialHtml));
   const [tamilMode, setTamilMode] = useState<TamilTypingMode>("off");
 
   useEffect(() => {
     if (initializedRef.current || !editorRef.current) return;
     if (initialHtml) {
       editorRef.current.innerHTML = initialHtml;
-      setIsEmpty(stripHtml(initialHtml).length === 0);
+      setIsEmpty(stripHtml(initialHtml).length === 0 && countTributeAv(initialHtml) === 0);
       setImageCount(countTributeImages(initialHtml));
+      setAvCount(countTributeAv(initialHtml));
     }
     initializedRef.current = true;
   }, [initialHtml]);
@@ -62,10 +75,34 @@ export function RichTextEditor({
     const el = editorRef.current;
     if (!el) return;
     const html = persistTributeHtml(el.innerHTML, urlToKeyRef.current);
-    setIsEmpty(stripHtml(html).length === 0);
-    setImageCount(countTributeImages(el.innerHTML));
+    const images = countTributeImages(el.innerHTML);
+    const av = countTributeAv(el.innerHTML);
+    setIsEmpty(stripHtml(html).length === 0 && av === 0);
+    setImageCount(images);
+    setAvCount(av);
     onChange(html);
   }, [onChange]);
+
+  useEffect(() => {
+    if (!editorApiRef) return;
+    editorApiRef.current = {
+      appendHtml: (html: string) => {
+        const el = editorRef.current;
+        if (!el) return;
+        if (countTributeAv(el.innerHTML) >= MAX_TRIBUTE_AV) {
+          setUploadError(
+            `You can add up to ${MAX_TRIBUTE_AV} voice or video recordings per memory.`
+          );
+          return;
+        }
+        el.insertAdjacentHTML("beforeend", html);
+        syncValue();
+      },
+    };
+    return () => {
+      editorApiRef.current = null;
+    };
+  }, [editorApiRef, syncValue]);
 
   function applyFormat(command: FormatCommand) {
     editorRef.current?.focus();
@@ -242,8 +279,11 @@ export function RichTextEditor({
       </div>
 
       <p className="mt-1 text-xs text-stone-500">
-        Up to {MAX_TRIBUTE_IMAGES} images per memory
-        {imageCount > 0 ? ` · ${imageCount} of ${MAX_TRIBUTE_IMAGES} used` : ""}
+        Up to {MAX_TRIBUTE_IMAGES} images
+        {imageCount > 0 ? ` · ${imageCount} used` : ""}
+        {" · "}
+        up to {MAX_TRIBUTE_AV} voice/video clips
+        {avCount > 0 ? ` · ${avCount} used` : ""}
       </p>
       {uploadError && <p className="mt-1 text-xs text-red-600">{uploadError}</p>}
       {required && isEmpty && (

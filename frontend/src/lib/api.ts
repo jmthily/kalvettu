@@ -233,8 +233,28 @@ export const api = {
         { method: "POST", body: JSON.stringify(body) },
         false
       ),
+    presignMedia: (
+      memorialId: string,
+      body: {
+        mediaType: "photo" | "video" | "audio";
+        contentType: string;
+        fileSize: number;
+        fileExtension: string;
+      }
+    ) =>
+      apiFetch<{ fileKey: string; uploadUrl: string }>(
+        `/memorials/${memorialId}/tributes/upload/presign`,
+        { method: "POST", body: JSON.stringify(body) },
+        false
+      ),
     confirmImage: (memorialId: string, fileKey: string) =>
-      apiFetch<{ fileKey: string; imageUrl: string }>(
+      apiFetch<{ fileKey: string; imageUrl: string; mediaUrl?: string }>(
+        `/memorials/${memorialId}/tributes/upload/confirm`,
+        { method: "POST", body: JSON.stringify({ fileKey }) },
+        false
+      ),
+    confirmMedia: (memorialId: string, fileKey: string) =>
+      apiFetch<{ fileKey: string; imageUrl: string; mediaUrl: string }>(
         `/memorials/${memorialId}/tributes/upload/confirm`,
         { method: "POST", body: JSON.stringify({ fileKey }) },
         false

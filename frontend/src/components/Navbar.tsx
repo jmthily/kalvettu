@@ -1,5 +1,11 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AuthSignLink } from "@/components/AuthNav";
+import { api } from "@/lib/api";
+import { clearAuth } from "@/lib/auth";
 
 export function Navbar() {
   return (
@@ -52,6 +58,28 @@ export function SiteFooter() {
 }
 
 export function DashboardNav() {
+  const router = useRouter();
+  const [email, setEmail] = useState<string | null>(null);
+  const [isOwner, setIsOwner] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.auth
+      .me()
+      .then((me) => {
+        if (!cancelled) {
+          setEmail(me.email);
+          setIsOwner(Boolean(me.isOwner));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setEmail(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const links = [
     { href: "/dashboard", label: "Overview" },
     { href: "/dashboard/memorials", label: "Memorials" },
@@ -61,7 +89,7 @@ export function DashboardNav() {
   ];
 
   return (
-    <aside className="w-64 shrink-0 border-r border-stone-200 bg-cream-50 p-4">
+    <aside className="flex w-64 shrink-0 flex-col border-r border-stone-200 bg-cream-50 p-4">
       <Link href="/dashboard" className="mb-6 block font-serif text-xl font-bold text-maroon-800">
         Kalvettu
       </Link>
@@ -76,6 +104,34 @@ export function DashboardNav() {
           </Link>
         ))}
       </nav>
+
+      <div className="mt-auto border-t border-stone-200 pt-4">
+        {email ? (
+          <>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-stone-400">
+              Signed in
+            </p>
+            <p className="mt-1 break-all text-sm font-medium text-maroon-800" title={email}>
+              {email}
+            </p>
+            {isOwner && (
+              <p className="mt-0.5 text-xs text-stone-500">Owner</p>
+            )}
+          </>
+        ) : (
+          <p className="text-xs text-stone-400">Loading account…</p>
+        )}
+        <button
+          type="button"
+          className="mt-3 text-sm text-stone-600 underline hover:text-maroon-800"
+          onClick={() => {
+            clearAuth();
+            router.push("/login");
+          }}
+        >
+          Sign out
+        </button>
+      </div>
     </aside>
   );
 }

@@ -35,12 +35,19 @@ import {
 } from './dto/tribute-image.dto';
 
 const MAX_TRIBUTE_IMAGES = 3;
+const MAX_TRIBUTE_AV = 2;
 
-function assertTributeImageLimit(message: string) {
-  const count = (message.match(/<img\b[^>]*>/gi) ?? []).length;
-  if (count > MAX_TRIBUTE_IMAGES) {
+function assertTributeMediaLimits(message: string) {
+  const images = (message.match(/<img\b[^>]*>/gi) ?? []).length;
+  if (images > MAX_TRIBUTE_IMAGES) {
     throw new BadRequestException(
       `A memory may include at most ${MAX_TRIBUTE_IMAGES} images`,
+    );
+  }
+  const clips = (message.match(/<(audio|video)\b[^>]*>/gi) ?? []).length;
+  if (clips > MAX_TRIBUTE_AV) {
+    throw new BadRequestException(
+      `A memory may include at most ${MAX_TRIBUTE_AV} voice or video recordings`,
     );
   }
 }
@@ -111,7 +118,8 @@ export class MemorialTributesController {
     @Body() dto: TributeImagePresignDto,
   ) {
     await this.assertPublicMemorial(memorialId);
-    this.s3.validateUpload('photo', dto.contentType, dto.fileSize);
+    const mediaType = dto.mediaType ?? 'photo';
+    this.s3.validateUpload(mediaType, dto.contentType, dto.fileSize);
     const mediaId = newId();
     const fileKey = this.s3.buildTributeUploadKey(
       memorialId,
@@ -130,10 +138,10 @@ export class MemorialTributesController {
     await this.assertPublicMemorial(memorialId);
     const expectedPrefix = `profiles/${memorialId}/tribute-uploads/`;
     if (!dto.fileKey.startsWith(expectedPrefix)) {
-      throw new BadRequestException('Invalid image key');
+      throw new BadRequestException('Invalid media key');
     }
-    const imageUrl = await this.s3.getReadUrl(dto.fileKey);
-    return { fileKey: dto.fileKey, imageUrl };
+    const mediaUrl = await this.s3.getReadUrl(dto.fileKey);
+    return { fileKey: dto.fileKey, imageUrl: mediaUrl, mediaUrl };
   }
 
   @UseGuards(OptionalAuthGuard)
@@ -143,7 +151,7 @@ export class MemorialTributesController {
     @Body() dto: CreateTributeDto,
     @CurrentUser() user?: AuthUserPayload,
   ) {
-    assertTributeImageLimit(dto.message);
+    assertTributeMediaLimits(dto.message);
     const story = await this.stories.create(
       memorialId,
       user?.sub,
@@ -177,7 +185,7 @@ export class MemorialTributesController {
     @Body() dto: CreateTributeDto,
     @CurrentUser() user: AuthUserPayload,
   ) {
-    assertTributeImageLimit(dto.message);
+    assertTributeMediaLimits(dto.message);
     const story = await this.stories.create(
       memorialId,
       user.sub,
@@ -227,7 +235,7 @@ export class TributesActionController {
     @Param('tributeId') tributeId: string,
     @Body() dto: UpdateTributeDto,
   ) {
-    if (dto.message != null) assertTributeImageLimit(dto.message);
+    if (dto.message != null) assertTributeMediaLimits(dto.message);
     const message =
       dto.message != null
         ? normalizeTributeHtmlForStorage(dto.message)

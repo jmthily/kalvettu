@@ -108,6 +108,12 @@ export function SiteHeader({ memorialSlug, memorialName }: SiteHeaderProps = {})
               >
                 Share memory
               </Link>
+              <Link
+                href={`/memorial/${memorialSlug}/contribute?voice=1`}
+                className="hidden text-stone-600 transition hover:text-maroon-700 sm:inline"
+              >
+                Voice memory
+              </Link>
             </>
           )}
         </nav>

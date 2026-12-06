@@ -13,15 +13,30 @@ const ALLOWED_TAGS = [
   "li",
   "a",
   "img",
+  "audio",
+  "video",
+  "source",
   "blockquote",
   "h3",
+  "figure",
 ];
 
 export function sanitizeTributeHtml(html: string): string {
   if (typeof window === "undefined") return html;
   return DOMPurify.sanitize(html, {
     ALLOWED_TAGS,
-    ALLOWED_ATTR: ["href", "src", "alt", "title", "target", "rel"],
+    ALLOWED_ATTR: [
+      "href",
+      "src",
+      "alt",
+      "title",
+      "target",
+      "rel",
+      "controls",
+      "preload",
+      "type",
+      "style",
+    ],
   });
 }
 
@@ -35,9 +50,16 @@ export function stripHtml(html: string): string {
 
 /** Max images allowed in one tribute / shared memory. */
 export const MAX_TRIBUTE_IMAGES = 3;
+/** Max voice/video clips in one tribute. */
+export const MAX_TRIBUTE_AV = 2;
 
 export function countTributeImages(html: string): number {
   const matches = html.match(/<img\b[^>]*>/gi);
+  return matches?.length ?? 0;
+}
+
+export function countTributeAv(html: string): number {
+  const matches = html.match(/<(audio|video)\b[^>]*>/gi);
   return matches?.length ?? 0;
 }
 

@@ -1,11 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { FormInput } from "@/components/FormInput";
 import { LocationInput } from "@/components/LocationInput";
-import { RichTextEditor } from "@/components/RichTextEditor";
-import { stripHtml } from "@/lib/tribute-html";
+import { RichTextEditor, type RichTextEditorHandle } from "@/components/RichTextEditor";
+import { TributeMediaRecorder } from "@/components/TributeMediaRecorder";
+import {
+  countTributeAv,
+  countTributeImages,
+  MAX_TRIBUTE_AV,
+  MAX_TRIBUTE_IMAGES,
+  stripHtml,
+} from "@/lib/tribute-html";
 import type { Tribute } from "@/lib/types";
 
 type TributeFormProps = {
@@ -14,6 +21,8 @@ type TributeFormProps = {
   tribute?: Tribute;
   onSaved: () => void;
   onCancel: () => void;
+  /** Open the voice/video recorder immediately (e.g. Add voice). */
+  focusVoice?: boolean;
 };
 
 export function TributeForm({
@@ -21,6 +30,7 @@ export function TributeForm({
   tribute,
   onSaved,
   onCancel,
+  focusVoice = false,
 }: TributeFormProps) {
   const isCreate = !tribute;
   const [name, setName] = useState(tribute?.name ?? "");
@@ -29,11 +39,23 @@ export function TributeForm({
   const [message, setMessage] = useState(tribute?.message ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const editorApiRef = useRef<RichTextEditorHandle | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (stripHtml(message).length === 0) {
-      setError("Message cannot be empty.");
+    const hasText = stripHtml(message).length > 0;
+    const hasAv = countTributeAv(message) > 0;
+    const hasImages = countTributeImages(message) > 0;
+    if (!hasText && !hasAv && !hasImages) {
+      setError("Add a written message or attach a voice/video recording.");
+      return;
+    }
+    if (countTributeImages(message) > MAX_TRIBUTE_IMAGES) {
+      setError(`Please use at most ${MAX_TRIBUTE_IMAGES} images.`);
+      return;
+    }
+    if (countTributeAv(message) > MAX_TRIBUTE_AV) {
+      setError(`Please use at most ${MAX_TRIBUTE_AV} voice or video recordings.`);
       return;
     }
     if (!name.trim()) {
@@ -86,7 +108,22 @@ export function TributeForm({
         label="Tribute message"
         initialHtml={tribute?.message}
         onChange={setMessage}
+        editorApiRef={editorApiRef}
         required
+      />
+      <TributeMediaRecorder
+        memorialId={memorialId}
+        disabled={saving}
+        defaultOpen={focusVoice}
+        defaultMode="audio"
+        openLabel={isCreate ? "Voice a new tribute" : "Add voice to this tribute"}
+        title={isCreate ? "Voice a new tribute" : "Add voice to this tribute"}
+        hint={
+          isCreate
+            ? "Record a spoken memory, then save. Admin tributes publish immediately."
+            : "Record and attach a voice note (or video) to this existing tribute, then save."
+        }
+        onUploaded={(html) => editorApiRef.current?.appendHtml(html)}
       />
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="flex gap-2">

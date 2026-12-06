@@ -3,13 +3,26 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
 import { clearAuth, isAuthenticated } from "@/lib/auth";
 
 function useAuthState() {
   const [authed, setAuthed] = useState(false);
+  const [email, setEmail] = useState<string | null>(null);
 
   useEffect(() => {
-    const sync = () => setAuthed(isAuthenticated());
+    const sync = () => {
+      const on = isAuthenticated();
+      setAuthed(on);
+      if (!on) {
+        setEmail(null);
+        return;
+      }
+      api.auth
+        .me()
+        .then((me) => setEmail(me.email))
+        .catch(() => setEmail(null));
+    };
     sync();
     window.addEventListener("storage", sync);
     window.addEventListener("focus", sync);
@@ -19,7 +32,7 @@ function useAuthState() {
     };
   }, []);
 
-  return [authed, setAuthed] as const;
+  return [authed, setAuthed, email] as const;
 }
 
 /** "Home" goes to the dashboard when signed in, public home when not. */
@@ -32,10 +45,10 @@ export function AuthHomeLink({ className }: { className?: string }) {
   );
 }
 
-/** "Sign in" when signed out; "Sign out" (clears the token) when signed in. */
+/** "Sign in" when signed out; email + "Sign out" when signed in. */
 export function AuthSignLink({ className }: { className?: string }) {
   const router = useRouter();
-  const [authed, setAuthed] = useAuthState();
+  const [authed, setAuthed, email] = useAuthState();
 
   if (!authed) {
     return (
@@ -46,16 +59,23 @@ export function AuthSignLink({ className }: { className?: string }) {
   }
 
   return (
-    <button
-      type="button"
-      className={className}
-      onClick={() => {
-        clearAuth();
-        setAuthed(false);
-        router.push("/");
-      }}
-    >
-      Sign out
-    </button>
+    <span className="inline-flex items-center gap-2">
+      {email && (
+        <span className="hidden max-w-[14rem] truncate text-stone-500 sm:inline" title={email}>
+          {email}
+        </span>
+      )}
+      <button
+        type="button"
+        className={className}
+        onClick={() => {
+          clearAuth();
+          setAuthed(false);
+          router.push("/");
+        }}
+      >
+        Sign out
+      </button>
+    </span>
   );
 }

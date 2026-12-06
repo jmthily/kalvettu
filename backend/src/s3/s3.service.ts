@@ -10,8 +10,8 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 const ALLOWED_TYPES: Record<string, string[]> = {
   photo: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
-  video: ['video/mp4', 'video/webm', 'video/quicktime'],
-  audio: ['audio/mpeg', 'audio/wav', 'audio/webm'],
+  video: ['video/mp4', 'video/webm', 'video/quicktime', 'video/ogg'],
+  audio: ['audio/mpeg', 'audio/wav', 'audio/webm', 'audio/ogg', 'audio/mp4'],
   document: ['application/pdf', 'image/jpeg', 'image/png'],
 };
 
@@ -36,7 +36,9 @@ export class S3Service {
 
   validateUpload(mediaType: string, contentType: string, size: number) {
     const allowed = ALLOWED_TYPES[mediaType];
-    if (!allowed?.includes(contentType)) {
+    // Browsers may send codec params (e.g. audio/webm;codecs=opus).
+    const baseType = contentType.split(';')[0].trim().toLowerCase();
+    if (!allowed?.includes(baseType)) {
       throw new BadRequestException(`File type ${contentType} not allowed for ${mediaType}`);
     }
     if (size > this.maxBytes) {

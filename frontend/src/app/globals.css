@@ -111,6 +111,52 @@ html {
   font-style: italic;
 }
 
+.tribute-content audio,
+.rich-text-editor audio {
+  display: block;
+  width: 100%;
+  max-width: 28rem;
+  margin: 0.75rem 0;
+}
+
+.tribute-content video,
+.rich-text-editor video {
+  display: block;
+  max-width: 100%;
+  margin: 0.75rem 0;
+  border-radius: 0.5rem;
+}
+
+/* Book view: print / Save as PDF */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  .book-print-only {
+    display: block !important;
+  }
+
+  .book-print-page {
+    break-after: page;
+    page-break-after: always;
+    padding: 0.5in 0;
+  }
+
+  .book-print-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  body {
+    background: white !important;
+  }
+}
+
+.book-print-only {
+  display: none;
+}
+
 .family-tree-tier + .family-tree-tier {
   margin-top: 0.25rem;
 }

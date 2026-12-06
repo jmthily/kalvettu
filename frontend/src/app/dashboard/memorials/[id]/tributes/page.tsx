@@ -28,7 +28,9 @@ export default function MemorialTributesPage() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editFocusVoice, setEditFocusVoice] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [createFocusVoice, setCreateFocusVoice] = useState(false);
   const [savingOrder, setSavingOrder] = useState(false);
   const [orderDirty, setOrderDirty] = useState(false);
 
@@ -107,8 +109,24 @@ export default function MemorialTributesPage() {
 
   function handleEditSaved() {
     setEditingId(null);
+    setEditFocusVoice(false);
     setShowCreateForm(false);
+    setCreateFocusVoice(false);
     load();
+  }
+
+  function openCreate(focusVoice = false) {
+    setEditingId(null);
+    setEditFocusVoice(false);
+    setCreateFocusVoice(focusVoice);
+    setShowCreateForm(true);
+  }
+
+  function openEdit(tributeId: string, focusVoice = false) {
+    setShowCreateForm(false);
+    setCreateFocusVoice(false);
+    setEditFocusVoice(focusVoice);
+    setEditingId(tributeId);
   }
 
   function renderFromWhom(t: Tribute) {
@@ -141,13 +159,18 @@ export default function MemorialTributesPage() {
             <button
               type="button"
               disabled={busyId === t.tributeId}
-              onClick={() => {
-                setShowCreateForm(false);
-                setEditingId(t.tributeId);
-              }}
+              onClick={() => openEdit(t.tributeId, false)}
               className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-600 hover:bg-white disabled:opacity-50"
             >
               Edit
+            </button>
+            <button
+              type="button"
+              disabled={busyId === t.tributeId}
+              onClick={() => openEdit(t.tributeId, true)}
+              className="rounded-lg border border-maroon-300 bg-maroon-50 px-4 py-2 text-sm text-maroon-800 hover:bg-maroon-100 disabled:opacity-50"
+            >
+              Add voice
             </button>
             {options?.allowDelete && (
               <button
@@ -186,28 +209,40 @@ export default function MemorialTributesPage() {
       />
 
       {!showCreateForm && !editingId && (
-        <button
-          type="button"
-          onClick={() => {
-            setEditingId(null);
-            setShowCreateForm(true);
-          }}
-          className="mt-6 rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800"
-        >
-          + Add tribute
-        </button>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => openCreate(false)}
+            className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800"
+          >
+            + Add tribute
+          </button>
+          <button
+            type="button"
+            onClick={() => openCreate(true)}
+            className="rounded-lg border border-maroon-300 bg-maroon-50 px-4 py-2 text-sm text-maroon-800 hover:bg-maroon-100"
+          >
+            🎙 Voice a new tribute
+          </button>
+        </div>
       )}
 
       {showCreateForm && (
         <div className="mt-6 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
-          <h3 className="font-serif text-lg text-maroon-800">New tribute</h3>
+          <h3 className="font-serif text-lg text-maroon-800">
+            {createFocusVoice ? "Voice a new tribute" : "New tribute"}
+          </h3>
           <p className="mt-1 text-sm text-stone-500">
             Admin-added tributes are published immediately on the memorial page.
           </p>
           <TributeForm
             memorialId={id}
+            focusVoice={createFocusVoice}
             onSaved={handleEditSaved}
-            onCancel={() => setShowCreateForm(false)}
+            onCancel={() => {
+              setShowCreateForm(false);
+              setCreateFocusVoice(false);
+            }}
           />
         </div>
       )}
@@ -243,8 +278,12 @@ export default function MemorialTributesPage() {
                       <TributeForm
                         memorialId={id}
                         tribute={t}
+                        focusVoice={editFocusVoice}
                         onSaved={handleEditSaved}
-                        onCancel={() => setEditingId(null)}
+                        onCancel={() => {
+                          setEditingId(null);
+                          setEditFocusVoice(false);
+                        }}
                       />
                     ) : (
                       <>
@@ -356,8 +395,12 @@ export default function MemorialTributesPage() {
                       <TributeForm
                         memorialId={id}
                         tribute={t}
+                        focusVoice={editFocusVoice}
                         onSaved={handleEditSaved}
-                        onCancel={() => setEditingId(null)}
+                        onCancel={() => {
+                          setEditingId(null);
+                          setEditFocusVoice(false);
+                        }}
                       />
                     ) : (
                       <>
