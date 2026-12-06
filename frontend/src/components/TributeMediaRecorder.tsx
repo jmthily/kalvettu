@@ -46,10 +46,14 @@ export function TributeMediaRecorder({
   }, [defaultOpen]);
 
   useEffect(() => {
-    if (defaultOpen && panelRef.current) {
-      panelRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    setMode(defaultMode);
+  }, [defaultMode]);
+
+  useEffect(() => {
+    if (open && panelRef.current) {
+      panelRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
-  }, [defaultOpen]);
+  }, [open]);
 
   useEffect(() => {
     return () => {

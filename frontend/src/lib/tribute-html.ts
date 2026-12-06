@@ -63,6 +63,71 @@ export function countTributeAv(html: string): number {
   return matches?.length ?? 0;
 }
 
+export type TributeMediaKind = "image" | "audio" | "video";
+
+export type TributeMediaItem = {
+  id: string;
+  kind: TributeMediaKind;
+  src: string;
+  label: string;
+};
+
+/** List embedded images / audio / video in tribute HTML (browser only). */
+export function listTributeMedia(html: string): TributeMediaItem[] {
+  if (typeof window === "undefined" || !html.trim()) return [];
+  const doc = new DOMParser().parseFromString(
+    `<div id="root">${html}</div>`,
+    "text/html"
+  );
+  const root = doc.getElementById("root");
+  if (!root) return [];
+  const items: TributeMediaItem[] = [];
+  let n = 0;
+  root.querySelectorAll("img, audio, video").forEach((el) => {
+    const tag = el.tagName.toLowerCase();
+    const kind: TributeMediaKind =
+      tag === "img" ? "image" : tag === "audio" ? "audio" : "video";
+    const src = el.getAttribute("src") || "";
+    n += 1;
+    items.push({
+      id: `${kind}-${n}-${src.slice(-24)}`,
+      kind,
+      src,
+      label:
+        kind === "image"
+          ? `Image ${items.filter((i) => i.kind === "image").length + 1}`
+          : kind === "audio"
+            ? `Voice recording ${items.filter((i) => i.kind === "audio").length + 1}`
+            : `Video ${items.filter((i) => i.kind === "video").length + 1}`,
+    });
+  });
+  return items;
+}
+
+/** Remove the Nth img/audio/video element (0-based among those tags). */
+export function removeTributeMediaAt(html: string, index: number): string {
+  if (typeof window === "undefined") return html;
+  const doc = new DOMParser().parseFromString(
+    `<div id="root">${html}</div>`,
+    "text/html"
+  );
+  const root = doc.getElementById("root");
+  if (!root) return html;
+  const nodes = root.querySelectorAll("img, audio, video");
+  const target = nodes[index];
+  if (!target) return html;
+  const wrap = target.closest("p, figure");
+  if (wrap && wrap.querySelectorAll("img, audio, video").length === 1) {
+    // Drop empty wrapper that only held this media.
+    const leftover = (wrap.textContent || "").trim();
+    if (!leftover) wrap.remove();
+    else target.remove();
+  } else {
+    target.remove();
+  }
+  return root.innerHTML;
+}
+
 /** Replace temporary preview URLs with s3: keys before saving. */
 export function persistTributeHtml(
   html: string,

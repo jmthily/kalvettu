@@ -19,6 +19,7 @@ import { transliterateTanglishToTamil } from "@/lib/tamil-transliterate";
 
 export type RichTextEditorHandle = {
   appendHtml: (html: string) => void;
+  setHtml: (html: string) => void;
 };
 
 type RichTextEditorProps = {
@@ -96,6 +97,12 @@ export function RichTextEditor({
           return;
         }
         el.insertAdjacentHTML("beforeend", html);
+        syncValue();
+      },
+      setHtml: (html: string) => {
+        const el = editorRef.current;
+        if (!el) return;
+        el.innerHTML = html;
         syncValue();
       },
     };

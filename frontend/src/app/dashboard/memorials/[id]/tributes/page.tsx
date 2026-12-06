@@ -29,8 +29,10 @@ export default function MemorialTributesPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editFocusVoice, setEditFocusVoice] = useState(false);
+  const [editFocusMode, setEditFocusMode] = useState<"audio" | "video">("audio");
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [createFocusVoice, setCreateFocusVoice] = useState(false);
+  const [createFocusMode, setCreateFocusMode] = useState<"audio" | "video">("audio");
   const [savingOrder, setSavingOrder] = useState(false);
   const [orderDirty, setOrderDirty] = useState(false);
 
@@ -66,6 +68,7 @@ export default function MemorialTributesPage() {
   }
 
   async function handleReject(tributeId: string) {
+    if (!window.confirm("Delete this tribute permanently?")) return;
     setBusyId(tributeId);
     setError(null);
     try {
@@ -73,7 +76,7 @@ export default function MemorialTributesPage() {
       setEditingId(null);
       load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not reject tribute");
+      setError(e instanceof Error ? e.message : "Could not delete tribute");
     } finally {
       setBusyId(null);
     }
@@ -110,22 +113,30 @@ export default function MemorialTributesPage() {
   function handleEditSaved() {
     setEditingId(null);
     setEditFocusVoice(false);
+    setEditFocusMode("audio");
     setShowCreateForm(false);
     setCreateFocusVoice(false);
+    setCreateFocusMode("audio");
     load();
   }
 
-  function openCreate(focusVoice = false) {
+  function openCreate(focusVoice = false, mode: "audio" | "video" = "audio") {
     setEditingId(null);
     setEditFocusVoice(false);
     setCreateFocusVoice(focusVoice);
+    setCreateFocusMode(mode);
     setShowCreateForm(true);
   }
 
-  function openEdit(tributeId: string, focusVoice = false) {
+  function openEdit(
+    tributeId: string,
+    focusVoice = false,
+    mode: "audio" | "video" = "audio"
+  ) {
     setShowCreateForm(false);
     setCreateFocusVoice(false);
     setEditFocusVoice(focusVoice);
+    setEditFocusMode(mode);
     setEditingId(tributeId);
   }
 
@@ -145,11 +156,7 @@ export default function MemorialTributesPage() {
     );
   }
 
-  function renderActions(
-    t: Tribute,
-    extra?: React.ReactNode,
-    options?: { allowDelete?: boolean }
-  ) {
+  function renderActions(t: Tribute, extra?: React.ReactNode) {
     const isEditing = editingId === t.tributeId;
     return (
       <div className="mt-4 flex flex-wrap gap-2">
@@ -167,21 +174,27 @@ export default function MemorialTributesPage() {
             <button
               type="button"
               disabled={busyId === t.tributeId}
-              onClick={() => openEdit(t.tributeId, true)}
-              className="rounded-lg border border-maroon-300 bg-maroon-50 px-4 py-2 text-sm text-maroon-800 hover:bg-maroon-100 disabled:opacity-50"
+              onClick={() => openEdit(t.tributeId, true, "audio")}
+              className="rounded-lg border border-maroon-300 bg-maroon-50 px-4 py-2 text-sm font-medium text-maroon-800 hover:bg-maroon-100 disabled:opacity-50"
             >
-              Add voice
+              🎙 Add voice
             </button>
-            {options?.allowDelete && (
-              <button
-                type="button"
-                disabled={busyId === t.tributeId}
-                onClick={() => handleReject(t.tributeId)}
-                className="rounded-lg border border-red-200 px-4 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
-              >
-                Delete
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={busyId === t.tributeId}
+              onClick={() => openEdit(t.tributeId, true, "video")}
+              className="rounded-lg border border-maroon-300 bg-maroon-50 px-4 py-2 text-sm font-medium text-maroon-800 hover:bg-maroon-100 disabled:opacity-50"
+            >
+              🎬 Add video
+            </button>
+            <button
+              type="button"
+              disabled={busyId === t.tributeId}
+              onClick={() => handleReject(t.tributeId)}
+              className="rounded-lg border border-red-200 px-4 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
+            >
+              Delete
+            </button>
           </>
         )}
       </div>
@@ -238,6 +251,7 @@ export default function MemorialTributesPage() {
           <TributeForm
             memorialId={id}
             focusVoice={createFocusVoice}
+            focusMode={createFocusMode}
             onSaved={handleEditSaved}
             onCancel={() => {
               setShowCreateForm(false);
@@ -279,6 +293,7 @@ export default function MemorialTributesPage() {
                         memorialId={id}
                         tribute={t}
                         focusVoice={editFocusVoice}
+                        focusMode={editFocusMode}
                         onSaved={handleEditSaved}
                         onCancel={() => {
                           setEditingId(null);
@@ -292,24 +307,14 @@ export default function MemorialTributesPage() {
                         </div>
                         {renderActions(
                           t,
-                          <>
-                            <button
-                              type="button"
-                              disabled={busyId === t.tributeId}
-                              onClick={() => handleApprove(t.tributeId)}
-                              className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
-                            >
-                              Approve
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyId === t.tributeId}
-                              onClick={() => handleReject(t.tributeId)}
-                              className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-600 hover:bg-white disabled:opacity-50"
-                            >
-                              Reject
-                            </button>
-                          </>
+                          <button
+                            type="button"
+                            disabled={busyId === t.tributeId}
+                            onClick={() => handleApprove(t.tributeId)}
+                            className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
+                          >
+                            Approve
+                          </button>
                         )}
                       </>
                     )}
@@ -396,6 +401,7 @@ export default function MemorialTributesPage() {
                         memorialId={id}
                         tribute={t}
                         focusVoice={editFocusVoice}
+                        focusMode={editFocusMode}
                         onSaved={handleEditSaved}
                         onCancel={() => {
                           setEditingId(null);
@@ -407,7 +413,7 @@ export default function MemorialTributesPage() {
                         <div className="mt-3 text-sm pl-11">
                           <TributeContent content={t.message} />
                         </div>
-                        {renderActions(t, undefined, { allowDelete: true })}
+                        {renderActions(t)}
                       </>
                     )}
                   </li>
