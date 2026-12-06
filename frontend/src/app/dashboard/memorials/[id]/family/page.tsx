@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useParams } from "next/navigation";
@@ -26,7 +26,7 @@ import { FamilyTreeTileForm } from "@/components/FamilyTreeTileForm";
 import { FamilyMemberBirthOrderControl } from "@/components/FamilyMemberBirthOrderControl";
 import { MemorialSiblingOrderControl } from "@/components/MemorialSiblingOrderControl";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
-import type { FamilyMember, Memorial } from "@/lib/types";
+import type { FamilyMember, FamilyTreeExport, Memorial } from "@/lib/types";
 
 type PersonFormData = {
   fullName: string;
@@ -82,6 +82,9 @@ export default function MemorialFamilyPage() {
   const [orderDirty, setOrderDirty] = useState<Partial<Record<RelationshipGroup, boolean>>>({});
   const [photoUploading, setPhotoUploading] = useState(false);
   const [editingPhotoUrl, setEditingPhotoUrl] = useState<string | null>(null);
+  const [transferBusy, setTransferBusy] = useState(false);
+  const [transferMessage, setTransferMessage] = useState<string | null>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
   const [groupLists, setGroupLists] = useState<
     Record<RelationshipGroup, FamilyMember[]>
   >({
@@ -303,6 +306,88 @@ export default function MemorialFamilyPage() {
     }
   }
 
+  async function handleExportTree() {
+    setTransferBusy(true);
+    setError(null);
+    setTransferMessage(null);
+    try {
+      const tree = await api.people.exportTree(id);
+      const blob = new Blob([JSON.stringify(tree, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const slug =
+        memorial?.fullName
+          ?.trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "") || id;
+      a.href = url;
+      a.download = `kalvettu-family-tree-${slug}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setTransferMessage(
+        `Exported ${tree.people.length} family member${tree.people.length === 1 ? "" : "s"}. Import this file on another memorial to copy the tree.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not export family tree");
+    } finally {
+      setTransferBusy(false);
+    }
+  }
+
+  async function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setTransferBusy(true);
+    setError(null);
+    setTransferMessage(null);
+    try {
+      const text = await file.text();
+      let tree: FamilyTreeExport;
+      try {
+        tree = JSON.parse(text) as FamilyTreeExport;
+      } catch {
+        throw new Error("That file is not valid JSON");
+      }
+      if (tree.version !== 1 || !Array.isArray(tree.people)) {
+        throw new Error("This does not look like a Kalvettu family tree export");
+      }
+
+      const sourceLabel = tree.sourceMemorial?.fullName || "another memorial";
+      if (
+        !window.confirm(
+          `Import ${tree.people.length} family member${tree.people.length === 1 ? "" : "s"} from “${sourceLabel}”?`
+        )
+      ) {
+        setTransferBusy(false);
+        return;
+      }
+
+      let mode: "merge" | "replace" = "merge";
+      if (people.length > 0) {
+        mode = window.confirm(
+          `This memorial already has ${people.length} people.\n\nOK = replace the current tree\nCancel = merge (keep existing and add imported)`
+        )
+          ? "replace"
+          : "merge";
+      }
+
+      const result = await api.people.importTree(id, { tree, mode });
+      setTransferMessage(
+        `Imported ${result.imported} people (${result.mode}) from “${sourceLabel}”. Review relationship labels — they were written for the source memorial.`
+      );
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not import family tree");
+    } finally {
+      setTransferBusy(false);
+    }
+  }
+
   return (
     <div className="p-6 lg:p-8">
       <Link
@@ -330,6 +415,45 @@ export default function MemorialFamilyPage() {
           >
             Family tree setup
           </button>
+        )}
+      </div>
+
+      <div className="mt-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
+        <h3 className="font-serif text-base text-maroon-800">
+          Export / import family tree
+        </h3>
+        <p className="mt-1 text-sm text-stone-600">
+          Download this tree as a JSON file, then import it on another memorial
+          (for example a spouse created separately). Photos are not copied —
+          relationship labels may need a quick edit after import.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={transferBusy}
+            onClick={() => void handleExportTree()}
+            className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
+          >
+            {transferBusy ? "Working…" : "Export tree"}
+          </button>
+          <button
+            type="button"
+            disabled={transferBusy}
+            onClick={() => importInputRef.current?.click()}
+            className="rounded-lg border border-maroon-300 px-4 py-2 text-sm text-maroon-800 hover:bg-maroon-50 disabled:opacity-50"
+          >
+            Import tree
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => void handleImportFile(e)}
+          />
+        </div>
+        {transferMessage && (
+          <p className="mt-2 text-sm text-green-700">{transferMessage}</p>
         )}
       </div>
 

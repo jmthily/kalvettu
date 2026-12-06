@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { PeopleService } from '../people/people.service';
+import { ProfilesService } from '../profiles/profiles.service';
 import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { CurrentUser } from '../auth/user.decorator';
 import type { AuthUserPayload, PersonRecord } from '../common/types';
@@ -24,6 +25,7 @@ import {
   ReorderPeopleDto,
   UpdatePersonDto,
 } from '../people/dto/person.dto';
+import { ImportFamilyTreeDto } from '../people/dto/family-tree-transfer.dto';
 import { S3Service } from '../s3/s3.service';
 import {
   PersonPhotoConfirmDto,
@@ -37,6 +39,7 @@ const S3_PHOTO_PREFIX = 's3:';
 export class MemorialPeopleController {
   constructor(
     private readonly people: PeopleService,
+    private readonly profiles: ProfilesService,
     private readonly history: HistoryService,
     private readonly s3: S3Service,
   ) {}
@@ -62,6 +65,48 @@ export class MemorialPeopleController {
   async list(@Param('memorialId') memorialId: string) {
     const people = await this.people.list(memorialId);
     return Promise.all(people.map((p) => this.toFamilyMemberWithPhoto(p)));
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Get('export')
+  async exportTree(@Param('memorialId') memorialId: string) {
+    const memorial = await this.profiles.findById(memorialId);
+    if (!memorial) throw new NotFoundException('Memorial not found');
+    const people = await this.people.list(memorialId);
+    return this.people.buildFamilyTreeExport(memorial, people);
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Post('import')
+  async importTree(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('memorialId') memorialId: string,
+    @Body() dto: ImportFamilyTreeDto,
+  ) {
+    const memorial = await this.profiles.findById(memorialId);
+    if (!memorial) throw new NotFoundException('Memorial not found');
+
+    const mode = dto.mode ?? 'merge';
+    const result = await this.people.importFamilyTree(
+      memorialId,
+      dto.tree,
+      mode,
+    );
+
+    const sourceName = dto.tree?.sourceMemorial?.fullName ?? 'another memorial';
+    await this.history.record({
+      memorialId,
+      actorEmail: user.email ?? user.sub,
+      action: 'import',
+      entity: 'person',
+      summary: `Imported family tree (${result.imported} people, ${mode}) from ${sourceName}`,
+    });
+
+    const people = await this.people.list(memorialId);
+    return {
+      ...result,
+      people: await Promise.all(people.map((p) => this.toFamilyMemberWithPhoto(p))),
+    };
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)

@@ -1,10 +1,10 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Image from "next/image";
 import type { FamilyMember, Memorial } from "@/lib/types";
 import {
   buildFamilyTreeLayout,
-  hasDeceasedParents,
   treeHasContent,
   type SiblingSlot,
   type SubtreeNode,
@@ -232,65 +232,27 @@ function ParentPairRow({
   );
 }
 
-function GrandparentsRow({
-  deceasedParents,
-  partnerParents,
-  hasPartner,
-  showStem,
-  interactive,
-  selectedId,
-  onTileClick,
-}: {
-  deceasedParents: ParentPair;
-  partnerParents: ParentPair;
-  hasPartner: boolean;
-  showStem?: boolean;
-  interactive?: boolean;
-  selectedId?: string | null;
-  onTileClick?: (personId: string) => void;
-}) {
-  const hasDeceased =
-    deceasedParents.father != null || deceasedParents.mother != null;
-  const hasPartnerParents =
-    partnerParents.father != null || partnerParents.mother != null;
+function pairHasParents(pair: ParentPair) {
+  return pair.father != null || pair.mother != null;
+}
 
-  if (!hasDeceased && !hasPartnerParents) return null;
-
+/** Stem from parents down to the sibling/person connector bar. */
+function PedigreeConnector({ childCount }: { childCount: number }) {
+  if (childCount <= 0) return null;
   return (
-    <div className="family-tree-tier">
-      <p className="mb-3 text-center text-xs font-medium uppercase tracking-wider text-stone-400">
-        Parents
-      </p>
-      <div
-        className={`flex flex-col items-center justify-center gap-6 sm:flex-row sm:gap-10 ${
-          hasPartner && hasDeceased && hasPartnerParents ? "sm:items-start" : ""
-        }`}
-      >
-        {hasDeceased && (
-          <ParentPairRow
-            label="Memorial person's parents"
-            pair={deceasedParents}
-            interactive={interactive}
-            selectedId={selectedId}
-            onTileClick={onTileClick}
-          />
-        )}
-        {hasPartner && hasPartnerParents && hasDeceased && (
-          <div className="hidden h-px w-8 bg-gold-300/60 sm:block sm:self-center" aria-hidden />
-        )}
-        {hasPartner && hasPartnerParents && (
-          <ParentPairRow
-            label="Partner's parents"
-            pair={partnerParents}
-            interactive={interactive}
-            selectedId={selectedId}
-            onTileClick={onTileClick}
-          />
-        )}
-      </div>
-      {showStem && <VerticalStem />}
+    <div
+      className={`family-tree-pedigree ${
+        childCount === 1 ? "family-tree-pedigree--single" : ""
+      }`}
+      aria-hidden
+    >
+      <div className="family-tree-pedigree__stem" />
     </div>
   );
+}
+
+function PedigreeChild({ children }: { children: ReactNode }) {
+  return <div className="family-tree-pedigree__child">{children}</div>;
 }
 
 function DescendantMiniList({ nodes, depth = 0 }: { nodes: SubtreeNode[]; depth?: number }) {
@@ -359,50 +321,236 @@ function SiblingHoverCard({
   );
 }
 
-function MemorialBranch({
+/**
+ * One side of the couple: parents → connector lines → person + their siblings.
+ * Memorial and partner lineages are drawn separately.
+ */
+function LineageBranch({
+  label,
+  parents,
+  showParents,
+  childCount,
+  side,
+  interactive,
+  selectedId,
+  onTileClick,
+  children,
+}: {
+  label: string;
+  parents: ParentPair;
+  showParents: boolean;
+  childCount: number;
+  side: "memorial" | "partner";
+  interactive?: boolean;
+  selectedId?: string | null;
+  onTileClick?: (personId: string) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`family-tree-lineage family-tree-lineage--${side}`}>
+      {showParents && (
+        <ParentPairRow
+          label={label}
+          pair={parents}
+          interactive={interactive}
+          selectedId={selectedId}
+          onTileClick={onTileClick}
+        />
+      )}
+      {showParents && <PedigreeConnector childCount={childCount} />}
+      <div
+        className={`family-tree-pedigree__kids ${
+          childCount === 1 ? "family-tree-pedigree__kids--single" : ""
+        }`}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Memorial lineage and partner lineage side by side (same visual row for the couple),
+ * each with its own parent→children lines.
+ */
+function CoupleLineages({
   deceased,
+  memorialOrder,
+  memorialSiblings,
+  memorialParents,
   spouse,
-  showPartnerInline,
-  childNodes,
+  partnerSiblings,
+  partnerParents,
   interactive,
   selectedId,
   onTileClick,
 }: {
   deceased: TreePerson;
+  memorialOrder: number;
+  memorialSiblings: SiblingSlot[];
+  memorialParents: ParentPair;
   spouse: TreePerson | null;
-  showPartnerInline: boolean;
+  partnerSiblings: SiblingSlot[];
+  partnerParents: ParentPair;
+  interactive?: boolean;
+  selectedId?: string | null;
+  onTileClick?: (personId: string) => void;
+}) {
+  const memorialLeft = memorialSiblings
+    .filter((slot) => slot.order < memorialOrder)
+    .sort(
+      (a, b) =>
+        a.order - b.order ||
+        a.node.person.fullName.localeCompare(b.node.person.fullName)
+    );
+  const memorialRight = memorialSiblings
+    .filter((slot) => slot.order >= memorialOrder)
+    .sort(
+      (a, b) =>
+        a.order - b.order ||
+        a.node.person.fullName.localeCompare(b.node.person.fullName)
+    );
+  const partnerSibs = [...partnerSiblings].sort(
+    (a, b) =>
+      a.order - b.order ||
+      a.node.person.fullName.localeCompare(b.node.person.fullName)
+  );
+
+  const memorialChildCount = memorialSiblings.length + 1;
+  const partnerChildCount = spouse ? partnerSiblings.length + 1 : 0;
+  const showMemorialParents = pairHasParents(memorialParents);
+  const showPartnerParents = Boolean(spouse) && pairHasParents(partnerParents);
+
+  return (
+    <div className="family-tree-tier">
+      <p className="mb-3 text-center text-xs font-medium uppercase tracking-wider text-stone-400">
+        {spouse
+          ? "Memorial person, partner & siblings"
+          : memorialSiblings.length > 0
+            ? "Memorial person & siblings"
+            : "Memorial person"}
+      </p>
+      <div className="family-tree-lineages">
+        <LineageBranch
+          label="Memorial person's parents"
+          parents={memorialParents}
+          showParents={showMemorialParents}
+          childCount={memorialChildCount}
+          side="memorial"
+          interactive={interactive}
+          selectedId={selectedId}
+          onTileClick={onTileClick}
+        >
+          {memorialLeft.map((slot) => (
+            <PedigreeChild key={slot.node.person.id}>
+              <SiblingHoverCard
+                node={slot.node}
+                interactive={interactive}
+                selectedId={selectedId}
+                onTileClick={onTileClick}
+              />
+            </PedigreeChild>
+          ))}
+          <PedigreeChild>
+            <div className="family-tree-branch-column family-tree-branch-column--memorial">
+              <PersonNode
+                person={deceased}
+                variant="memorial"
+                size="lg"
+                interactive={interactive}
+                selected={selectedId === deceased.id}
+                onClick={onTileClick}
+              />
+            </div>
+          </PedigreeChild>
+          {memorialRight.map((slot) => (
+            <PedigreeChild key={slot.node.person.id}>
+              <SiblingHoverCard
+                node={slot.node}
+                interactive={interactive}
+                selectedId={selectedId}
+                onTileClick={onTileClick}
+              />
+            </PedigreeChild>
+          ))}
+        </LineageBranch>
+
+        {spouse && (
+          <div className="family-tree-lineage-bridge" aria-hidden>
+            <div className="family-tree-h-link family-tree-h-link--prominent" />
+          </div>
+        )}
+
+        {spouse && (
+          <LineageBranch
+            label="Partner's parents"
+            parents={partnerParents}
+            showParents={showPartnerParents}
+            childCount={partnerChildCount}
+            side="partner"
+            interactive={interactive}
+            selectedId={selectedId}
+            onTileClick={onTileClick}
+          >
+            <PedigreeChild>
+              <div className="family-tree-branch-column family-tree-branch-column--partner">
+                <PersonNode
+                  person={spouse}
+                  variant="memorial-partner"
+                  size="lg"
+                  interactive={interactive}
+                  selected={selectedId === spouse.id}
+                  onClick={onTileClick}
+                />
+              </div>
+            </PedigreeChild>
+            {partnerSibs.map((slot) => (
+              <PedigreeChild key={slot.node.person.id}>
+                <SiblingHoverCard
+                  node={slot.node}
+                  interactive={interactive}
+                  selectedId={selectedId}
+                  onTileClick={onTileClick}
+                />
+              </PedigreeChild>
+            ))}
+          </LineageBranch>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function DescendantsTier({
+  childNodes,
+  interactive,
+  selectedId,
+  onTileClick,
+}: {
   childNodes: SubtreeNode[];
   interactive?: boolean;
   selectedId?: string | null;
   onTileClick?: (personId: string) => void;
 }) {
+  if (childNodes.length === 0) return null;
   return (
-    <div className="family-tree-branch-column family-tree-branch-column--memorial flex shrink-0 flex-col items-center">
-      <CoupleRow
-        left={deceased}
-        right={showPartnerInline ? spouse : null}
-        leftVariant="memorial"
-        interactive={interactive}
-        selectedId={selectedId}
-        onTileClick={onTileClick}
-      />
-      {childNodes.length > 0 && (
-        <>
-          <VerticalStem short />
-          <div className="family-subtree-children family-subtree-children--descendants">
-            {childNodes.map((node) => (
-              <SubtreeBranch
-                key={node.person.id}
-                node={node}
-                depth={1}
-                interactive={interactive}
-                selectedId={selectedId}
-                onTileClick={onTileClick}
-              />
-            ))}
-          </div>
-        </>
-      )}
+    <div className="family-tree-tier family-tree-tier--descendants">
+      <VerticalStem short />
+      <p className="mb-3 text-center text-xs font-medium uppercase tracking-wider text-stone-400">
+        Children & descendants
+      </p>
+      <div className="family-subtree-children family-subtree-children--descendants">
+        {childNodes.map((node) => (
+          <SubtreeBranch
+            key={node.person.id}
+            node={node}
+            depth={1}
+            interactive={interactive}
+            selectedId={selectedId}
+            onTileClick={onTileClick}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -494,26 +642,6 @@ function TreeRow({
   );
 }
 
-function orderedMemorialRow(
-  memorialOrder: number,
-  deceased: TreePerson,
-  siblings: SiblingSlot[]
-): Array<{ kind: "memorial" } | { kind: "sibling"; slot: SiblingSlot }> {
-  const items: Array<{ kind: "memorial"; order: number } | { kind: "sibling"; slot: SiblingSlot; order: number }> = [
-    ...siblings.map((slot) => ({ kind: "sibling" as const, slot, order: slot.order })),
-    { kind: "memorial" as const, order: memorialOrder },
-  ];
-  items.sort((a, b) => {
-    if (a.order !== b.order) return a.order - b.order;
-    if (a.kind === "memorial") return -1;
-    if (b.kind === "memorial") return 1;
-    return a.slot.node.person.fullName.localeCompare(b.slot.node.person.fullName);
-  });
-  return items.map((item) =>
-    item.kind === "memorial" ? { kind: "memorial" } : { kind: "sibling", slot: item.slot }
-  );
-}
-
 export function FamilyTreeView({
   memorial,
   members,
@@ -529,12 +657,6 @@ export function FamilyTreeView({
 }) {
   const layout = buildFamilyTreeLayout(memorial, members);
   const hasContent = treeHasContent(layout);
-  const showPartnerInline = Boolean(layout.spouse) && !layout.splitPartnerRow;
-  const memorialRow = orderedMemorialRow(
-    layout.memorialSiblingOrder,
-    layout.deceased,
-    layout.memorialSiblings
-  );
 
   if (!hasContent && !interactive) {
     return (
@@ -561,107 +683,26 @@ export function FamilyTreeView({
       )}
 
       <div className="family-tree-inner">
-        <GrandparentsRow
-          deceasedParents={layout.deceasedParents}
+        <CoupleLineages
+          deceased={layout.deceased}
+          memorialOrder={layout.memorialSiblingOrder}
+          memorialSiblings={layout.memorialSiblings}
+          memorialParents={layout.deceasedParents}
+          spouse={layout.spouse}
+          partnerSiblings={layout.partnerSiblings}
           partnerParents={layout.partnerParents}
-          hasPartner={layout.spouse != null}
-          showStem={hasDeceasedParents(layout)}
           interactive={interactive}
           selectedId={selectedId}
           onTileClick={onTileClick}
         />
 
-        {/* Row 2: memorial person + their siblings (+ partner if not split) */}
-        <div className="family-tree-tier">
-          <p className="mb-3 text-center text-xs font-medium uppercase tracking-wider text-stone-400">
-            {layout.memorialSiblings.length > 0
-              ? showPartnerInline
-                ? "Memorial person, siblings & partner"
-                : "Memorial person & siblings"
-              : showPartnerInline
-                ? "Memorial & partner"
-                : "Memorial person"}
-          </p>
-          <div
-            className={`family-subtree-children ${
-              layout.memorialSiblings.length > 0 || (showPartnerInline && layout.partnerSiblings.length > 0)
-                ? "family-subtree-children--parents-generation"
-                : "family-subtree-children--single"
-            }`}
-          >
-            {memorialRow.map((item) =>
-              item.kind === "memorial" ? (
-                <MemorialBranch
-                  key="memorial"
-                  deceased={layout.deceased}
-                  spouse={layout.spouse}
-                  showPartnerInline={showPartnerInline}
-                  childNodes={layout.children}
-                  interactive={interactive}
-                  selectedId={selectedId}
-                  onTileClick={onTileClick}
-                />
-              ) : (
-                <SiblingHoverCard
-                  key={item.slot.node.person.id}
-                  node={item.slot.node}
-                  interactive={interactive}
-                  selectedId={selectedId}
-                  onTileClick={onTileClick}
-                />
-              )
-            )}
-            {showPartnerInline &&
-              layout.partnerSiblings.map((slot) => (
-                <SiblingHoverCard
-                  key={slot.node.person.id}
-                  node={slot.node}
-                  interactive={interactive}
-                  selectedId={selectedId}
-                  onTileClick={onTileClick}
-                />
-              ))}
-          </div>
-        </div>
-
-        {/* Row 3: partner + partner siblings when the memorial row would be too wide */}
-        {layout.splitPartnerRow && layout.spouse && (
-          <div className="family-tree-tier">
-            <VerticalStem short />
-            <p className="mb-3 text-center text-xs font-medium uppercase tracking-wider text-stone-400">
-              {layout.partnerSiblings.length > 0
-                ? "Partner & their siblings"
-                : "Partner"}
-            </p>
-            <div
-              className={`family-subtree-children ${
-                layout.partnerSiblings.length > 0
-                  ? "family-subtree-children--parents-generation"
-                  : "family-subtree-children--single"
-              }`}
-            >
-              {layout.partnerSiblings.map((slot) => (
-                <SiblingHoverCard
-                  key={slot.node.person.id}
-                  node={slot.node}
-                  interactive={interactive}
-                  selectedId={selectedId}
-                  onTileClick={onTileClick}
-                />
-              ))}
-              <div className="family-tree-branch-column flex shrink-0 flex-col items-center">
-                <PersonNode
-                  person={layout.spouse}
-                  variant="memorial-partner"
-                  size="lg"
-                  interactive={interactive}
-                  selected={selectedId === layout.spouse.id}
-                  onClick={onTileClick}
-                />
-              </div>
-            </div>
-          </div>
-        )}
+        {/* Children hang under the couple generations */}
+        <DescendantsTier
+          childNodes={layout.children}
+          interactive={interactive}
+          selectedId={selectedId}
+          onTileClick={onTileClick}
+        />
 
         {layout.others.length > 0 && (
           <div className="family-tree-tier mt-6 border-t border-stone-200 pt-6">

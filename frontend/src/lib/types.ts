@@ -161,3 +161,34 @@ export interface Person {
   photoUrl?: string | null;
   isLiving: boolean;
 }
+
+/** Portable family tree JSON for export/import between memorials. */
+export interface FamilyTreeExportPerson {
+  tempId: string;
+  fullName: string;
+  relationshipLabel: string;
+  relationshipGroup?: "parent" | "spouse" | "sibling" | "child" | "other";
+  parentSide?: "deceased" | "partner";
+  parentRole?: "father" | "mother";
+  parentTempId?: string | null;
+  spouseTempId?: string | null;
+  gender?: "male" | "female" | "other";
+  sortOrder?: number;
+  dateOfBirth?: string | null;
+  isLiving?: boolean;
+  notes?: string | null;
+  email?: string | null;
+  phone?: string | null;
+}
+
+export interface FamilyTreeExport {
+  version: number;
+  exportedAt: string;
+  sourceMemorial: {
+    memorialId: string;
+    fullName: string;
+    gender?: "male" | "female" | "other";
+    siblingOrder?: number;
+  };
+  people: FamilyTreeExportPerson[];
+}

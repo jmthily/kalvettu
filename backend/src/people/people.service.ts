@@ -1,12 +1,16 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DynamoDbService } from '../dynamodb/dynamodb.service';
-import { PersonRecord } from '../common/types';
+import { PersonRecord, ProfileRecord } from '../common/types';
 import { isoNow, newId, omitUndefined } from '../common/utils';
 import {
   CreatePersonDto,
   RelationshipGroup,
   UpdatePersonDto,
 } from './dto/person.dto';
+import type {
+  FamilyTreeExportDto,
+  FamilyTreeExportPersonDto,
+} from './dto/family-tree-transfer.dto';
 
 const GROUP_RANK: Record<RelationshipGroup, number> = {
   parent: 0,
@@ -164,5 +168,117 @@ export class PeopleService {
     const updated = { ...existing, ...fields };
     await this.db.put(this.table(), updated);
     return updated;
+  }
+
+  buildFamilyTreeExport(
+    memorial: ProfileRecord,
+    people: PersonRecord[],
+  ): FamilyTreeExportDto {
+    const peopleDto: FamilyTreeExportPersonDto[] = people.map((p) => ({
+      tempId: p.personId,
+      fullName: p.fullName,
+      relationshipLabel: p.relationshipLabel,
+      relationshipGroup: p.relationshipGroup,
+      parentSide: p.parentSide,
+      parentRole: p.parentRole,
+      parentTempId: p.parentPersonId ?? null,
+      spouseTempId: p.spousePersonId ?? null,
+      gender: p.gender,
+      sortOrder: p.sortOrder,
+      dateOfBirth: p.dateOfBirth ?? null,
+      isLiving: p.isLiving,
+      notes: p.notes ?? null,
+      email: p.email ?? null,
+      phone: p.phone ?? null,
+    }));
+
+    return {
+      version: 1,
+      exportedAt: isoNow(),
+      sourceMemorial: {
+        memorialId: memorial.profileId,
+        fullName: memorial.fullName,
+        gender: memorial.gender,
+        siblingOrder: memorial.siblingOrder,
+      },
+      people: peopleDto,
+    };
+  }
+
+  /**
+   * Import a portable family tree onto a memorial.
+   * Creates new person ids and remaps parent/spouse edges.
+   * Photos / invites are not copied (memorial-scoped).
+   */
+  async importFamilyTree(
+    profileId: string,
+    tree: FamilyTreeExportDto,
+    mode: 'merge' | 'replace' = 'merge',
+  ): Promise<{ imported: number; mode: 'merge' | 'replace' }> {
+    if (!tree || tree.version !== 1) {
+      throw new BadRequestException('Unsupported family tree export version');
+    }
+    if (!Array.isArray(tree.people)) {
+      throw new BadRequestException('Family tree export is missing people');
+    }
+
+    if (mode === 'replace') {
+      const existing = await this.list(profileId);
+      for (const person of existing) {
+        await this.delete(profileId, person.personId);
+      }
+    }
+
+    const idMap = new Map<string, string>();
+
+    // Pass 1: create people without graph edges.
+    for (const entry of tree.people) {
+      if (!entry.tempId?.trim() || !entry.fullName?.trim() || !entry.relationshipLabel?.trim()) {
+        throw new BadRequestException(
+          'Each exported person needs tempId, fullName, and relationshipLabel',
+        );
+      }
+      if (idMap.has(entry.tempId)) {
+        throw new BadRequestException(`Duplicate tempId in export: ${entry.tempId}`);
+      }
+
+      const created = await this.create(profileId, {
+        fullName: entry.fullName.trim(),
+        relationshipLabel: entry.relationshipLabel.trim(),
+        relationshipGroup: entry.relationshipGroup,
+        parentSide: entry.parentSide,
+        parentRole: entry.parentRole,
+        gender: entry.gender,
+        sortOrder: entry.sortOrder,
+        dateOfBirth: entry.dateOfBirth ?? undefined,
+        isLiving: entry.isLiving,
+        notes: entry.notes ?? undefined,
+        email: entry.email ?? undefined,
+        phone: entry.phone ?? undefined,
+      });
+      idMap.set(entry.tempId, created.personId);
+    }
+
+    // Pass 2: remap parent/spouse links.
+    for (const entry of tree.people) {
+      const newIdForPerson = idMap.get(entry.tempId);
+      if (!newIdForPerson) continue;
+
+      const parentPersonId = entry.parentTempId
+        ? idMap.get(entry.parentTempId)
+        : undefined;
+      const spousePersonId = entry.spouseTempId
+        ? idMap.get(entry.spouseTempId)
+        : undefined;
+
+      if (!parentPersonId && !spousePersonId) continue;
+
+      await this.update(profileId, newIdForPerson, {
+        parentPersonId,
+        spousePersonId,
+      });
+    }
+
+    return { imported: tree.people.length, mode };
   }
 }

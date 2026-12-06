@@ -68,7 +68,8 @@ export class CareController {
         contributorName: dto.name?.trim() || undefined,
         privacyLevel: 'public',
       },
-      false,
+      // Care gestures appear on the memorial portrait immediately.
+      true,
     );
     await this.history.record({
       memorialId,

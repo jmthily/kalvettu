@@ -13,12 +13,12 @@ export class CreateEventDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(5)
+  @MaxLength(8)
   startTime?: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(5)
+  @MaxLength(8)
   endTime?: string;
 
   @IsOptional()

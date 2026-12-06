@@ -3,6 +3,7 @@ import type {
   AdminAccount,
   AdminInvite,
   FamilyMember,
+  FamilyTreeExport,
   HistoryEntry,
   MediaItem,
   CareGesture,
@@ -333,6 +334,20 @@ export const api = {
         `/memorials/${memorialId}/people/${personId}/photo/confirm`,
         { method: "POST", body: JSON.stringify({ fileKey }) }
       ),
+    exportTree: (memorialId: string) =>
+      apiFetch<FamilyTreeExport>(`/memorials/${memorialId}/people/export`),
+    importTree: (
+      memorialId: string,
+      body: { tree: FamilyTreeExport; mode?: "merge" | "replace" }
+    ) =>
+      apiFetch<{
+        imported: number;
+        mode: "merge" | "replace";
+        people: FamilyMember[];
+      }>(`/memorials/${memorialId}/people/import`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
   },
 
 

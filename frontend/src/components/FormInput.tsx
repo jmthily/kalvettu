@@ -134,9 +134,47 @@ function TamilFormInput({
   );
 }
 
+function PasswordFormInput({
+  label,
+  className,
+  id,
+  ...rest
+}: Omit<FormInputProps, "type">) {
+  const inputId = id || label.toLowerCase().replace(/\s+/g, "-");
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={inputId} className="block text-sm font-medium text-stone-700">
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          id={inputId}
+          type={visible ? "text" : "password"}
+          className={inputClassName(cn("pr-20", className))}
+          {...rest}
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          className="absolute inset-y-0 right-2 my-auto h-8 rounded px-2 text-xs font-medium text-maroon-700 hover:bg-maroon-50 hover:text-maroon-800"
+          aria-pressed={visible}
+          aria-label={visible ? "Hide password" : "Show password"}
+        >
+          {visible ? "Hide" : "Show"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function FormInput(props: FormInputProps) {
   const { label, className, id, type, ...rest } = props;
   // Tamil typing only makes sense for free-text fields.
+  if (type === "password") {
+    return <PasswordFormInput label={label} className={className} id={id} {...rest} />;
+  }
   if (type !== undefined && type !== "text") {
     const inputId = id || label.toLowerCase().replace(/\s+/g, "-");
     return (

@@ -23,7 +23,13 @@ export class S3Service {
 
   constructor(private readonly config: ConfigService) {
     const region = this.config.get<string>('aws.region');
-    this.client = new S3Client({ region });
+    // WHEN_SUPPORTED (SDK default) adds checksum query params that break
+    // browser PUT uploads to presigned URLs.
+    this.client = new S3Client({
+      region,
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
+    });
     this.bucket = this.config.get<string>('s3.bucket') ?? 'kalvettu-media';
     this.maxBytes = this.config.get<number>('s3.maxUploadBytes') ?? 52428800;
   }

@@ -20,9 +20,10 @@ import type {
   MediaItem,
   Memorial,
   MemorialEvent,
-  MemorialEventPhoto,
   Tribute,
 } from "@/lib/types";
+import { EventPhotoGallery } from "@/components/EventPhotoGallery";
+import { MemorialPortraitGestures } from "@/components/MemorialPortraitGestures";
 
 type MemorialViewMode = "classic" | "book";
 
@@ -106,6 +107,8 @@ function MemorialContent({
   const [care, setCare] = useState<CareGesture[]>([]);
   const [events, setEvents] = useState<MemorialEvent[]>([]);
   const [view, setView] = useState<MemorialViewMode>(initialView);
+  const [burstGesture, setBurstGesture] = useState<CareGestureKind | null>(null);
+  const [burstKey, setBurstKey] = useState(0);
 
   // Keep in sync when nav uses ?view=book / classic (searchParams change without remount).
   useEffect(() => {
@@ -155,18 +158,16 @@ function MemorialContent({
     <div className="flex min-h-screen flex-col bg-cream-50">
       <SiteHeader memorialSlug={slug} memorialName={memorial.fullName} />
       <header className="bg-gradient-to-b from-maroon-800 to-maroon-700 px-4 py-16 text-center text-white">
-        {memorial.profilePhotoUrl && (
-          <div className="mx-auto mb-6 h-28 w-28 overflow-hidden rounded-full border-4 border-gold-300">
-            <Image
-              src={memorial.profilePhotoUrl}
-              alt={memorial.fullName}
-              width={112}
-              height={112}
-              className="h-full w-full object-cover"
-              unoptimized
-            />
-          </div>
-        )}
+        <div className="mb-6">
+          <MemorialPortraitGestures
+            photoUrl={memorial.profilePhotoUrl}
+            name={memorial.fullName}
+            care={care}
+            burstGesture={burstGesture}
+            burstNonce={burstKey}
+            size={128}
+          />
+        </div>
         <h1 className="font-serif text-4xl font-bold">{memorial.fullName}</h1>
         {memorial.tamilName && <p className="mt-2 text-xl text-gold-100">{memorial.tamilName}</p>}
         {memorial.knownAs && <p className="mt-1 text-gold-200">Known as {memorial.knownAs}</p>}
@@ -201,7 +202,14 @@ function MemorialContent({
             care={care}
             events={events}
             slug={slug}
-            onCareCreated={(entry) => setCare((prev) => [entry, ...prev])}
+            onCareCreated={(entry) => {
+              setCare((prev) => [entry, ...prev]);
+              setBurstGesture(entry.gesture);
+              setBurstKey((k) => k + 1);
+              document
+                .getElementById("memorial-portrait")
+                ?.scrollIntoView({ behavior: "smooth", block: "center" });
+            }}
           />
         ) : (
           <BookMemorial
@@ -213,7 +221,14 @@ function MemorialContent({
             care={care}
             events={events}
             slug={slug}
-            onCareCreated={(entry) => setCare((prev) => [entry, ...prev])}
+            onCareCreated={(entry) => {
+              setCare((prev) => [entry, ...prev]);
+              setBurstGesture(entry.gesture);
+              setBurstKey((k) => k + 1);
+              document
+                .getElementById("memorial-portrait")
+                ?.scrollIntoView({ behavior: "smooth", block: "center" });
+            }}
           />
         )}
       </main>
@@ -301,12 +316,16 @@ function ClassicMemorial({
               const rsvpPath = `/memorial/${slug}/events/${ev.eventId}/rsvp`;
               return (
                 <div key={ev.eventId} className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
-                  <p className="font-medium text-maroon-800">{ev.title}</p>
-                  <p className="text-sm text-stone-600">{formatDate(ev.date)}{ev.startTime ? ` · ${ev.startTime}` : ""}</p>
-                  {ev.location && <p className="text-sm text-stone-500">{ev.location}</p>}
-                  <EventPhotoStrip photos={ev.photos} />
+                  <Link href={rsvpPath} className="block">
+                    <p className="font-medium text-maroon-800 hover:underline">{ev.title}</p>
+                    <p className="text-sm text-stone-600">{formatDate(ev.date)}{ev.startTime ? ` · ${ev.startTime}` : ""}</p>
+                    {ev.location && <p className="text-sm text-stone-500">{ev.location}</p>}
+                  </Link>
+                  <div className="mt-3">
+                    <EventPhotoGallery photos={ev.photos} size="md" />
+                  </div>
                   <div className="mt-2 flex flex-wrap gap-3">
-                    <Link href={rsvpPath} className="text-sm text-maroon-700 underline">RSVP</Link>
+                    <Link href={rsvpPath} className="text-sm text-maroon-700 underline">View event &amp; RSVP</Link>
                     <button
                       type="button"
                       className="text-sm text-emerald-800 underline"
@@ -446,12 +465,16 @@ function BookMemorial({
               const rsvpPath = `/memorial/${slug}/events/${ev.eventId}/rsvp`;
               return (
                 <div key={ev.eventId} className="rounded-xl border border-stone-200 bg-white p-4">
-                  <p className="font-medium text-maroon-800">{ev.title}</p>
-                  <p className="text-sm text-stone-600">{formatDate(ev.date)}{ev.startTime ? ` · ${ev.startTime}` : ""}</p>
-                  {ev.location && <p className="text-sm text-stone-500">{ev.location}</p>}
-                  <EventPhotoStrip photos={ev.photos} />
+                  <Link href={rsvpPath} className="block">
+                    <p className="font-medium text-maroon-800 hover:underline">{ev.title}</p>
+                    <p className="text-sm text-stone-600">{formatDate(ev.date)}{ev.startTime ? ` · ${ev.startTime}` : ""}</p>
+                    {ev.location && <p className="text-sm text-stone-500">{ev.location}</p>}
+                  </Link>
+                  <div className="mt-3">
+                    <EventPhotoGallery photos={ev.photos} size="md" />
+                  </div>
                   <div className="mt-2 flex flex-wrap gap-3">
-                    <Link href={rsvpPath} className="text-sm text-maroon-700 underline">RSVP</Link>
+                    <Link href={rsvpPath} className="text-sm text-maroon-700 underline">View event &amp; RSVP</Link>
                     <button
                       type="button"
                       className="text-sm text-emerald-800 underline"
@@ -560,19 +583,6 @@ function BookMemorial({
   );
 }
 
-function EventPhotoStrip({ photos }: { photos?: MemorialEventPhoto[] }) {
-  if (!photos?.length) return null;
-  return (
-    <div className="mt-3 flex flex-wrap gap-2">
-      {photos.map((photo) => (
-        <div key={photo.fileKey} className="relative h-20 w-20 overflow-hidden rounded-lg border border-stone-200">
-          <Image src={photo.url} alt="" fill className="object-cover" unoptimized />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function CarePanel({
   memorialId,
   care,
@@ -602,10 +612,12 @@ function CarePanel({
         name: name.trim() || undefined,
         note: note.trim() || undefined,
       });
-      if (row.approved) onCreated(row);
+      onCreated(row);
       setName("");
       setNote("");
-      setMessage("Thank you. Your gesture was sent to the memorial admin for approval.");
+      setMessage(
+        "Thank you — your gesture appears on the memorial portrait above."
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not submit remembrance");
     } finally {
@@ -616,7 +628,9 @@ function CarePanel({
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <form onSubmit={submit} className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
-        <p className="text-sm text-stone-600">Leave a quiet gesture of care and remembrance. Gestures appear after admin approval.</p>
+        <p className="text-sm text-stone-600">
+          Leave a quiet gesture of care — it will animate onto the memorial portrait above.
+        </p>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {(Object.keys(GESTURE_META) as CareGestureKind[]).map((kind) => (
             <button
