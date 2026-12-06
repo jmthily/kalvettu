@@ -21,7 +21,11 @@ export default () => ({
     events: process.env.DYNAMODB_EVENTS_TABLE ?? 'KalvettuEvents',
   },
   s3: {
-    bucket: process.env.S3_BUCKET_NAME ?? 'kalvettu-media',
+    // App Runner historically used S3_BUCKET; local .env uses S3_BUCKET_NAME.
+    bucket:
+      process.env.S3_BUCKET_NAME ??
+      process.env.S3_BUCKET ??
+      'kalvettu-media-prod',
     maxUploadBytes: 50 * 1024 * 1024, // 50 MB
   },
   ses: {
