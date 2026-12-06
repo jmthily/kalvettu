@@ -85,6 +85,11 @@ export default function MemorialFamilyPage() {
   const [transferBusy, setTransferBusy] = useState(false);
   const [transferMessage, setTransferMessage] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const [editorEmail, setEditorEmail] = useState("");
+  const [editorName, setEditorName] = useState("");
+  const [editorIncludeChildren, setEditorIncludeChildren] = useState(true);
+  const [editorBusy, setEditorBusy] = useState(false);
+  const [editorMessage, setEditorMessage] = useState<string | null>(null);
   const [groupLists, setGroupLists] = useState<
     Record<RelationshipGroup, FamilyMember[]>
   >({
@@ -154,6 +159,40 @@ export default function MemorialFamilyPage() {
   function handleTileClick(personId: string) {
     setSelectedTileId(personId);
     setTileAction(null);
+    setEditorMessage(null);
+    setEditorEmail("");
+    setEditorName("");
+    setEditorIncludeChildren(true);
+  }
+
+  async function handleInviteEditor(rootPersonId: string, rootName: string) {
+    const email = editorEmail.trim().toLowerCase();
+    if (!email) {
+      setError("Enter an email address for the invitation");
+      return;
+    }
+    setEditorBusy(true);
+    setError(null);
+    setEditorMessage(null);
+    try {
+      const res = await api.invites.sendFamilyEditor(id, {
+        email,
+        rootPersonId,
+        includeChildren: editorIncludeChildren,
+        inviteeName: editorName.trim() || undefined,
+      });
+      setEditorMessage(
+        `Invitation sent to ${email} to update ${rootName}${
+          editorIncludeChildren ? " and their children" : ""
+        }. Link: ${res.inviteLink}`
+      );
+      setEditorEmail("");
+      setEditorName("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send invitation");
+    } finally {
+      setEditorBusy(false);
+    }
   }
 
   function handleTileAddSaved() {
@@ -528,6 +567,59 @@ export default function MemorialFamilyPage() {
                   >
                     Edit full details (name, relationship, living status…)
                   </button>
+                )}
+
+                {tileContext.member && (
+                  <div className="rounded-lg border border-stone-100 bg-stone-50 p-3">
+                    <p className="text-sm font-medium text-maroon-800">
+                      Invite someone to update {tileContext.fullName}
+                    </p>
+                    <p className="mt-1 text-xs text-stone-500">
+                      Example: invite a cousin by email so they can update their
+                      mum’s details{editorIncludeChildren ? " and children" : ""}.
+                      Children must be linked with “parent” on the tree.
+                    </p>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                      <FormInput
+                        label="Invitee email"
+                        type="email"
+                        value={editorEmail}
+                        onChange={(e) => setEditorEmail(e.target.value)}
+                        required
+                      />
+                      <FormInput
+                        label="Invitee name (optional)"
+                        value={editorName}
+                        onChange={(e) => setEditorName(e.target.value)}
+                      />
+                    </div>
+                    <label className="mt-2 flex items-center gap-2 text-sm text-stone-700">
+                      <input
+                        type="checkbox"
+                        checked={editorIncludeChildren}
+                        onChange={(e) => setEditorIncludeChildren(e.target.checked)}
+                      />
+                      Also allow editing their children
+                    </label>
+                    <button
+                      type="button"
+                      disabled={editorBusy}
+                      onClick={() =>
+                        void handleInviteEditor(
+                          tileContext.member!.personId,
+                          tileContext.fullName
+                        )
+                      }
+                      className="mt-3 rounded-lg bg-maroon-700 px-3 py-1.5 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
+                    >
+                      {editorBusy ? "Sending…" : "Send invite by email"}
+                    </button>
+                    {editorMessage && (
+                      <p className="mt-2 break-all text-xs text-green-700">
+                        {editorMessage}
+                      </p>
+                    )}
+                  </div>
                 )}
 
                 {tileContext.role === "memorial" && (

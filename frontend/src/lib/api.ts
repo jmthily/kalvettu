@@ -348,6 +348,82 @@ export const api = {
         method: "POST",
         body: JSON.stringify(body),
       }),
+    editorContext: (memorialId: string) =>
+      apiFetch<{
+        memorial: { memorialId: string; fullName: string; slug: string };
+        people: FamilyMember[];
+        editablePersonIds: string[];
+        editScope: {
+          rootPersonId: string;
+          include: "person" | "person_and_children";
+        } | null;
+      }>(`/memorials/${memorialId}/people/editor-context`),
+  },
+
+  invites: {
+    sendFamilyEditor: (
+      memorialId: string,
+      body: {
+        email: string;
+        rootPersonId: string;
+        includeChildren?: boolean;
+        inviteeName?: string;
+      }
+    ) =>
+      apiFetch<{
+        inviteLink: string;
+        inviteType: string;
+        editScope: {
+          rootPersonId: string;
+          include: "person" | "person_and_children";
+        };
+      }>(`/memorials/${memorialId}/invites/family-editor`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    getFamily: (token: string) =>
+      apiFetch<{
+        invite: {
+          email: string;
+          expiresAt: string;
+          inviteType: string;
+          inviteeName?: string;
+          editScope?: {
+            rootPersonId: string;
+            include: "person" | "person_and_children";
+          };
+        };
+        profile: { profileId: string; fullName: string; slug: string };
+        person: { personId: string; fullName: string; relationshipLabel: string } | null;
+        editablePersonIds?: string[];
+      }>(`/invites/family/${token}`, {}, false),
+    respondFamily: (
+      token: string,
+      action: "accept" | "decline" | "correction",
+      correctionMessage?: string
+    ) =>
+      apiFetch<{
+        success?: boolean;
+        needsAuth?: boolean;
+        accessToken?: string;
+        profileId?: string;
+        slug?: string;
+        editScope?: {
+          rootPersonId: string;
+          include: "person" | "person_and_children";
+        };
+        editablePersonIds?: string[];
+        action?: string;
+        inviteType?: string;
+        email?: string;
+      }>(
+        `/invites/family/${token}/respond`,
+        {
+          method: "POST",
+          body: JSON.stringify({ action, correctionMessage }),
+        },
+        false
+      ),
   },
 
 

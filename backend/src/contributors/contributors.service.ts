@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { DynamoDbService } from '../dynamodb/dynamodb.service';
-import { ContributorRecord, AuthUserPayload, ContributorRole } from '../common/types';
+import {
+  ContributorRecord,
+  AuthUserPayload,
+  ContributorRole,
+  FamilyEditScope,
+} from '../common/types';
 import { isoNow } from '../common/utils';
 
 /** Higher rank wins when the same person accepts multiple invite types on one memorial */
@@ -67,6 +72,7 @@ export class ContributorsService {
     email: string,
     name: string | undefined,
     role: ContributorRole,
+    editScope?: FamilyEditScope,
   ): Promise<ContributorRecord> {
     const existing = await this.findOne(profileId, userSub);
     const now = isoNow();
@@ -76,6 +82,7 @@ export class ContributorsService {
         ...existing,
         email: existing.email || email,
         name: existing.name || name,
+        editScope: editScope ?? existing.editScope,
       };
       await this.db.put(this.table(), kept);
       return kept;
@@ -88,6 +95,7 @@ export class ContributorsService {
       name: name ?? existing?.name,
       role,
       createdAt: existing?.createdAt ?? now,
+      editScope: editScope ?? existing?.editScope,
     };
     await this.db.put(this.table(), record);
     return record;

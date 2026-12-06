@@ -7,6 +7,7 @@ import { CurrentUser } from '../auth/user.decorator';
 import type { AuthUserPayload, InviteType } from '../common/types';
 import { RespondInviteDto } from './dto/respond-invite.dto';
 import { SendFamilyInviteDto } from './dto/send-family-invite.dto';
+import { SendFamilyEditorInviteDto } from './dto/send-family-editor-invite.dto';
 import { SendFriendInviteDto } from './dto/send-friend-invite.dto';
 
 @Controller()
@@ -47,6 +48,37 @@ export class InvitesController {
     return this.invites.sendFamilyInvite(profileId, {
       personId: dto.personId,
       email: dto.email,
+    });
+  }
+
+  /** Invite an email to edit a tree person (+ optional children). */
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Post('profiles/:profileId/invites/family-editor')
+  sendFamilyEditorInvite(
+    @Param('profileId') profileId: string,
+    @Body() dto: SendFamilyEditorInviteDto,
+  ) {
+    return this.invites.sendFamilyEditorInvite(profileId, {
+      email: dto.email,
+      rootPersonId: dto.rootPersonId,
+      include: dto.include,
+      includeChildren: dto.includeChildren,
+      inviteeName: dto.inviteeName,
+    });
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Post('memorials/:memorialId/invites/family-editor')
+  sendFamilyEditorInviteMemorial(
+    @Param('memorialId') memorialId: string,
+    @Body() dto: SendFamilyEditorInviteDto,
+  ) {
+    return this.invites.sendFamilyEditorInvite(memorialId, {
+      email: dto.email,
+      rootPersonId: dto.rootPersonId,
+      include: dto.include,
+      includeChildren: dto.includeChildren,
+      inviteeName: dto.inviteeName,
     });
   }
 

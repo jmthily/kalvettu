@@ -138,6 +138,54 @@ If you did not expect this, you can ignore this email.`;
     }
   }
 
+  async sendFamilyEditorInviteEmail(
+    email: string,
+    inviteLink: string,
+    profileName: string,
+    inviteeName: string,
+    rootPersonName: string,
+    includeChildren: boolean,
+  ): Promise<void> {
+    const scope = includeChildren
+      ? `${rootPersonName} and their children`
+      : rootPersonName;
+    const subject = `You're invited to update family details for ${profileName}`;
+    const text = `Hi ${inviteeName},
+
+You've been invited to help update family tree details on the memorial for ${profileName}.
+
+You can edit: ${scope}.
+
+Open this link to accept and start editing (no password needed):
+
+${inviteLink}
+
+With love,
+The Kalvettu Family`;
+
+    const html = `<p>Hi ${inviteeName},</p>
+<p>You've been invited to help update family tree details on the memorial for <strong>${profileName}</strong>.</p>
+<p>You can edit: <strong>${scope}</strong>.</p>
+<p><a href="${inviteLink}">Accept invitation &amp; edit details</a></p>
+<p>With love,<br/>The Kalvettu Family</p>`;
+
+    if (this.useDevConsole()) {
+      console.log(`[SES] Family editor invite to ${email}: ${inviteLink}`);
+      return;
+    }
+
+    await this.client.send(
+      new SendEmailCommand({
+        Source: this.fromEmail,
+        Destination: { ToAddresses: [email] },
+        Message: {
+          Subject: { Data: subject },
+          Body: { Text: { Data: text }, Html: { Data: html } },
+        },
+      }),
+    );
+  }
+
   async sendFriendTributeInviteEmail(
     email: string,
     inviteLink: string,

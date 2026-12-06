@@ -160,6 +160,23 @@ export class AuthService {
     return jwt.sign(payload, this.jwtSecret(), { expiresIn: '30d' });
   }
 
+  /** Session for a scoped family-tree editor (accept invite link). */
+  signFamilyEditorToken(
+    profileId: string,
+    email: string,
+    tokenHash: string,
+  ): string {
+    const normalized = email.trim().toLowerCase();
+    const payload: AuthUserPayload = {
+      sub: `family:${normalized}`,
+      email: normalized,
+      role: 'family_editor',
+      profileId,
+      tokenHash,
+    };
+    return jwt.sign(payload, this.jwtSecret(), { expiresIn: '30d' });
+  }
+
   verifyToken(token: string): AuthUserPayload {
     try {
       return jwt.verify(token, this.jwtSecret()) as AuthUserPayload;

@@ -7,6 +7,8 @@ import { ConfigService } from '@nestjs/config';
 import { DynamoDbService } from '../dynamodb/dynamodb.service';
 import {
   AuthUserPayload,
+  FamilyEditInclude,
+  FamilyEditScope,
   InviteRecord,
   InviteType,
   PersonRecord,
@@ -17,6 +19,7 @@ import { ProfilesService } from '../profiles/profiles.service';
 import { ContributorsService } from '../contributors/contributors.service';
 import { SesService } from '../ses/ses.service';
 import { AuthService } from '../auth/auth.service';
+import { resolveEditablePersonIds } from '../people/family-edit-scope';
 
 interface CreateInviteParams {
   profileId: string;
@@ -25,6 +28,7 @@ interface CreateInviteParams {
   personId?: string;
   inviteeName?: string;
   relationshipLabel?: string;
+  editScope?: FamilyEditScope;
 }
 
 @Injectable()
@@ -126,6 +130,58 @@ export class InvitesService {
     return { inviteLink, inviteType: 'family', person };
   }
 
+  /**
+   * Invite an email address to edit a tree person (and optionally their children).
+   * Example: invite a cousin to update her mum (dad's sister) + mum's children.
+   */
+  async sendFamilyEditorInvite(
+    profileId: string,
+    opts: {
+      email: string;
+      rootPersonId: string;
+      include?: FamilyEditInclude;
+      includeChildren?: boolean;
+      inviteeName?: string;
+    },
+  ): Promise<{ inviteLink: string; inviteType: InviteType; editScope: FamilyEditScope }> {
+    const normalizedEmail = opts.email.trim().toLowerCase();
+    if (!normalizedEmail) {
+      throw new BadRequestException('Email is required');
+    }
+
+    const root = await this.people.findOne(profileId, opts.rootPersonId);
+    if (!root) {
+      throw new NotFoundException('Family member not found on this tree');
+    }
+
+    const include: FamilyEditInclude =
+      opts.include ??
+      (opts.includeChildren ? 'person_and_children' : 'person');
+
+    const editScope: FamilyEditScope = {
+      rootPersonId: root.personId,
+      include,
+    };
+
+    const profile = await this.profiles.findById(profileId);
+    if (!profile) throw new NotFoundException('Profile not found');
+
+    const inviteeName =
+      opts.inviteeName?.trim() || normalizedEmail.split('@')[0] || 'Family';
+
+    const { inviteLink } = await this.createAndSendInvite({
+      profileId,
+      inviteType: 'family',
+      email: normalizedEmail,
+      personId: root.personId,
+      inviteeName,
+      relationshipLabel: root.relationshipLabel,
+      editScope,
+    });
+
+    return { inviteLink, inviteType: 'family', editScope };
+  }
+
   async sendFriendInvite(
     profileId: string,
     email: string,
@@ -203,11 +259,14 @@ export class InvitesService {
       status: 'pending',
       expiresAt: addDays(days),
       createdAt: isoNow(),
+      editScope: params.editScope,
     };
 
     await this.db.put(this.table(), record);
 
-    if (params.inviteType === 'family' && params.personId) {
+    // Classic "join as this person" invite — mark that person invited.
+    // Editor invites (editScope) do not change the root person's inviteStatus.
+    if (params.inviteType === 'family' && params.personId && !params.editScope) {
       await this.people.updateInviteFields(params.profileId, params.personId, {
         inviteStatus: 'invited',
       });
@@ -218,7 +277,17 @@ export class InvitesService {
 
     const inviteLink = this.inviteLink(params.inviteType, token);
 
-    if (params.inviteType === 'family' && params.personId) {
+    if (params.inviteType === 'family' && params.editScope && params.personId) {
+      const root = await this.people.findOne(params.profileId, params.personId);
+      await this.ses.sendFamilyEditorInviteEmail(
+        params.email,
+        inviteLink,
+        profile.fullName,
+        params.inviteeName ?? params.email,
+        root?.fullName ?? 'this family member',
+        params.editScope.include === 'person_and_children',
+      );
+    } else if (params.inviteType === 'family' && params.personId) {
       const person = await this.people.findOne(params.profileId, params.personId);
       await this.ses.sendFamilyTreeInviteEmail(
         params.email,
@@ -300,6 +369,46 @@ export class InvitesService {
     const tokenHash = hashToken(token);
 
     if (action === 'accept') {
+      // Scoped family editors accept via magic link (no admin password).
+      if (inviteType === 'family' && invite.editScope) {
+        await this.db.update(this.table(), { tokenHash }, {
+          status: 'accepted',
+          acceptedAt: isoNow(),
+        });
+
+        const editorSub = `family:${email.toLowerCase()}`;
+        await this.contributors.upsertContributor(
+          profileId,
+          editorSub,
+          email,
+          invite.inviteeName ?? email,
+          'contributor',
+          invite.editScope,
+        );
+
+        const accessToken = this.auth.signFamilyEditorToken(
+          profileId,
+          email,
+          tokenHash,
+        );
+        const profile = await this.profiles.findById(profileId);
+        const people = await this.people.list(profileId);
+        const editableIds = [
+          ...resolveEditablePersonIds(people, invite.editScope),
+        ];
+
+        return {
+          success: true,
+          action: 'accepted',
+          inviteType,
+          accessToken,
+          profileId,
+          slug: profile?.slug,
+          editScope: invite.editScope,
+          editablePersonIds: editableIds,
+        };
+      }
+
       if (!user?.sub) {
         return { needsAuth: true, email, inviteType };
       }
@@ -390,15 +499,23 @@ export class InvitesService {
       if (!person) throw new NotFoundException('Family member no longer on this tree');
     }
 
+    let editablePersonIds: string[] | undefined;
+    if (invite.editScope) {
+      const people = await this.people.list(invite.profileId);
+      editablePersonIds = [...resolveEditablePersonIds(people, invite.editScope)];
+    }
+
     return {
       invite: {
         email: invite.email,
         expiresAt: invite.expiresAt,
         inviteType: invite.inviteType,
         inviteeName: invite.inviteeName,
+        editScope: invite.editScope,
       },
       profile,
       person,
+      editablePersonIds,
     };
   }
 }

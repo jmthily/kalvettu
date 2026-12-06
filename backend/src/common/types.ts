@@ -85,6 +85,18 @@ export interface PersonRecord {
 /** Sentinel profileId for site-level admin invites (KalvettuInvites PK is tokenHash). */
 export const ADMIN_INVITE_PROFILE_ID = '__admin__';
 
+/**
+ * Scoped edit rights for a family-tree editor invite.
+ * Example: cousin may edit aunt (`rootPersonId`) and aunt's children.
+ */
+export type FamilyEditInclude = 'person' | 'person_and_children';
+
+export interface FamilyEditScope {
+  /** Tree person whose details may be updated (e.g. dad's sister). */
+  rootPersonId: string;
+  include: FamilyEditInclude;
+}
+
 export interface InviteRecord {
   tokenHash: string;
   profileId: string;
@@ -102,6 +114,11 @@ export interface InviteRecord {
   lastSentAt?: string;
   /** Per-memorial page grants for admin invites. */
   grants?: Record<string, MemorialPermission[]>;
+  /**
+   * When set, invitee is an editor for this person (and optional children),
+   * not "joining as" that person. `personId` mirrors `editScope.rootPersonId`.
+   */
+  editScope?: FamilyEditScope;
 }
 
 export interface ContributorRecord {
@@ -111,6 +128,8 @@ export interface ContributorRecord {
   name?: string;
   role: ContributorRole;
   createdAt: string;
+  /** Scoped people this contributor may edit (family editor invites). */
+  editScope?: FamilyEditScope;
 }
 
 export interface StoryRecord {
@@ -197,8 +216,8 @@ export interface MediaRecord {
   createdAt: string;
 }
 
-/** JWT identity — admin (dashboard) or share (family contributor link). */
-export type AuthRole = 'admin' | 'share';
+/** JWT identity — admin, share link, or scoped family editor. */
+export type AuthRole = 'admin' | 'share' | 'family_editor';
 
 export interface AuthUserPayload {
   sub: string;
@@ -214,7 +233,7 @@ export interface HistoryRecord {
   /** Sortable: `${createdAt}_${uuid}` */
   historyId: string;
   actorEmail: string;
-  action: 'create' | 'update' | 'delete' | 'approve' | 'reorder';
+  action: 'create' | 'update' | 'delete' | 'approve' | 'reorder' | 'import';
   entity: 'memorial' | 'person' | 'tribute' | 'care' | 'media';
   entityId?: string;
   summary: string;

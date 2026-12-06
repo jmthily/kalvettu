@@ -9,17 +9,21 @@ import {
   Patch,
   Post,
   Put,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { PeopleService } from '../people/people.service';
 import { ProfilesService } from '../profiles/profiles.service';
+import { ContributorsService } from '../contributors/contributors.service';
 import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { CurrentUser } from '../auth/user.decorator';
-import type { AuthUserPayload, PersonRecord } from '../common/types';
+import type { AuthUserPayload, FamilyEditScope, PersonRecord } from '../common/types';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
+import { FamilyTreeAccessGuard } from '../common/guards/family-tree-access.guard';
 import { RequirePermission } from '../common/require-permission.decorator';
 import { HistoryService } from '../history/history.service';
 import { toFamilyMember } from '../common/memorial-mapper';
+import { resolveEditablePersonIds } from '../people/family-edit-scope';
 import {
   CreatePersonDto,
   ReorderPeopleDto,
@@ -40,6 +44,7 @@ export class MemorialPeopleController {
   constructor(
     private readonly people: PeopleService,
     private readonly profiles: ProfilesService,
+    private readonly contributors: ContributorsService,
     private readonly history: HistoryService,
     private readonly s3: S3Service,
   ) {}
@@ -65,6 +70,43 @@ export class MemorialPeopleController {
   async list(@Param('memorialId') memorialId: string) {
     const people = await this.people.list(memorialId);
     return Promise.all(people.map((p) => this.toFamilyMemberWithPhoto(p)));
+  }
+
+  /** Scoped editor session: memorial + people they may update. */
+  @UseGuards(AdminAuthGuard, FamilyTreeAccessGuard)
+  @Get('editor-context')
+  async editorContext(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('memorialId') memorialId: string,
+    @Req() req: { familyAccess?: { kind: string; editScope?: FamilyEditScope } },
+  ) {
+    const memorial = await this.profiles.findById(memorialId);
+    if (!memorial) throw new NotFoundException('Memorial not found');
+    const people = await this.people.list(memorialId);
+    const members = await Promise.all(
+      people.map((p) => this.toFamilyMemberWithPhoto(p)),
+    );
+
+    let editScope = req.familyAccess?.editScope;
+    if (!editScope && user.role === 'family_editor') {
+      const contributor = await this.contributors.findOne(memorialId, user.sub);
+      editScope = contributor?.editScope;
+    }
+
+    const editablePersonIds = editScope
+      ? [...resolveEditablePersonIds(people, editScope)]
+      : people.map((p) => p.personId);
+
+    return {
+      memorial: {
+        memorialId: memorial.profileId,
+        fullName: memorial.fullName,
+        slug: memorial.slug,
+      },
+      people: members,
+      editablePersonIds,
+      editScope: editScope ?? null,
+    };
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
@@ -151,7 +193,7 @@ export class MemorialPeopleController {
     return this.toFamilyMemberWithPhoto(person);
   }
 
-  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @UseGuards(AdminAuthGuard, FamilyTreeAccessGuard)
   @Patch(':personId')
   async update(
     @CurrentUser() user: AuthUserPayload,
@@ -159,7 +201,23 @@ export class MemorialPeopleController {
     @Param('personId') personId: string,
     @Body() dto: UpdatePersonDto,
   ) {
-    const person = await this.people.update(memorialId, personId, dto);
+    // Editors may fix details, not rewire the whole tree graph.
+    const safeDto =
+      user.role === 'family_editor'
+        ? {
+            fullName: dto.fullName,
+            relationshipLabel: dto.relationshipLabel,
+            gender: dto.gender,
+            dateOfBirth: dto.dateOfBirth,
+            isLiving: dto.isLiving,
+            notes: dto.notes,
+            email: dto.email,
+            phone: dto.phone,
+            photoUrl: dto.photoUrl,
+          }
+        : dto;
+
+    const person = await this.people.update(memorialId, personId, safeDto);
     await this.history.record({
       memorialId,
       actorEmail: user.email ?? user.sub,
@@ -171,7 +229,7 @@ export class MemorialPeopleController {
     return this.toFamilyMemberWithPhoto(person);
   }
 
-  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @UseGuards(AdminAuthGuard, FamilyTreeAccessGuard)
   @Post(':personId/photo/presign')
   async presignPersonPhoto(
     @Param('memorialId') memorialId: string,
@@ -190,7 +248,7 @@ export class MemorialPeopleController {
     return { fileKey, uploadUrl };
   }
 
-  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @UseGuards(AdminAuthGuard, FamilyTreeAccessGuard)
   @Post(':personId/photo/confirm')
   async confirmPersonPhoto(
     @CurrentUser() user: AuthUserPayload,
