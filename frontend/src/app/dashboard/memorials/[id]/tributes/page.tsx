@@ -99,9 +99,9 @@ export default function MemorialTributesPage() {
       const nextAv = avHtml.filter((_, i) => i !== avIndex);
       const message = mergeTributeHtml(textHtml, nextAv);
       await api.tributes.update(id, tribute.tributeId, {
-        name: tribute.name,
-        relationship: tribute.relationship,
-        location: tribute.location,
+        name: tribute.name ?? undefined,
+        relationship: tribute.relationship ?? undefined,
+        location: tribute.location ?? undefined,
         message,
       });
       load();
