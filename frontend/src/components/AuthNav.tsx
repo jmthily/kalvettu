@@ -36,23 +36,41 @@ function useAuthState() {
 }
 
 /** "Home" goes to the dashboard when signed in, public home when not. */
-export function AuthHomeLink({ className }: { className?: string }) {
+export function AuthHomeLink({
+  className,
+  onNavigate,
+}: {
+  className?: string;
+  /** Optional callback so parent components can close mobile menus. */
+  onNavigate?: () => void;
+}) {
   const [authed] = useAuthState();
   return (
-    <Link href={authed ? "/dashboard" : "/"} className={className}>
+    <Link
+      href={authed ? "/dashboard" : "/"}
+      className={className}
+      onClick={() => onNavigate?.()}
+    >
       Home
     </Link>
   );
 }
 
 /** "Sign in" when signed out; email + "Sign out" when signed in. */
-export function AuthSignLink({ className }: { className?: string }) {
+export function AuthSignLink({
+  className,
+  onNavigate,
+}: {
+  className?: string;
+  /** Optional callback so parent components can close mobile menus. */
+  onNavigate?: () => void;
+}) {
   const router = useRouter();
   const [authed, setAuthed, email] = useAuthState();
 
   if (!authed) {
     return (
-      <Link href="/login" className={className}>
+      <Link href="/login" className={className} onClick={() => onNavigate?.()}>
         Sign in
       </Link>
     );
@@ -72,6 +90,7 @@ export function AuthSignLink({ className }: { className?: string }) {
           clearAuth();
           setAuthed(false);
           router.push("/");
+          onNavigate?.();
         }}
       >
         Sign out
