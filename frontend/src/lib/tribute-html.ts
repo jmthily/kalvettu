@@ -74,34 +74,48 @@ export type TributeMediaItem = {
   label: string;
 };
 
-/** List embedded images / audio / video in tribute HTML (browser only). */
+function attrSrc(attrs: string): string {
+  const m = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attrs);
+  const raw = (m?.[1] ?? m?.[2] ?? m?.[3] ?? "").trim();
+  // If HTML had &amp; entities, turn them back into & for media element src.
+  return raw.replace(/&amp;/gi, "&").replace(/&quot;/gi, '"');
+}
+
+/**
+ * Regex-based extraction — avoids DOMParser mangling signed S3 URLs that
+ * contain raw `&` query separators.
+ */
 export function listTributeMedia(html: string): TributeMediaItem[] {
-  if (typeof window === "undefined" || !html.trim()) return [];
-  const doc = new DOMParser().parseFromString(
-    `<div id="root">${html}</div>`,
-    "text/html"
-  );
-  const root = doc.getElementById("root");
-  if (!root) return [];
+  if (!html.trim()) return [];
   const items: TributeMediaItem[] = [];
   let n = 0;
-  root.querySelectorAll("img, audio, video").forEach((el) => {
-    const tag = el.tagName.toLowerCase();
-    const kind: TributeMediaKind =
-      tag === "img" ? "image" : tag === "audio" ? "audio" : "video";
-    const src = el.getAttribute("src") || "";
+  const push = (kind: TributeMediaKind, src: string) => {
+    if (!src) return;
     n += 1;
+    const count = items.filter((i) => i.kind === kind).length + 1;
     items.push({
-      id: `${kind}-${n}-${src.slice(-24)}`,
+      id: `${kind}-${n}-${src.slice(-32)}`,
       kind,
       src,
       label:
         kind === "image"
-          ? `Image ${items.filter((i) => i.kind === "image").length + 1}`
+          ? `Image ${count}`
           : kind === "audio"
-            ? `Voice recording ${items.filter((i) => i.kind === "audio").length + 1}`
-            : `Video ${items.filter((i) => i.kind === "video").length + 1}`,
+            ? `Voice recording ${count}`
+            : `Video ${count}`,
     });
+  };
+
+  html.replace(
+    /<(audio|video)\b([^>]*)>(?:[\s\S]*?<\/\1>)?/gi,
+    (_full, tag: string, attrs: string) => {
+      push(tag.toLowerCase() === "audio" ? "audio" : "video", attrSrc(attrs));
+      return "";
+    }
+  );
+  html.replace(/<img\b([^>]*)\/?>/gi, (_full, attrs: string) => {
+    push("image", attrSrc(attrs));
+    return "";
   });
   return items;
 }
@@ -133,41 +147,30 @@ export function removeTributeMediaAt(html: string, index: number): string {
 /**
  * contentEditable drops <audio>/<video> in most browsers.
  * Keep clips outside the editor and merge on save.
+ * Uses regex (not DOMParser) so signed URLs with `&` stay intact.
  */
 export function splitTributeAv(html: string): { textHtml: string; avHtml: string[] } {
   if (!html.trim()) return { textHtml: "", avHtml: [] };
-  if (typeof window === "undefined") {
-    // Server: regex fallback
-    const avHtml: string[] = [];
-    const textHtml = html
-      .replace(/<p>\s*<(audio|video)\b[\s\S]*?<\/\1>\s*<\/p>/gi, (m) => {
-        avHtml.push(m);
-        return "";
-      })
-      .replace(/<(audio|video)\b[^>]*(?:\/>|>[\s\S]*?<\/\1>)/gi, (m) => {
-        avHtml.push(`<p>${m}</p>`);
-        return "";
-      });
-    return { textHtml, avHtml };
-  }
-  const doc = new DOMParser().parseFromString(
-    `<div id="root">${html}</div>`,
-    "text/html"
-  );
-  const root = doc.getElementById("root");
-  if (!root) return { textHtml: html, avHtml: [] };
   const avHtml: string[] = [];
-  root.querySelectorAll("audio, video").forEach((el) => {
-    const wrap = el.closest("p, figure");
-    if (wrap && wrap.querySelectorAll("audio, video, img").length === 1) {
-      avHtml.push(wrap.outerHTML);
-      wrap.remove();
-    } else {
-      avHtml.push(`<p>${el.outerHTML}</p>`);
-      el.remove();
+  let textHtml = html.replace(
+    /<p>\s*<(audio|video)\b([^>]*)>([\s\S]*?)<\/\1>\s*<\/p>/gi,
+    (full) => {
+      avHtml.push(full);
+      return "";
     }
+  );
+  textHtml = textHtml.replace(
+    /<(audio|video)\b([^>]*)>([\s\S]*?)<\/\1>/gi,
+    (full) => {
+      avHtml.push(`<p>${full}</p>`);
+      return "";
+    }
+  );
+  textHtml = textHtml.replace(/<(audio|video)\b([^>]*)\/>/gi, (full) => {
+    avHtml.push(`<p>${full}</p>`);
+    return "";
   });
-  return { textHtml: root.innerHTML, avHtml };
+  return { textHtml, avHtml };
 }
 
 export function mergeTributeHtml(textHtml: string, avHtml: string[]): string {

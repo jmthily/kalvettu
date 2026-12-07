@@ -6,24 +6,32 @@ import {
   listTributeMedia,
   sanitizeTributeHtml,
   splitTributeAv,
+  stripHtml,
 } from "@/lib/tribute-html";
 
 /**
- * Renders tribute text plus any attached voice/video so public visitors
- * can play recordings anytime from the memorial wall / book view.
+ * Renders tribute text plus attached voice/video for public memorial pages
+ * and admin previews. Media is extracted with regex so S3 signed URLs
+ * (which contain `&`) are not mangled by DOMParser.
  */
 export function TributeContent({ content }: { content: string }) {
-  const { textHtml, avHtml } = useMemo(() => {
+  const { textHtml, mediaItems } = useMemo(() => {
     if (!isHtmlContent(content)) {
-      return { textHtml: "", avHtml: [] as string[] };
+      return { textHtml: "", mediaItems: [] as ReturnType<typeof listTributeMedia> };
     }
-    return splitTributeAv(content);
+    const split = splitTributeAv(content);
+    // Prefer AV from split; also scan full content so nothing is missed.
+    const fromSplit = listTributeMedia(split.avHtml.join(""));
+    const fromFull = listTributeMedia(content).filter(
+      (item) => item.kind === "audio" || item.kind === "video"
+    );
+    const seen = new Set(fromSplit.map((i) => i.src));
+    const mediaItems = [
+      ...fromSplit.filter((i) => i.kind === "audio" || i.kind === "video"),
+      ...fromFull.filter((i) => !seen.has(i.src)),
+    ];
+    return { textHtml: split.textHtml, mediaItems };
   }, [content]);
-
-  const mediaItems = useMemo(
-    () => listTributeMedia(avHtml.join("")),
-    [avHtml]
-  );
 
   if (!isHtmlContent(content)) {
     return (
@@ -31,7 +39,7 @@ export function TributeContent({ content }: { content: string }) {
     );
   }
 
-  const hasText = textHtml.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().length > 0;
+  const hasText = stripHtml(textHtml).length > 0;
 
   return (
     <div className="space-y-4">
@@ -42,53 +50,32 @@ export function TributeContent({ content }: { content: string }) {
         />
       )}
 
-      {mediaItems.length > 0 && (
-        <div className="space-y-3">
-          {mediaItems.map((item) => (
-            <div
-              key={item.id}
-              className="overflow-hidden rounded-xl border border-stone-200 bg-white p-3 shadow-sm"
+      {mediaItems.map((item) => (
+        <div
+          key={item.id}
+          className="overflow-hidden rounded-xl border border-stone-200 bg-white p-3 shadow-sm"
+        >
+          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-stone-500">
+            {item.kind === "audio" ? "Voice message" : "Video message"}
+          </p>
+          {item.kind === "audio" ? (
+            <audio controls preload="metadata" src={item.src} className="w-full">
+              Your browser does not support audio playback.
+            </audio>
+          ) : (
+            <video
+              controls
+              playsInline
+              preload="metadata"
+              src={item.src}
+              className="max-h-80 w-full rounded-lg bg-black"
             >
-              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-stone-500">
-                {item.kind === "audio"
-                  ? "Voice message"
-                  : item.kind === "video"
-                    ? "Video message"
-                    : "Photo"}
-              </p>
-              {item.kind === "audio" && item.src ? (
-                <audio
-                  controls
-                  preload="metadata"
-                  src={item.src}
-                  className="w-full"
-                >
-                  Your browser does not support audio playback.
-                </audio>
-              ) : item.kind === "video" && item.src ? (
-                <video
-                  controls
-                  playsInline
-                  preload="metadata"
-                  src={item.src}
-                  className="max-h-80 w-full rounded-lg bg-black"
-                >
-                  Your browser does not support video playback.
-                </video>
-              ) : item.kind === "image" && item.src ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={item.src}
-                  alt={item.label}
-                  className="max-h-80 w-full rounded-lg object-contain"
-                />
-              ) : null}
-            </div>
-          ))}
+              Your browser does not support video playback.
+            </video>
+          )}
         </div>
-      )}
+      ))}
 
-      {/* Fallback: if split missed media still in HTML, render sanitized full content */}
       {!hasText && mediaItems.length === 0 && (
         <div
           className="tribute-content leading-relaxed text-stone-700"
