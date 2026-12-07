@@ -140,14 +140,27 @@ export function TributeMediaRecorder({
     setError(null);
     try {
       const blob = await fetch(previewUrl).then((r) => r.blob());
-      const rawType = blob.type || (mode === "audio" ? "audio/webm" : "video/webm");
-      const contentType = rawType.split(";")[0].trim();
+      const mediaType = mode === "audio" ? "audio" : "video";
+      // Force a MIME that matches the recorder mode — empty blob.type used to
+      // fall through and get validated as photo on the API.
+      const rawType =
+        blob.type && blob.type !== "application/octet-stream"
+          ? blob.type
+          : mode === "audio"
+            ? "audio/webm"
+            : "video/webm";
+      let contentType = rawType.split(";")[0].trim().toLowerCase();
+      if (mode === "audio" && !contentType.startsWith("audio/")) {
+        contentType = "audio/webm";
+      }
+      if (mode === "video" && !contentType.startsWith("video/")) {
+        contentType = "video/webm";
+      }
       const ext = contentType.includes("mp4")
         ? "mp4"
         : contentType.includes("ogg")
           ? "ogg"
           : "webm";
-      const mediaType = mode === "audio" ? "audio" : "video";
 
       const { fileKey, uploadUrl } = await api.tributes.presignMedia(memorialId, {
         mediaType,

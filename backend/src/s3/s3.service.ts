@@ -34,16 +34,47 @@ export class S3Service {
     this.maxBytes = this.config.get<number>('s3.maxUploadBytes') ?? 52428800;
   }
 
+  /**
+   * Prefer the real MIME type when the declared mediaType is missing/wrong
+   * (e.g. tribute voice/video uploads that arrived as mediaType=photo).
+   */
+  resolveMediaType(
+    declared: string | undefined,
+    contentType: string,
+  ): 'photo' | 'video' | 'audio' | 'document' {
+    const baseType = contentType.split(';')[0].trim().toLowerCase();
+    if (baseType.startsWith('audio/')) return 'audio';
+    if (baseType.startsWith('video/')) return 'video';
+    if (baseType.startsWith('image/')) return 'photo';
+    if (baseType === 'application/pdf') return 'document';
+    if (declared === 'photo' || declared === 'video' || declared === 'audio' || declared === 'document') {
+      return declared;
+    }
+    return 'photo';
+  }
+
   validateUpload(mediaType: string, contentType: string, size: number) {
-    const allowed = ALLOWED_TYPES[mediaType];
     // Browsers may send codec params (e.g. audio/webm;codecs=opus).
     const baseType = contentType.split(';')[0].trim().toLowerCase();
-    if (!allowed?.includes(baseType)) {
-      throw new BadRequestException(`File type ${contentType} not allowed for ${mediaType}`);
+    let type = mediaType;
+    const allowedForDeclared = ALLOWED_TYPES[type];
+    if (!allowedForDeclared?.includes(baseType)) {
+      // Recover from wrong mediaType (classic bug: audio/video sent as photo).
+      const detected = Object.entries(ALLOWED_TYPES).find(([, types]) =>
+        types.includes(baseType),
+      );
+      if (detected) {
+        type = detected[0];
+      } else {
+        throw new BadRequestException(
+          `File type ${contentType} not allowed for ${mediaType}`,
+        );
+      }
     }
     if (size > this.maxBytes) {
       throw new BadRequestException('File exceeds maximum upload size');
     }
+    return type;
   }
 
   buildKey(profileId: string, mediaId: string, mediaType: string, ext: string): string {

@@ -9,6 +9,7 @@ import { TributeForm } from "@/components/TributeEditForm";
 import { formatDate } from "@/lib/utils";
 import { TributeContent } from "@/components/TributeContent";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
+import { mergeTributeHtml, splitTributeAv } from "@/lib/tribute-html";
 import type { Memorial, Tribute } from "@/lib/types";
 
 function sortTributes(tributes: Tribute[]): Tribute[] {
@@ -77,6 +78,35 @@ export default function MemorialTributesPage() {
       load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not delete tribute");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  /** Admin-only: remove one voice/video clip from a saved tribute. */
+  async function handleDeleteMedia(tribute: Tribute, avIndex: number) {
+    if (
+      !window.confirm(
+        "Delete this voice/video from the tribute? The rest of the tribute stays."
+      )
+    ) {
+      return;
+    }
+    setBusyId(tribute.tributeId);
+    setError(null);
+    try {
+      const { textHtml, avHtml } = splitTributeAv(tribute.message);
+      const nextAv = avHtml.filter((_, i) => i !== avIndex);
+      const message = mergeTributeHtml(textHtml, nextAv);
+      await api.tributes.update(id, tribute.tributeId, {
+        name: tribute.name,
+        relationship: tribute.relationship,
+        location: tribute.location,
+        message,
+      });
+      load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not delete recording");
     } finally {
       setBusyId(null);
     }
@@ -193,7 +223,7 @@ export default function MemorialTributesPage() {
               onClick={() => handleReject(t.tributeId)}
               className="rounded-lg border border-red-200 px-4 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
             >
-              Delete
+              Delete tribute
             </button>
           </>
         )}
@@ -303,7 +333,15 @@ export default function MemorialTributesPage() {
                     ) : (
                       <>
                         <div className="mt-3 text-sm">
-                          <TributeContent content={t.message} />
+                          <TributeContent
+                            content={t.message}
+                            deleteLabel="Delete recording"
+                            onDeleteMedia={
+                              busyId === t.tributeId
+                                ? undefined
+                                : (avIndex) => void handleDeleteMedia(t, avIndex)
+                            }
+                          />
                         </div>
                         {renderActions(
                           t,
@@ -411,7 +449,15 @@ export default function MemorialTributesPage() {
                     ) : (
                       <>
                         <div className="mt-3 text-sm pl-11">
-                          <TributeContent content={t.message} />
+                          <TributeContent
+                            content={t.message}
+                            deleteLabel="Delete recording"
+                            onDeleteMedia={
+                              busyId === t.tributeId
+                                ? undefined
+                                : (avIndex) => void handleDeleteMedia(t, avIndex)
+                            }
+                          />
                         </div>
                         {renderActions(t)}
                       </>

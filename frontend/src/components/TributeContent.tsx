@@ -10,17 +10,24 @@ import {
 } from "@/lib/tribute-html";
 
 /**
- * Renders tribute text plus attached voice/video for public memorial pages
- * and admin previews. Media is extracted with regex so S3 signed URLs
- * (which contain `&`) are not mangled by DOMParser.
+ * Renders tribute text plus attached voice/video.
+ * Optional onDeleteMedia is for admin (or pre-submit contributor) removal.
  */
-export function TributeContent({ content }: { content: string }) {
+export function TributeContent({
+  content,
+  onDeleteMedia,
+  deleteLabel = "Delete",
+}: {
+  content: string;
+  /** When set, show a delete control on each voice/video clip (0-based AV index). */
+  onDeleteMedia?: (avIndex: number) => void;
+  deleteLabel?: string;
+}) {
   const { textHtml, mediaItems } = useMemo(() => {
     if (!isHtmlContent(content)) {
       return { textHtml: "", mediaItems: [] as ReturnType<typeof listTributeMedia> };
     }
     const split = splitTributeAv(content);
-    // Prefer AV from split; also scan full content so nothing is missed.
     const fromSplit = listTributeMedia(split.avHtml.join(""));
     const fromFull = listTributeMedia(content).filter(
       (item) => item.kind === "audio" || item.kind === "video"
@@ -50,14 +57,25 @@ export function TributeContent({ content }: { content: string }) {
         />
       )}
 
-      {mediaItems.map((item) => (
+      {mediaItems.map((item, avIndex) => (
         <div
           key={item.id}
           className="overflow-hidden rounded-xl border border-stone-200 bg-white p-3 shadow-sm"
         >
-          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-stone-500">
-            {item.kind === "audio" ? "Voice message" : "Video message"}
-          </p>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">
+              {item.kind === "audio" ? "Voice message" : "Video message"}
+            </p>
+            {onDeleteMedia && (
+              <button
+                type="button"
+                onClick={() => onDeleteMedia(avIndex)}
+                className="rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50"
+              >
+                {deleteLabel}
+              </button>
+            )}
+          </div>
           {item.kind === "audio" ? (
             <audio controls preload="metadata" src={item.src} className="w-full">
               Your browser does not support audio playback.

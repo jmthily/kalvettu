@@ -191,7 +191,7 @@ export function TributeForm({
                 }
                 className="mt-2 rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50"
               >
-                Remove
+                Delete recording
               </button>
             </div>
           ))}

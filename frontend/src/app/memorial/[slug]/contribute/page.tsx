@@ -196,7 +196,7 @@ function ContributeForm() {
                 }
                 className="mt-2 text-xs text-red-700 underline"
               >
-                Remove
+                Delete recording
               </button>
             </div>
           ))}

@@ -136,7 +136,8 @@ export class MemorialTributesController {
     @CurrentUser() user?: AuthUserPayload,
   ) {
     await this.assertCanUploadTributeMedia(memorialId, user);
-    const mediaType = dto.mediaType ?? 'photo';
+    // Always derive from MIME when possible so voice/video are never rejected as photo.
+    const mediaType = this.s3.resolveMediaType(dto.mediaType, dto.contentType);
     this.s3.validateUpload(mediaType, dto.contentType, dto.fileSize);
     const mediaId = newId();
     const fileKey = this.s3.buildTributeUploadKey(
@@ -145,7 +146,7 @@ export class MemorialTributesController {
       dto.fileExtension,
     );
     const uploadUrl = await this.s3.getUploadUrl(fileKey, dto.contentType);
-    return { fileKey, uploadUrl };
+    return { fileKey, uploadUrl, mediaType };
   }
 
   @UseGuards(OptionalAuthGuard)

@@ -1,18 +1,23 @@
-import { IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsIn, IsNumber, IsOptional, IsString } from 'class-validator';
 
 export class TributeImagePresignDto {
   @IsString()
   contentType!: string;
 
+  @Type(() => Number)
   @IsNumber()
   fileSize!: number;
 
   @IsString()
   fileExtension!: string;
 
-  /** Defaults to photo for backwards compatibility. */
+  /**
+   * Optional — server also infers from contentType so audio/webm and
+   * video/webm still work if this field is missing or wrong.
+   */
   @IsOptional()
-  @IsEnum(['photo', 'video', 'audio'])
+  @IsIn(['photo', 'video', 'audio'])
   mediaType?: 'photo' | 'video' | 'audio';
 }
 
