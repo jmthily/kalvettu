@@ -365,7 +365,7 @@ export default function MemorialTributesPage() {
           <section>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="font-serif text-lg text-maroon-800">
-                Published ({orderedApproved.length})
+                Published tributes &amp; memories ({orderedApproved.length})
               </h3>
               {orderedApproved.length > 1 && (
                 <button
@@ -379,7 +379,8 @@ export default function MemorialTributesPage() {
               )}
             </div>
             <p className="mt-2 text-sm text-stone-500">
-              Use the arrows to arrange how tributes appear on the memorial page.
+              Use ↑ ↓ to set the order of tributes and memories on the public memorial
+              page and book view, then click <strong>Save order</strong>.
             </p>
             {orderedApproved.length === 0 ? (
               <p className="mt-3 text-sm text-stone-500">

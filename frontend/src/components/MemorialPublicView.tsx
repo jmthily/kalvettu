@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { api } from "@/lib/api";
@@ -24,6 +24,10 @@ import type {
 } from "@/lib/types";
 import { EventPhotoGallery } from "@/components/EventPhotoGallery";
 import { MemorialPortraitGestures } from "@/components/MemorialPortraitGestures";
+import {
+  normalizeSectionOrder,
+  type MemorialSectionKey,
+} from "@/lib/memorial-sections";
 
 type MemorialViewMode = "classic" | "book";
 
@@ -168,7 +172,7 @@ function MemorialContent({
             care={care}
             burstGesture={burstGesture}
             burstNonce={burstKey}
-            size={128}
+            photoSize="5cm"
           />
         </div>
         <h1 className="font-serif text-2xl font-bold sm:text-4xl">{memorial.fullName}</h1>
@@ -271,8 +275,10 @@ function ClassicMemorial({
   slug: string;
   onCareCreated: (entry: CareGesture) => void;
 }) {
-  return (
-    <>
+  const sectionOrder = normalizeSectionOrder(memorial.bookSectionOrder);
+
+  const sections: Record<MemorialSectionKey, ReactNode> = {
+    bio: (
       <section id="biography" className="mb-10 scroll-mt-24">
         {memorial.biography || memorial.lifeHistory ? (
           <>
@@ -285,29 +291,36 @@ function ClassicMemorial({
             {memorial.lifeHistory && (
               <div className={memorial.biography ? "mt-8" : ""}>
                 <SectionTitle title="Life History" />
-                <p className="whitespace-pre-wrap leading-relaxed text-stone-700">{memorial.lifeHistory}</p>
+                <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
+                  {memorial.lifeHistory}
+                </p>
               </div>
             )}
           </>
         ) : (
           <>
             <SectionTitle title="Biography" />
-            <p className="text-sm text-stone-500">Biography will appear here when the family adds it.</p>
+            <p className="text-sm text-stone-500">
+              Biography will appear here when the family adds it.
+            </p>
           </>
         )}
       </section>
-
+    ),
+    family: (
       <section id="family" className="mb-10 scroll-mt-24">
         <SectionTitle title="Family Tree" />
         {family.length > 0 ? (
           <FamilyTreeView memorial={memorial} members={family} />
         ) : (
-          <p className="text-sm text-stone-500">Family members will appear here when added.</p>
+          <p className="text-sm text-stone-500">
+            Family members will appear here when added.
+          </p>
         )}
       </section>
-
+    ),
+    media: (
       <section id="media" className="mb-10 scroll-mt-24">
-        {/* Keep #gallery as an alias for older links */}
         <div id="gallery" className="scroll-mt-24" />
         <SectionTitle title="Media" />
         <p className="mb-4 text-sm text-stone-600">
@@ -331,14 +344,17 @@ function ClassicMemorial({
             )}
             {audios.length > 0 && (
               <div>
-                <h3 className="mb-3 font-serif text-lg text-maroon-800">Voice recordings</h3>
+                <h3 className="mb-3 font-serif text-lg text-maroon-800">
+                  Voice recordings
+                </h3>
                 <MediaGallery items={audios} />
               </div>
             )}
           </div>
         )}
       </section>
-
+    ),
+    events: (
       <section id="events" className="mb-10 scroll-mt-24">
         <SectionTitle title="Events & RSVP" />
         {events.length > 0 ? (
@@ -346,17 +362,32 @@ function ClassicMemorial({
             {events.map((ev) => {
               const rsvpPath = `/memorial/${slug}/events/${ev.eventId}/rsvp`;
               return (
-                <div key={ev.eventId} className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
+                <div
+                  key={ev.eventId}
+                  className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"
+                >
                   <Link href={rsvpPath} className="block">
-                    <p className="font-medium text-maroon-800 hover:underline">{ev.title}</p>
-                    <p className="text-sm text-stone-600">{formatDate(ev.date)}{ev.startTime ? ` · ${ev.startTime}` : ""}</p>
-                    {ev.location && <p className="text-sm text-stone-500">{ev.location}</p>}
+                    <p className="font-medium text-maroon-800 hover:underline">
+                      {ev.title}
+                    </p>
+                    <p className="text-sm text-stone-600">
+                      {formatDate(ev.date)}
+                      {ev.startTime ? ` · ${ev.startTime}` : ""}
+                    </p>
+                    {ev.location && (
+                      <p className="text-sm text-stone-500">{ev.location}</p>
+                    )}
                   </Link>
                   <div className="mt-3">
                     <EventPhotoGallery photos={ev.photos} size="md" />
                   </div>
                   <div className="mt-2 flex flex-wrap gap-3">
-                    <Link href={rsvpPath} className="text-sm text-maroon-700 underline">View event &amp; RSVP</Link>
+                    <Link
+                      href={rsvpPath}
+                      className="text-sm text-maroon-700 underline"
+                    >
+                      View event &amp; RSVP
+                    </Link>
                     <button
                       type="button"
                       className="text-sm text-emerald-800 underline"
@@ -379,28 +410,41 @@ function ClassicMemorial({
             })}
           </div>
         ) : (
-          <p className="text-sm text-stone-500">No remembrance events listed yet.</p>
+          <p className="text-sm text-stone-500">
+            No remembrance events listed yet.
+          </p>
         )}
       </section>
-
+    ),
+    care: (
       <section id="care" className="mb-10 scroll-mt-24">
         <SectionTitle title="Care & Remembrance" />
-        <CarePanel memorialId={memorial.memorialId} care={care} onCreated={onCareCreated} compact={false} />
+        <CarePanel
+          memorialId={memorial.memorialId}
+          care={care}
+          onCreated={onCareCreated}
+          compact={false}
+        />
       </section>
-
+    ),
+    tributes: (
       <section id="tributes" className="mb-10 scroll-mt-24 space-y-4">
-        <SectionTitle title="Tribute Wall" />
+        <SectionTitle title="Tributes & Memories" />
         {tributes.length > 0 ? (
           tributes.map((t) => <TributeCard key={t.tributeId} tribute={t} />)
         ) : (
-          <p className="text-sm text-stone-500">No tributes published yet. Be the first to share a memory.</p>
+          <p className="text-sm text-stone-500">
+            No tributes published yet. Be the first to share a memory.
+          </p>
         )}
       </section>
-
+    ),
+    share: (
       <section className="rounded-xl border border-maroon-200 bg-maroon-50 p-4 text-center sm:p-8">
         <h3 className="font-serif text-xl text-maroon-800">Share your memory</h3>
         <p className="mt-2 text-sm text-stone-600">
-          Family and friends can leave a tribute — write it, speak it, or both. Tributes appear after the family admin approves them.
+          Family and friends can leave a tribute — write it, speak it, or both.
+          Tributes appear after the family admin approves them.
         </p>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
           <Link
@@ -417,6 +461,14 @@ function ClassicMemorial({
           </Link>
         </div>
       </section>
+    ),
+  };
+
+  return (
+    <>
+      {sectionOrder.map((key) => (
+        <div key={key}>{sections[key]}</div>
+      ))}
     </>
   );
 }
@@ -512,22 +564,7 @@ function BookMemorial({
   onCareCreated: (entry: CareGesture) => void;
 }) {
   const pages = useMemo<BookPage[]>(() => {
-    const defaultSectionOrder: Array<
-      "bio" | "family" | "media" | "events" | "tributes" | "care" | "share"
-    > = ["bio", "family", "media", "events", "tributes", "care", "share"];
-
-    const sectionOrder =
-      memorial.bookSectionOrder && memorial.bookSectionOrder.length > 0
-        ? (memorial.bookSectionOrder as Array<
-            | "bio"
-            | "family"
-            | "media"
-            | "events"
-            | "tributes"
-            | "care"
-            | "share"
-          >)
-        : defaultSectionOrder;
+    const sectionOrder = normalizeSectionOrder(memorial.bookSectionOrder);
 
     const photoMode = memorial.bookPhotoMode ?? "all";
     const selectedPhotoIds = memorial.bookSelectedPhotoIds ?? [];
@@ -672,7 +709,7 @@ function BookMemorial({
       if (sectionKey === "tributes" && tributes.length > 0) {
         result.push({
           id: "tributes",
-          title: "Tributes",
+          title: "Tributes & Memories",
           content: (
             <div className="space-y-4">
               {tributes.map((t) => (

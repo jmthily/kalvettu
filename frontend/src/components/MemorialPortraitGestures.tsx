@@ -11,34 +11,20 @@ const GESTURE_EMOJI: Record<CareGestureKind, string> = {
   incense: "🌿",
 };
 
-/** Stable-ish orbit slots around the portrait (percent from center). */
-const ORBIT = [
-  { x: -42, y: -8 },
-  { x: 42, y: -6 },
-  { x: -38, y: 28 },
-  { x: 40, y: 30 },
-  { x: 0, y: -48 },
-  { x: -28, y: -36 },
-  { x: 30, y: -38 },
-  { x: -20, y: 44 },
-  { x: 22, y: 46 },
-  { x: 0, y: 50 },
-  { x: -48, y: 12 },
-  { x: 48, y: 14 },
-];
-
 type Burst = {
   id: string;
   gesture: CareGestureKind;
 };
 
+/** ~5cm portrait with an outer ring that holds care gestures. */
 export function MemorialPortraitGestures({
   photoUrl,
   name,
   care,
   burstGesture,
   burstNonce = 0,
-  size = 128,
+  /** Portrait diameter in CSS (default 5cm ≈ physical photo size). */
+  photoSize = "5cm",
 }: {
   photoUrl?: string | null;
   name: string;
@@ -47,7 +33,7 @@ export function MemorialPortraitGestures({
   burstGesture?: CareGestureKind | null;
   /** Bump to replay burst for the same gesture kind. */
   burstNonce?: number;
-  size?: number;
+  photoSize?: string;
 }) {
   const [burst, setBurst] = useState<Burst | null>(null);
 
@@ -61,42 +47,72 @@ export function MemorialPortraitGestures({
 
   const placed = useMemo(() => {
     const approved = care.filter((c) => c.approved !== false);
-    // Newest first, cap so the portrait stays readable.
-    return approved.slice(0, ORBIT.length).map((entry, i) => ({
-      entry,
-      slot: ORBIT[i % ORBIT.length],
-      delay: (i % 6) * 0.35,
-    }));
+    const capped = approved.slice(0, 12);
+    const n = Math.max(capped.length, 1);
+    return capped.map((entry, i) => {
+      // Evenly around the outer ring, starting at top.
+      const angleDeg = -90 + (i * 360) / n;
+      const angleRad = (angleDeg * Math.PI) / 180;
+      // Radius as % of outer box — sits on the decorative ring.
+      const r = 46;
+      return {
+        entry,
+        x: Math.cos(angleRad) * r,
+        y: Math.sin(angleRad) * r,
+        delay: (i % 6) * 0.35,
+      };
+    });
   }, [care]);
 
   return (
     <div
       id="memorial-portrait"
       className="memorial-portrait relative mx-auto"
-      style={{ width: size, height: size }}
+      style={{
+        // Outer box: photo + ring margin for gestures
+        width: `calc(${photoSize} + 3.25cm)`,
+        height: `calc(${photoSize} + 3.25cm)`,
+      }}
     >
+      {/* Outer gesture ring */}
       <div
-        className="relative overflow-hidden rounded-full border-4 border-gold-300 bg-maroon-900 shadow-lg"
-        style={{ width: size, height: size }}
+        className="memorial-portrait__ring pointer-events-none absolute inset-[0.55cm] rounded-full"
+        aria-hidden
+      />
+
+      {/* Soft halo between ring and photo */}
+      <div
+        className="pointer-events-none absolute inset-[1.1cm] rounded-full bg-maroon-900/10"
+        aria-hidden
+      />
+
+      {/* Portrait */}
+      <div
+        className="absolute left-1/2 top-1/2 overflow-hidden rounded-full border-[3px] border-gold-300 bg-maroon-900 shadow-lg"
+        style={{
+          width: photoSize,
+          height: photoSize,
+          transform: "translate(-50%, -50%)",
+        }}
       >
         {photoUrl ? (
           <Image
             src={photoUrl}
             alt={name}
-            width={size}
-            height={size}
+            width={220}
+            height={220}
             className="h-full w-full object-cover"
             unoptimized
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center font-serif text-4xl text-gold-200">
+          <div className="flex h-full w-full items-center justify-center font-serif text-5xl text-gold-200">
             {name.charAt(0).toUpperCase()}
           </div>
         )}
       </div>
 
-      {/* Persistent approved gestures orbiting the portrait */}
-      {placed.map(({ entry, slot, delay }) => {
+      {/* Persistent approved gestures on the outer ring */}
+      {placed.map(({ entry, x, y, delay }) => {
         const from = entry.name?.trim();
         const label = from ? `From ${from}` : "A gesture of care";
         return (
@@ -104,8 +120,8 @@ export function MemorialPortraitGestures({
             key={entry.careId}
             className={`memorial-gesture memorial-gesture--${entry.gesture}`}
             style={{
-              left: `calc(50% + ${slot.x}%)`,
-              top: `calc(50% + ${slot.y}%)`,
+              left: `calc(50% + ${x}%)`,
+              top: `calc(50% + ${y}%)`,
               animationDelay: `${delay}s`,
             }}
             title={label}

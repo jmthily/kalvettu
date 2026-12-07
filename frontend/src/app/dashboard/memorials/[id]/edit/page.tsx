@@ -9,6 +9,11 @@ import { FormInput, TextAreaInput } from "@/components/FormInput";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import type { Memorial } from "@/lib/types";
+import {
+  MEMORIAL_SECTION_LABELS,
+  normalizeSectionOrder,
+  type MemorialSectionKey,
+} from "@/lib/memorial-sections";
 
 function fileExtension(name: string): string {
   const parts = name.split(".");
@@ -22,11 +27,17 @@ export default function EditMemorialPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [photoUploading, setPhotoUploading] = useState(false);
+  const [sectionOrder, setSectionOrder] = useState<MemorialSectionKey[]>(
+    normalizeSectionOrder(null)
+  );
 
   const load = useCallback(() => {
     api.memorials
       .get(id)
-      .then(setMemorial)
+      .then((m) => {
+        setMemorial(m);
+        setSectionOrder(normalizeSectionOrder(m.bookSectionOrder));
+      })
       .catch((e) =>
         setError(e instanceof Error ? e.message : "Failed to load memorial")
       );
@@ -35,6 +46,16 @@ export default function EditMemorialPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  function moveSection(index: number, direction: -1 | 1) {
+    setSectionOrder((prev) => {
+      const next = [...prev];
+      const target = index + direction;
+      if (target < 0 || target >= next.length) return prev;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
 
   async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -87,6 +108,7 @@ export default function EditMemorialPage() {
         dateOfPassing: fd.get("date_of_passing") || undefined,
         biography: fd.get("biography") || undefined,
         lifeHistory: fd.get("life_history") || undefined,
+        bookSectionOrder: sectionOrder,
       });
       router.push(`/memorial/${updated.slug}`);
     } catch (err) {
@@ -100,7 +122,7 @@ export default function EditMemorialPage() {
   }
 
   return (
-    <div className="mx-auto max-w-lg p-4 sm:p-6">
+    <div className="mx-auto max-w-xl p-4 sm:p-6">
       <Link
         href="/dashboard/memorials"
         className="text-sm text-maroon-700 underline"
@@ -249,6 +271,52 @@ export default function EditMemorialPage() {
             rows={6}
             defaultValue={memorial.lifeHistory ?? ""}
           />
+
+          <div className="rounded-xl border border-stone-200 bg-cream-50/80 p-4">
+            <p className="text-sm font-medium text-stone-800">
+              Memorial page section order
+            </p>
+            <p className="mt-1 text-xs text-stone-500">
+              Controls the order of sections on the public memorial page and in
+              book view. Use ↑ ↓ to rearrange, then save.
+            </p>
+            <ol className="mt-3 space-y-2">
+              {sectionOrder.map((key, index) => (
+                <li
+                  key={key}
+                  className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2"
+                >
+                  <span className="w-5 shrink-0 text-xs text-stone-400">
+                    {index + 1}.
+                  </span>
+                  <span className="min-w-0 flex-1 text-sm text-stone-800">
+                    {MEMORIAL_SECTION_LABELS[key]}
+                  </span>
+                  <div className="flex shrink-0 flex-col gap-0.5">
+                    <button
+                      type="button"
+                      aria-label={`Move ${MEMORIAL_SECTION_LABELS[key]} up`}
+                      disabled={index === 0}
+                      onClick={() => moveSection(index, -1)}
+                      className="rounded border border-stone-200 px-2 py-0.5 text-xs text-stone-600 hover:bg-cream-50 disabled:opacity-30"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Move ${MEMORIAL_SECTION_LABELS[key]} down`}
+                      disabled={index === sectionOrder.length - 1}
+                      onClick={() => moveSection(index, 1)}
+                      className="rounded border border-stone-200 px-2 py-0.5 text-xs text-stone-600 hover:bg-cream-50 disabled:opacity-30"
+                    >
+                      ↓
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+
           {error && <p className="text-sm text-red-600">{error}</p>}
           <button
             type="submit"

@@ -1,4 +1,4 @@
-import { IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
 
 export class CreateProfileDto {
   @IsEnum(['living', 'memorial', 'ancestor'])
@@ -61,4 +61,18 @@ export class UpdateProfileDto {
   siblingOrder?: number;
   @IsOptional() @IsEnum(['private', 'family', 'invited', 'public'])
   privacyLevel?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  bookSectionOrder?: string[];
+
+  @IsOptional()
+  @IsEnum(['all', 'selected'])
+  bookPhotoMode?: 'all' | 'selected';
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  bookSelectedPhotoIds?: string[];
 }

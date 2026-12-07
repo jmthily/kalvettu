@@ -806,6 +806,19 @@ html {
   isolation: isolate;
 }
 
+.memorial-portrait__ring {
+  border: 2px solid rgb(212 168 67 / 0.55);
+  box-shadow:
+    0 0 0 6px rgb(127 29 29 / 0.08),
+    inset 0 0 0 1px rgb(255 255 255 / 0.35);
+  background: radial-gradient(
+    circle,
+    transparent 62%,
+    rgb(254 249 231 / 0.35) 72%,
+    transparent 78%
+  );
+}
+
 .memorial-gesture {
   position: absolute;
   z-index: 2;

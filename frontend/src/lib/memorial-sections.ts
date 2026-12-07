@@ -1,0 +1,46 @@
+/** Shared section keys for classic + book memorial layouts. */
+export const MEMORIAL_SECTION_KEYS = [
+  "bio",
+  "family",
+  "media",
+  "events",
+  "tributes",
+  "care",
+  "share",
+] as const;
+
+export type MemorialSectionKey = (typeof MEMORIAL_SECTION_KEYS)[number];
+
+export const MEMORIAL_SECTION_LABELS: Record<MemorialSectionKey, string> = {
+  bio: "Biography",
+  family: "Family tree",
+  media: "Media",
+  events: "Events & RSVP",
+  tributes: "Tributes & memories",
+  care: "Care & remembrance",
+  share: "Share a memory (CTA)",
+};
+
+export const DEFAULT_MEMORIAL_SECTION_ORDER: MemorialSectionKey[] = [
+  ...MEMORIAL_SECTION_KEYS,
+];
+
+export function normalizeSectionOrder(
+  raw?: string[] | null
+): MemorialSectionKey[] {
+  const allowed = new Set<string>(MEMORIAL_SECTION_KEYS);
+  const seen = new Set<string>();
+  const ordered: MemorialSectionKey[] = [];
+
+  for (const key of raw ?? []) {
+    if (!allowed.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    ordered.push(key as MemorialSectionKey);
+  }
+
+  for (const key of DEFAULT_MEMORIAL_SECTION_ORDER) {
+    if (!seen.has(key)) ordered.push(key);
+  }
+
+  return ordered;
+}
