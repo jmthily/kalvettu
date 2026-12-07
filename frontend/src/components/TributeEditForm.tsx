@@ -6,9 +6,7 @@ import { FormInput } from "@/components/FormInput";
 import { LocationInput } from "@/components/LocationInput";
 import { RichTextEditor, type RichTextEditorHandle } from "@/components/RichTextEditor";
 import { TributeMediaRecorder } from "@/components/TributeMediaRecorder";
-import { TributeContent } from "@/components/TributeContent";
 import {
-  countTributeAv,
   countTributeImages,
   MAX_TRIBUTE_AV,
   MAX_TRIBUTE_IMAGES,
@@ -20,18 +18,31 @@ import type { Tribute } from "@/lib/types";
 
 type TributeFormProps = {
   memorialId: string;
-  /** Omit for admin create; provide for edit */
   tribute?: Tribute;
   onSaved: () => void;
   onCancel: () => void;
-  /** Open the voice/video recorder immediately (e.g. Add voice). */
   focusVoice?: boolean;
-  /** Which recorder tab to open when focusVoice is set. */
   focusMode?: "audio" | "video";
 };
 
-function splitInitial(message?: string) {
-  return splitTributeAv(message ?? "");
+type AvAttachment = {
+  storageHtml: string;
+  previewUrl: string;
+  kind: "audio" | "video";
+};
+
+function splitInitial(message?: string): {
+  textHtml: string;
+  attachments: AvAttachment[];
+} {
+  const { textHtml, avHtml } = splitTributeAv(message ?? "");
+  const attachments: AvAttachment[] = avHtml.map((html) => {
+    const kind: "audio" | "video" = /<video\b/i.test(html) ? "video" : "audio";
+    const srcMatch = /\bsrc\s*=\s*"([^"]+)"/i.exec(html);
+    const previewUrl = (srcMatch?.[1] ?? "").replace(/&amp;/gi, "&");
+    return { storageHtml: html, previewUrl, kind };
+  });
+  return { textHtml, attachments };
 }
 
 export function TributeForm({
@@ -48,18 +59,22 @@ export function TributeForm({
   const [relationship, setRelationship] = useState(tribute?.relationship ?? "");
   const [location, setLocation] = useState(tribute?.location ?? "");
   const [textHtml, setTextHtml] = useState(initial.textHtml);
-  const [avHtml, setAvHtml] = useState<string[]>(initial.avHtml);
+  const [attachments, setAttachments] = useState<AvAttachment[]>(initial.attachments);
   const [error, setError] = useState<string | null>(null);
+  const [saveNote, setSaveNote] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const editorApiRef = useRef<RichTextEditorHandle | null>(null);
 
-  const message = mergeTributeHtml(textHtml, avHtml);
+  const message = mergeTributeHtml(
+    textHtml,
+    attachments.map((a) => a.storageHtml)
+  );
   const recorderOpen = focusVoice || !isCreate;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const hasText = stripHtml(textHtml).length > 0;
-    const hasAv = avHtml.length > 0;
+    const hasAv = attachments.length > 0;
     const hasImages = countTributeImages(textHtml) > 0;
     if (!hasText && !hasAv && !hasImages) {
       setError("Add a written message or attach a voice/video recording.");
@@ -69,7 +84,7 @@ export function TributeForm({
       setError(`Please use at most ${MAX_TRIBUTE_IMAGES} images.`);
       return;
     }
-    if (countTributeAv(message) > MAX_TRIBUTE_AV || avHtml.length > MAX_TRIBUTE_AV) {
+    if (attachments.length > MAX_TRIBUTE_AV) {
       setError(`Please use at most ${MAX_TRIBUTE_AV} voice or video recordings.`);
       return;
     }
@@ -79,6 +94,7 @@ export function TributeForm({
     }
     setSaving(true);
     setError(null);
+    setSaveNote(null);
     try {
       const body = {
         name: name.trim(),
@@ -99,17 +115,30 @@ export function TributeForm({
     }
   }
 
-  function attachRecording(html: string) {
-    if (avHtml.length >= MAX_TRIBUTE_AV) {
+  function attachRecording(payload: {
+    storageHtml: string;
+    previewUrl: string;
+    kind: "audio" | "video";
+    fileKey: string;
+  }) {
+    if (attachments.length >= MAX_TRIBUTE_AV) {
       setError(`You can add up to ${MAX_TRIBUTE_AV} voice or video recordings per memory.`);
       return;
     }
     setError(null);
-    setAvHtml((prev) => [...prev, html]);
-  }
-
-  function removeAttachment(index: number) {
-    setAvHtml((prev) => prev.filter((_, i) => i !== index));
+    setAttachments((prev) => [
+      ...prev,
+      {
+        storageHtml: payload.storageHtml,
+        previewUrl: payload.previewUrl,
+        kind: payload.kind,
+      },
+    ]);
+    setSaveNote(
+      payload.kind === "audio"
+        ? "Voice attached — click Save changes to keep it on this tribute."
+        : "Video attached — click Save changes to keep it on this tribute."
+    );
   }
 
   const recorder = (
@@ -118,8 +147,8 @@ export function TributeForm({
         {isCreate ? "Record voice or video for this tribute" : "Add voice or video to this tribute"}
       </p>
       <p className="text-xs text-stone-600">
-        Recordings are kept separately from the written text (browsers remove them from the text
-        box). After Attach, click Save changes.
+        1) Record → 2) Attach to tribute → 3) Save changes. The player below must appear before you
+        save.
       </p>
       <TributeMediaRecorder
         memorialId={memorialId}
@@ -131,20 +160,35 @@ export function TributeForm({
         hint="Switch Voice or Video, record, then Attach."
         onUploaded={attachRecording}
       />
-      {avHtml.length > 0 && (
+      {attachments.length > 0 && (
         <div className="space-y-3 border-t border-maroon-200 pt-3">
           <p className="text-xs font-medium uppercase tracking-wide text-stone-500">
-            Attached voice / video ({avHtml.length})
+            Attached voice / video ({attachments.length}) — will be saved with this tribute
           </p>
-          {avHtml.map((html, index) => (
+          {attachments.map((item, index) => (
             <div
-              key={`av-${index}`}
+              key={`${item.kind}-${index}-${item.previewUrl.slice(-20)}`}
               className="rounded-lg border border-stone-200 bg-white p-3"
             >
-              <TributeContent content={html} />
+              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-stone-500">
+                {item.kind === "audio" ? "Voice message" : "Video message"}
+              </p>
+              {item.kind === "audio" ? (
+                <audio controls src={item.previewUrl} className="w-full" preload="metadata" />
+              ) : (
+                <video
+                  controls
+                  playsInline
+                  src={item.previewUrl}
+                  className="max-h-48 w-full rounded-lg bg-black"
+                  preload="metadata"
+                />
+              )}
               <button
                 type="button"
-                onClick={() => removeAttachment(index)}
+                onClick={() =>
+                  setAttachments((prev) => prev.filter((_, i) => i !== index))
+                }
                 className="mt-2 rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50"
               >
                 Remove
@@ -153,6 +197,7 @@ export function TributeForm({
           ))}
         </div>
       )}
+      {saveNote && <p className="text-sm font-medium text-green-800">{saveNote}</p>}
     </div>
   );
 
@@ -200,7 +245,9 @@ export function TributeForm({
             ? "Saving…"
             : isCreate
               ? "Add tribute"
-              : "Save changes"}
+              : attachments.length > 0
+                ? "Save changes (including voice/video)"
+                : "Save changes"}
         </button>
         <button
           type="button"

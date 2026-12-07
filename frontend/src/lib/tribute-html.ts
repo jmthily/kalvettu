@@ -78,7 +78,10 @@ function attrSrc(attrs: string): string {
   const m = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attrs);
   const raw = (m?.[1] ?? m?.[2] ?? m?.[3] ?? "").trim();
   // If HTML had &amp; entities, turn them back into & for media element src.
-  return raw.replace(/&amp;/gi, "&").replace(/&quot;/gi, '"');
+  return raw
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&lt;/gi, "<");
 }
 
 /**

@@ -7,7 +7,6 @@ import { api } from "@/lib/api";
 import { FormInput } from "@/components/FormInput";
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { TributeMediaRecorder } from "@/components/TributeMediaRecorder";
-import { TributeContent } from "@/components/TributeContent";
 import { LocationInput } from "@/components/LocationInput";
 import { SiteHeader, SiteFooter } from "@/components/home/HomeChrome";
 import {
@@ -18,6 +17,12 @@ import {
   stripHtml,
 } from "@/lib/tribute-html";
 import type { Memorial } from "@/lib/types";
+
+type AvAttachment = {
+  storageHtml: string;
+  previewUrl: string;
+  kind: "audio" | "video";
+};
 
 export default function ContributePage() {
   return (
@@ -45,7 +50,7 @@ function ContributeForm() {
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [textHtml, setTextHtml] = useState("");
-  const [avHtml, setAvHtml] = useState<string[]>([]);
+  const [attachments, setAttachments] = useState<AvAttachment[]>([]);
   const [location, setLocation] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -57,9 +62,12 @@ function ContributeForm() {
     e.preventDefault();
     if (!memorial) return;
 
-    const message = mergeTributeHtml(textHtml, avHtml);
+    const message = mergeTributeHtml(
+      textHtml,
+      attachments.map((a) => a.storageHtml)
+    );
     const hasText = stripHtml(textHtml).length > 0;
-    const hasAv = avHtml.length > 0;
+    const hasAv = attachments.length > 0;
     const hasImages = countTributeImages(textHtml) > 0;
     if (!hasText && !hasAv && !hasImages) {
       setError("Please write your memory or attach a voice/video recording.");
@@ -69,7 +77,7 @@ function ContributeForm() {
       setError(`Please use at most ${MAX_TRIBUTE_IMAGES} images in your memory.`);
       return;
     }
-    if (avHtml.length > MAX_TRIBUTE_AV) {
+    if (attachments.length > MAX_TRIBUTE_AV) {
       setError(`Please use at most ${MAX_TRIBUTE_AV} voice or video recordings.`);
       return;
     }
@@ -92,13 +100,25 @@ function ContributeForm() {
     }
   }
 
-  function attachRecording(html: string) {
-    if (avHtml.length >= MAX_TRIBUTE_AV) {
+  function attachRecording(payload: {
+    storageHtml: string;
+    previewUrl: string;
+    kind: "audio" | "video";
+    fileKey: string;
+  }) {
+    if (attachments.length >= MAX_TRIBUTE_AV) {
       setError(`You can add up to ${MAX_TRIBUTE_AV} voice or video recordings.`);
       return;
     }
     setError(null);
-    setAvHtml((prev) => [...prev, html]);
+    setAttachments((prev) => [
+      ...prev,
+      {
+        storageHtml: payload.storageHtml,
+        previewUrl: payload.previewUrl,
+        kind: payload.kind,
+      },
+    ]);
   }
 
   if (!memorial) {
@@ -145,20 +165,35 @@ function ContributeForm() {
         defaultMode="audio"
         openLabel="Voice a new memory"
         title="Voice a new memory"
-        hint="Record, Attach, then Submit. You can also add a written note."
+        hint="Record, Attach, then Submit. You should see a player under Attached first."
         onUploaded={attachRecording}
       />
-      {avHtml.length > 0 && (
+      {attachments.length > 0 && (
         <div className="space-y-2 rounded-xl border border-maroon-200 bg-maroon-50/50 p-3">
           <p className="text-xs font-medium text-maroon-800">
-            Attached ({avHtml.length}) — will be submitted with your tribute
+            Attached ({attachments.length}) — submit to send for family approval
           </p>
-          {avHtml.map((html, index) => (
+          {attachments.map((item, index) => (
             <div key={`av-${index}`} className="rounded-lg bg-white p-3">
-              <TributeContent content={html} />
+              <p className="mb-2 text-xs uppercase tracking-wide text-stone-500">
+                {item.kind === "audio" ? "Voice message" : "Video message"}
+              </p>
+              {item.kind === "audio" ? (
+                <audio controls src={item.previewUrl} className="w-full" preload="metadata" />
+              ) : (
+                <video
+                  controls
+                  playsInline
+                  src={item.previewUrl}
+                  className="max-h-48 w-full rounded-lg bg-black"
+                  preload="metadata"
+                />
+              )}
               <button
                 type="button"
-                onClick={() => setAvHtml((prev) => prev.filter((_, i) => i !== index))}
+                onClick={() =>
+                  setAttachments((prev) => prev.filter((_, i) => i !== index))
+                }
                 className="mt-2 text-xs text-red-700 underline"
               >
                 Remove

@@ -1,6 +1,10 @@
 const S3_SRC_PREFIX = 's3:';
 
-/** Replace s3:fileKey image sources with fresh signed read URLs. */
+function escapeHtmlAttr(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
+/** Replace s3:fileKey sources with fresh signed read URLs (HTML-safe). */
 export async function resolveS3Content(
   html: string,
   getReadUrl: (key: string) => Promise<string>,
@@ -12,7 +16,11 @@ export async function resolveS3Content(
   for (const match of matches) {
     const key = match[1];
     const readUrl = await getReadUrl(key);
-    resolved = resolved.replace(`src="s3:${key}"`, `src="${readUrl}"`);
+    // Escape & so browsers/DOM parsers do not truncate signed query strings.
+    resolved = resolved.replaceAll(
+      `src="s3:${key}"`,
+      `src="${escapeHtmlAttr(readUrl)}"`,
+    );
   }
   return resolved;
 }
@@ -22,20 +30,30 @@ export function stripHtml(html: string): string {
   return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-/** Convert signed S3 image URLs back to s3:key storage format. */
+function keyFromSignedUrl(src: string): string | null {
+  if (src.startsWith(S3_SRC_PREFIX)) {
+    return src.slice(S3_SRC_PREFIX.length);
+  }
+  try {
+    const url = new URL(src.replace(/&amp;/gi, '&'));
+    const path = url.pathname.replace(/^\//, '');
+    // Virtual-hosted: /profiles/...
+    if (path.startsWith('profiles/')) return path;
+    // Path-style: /bucket/profiles/...
+    const profilesIdx = path.indexOf('profiles/');
+    if (profilesIdx >= 0) return path.slice(profilesIdx);
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/** Convert signed S3 URLs back to s3:key storage format. */
 export function normalizeTributeHtmlForStorage(html: string): string {
   return html.replace(/src="([^"]+)"/g, (match, src: string) => {
-    if (src.startsWith(S3_SRC_PREFIX)) return match;
-    try {
-      const url = new URL(src);
-      const key = url.pathname.replace(/^\//, '');
-      if (key.startsWith('profiles/')) {
-        return `src="${S3_SRC_PREFIX}${key}"`;
-      }
-    } catch {
-      // keep original src
-    }
-    return match;
+    const key = keyFromSignedUrl(src);
+    if (!key) return match;
+    return `src="${S3_SRC_PREFIX}${key}"`;
   });
 }
 

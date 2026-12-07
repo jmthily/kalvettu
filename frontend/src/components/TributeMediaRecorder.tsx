@@ -19,8 +19,16 @@ export function TributeMediaRecorder({
   openLabel = "Add voice or video",
 }: {
   memorialId: string;
-  /** Called with HTML to append to the tribute message. */
-  onUploaded: (html: string) => void;
+  /**
+   * Called after upload. `storageHtml` uses s3: keys for durable save;
+   * `previewUrl` is a signed URL for immediate playback in the form.
+   */
+  onUploaded: (payload: {
+    storageHtml: string;
+    previewUrl: string;
+    kind: Mode;
+    fileKey: string;
+  }) => void;
   disabled?: boolean;
   defaultMode?: Mode;
   /** Start with the recorder panel open (e.g. ?voice=1 or Add voice). */
@@ -155,12 +163,17 @@ export function TributeMediaRecorder({
       if (!put.ok) throw new Error("Upload to storage failed");
 
       const confirmed = await api.tributes.confirmMedia(memorialId, fileKey);
-      const src = confirmed.mediaUrl;
-      const html =
+      // Persist stable s3: key — signed URLs expire and break playback later.
+      const storageHtml =
         mode === "audio"
-          ? `<p><audio controls src="${src}"></audio></p>`
-          : `<p><video controls src="${src}" style="max-width:100%;border-radius:0.5rem"></video></p>`;
-      onUploaded(html);
+          ? `<p><audio controls src="s3:${fileKey}"></audio></p>`
+          : `<p><video controls src="s3:${fileKey}" style="max-width:100%;border-radius:0.5rem"></video></p>`;
+      onUploaded({
+        storageHtml,
+        previewUrl: confirmed.mediaUrl,
+        kind: mode,
+        fileKey,
+      });
       URL.revokeObjectURL(previewUrl);
       setPreviewUrl(null);
     } catch (err) {

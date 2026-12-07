@@ -70,6 +70,19 @@ export class MemorialTributesController {
     return profile;
   }
 
+  /** Public memorials: anyone. Otherwise require a logged-in admin (upload only). */
+  private async assertCanUploadTributeMedia(
+    memorialId: string,
+    user?: AuthUserPayload,
+  ) {
+    const profile = await this.profiles.findById(memorialId);
+    if (!profile) throw new NotFoundException('Memorial not found');
+    const level = profile.privacyLevel ?? 'public';
+    if (level === 'public') return profile;
+    if (user?.sub && user.role === 'admin') return profile;
+    throw new NotFoundException('Memorial not found');
+  }
+
   private async toTributeResolved(story: StoryRecord) {
     const tribute = toTribute(story);
     // Re-normalize first so older tributes that stored short-lived signed URLs
@@ -115,12 +128,14 @@ export class MemorialTributesController {
     return Promise.all(tributes.map((t) => this.toTributeResolved(t)));
   }
 
+  @UseGuards(OptionalAuthGuard)
   @Post('upload/presign')
   async presignImage(
     @Param('memorialId') memorialId: string,
     @Body() dto: TributeImagePresignDto,
+    @CurrentUser() user?: AuthUserPayload,
   ) {
-    await this.assertPublicMemorial(memorialId);
+    await this.assertCanUploadTributeMedia(memorialId, user);
     const mediaType = dto.mediaType ?? 'photo';
     this.s3.validateUpload(mediaType, dto.contentType, dto.fileSize);
     const mediaId = newId();
@@ -133,12 +148,14 @@ export class MemorialTributesController {
     return { fileKey, uploadUrl };
   }
 
+  @UseGuards(OptionalAuthGuard)
   @Post('upload/confirm')
   async confirmImage(
     @Param('memorialId') memorialId: string,
     @Body() dto: TributeImageConfirmDto,
+    @CurrentUser() user?: AuthUserPayload,
   ) {
-    await this.assertPublicMemorial(memorialId);
+    await this.assertCanUploadTributeMedia(memorialId, user);
     const expectedPrefix = `profiles/${memorialId}/tribute-uploads/`;
     if (!dto.fileKey.startsWith(expectedPrefix)) {
       throw new BadRequestException('Invalid media key');

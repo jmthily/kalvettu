@@ -228,10 +228,11 @@ export const api = {
       memorialId: string,
       body: { contentType: string; fileSize: number; fileExtension: string }
     ) =>
+      // auth=true so logged-in admins can upload on non-public memorials;
+      // public visitors simply omit the token.
       apiFetch<{ fileKey: string; uploadUrl: string }>(
         `/memorials/${memorialId}/tributes/upload/presign`,
-        { method: "POST", body: JSON.stringify(body) },
-        false
+        { method: "POST", body: JSON.stringify(body) }
       ),
     presignMedia: (
       memorialId: string,
@@ -244,20 +245,17 @@ export const api = {
     ) =>
       apiFetch<{ fileKey: string; uploadUrl: string }>(
         `/memorials/${memorialId}/tributes/upload/presign`,
-        { method: "POST", body: JSON.stringify(body) },
-        false
+        { method: "POST", body: JSON.stringify(body) }
       ),
     confirmImage: (memorialId: string, fileKey: string) =>
       apiFetch<{ fileKey: string; imageUrl: string; mediaUrl?: string }>(
         `/memorials/${memorialId}/tributes/upload/confirm`,
-        { method: "POST", body: JSON.stringify({ fileKey }) },
-        false
+        { method: "POST", body: JSON.stringify({ fileKey }) }
       ),
     confirmMedia: (memorialId: string, fileKey: string) =>
       apiFetch<{ fileKey: string; imageUrl: string; mediaUrl: string }>(
         `/memorials/${memorialId}/tributes/upload/confirm`,
-        { method: "POST", body: JSON.stringify({ fileKey }) },
-        false
+        { method: "POST", body: JSON.stringify({ fileKey }) }
       ),
     reorder: (memorialId: string, tributeIds: string[]) =>
       apiFetch<Tribute[]>(`/memorials/${memorialId}/tributes/reorder`, {
