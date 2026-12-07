@@ -72,10 +72,10 @@ export function SiteHeader({ memorialSlug, memorialName }: SiteHeaderProps = {})
                 Family
               </Link>
               <Link
-                href={`/memorial/${memorialSlug}#gallery`}
+                href={`/memorial/${memorialSlug}#media`}
                 className="text-stone-600 transition hover:text-maroon-700"
               >
-                Photos
+                Media
               </Link>
               <Link
                 href={`/memorial/${memorialSlug}#events`}

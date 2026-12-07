@@ -91,9 +91,15 @@ export function MemorialCard({
                 href={`/dashboard/memorials/${memorial.memorialId}/photos`}
                 className="text-maroon-700 underline"
               >
-                Photos
+                Media
               </Link>
             )}
+            <Link
+              href={`/memorial/${memorial.slug}#media`}
+              className="text-maroon-700 underline"
+            >
+              View media
+            </Link>
             <Link
               href={`/dashboard/memorials/${memorial.memorialId}/history`}
               className="text-maroon-700 underline"

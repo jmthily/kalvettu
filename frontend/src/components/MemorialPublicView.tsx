@@ -302,23 +302,35 @@ function ClassicMemorial({
         )}
       </section>
 
-      <section id="gallery" className="mb-10 scroll-mt-24">
-        <SectionTitle title="Photos" />
-        {photos.length > 0 ? (
-          <MediaGallery items={photos} />
+      <section id="media" className="mb-10 scroll-mt-24">
+        {/* Keep #gallery as an alias for older links */}
+        <div id="gallery" className="scroll-mt-24" />
+        <SectionTitle title="Media" />
+        <p className="mb-4 text-sm text-stone-600">
+          Photos, videos, and voice recordings shared on this memorial.
+        </p>
+        {photos.length === 0 && videos.length === 0 && audios.length === 0 ? (
+          <p className="text-sm text-stone-500">No media published yet.</p>
         ) : (
-          <p className="text-sm text-stone-500">No photos published yet.</p>
-        )}
-        {videos.length > 0 && (
-          <div className="mt-10">
-            <SectionTitle title="Videos" />
-            <MediaGallery items={videos} />
-          </div>
-        )}
-        {audios.length > 0 && (
-          <div className="mt-10">
-            <SectionTitle title="Voice recordings" />
-            <MediaGallery items={audios} />
+          <div className="space-y-10">
+            {photos.length > 0 && (
+              <div>
+                <h3 className="mb-3 font-serif text-lg text-maroon-800">Photos</h3>
+                <MediaGallery items={photos} />
+              </div>
+            )}
+            {videos.length > 0 && (
+              <div>
+                <h3 className="mb-3 font-serif text-lg text-maroon-800">Videos</h3>
+                <MediaGallery items={videos} />
+              </div>
+            )}
+            {audios.length > 0 && (
+              <div>
+                <h3 className="mb-3 font-serif text-lg text-maroon-800">Voice recordings</h3>
+                <MediaGallery items={audios} />
+              </div>
+            )}
           </div>
         )}
       </section>
@@ -537,8 +549,8 @@ function BookMemorial({
 
     if (photos.length > 0 || videos.length > 0 || audios.length > 0) {
       result.push({
-        id: "gallery",
-        title: "Photos & Media",
+        id: "media",
+        title: "Media",
         content: (
           <div className="space-y-8">
             {photos.length > 0 && <MediaGallery items={photos} />}
