@@ -72,7 +72,10 @@ export class MemorialTributesController {
 
   private async toTributeResolved(story: StoryRecord) {
     const tribute = toTribute(story);
-    tribute.message = await resolveS3Content(story.content, (key) =>
+    // Re-normalize first so older tributes that stored short-lived signed URLs
+    // still get fresh playback links for attached voice/video.
+    const stored = normalizeTributeHtmlForStorage(story.content);
+    tribute.message = await resolveS3Content(stored, (key) =>
       this.s3.getReadUrl(key),
     );
     return tribute;
@@ -157,7 +160,8 @@ export class MemorialTributesController {
       user?.sub,
       {
         storyType: 'tribute',
-        content: dto.message,
+        // Persist s3: keys so public playback URLs can be refreshed on every read.
+        content: normalizeTributeHtmlForStorage(dto.message),
         contributorName: dto.name,
         contributorRelationship: dto.relationship,
         contributorLocation: dto.location,
@@ -221,7 +225,10 @@ export class TributesActionController {
 
   private async toTributeResolved(story: StoryRecord) {
     const tribute = toTribute(story);
-    tribute.message = await resolveS3Content(story.content, (key) =>
+    // Re-normalize first so older tributes that stored short-lived signed URLs
+    // still get fresh playback links for attached voice/video.
+    const stored = normalizeTributeHtmlForStorage(story.content);
+    tribute.message = await resolveS3Content(stored, (key) =>
       this.s3.getReadUrl(key),
     );
     return tribute;

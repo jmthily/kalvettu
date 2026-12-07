@@ -88,9 +88,11 @@ export class S3Service {
     return getSignedUrl(this.client, command, { expiresIn: 900 });
   }
 
-  async getReadUrl(key: string): Promise<string> {
+  async getReadUrl(key: string, expiresInSeconds = 60 * 60 * 24 * 7): Promise<string> {
+    // Default 7 days so memorial visitors can replay tribute voice/video
+    // without the link dying during a normal visit window.
     const command = new GetObjectCommand({ Bucket: this.bucket, Key: key });
-    return getSignedUrl(this.client, command, { expiresIn: 3600 });
+    return getSignedUrl(this.client, command, { expiresIn: expiresInSeconds });
   }
 
   async deleteObject(key: string): Promise<void> {

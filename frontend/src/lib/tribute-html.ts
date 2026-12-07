@@ -36,7 +36,9 @@ export function sanitizeTributeHtml(html: string): string {
       "preload",
       "type",
       "style",
+      "playsinline",
     ],
+    ADD_ATTR: ["controls", "playsinline"],
   });
 }
 
@@ -126,6 +128,54 @@ export function removeTributeMediaAt(html: string, index: number): string {
     target.remove();
   }
   return root.innerHTML;
+}
+
+/**
+ * contentEditable drops <audio>/<video> in most browsers.
+ * Keep clips outside the editor and merge on save.
+ */
+export function splitTributeAv(html: string): { textHtml: string; avHtml: string[] } {
+  if (!html.trim()) return { textHtml: "", avHtml: [] };
+  if (typeof window === "undefined") {
+    // Server: regex fallback
+    const avHtml: string[] = [];
+    const textHtml = html
+      .replace(/<p>\s*<(audio|video)\b[\s\S]*?<\/\1>\s*<\/p>/gi, (m) => {
+        avHtml.push(m);
+        return "";
+      })
+      .replace(/<(audio|video)\b[^>]*(?:\/>|>[\s\S]*?<\/\1>)/gi, (m) => {
+        avHtml.push(`<p>${m}</p>`);
+        return "";
+      });
+    return { textHtml, avHtml };
+  }
+  const doc = new DOMParser().parseFromString(
+    `<div id="root">${html}</div>`,
+    "text/html"
+  );
+  const root = doc.getElementById("root");
+  if (!root) return { textHtml: html, avHtml: [] };
+  const avHtml: string[] = [];
+  root.querySelectorAll("audio, video").forEach((el) => {
+    const wrap = el.closest("p, figure");
+    if (wrap && wrap.querySelectorAll("audio, video, img").length === 1) {
+      avHtml.push(wrap.outerHTML);
+      wrap.remove();
+    } else {
+      avHtml.push(`<p>${el.outerHTML}</p>`);
+      el.remove();
+    }
+  });
+  return { textHtml: root.innerHTML, avHtml };
+}
+
+export function mergeTributeHtml(textHtml: string, avHtml: string[]): string {
+  const text = textHtml.trim();
+  const media = avHtml.join("");
+  if (!text) return media;
+  if (!media) return text;
+  return `${text}${media}`;
 }
 
 /** Replace temporary preview URLs with s3: keys before saving. */

@@ -1,19 +1,20 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { FormInput } from "@/components/FormInput";
-import { RichTextEditor, type RichTextEditorHandle } from "@/components/RichTextEditor";
+import { RichTextEditor } from "@/components/RichTextEditor";
 import { TributeMediaRecorder } from "@/components/TributeMediaRecorder";
+import { TributeContent } from "@/components/TributeContent";
 import { LocationInput } from "@/components/LocationInput";
 import { SiteHeader, SiteFooter } from "@/components/home/HomeChrome";
 import {
-  countTributeAv,
   countTributeImages,
   MAX_TRIBUTE_AV,
   MAX_TRIBUTE_IMAGES,
+  mergeTributeHtml,
   stripHtml,
 } from "@/lib/tribute-html";
 import type { Memorial } from "@/lib/types";
@@ -43,10 +44,10 @@ function ContributeForm() {
   const [memorial, setMemorial] = useState<Memorial | null>(null);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
+  const [textHtml, setTextHtml] = useState("");
+  const [avHtml, setAvHtml] = useState<string[]>([]);
   const [location, setLocation] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const editorApiRef = useRef<RichTextEditorHandle | null>(null);
 
   useEffect(() => {
     api.memorials.getPublic(slug).then(setMemorial).catch(() => setMemorial(null));
@@ -56,18 +57,19 @@ function ContributeForm() {
     e.preventDefault();
     if (!memorial) return;
 
-    const hasText = stripHtml(message).length > 0;
-    const hasAv = countTributeAv(message) > 0;
-    const hasImages = countTributeImages(message) > 0;
+    const message = mergeTributeHtml(textHtml, avHtml);
+    const hasText = stripHtml(textHtml).length > 0;
+    const hasAv = avHtml.length > 0;
+    const hasImages = countTributeImages(textHtml) > 0;
     if (!hasText && !hasAv && !hasImages) {
       setError("Please write your memory or attach a voice/video recording.");
       return;
     }
-    if (countTributeImages(message) > MAX_TRIBUTE_IMAGES) {
+    if (countTributeImages(textHtml) > MAX_TRIBUTE_IMAGES) {
       setError(`Please use at most ${MAX_TRIBUTE_IMAGES} images in your memory.`);
       return;
     }
-    if (countTributeAv(message) > MAX_TRIBUTE_AV) {
+    if (avHtml.length > MAX_TRIBUTE_AV) {
       setError(`Please use at most ${MAX_TRIBUTE_AV} voice or video recordings.`);
       return;
     }
@@ -88,6 +90,15 @@ function ContributeForm() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function attachRecording(html: string) {
+    if (avHtml.length >= MAX_TRIBUTE_AV) {
+      setError(`You can add up to ${MAX_TRIBUTE_AV} voice or video recordings.`);
+      return;
+    }
+    setError(null);
+    setAvHtml((prev) => [...prev, html]);
   }
 
   if (!memorial) {
@@ -124,6 +135,40 @@ function ContributeForm() {
       </div>
     );
   }
+
+  const recorder = (
+    <div className="space-y-3">
+      <TributeMediaRecorder
+        memorialId={memorial.memorialId}
+        disabled={submitting}
+        defaultOpen={voiceFirst}
+        defaultMode="audio"
+        openLabel="Voice a new memory"
+        title="Voice a new memory"
+        hint="Record, Attach, then Submit. You can also add a written note."
+        onUploaded={attachRecording}
+      />
+      {avHtml.length > 0 && (
+        <div className="space-y-2 rounded-xl border border-maroon-200 bg-maroon-50/50 p-3">
+          <p className="text-xs font-medium text-maroon-800">
+            Attached ({avHtml.length}) — will be submitted with your tribute
+          </p>
+          {avHtml.map((html, index) => (
+            <div key={`av-${index}`} className="rounded-lg bg-white p-3">
+              <TributeContent content={html} />
+              <button
+                type="button"
+                onClick={() => setAvHtml((prev) => prev.filter((_, i) => i !== index))}
+                className="mt-2 text-xs text-red-700 underline"
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div className="flex min-h-screen flex-col bg-cream-50">
@@ -166,34 +211,13 @@ function ContributeForm() {
               placeholder="e.g. niece, childhood friend"
             />
             <LocationInput value={location} onChange={setLocation} />
-            {voiceFirst && (
-              <TributeMediaRecorder
-                memorialId={memorial.memorialId}
-                disabled={submitting}
-                defaultOpen
-                defaultMode="audio"
-                openLabel="Voice a new memory"
-                title="Voice a new memory"
-                hint="Record first, then add a short written note if you like. Submit when ready."
-                onUploaded={(html) => editorApiRef.current?.appendHtml(html)}
-              />
-            )}
+            {voiceFirst && recorder}
             <RichTextEditor
               memorialId={memorial.memorialId}
-              onChange={setMessage}
-              editorApiRef={editorApiRef}
+              onChange={setTextHtml}
               required
             />
-            {!voiceFirst && (
-              <TributeMediaRecorder
-                memorialId={memorial.memorialId}
-                disabled={submitting}
-                openLabel="Voice a new memory"
-                title="Voice a new memory"
-                hint="Optional. Record a spoken memory and attach it before submitting."
-                onUploaded={(html) => editorApiRef.current?.appendHtml(html)}
-              />
-            )}
+            {!voiceFirst && recorder}
             {error && <p className="text-sm text-red-600">{error}</p>}
             <button
               type="submit"
