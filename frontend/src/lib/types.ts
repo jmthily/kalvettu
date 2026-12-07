@@ -16,6 +16,10 @@ export interface Memorial {
   privacyLevel: string;
   createdAt: string;
   updatedAt: string;
+  /** Admin-controlled book view settings. */
+  bookSectionOrder?: string[] | null;
+  bookPhotoMode?: "all" | "selected" | null;
+  bookSelectedPhotoIds?: string[] | null;
 }
 
 export interface FamilyMember {

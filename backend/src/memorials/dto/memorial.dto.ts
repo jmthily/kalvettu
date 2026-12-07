@@ -1,4 +1,4 @@
-import { IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsEnum, IsIn, IsNumber, IsOptional, IsString } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class CreateMemorialDto {
@@ -37,4 +37,19 @@ export class UpdateMemorialDto {
   siblingOrder?: number;
   @IsOptional() @IsEnum(['private', 'family', 'invited', 'public'])
   privacyLevel?: string;
+
+  // Book view settings
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  bookSectionOrder?: string[];
+
+  @IsOptional()
+  @IsEnum(['all', 'selected'])
+  bookPhotoMode?: 'all' | 'selected';
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  bookSelectedPhotoIds?: string[];
 }

@@ -33,5 +33,8 @@ export function memorialToUpdateProfile(dto: UpdateMemorialDto): UpdateProfileDt
     gender: dto.gender,
     siblingOrder: dto.siblingOrder,
     privacyLevel: dto.privacyLevel,
+    bookSectionOrder: dto.bookSectionOrder,
+    bookPhotoMode: dto.bookPhotoMode,
+    bookSelectedPhotoIds: dto.bookSelectedPhotoIds,
   };
 }

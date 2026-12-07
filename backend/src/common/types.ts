@@ -52,6 +52,13 @@ export interface ProfileRecord {
   /** Birth order among siblings (1 = eldest). Used in family tree layout. */
   siblingOrder?: number;
   privacyLevel: PrivacyLevel;
+  /**
+   * Book view configuration.
+   * Stored on the memorial profile so it can be edited by admins.
+   */
+  bookSectionOrder?: string[];
+  bookPhotoMode?: 'all' | 'selected';
+  bookSelectedPhotoIds?: string[];
   createdAt: string;
   updatedAt: string;
 }

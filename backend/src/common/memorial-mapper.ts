@@ -23,6 +23,10 @@ export interface MemorialDto {
   gender?: 'male' | 'female' | 'other';
   siblingOrder?: number;
   privacyLevel: string;
+  /** Book view configuration (admin controlled). */
+  bookSectionOrder?: string[];
+  bookPhotoMode?: 'all' | 'selected';
+  bookSelectedPhotoIds?: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -134,6 +138,9 @@ export function toMemorial(p: ProfileRecord): MemorialDto {
     gender: p.gender,
     siblingOrder: p.siblingOrder,
     privacyLevel: p.privacyLevel,
+    bookSectionOrder: p.bookSectionOrder,
+    bookPhotoMode: p.bookPhotoMode,
+    bookSelectedPhotoIds: p.bookSelectedPhotoIds,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
   };

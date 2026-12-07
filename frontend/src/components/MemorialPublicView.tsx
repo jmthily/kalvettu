@@ -508,157 +508,237 @@ function BookMemorial({
   onCareCreated: (entry: CareGesture) => void;
 }) {
   const pages = useMemo<BookPage[]>(() => {
-    const result: BookPage[] = [];
+    const defaultSectionOrder: Array<
+      "bio" | "family" | "media" | "events" | "tributes" | "care" | "share"
+    > = ["bio", "family", "media", "events", "tributes", "care", "share"];
 
-    result.push({
-      id: "cover",
-      title: "Cover",
-      content: (
-        <div className="space-y-3 text-center">
-          <p className="text-sm uppercase tracking-widest text-stone-500">In loving memory</p>
-          <h2 className="font-serif text-3xl text-maroon-800">{memorial.fullName}</h2>
-          {memorial.tamilName && <p className="text-lg text-stone-700">{memorial.tamilName}</p>}
-          <p className="text-stone-600">{formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}</p>
-          {memorial.village && <p className="text-sm text-stone-500">{memorial.village}</p>}
-        </div>
-      ),
-    });
+    const sectionOrder =
+      memorial.bookSectionOrder && memorial.bookSectionOrder.length > 0
+        ? (memorial.bookSectionOrder as Array<
+            | "bio"
+            | "family"
+            | "media"
+            | "events"
+            | "tributes"
+            | "care"
+            | "share"
+          >)
+        : defaultSectionOrder;
 
-    if (memorial.biography || memorial.lifeHistory) {
-      result.push({
-        id: "bio",
-        title: "Biography",
+    const photoMode = memorial.bookPhotoMode ?? "all";
+    const selectedPhotoIds = memorial.bookSelectedPhotoIds ?? [];
+    const bookPhotos =
+      photoMode === "selected"
+        ? photos.filter((p) => selectedPhotoIds.includes(p.mediaId))
+        : photos;
+
+    const hasMedia =
+      bookPhotos.length > 0 || videos.length > 0 || audios.length > 0;
+
+    const result: BookPage[] = [
+      {
+        id: "cover",
+        title: "Cover",
         content: (
-          <div className="space-y-6">
-            {memorial.biography && <p className="leading-relaxed text-stone-700">{memorial.biography}</p>}
-            {memorial.lifeHistory && (
-              <p className="whitespace-pre-wrap leading-relaxed text-stone-700">{memorial.lifeHistory}</p>
+          <div className="space-y-3 text-center">
+            <p className="text-sm uppercase tracking-widest text-stone-500">
+              In loving memory
+            </p>
+            <h2 className="font-serif text-3xl text-maroon-800">
+              {memorial.fullName}
+            </h2>
+            {memorial.tamilName && (
+              <p className="text-lg text-stone-700">{memorial.tamilName}</p>
+            )}
+            <p className="text-stone-600">
+              {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
+            </p>
+            {memorial.village && (
+              <p className="text-sm text-stone-500">{memorial.village}</p>
             )}
           </div>
         ),
-      });
-    }
+      },
+    ];
 
-    if (family.length > 0) {
-      result.push({
-        id: "family",
-        title: "Family",
-        content: <FamilyTreeView memorial={memorial} members={family} />,
-      });
-    }
+    for (const sectionKey of sectionOrder) {
+      if (sectionKey === "bio" && (memorial.biography || memorial.lifeHistory)) {
+        result.push({
+          id: "bio",
+          title: "Biography",
+          content: (
+            <div className="space-y-6">
+              {memorial.biography && (
+                <p className="leading-relaxed text-stone-700">
+                  {memorial.biography}
+                </p>
+              )}
+              {memorial.lifeHistory && (
+                <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
+                  {memorial.lifeHistory}
+                </p>
+              )}
+            </div>
+          ),
+        });
+      }
 
-    if (photos.length > 0 || videos.length > 0 || audios.length > 0) {
-      result.push({
-        id: "media",
-        title: "Media",
-        content: (
-          <div className="space-y-8">
-            {photos.length > 0 && <MediaGallery items={photos} />}
-            {videos.length > 0 && <MediaGallery items={videos} />}
-            {audios.length > 0 && <MediaGallery items={audios} />}
-          </div>
-        ),
-      });
-    }
+      if (sectionKey === "family" && family.length > 0) {
+        result.push({
+          id: "family",
+          title: "Family",
+          content: <FamilyTreeView memorial={memorial} members={family} />,
+        });
+      }
 
-    if (events.length > 0) {
-      result.push({
-        id: "events",
-        title: "Events & RSVP",
-        content: (
-          <div className="space-y-3">
-            {events.map((ev) => {
-              const rsvpPath = `/memorial/${slug}/events/${ev.eventId}/rsvp`;
-              return (
-                <div key={ev.eventId} className="rounded-xl border border-stone-200 bg-white p-4">
-                  <Link href={rsvpPath} className="block">
-                    <p className="font-medium text-maroon-800 hover:underline">{ev.title}</p>
-                    <p className="text-sm text-stone-600">
-                      {formatDate(ev.date)}
-                      {ev.startTime ? ` · ${ev.startTime}` : ""}
-                    </p>
-                    {ev.location && <p className="text-sm text-stone-500">{ev.location}</p>}
-                  </Link>
-                  <div className="mt-3">
-                    <EventPhotoGallery photos={ev.photos} size="md" />
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-3 no-print">
-                    <Link href={rsvpPath} className="text-sm text-maroon-700 underline">
-                      View event &amp; RSVP
+      if (sectionKey === "media" && hasMedia) {
+        result.push({
+          id: "media",
+          title: "Media",
+          content: (
+            <div className="space-y-8">
+              {bookPhotos.length > 0 && <MediaGallery items={bookPhotos} />}
+              {videos.length > 0 && <MediaGallery items={videos} />}
+              {audios.length > 0 && <MediaGallery items={audios} />}
+            </div>
+          ),
+        });
+      }
+
+      if (sectionKey === "events" && events.length > 0) {
+        result.push({
+          id: "events",
+          title: "Events & RSVP",
+          content: (
+            <div className="space-y-3">
+              {events.map((ev) => {
+                const rsvpPath = `/memorial/${slug}/events/${ev.eventId}/rsvp`;
+                return (
+                  <div
+                    key={ev.eventId}
+                    className="rounded-xl border border-stone-200 bg-white p-4"
+                  >
+                    <Link href={rsvpPath} className="block">
+                      <p className="font-medium text-maroon-800 hover:underline">
+                        {ev.title}
+                      </p>
+                      <p className="text-sm text-stone-600">
+                        {formatDate(ev.date)}
+                        {ev.startTime ? ` · ${ev.startTime}` : ""}
+                      </p>
+                      {ev.location && (
+                        <p className="text-sm text-stone-500">{ev.location}</p>
+                      )}
                     </Link>
-                    <button
-                      type="button"
-                      className="text-sm text-emerald-800 underline"
-                      onClick={() => {
-                        const url = buildEventWhatsAppShare({
-                          memorialName: memorial.fullName,
-                          title: ev.title,
-                          date: formatDate(ev.date),
-                          location: ev.location,
-                          rsvpUrl: `${window.location.origin}${rsvpPath}`,
-                        });
-                        window.open(url, "_blank", "noopener,noreferrer");
-                      }}
-                    >
-                      Share on WhatsApp
-                    </button>
+                    <div className="mt-3">
+                      <EventPhotoGallery photos={ev.photos} size="md" />
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-3 no-print">
+                      <Link
+                        href={rsvpPath}
+                        className="text-sm text-maroon-700 underline"
+                      >
+                        View event &amp; RSVP
+                      </Link>
+                      <button
+                        type="button"
+                        className="text-sm text-emerald-800 underline"
+                        onClick={() => {
+                          const url = buildEventWhatsAppShare({
+                            memorialName: memorial.fullName,
+                            title: ev.title,
+                            date: formatDate(ev.date),
+                            location: ev.location,
+                            rsvpUrl: `${window.location.origin}${rsvpPath}`,
+                          });
+                          window.open(url, "_blank", "noopener,noreferrer");
+                        }}
+                      >
+                        Share on WhatsApp
+                      </button>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        ),
-      });
+                );
+              })}
+            </div>
+          ),
+        });
+      }
+
+      if (sectionKey === "tributes" && tributes.length > 0) {
+        result.push({
+          id: "tributes",
+          title: "Tributes",
+          content: (
+            <div className="space-y-4">
+              {tributes.map((t) => (
+                <TributeCard key={t.tributeId} tribute={t} />
+              ))}
+            </div>
+          ),
+        });
+      }
+
+      if (sectionKey === "care") {
+        result.push({
+          id: "care",
+          title: "Care & Remembrance",
+          content: (
+            <CarePanel
+              memorialId={memorial.memorialId}
+              care={care}
+              onCreated={onCareCreated}
+              compact
+            />
+          ),
+        });
+      }
+
+      if (sectionKey === "share") {
+        result.push({
+          id: "share",
+          title: "Share Memory",
+          content: (
+            <div className="rounded-xl border border-maroon-200 bg-maroon-50 p-6 text-center">
+              <p className="text-sm text-stone-700">
+                Add a written or spoken memory for this memorial page.
+              </p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-3 no-print">
+                <Link
+                  href={`/memorial/${slug}/contribute`}
+                  className="inline-block rounded-lg bg-maroon-700 px-5 py-2 text-sm text-white hover:bg-maroon-800"
+                >
+                  Write a tribute
+                </Link>
+                <Link
+                  href={`/memorial/${slug}/contribute?voice=1`}
+                  className="inline-block rounded-lg border border-maroon-300 bg-white px-5 py-2 text-sm text-maroon-800 hover:bg-maroon-50"
+                >
+                  Voice a new memory
+                </Link>
+              </div>
+            </div>
+          ),
+        });
+      }
     }
-
-    if (tributes.length > 0) {
-      result.push({
-        id: "tributes",
-        title: "Tributes",
-        content: (
-          <div className="space-y-4">
-            {tributes.map((t) => (
-              <TributeCard key={t.tributeId} tribute={t} />
-            ))}
-          </div>
-        ),
-      });
-    }
-
-    result.push({
-      id: "care",
-      title: "Care & Remembrance",
-      content: (
-        <CarePanel memorialId={memorial.memorialId} care={care} onCreated={onCareCreated} compact />
-      ),
-    });
-
-    result.push({
-      id: "share",
-      title: "Share Memory",
-      content: (
-        <div className="rounded-xl border border-maroon-200 bg-maroon-50 p-6 text-center">
-          <p className="text-sm text-stone-700">Add a written or spoken memory for this memorial page.</p>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-3 no-print">
-            <Link
-              href={`/memorial/${slug}/contribute`}
-              className="inline-block rounded-lg bg-maroon-700 px-5 py-2 text-sm text-white hover:bg-maroon-800"
-            >
-              Write a tribute
-            </Link>
-            <Link
-              href={`/memorial/${slug}/contribute?voice=1`}
-              className="inline-block rounded-lg border border-maroon-300 bg-white px-5 py-2 text-sm text-maroon-800 hover:bg-maroon-50"
-            >
-              Voice a new memory
-            </Link>
-          </div>
-        </div>
-      ),
-    });
 
     return result;
-  }, [audios, care, events, family, memorial, onCareCreated, photos, slug, tributes, videos]);
+  }, [
+    audios,
+    care,
+    events,
+    family,
+    memorial.bookPhotoMode,
+    memorial.bookSectionOrder,
+    memorial.bookSelectedPhotoIds,
+    memorial,
+    onCareCreated,
+    photos,
+    slug,
+    tributes,
+    videos,
+  ]);
 
   const [page, setPage] = useState(0);
   const [reading, setReading] = useState(false);
@@ -751,7 +831,7 @@ function BookMemorial({
         {current?.content}
       </article>
 
-      <div className="no-print mt-4 flex justify-between">
+      <div className="no-print mt-4 flex flex-col gap-2 sm:flex-row sm:justify-between">
         <button
           type="button"
           onClick={() => {
@@ -759,7 +839,7 @@ function BookMemorial({
             setPage((p) => Math.max(0, p - 1));
           }}
           disabled={page === 0}
-          className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700 disabled:opacity-40"
+          className="w-full rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700 disabled:opacity-40 sm:w-auto"
         >
           ← Previous
         </button>
@@ -770,7 +850,7 @@ function BookMemorial({
             setPage((p) => Math.min(pages.length - 1, p + 1));
           }}
           disabled={page === pages.length - 1}
-          className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white disabled:opacity-40"
+          className="w-full rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white disabled:opacity-40 sm:w-auto"
         >
           Next →
         </button>
