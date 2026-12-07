@@ -10,8 +10,28 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 const ALLOWED_TYPES: Record<string, string[]> = {
   photo: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
-  video: ['video/mp4', 'video/webm', 'video/quicktime', 'video/ogg'],
-  audio: ['audio/mpeg', 'audio/wav', 'audio/webm', 'audio/ogg', 'audio/mp4'],
+  video: [
+    'video/mp4',
+    'video/webm',
+    'video/quicktime',
+    'video/ogg',
+    'video/x-matroska',
+    'video/mpeg',
+  ],
+  // Include Safari / iPhone recorder MIME variants.
+  audio: [
+    'audio/mpeg',
+    'audio/mp3',
+    'audio/wav',
+    'audio/wave',
+    'audio/x-wav',
+    'audio/webm',
+    'audio/ogg',
+    'audio/mp4',
+    'audio/aac',
+    'audio/x-m4a',
+    'audio/m4a',
+  ],
   document: ['application/pdf', 'image/jpeg', 'image/png'],
 };
 
@@ -56,20 +76,42 @@ export class S3Service {
   validateUpload(mediaType: string, contentType: string, size: number) {
     // Browsers may send codec params (e.g. audio/webm;codecs=opus).
     const baseType = contentType.split(';')[0].trim().toLowerCase();
-    let type = mediaType;
-    const allowedForDeclared = ALLOWED_TYPES[type];
-    if (!allowedForDeclared?.includes(baseType)) {
-      // Recover from wrong mediaType (classic bug: audio/video sent as photo).
-      const detected = Object.entries(ALLOWED_TYPES).find(([, types]) =>
-        types.includes(baseType),
-      );
-      if (detected) {
-        type = detected[0];
-      } else {
-        throw new BadRequestException(
-          `File type ${contentType} not allowed for ${mediaType}`,
-        );
+    let type = this.resolveMediaType(mediaType, contentType);
+
+    // Trust MIME family when the client already declared the right kind
+    // (covers newer Safari types not yet listed explicitly).
+    if (type === 'audio' && baseType.startsWith('audio/')) {
+      /* ok */
+    } else if (type === 'video' && baseType.startsWith('video/')) {
+      /* ok */
+    } else if (type === 'photo' && baseType.startsWith('image/')) {
+      /* ok */
+    } else {
+      const allowedForDeclared = ALLOWED_TYPES[type];
+      if (!allowedForDeclared?.includes(baseType)) {
+        // Recover from wrong mediaType (classic bug: audio/video sent as photo).
+        if (baseType.startsWith('audio/')) {
+          type = 'audio';
+        } else if (baseType.startsWith('video/')) {
+          type = 'video';
+        } else if (baseType.startsWith('image/')) {
+          type = 'photo';
+        } else {
+          const detected = Object.entries(ALLOWED_TYPES).find(([, types]) =>
+            types.includes(baseType),
+          );
+          if (detected) {
+            type = detected[0];
+          } else {
+            throw new BadRequestException(
+              `File type ${contentType || '(empty)'} not allowed for ${mediaType}`,
+            );
+          }
+        }
       }
+    }
+    if (!size || size <= 0) {
+      throw new BadRequestException('Recording is empty — try recording again');
     }
     if (size > this.maxBytes) {
       throw new BadRequestException('File exceeds maximum upload size');

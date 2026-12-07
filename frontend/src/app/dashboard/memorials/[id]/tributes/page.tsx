@@ -234,7 +234,7 @@ export default function MemorialTributesPage() {
   const pending = sortTributes(tributes.filter((t) => !t.approved));
 
   return (
-    <div className="p-6 lg:p-8">
+    <div className="p-4 sm:p-6 lg:p-8">
       <div className="mb-6">
         <Link
           href="/dashboard/memorials"
@@ -392,8 +392,8 @@ export default function MemorialTributesPage() {
                     key={t.tributeId}
                     className="rounded-xl border border-stone-200 bg-white p-5"
                   >
-                    <div className="mb-2 flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3">
+                    <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex min-w-0 flex-1 items-start gap-3">
                         {editingId !== t.tributeId && (
                           <div className="flex shrink-0 flex-col gap-1">
                             <button
@@ -418,8 +418,8 @@ export default function MemorialTributesPage() {
                             </button>
                           </div>
                         )}
-                        <div>
-                          <p className="font-medium text-maroon-800">
+                        <div className="min-w-0">
+                          <p className="break-words font-medium text-maroon-800">
                             {index + 1}. Tribute from {t.name || "Anonymous"}
                           </p>
                           {t.relationship && (

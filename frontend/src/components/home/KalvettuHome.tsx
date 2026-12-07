@@ -21,16 +21,16 @@ export default function KalvettuHome() {
               Preserve heritage, life stories, family trees, photos, and tributes —
               honouring those you love in memory.
             </p>
-            <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+            <div className="mt-8 flex w-full flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-center">
               <Link
                 href="/setup"
-                className="rounded-lg bg-maroon-700 px-8 py-3 font-medium text-white shadow-sm hover:bg-maroon-800"
+                className="w-full rounded-lg bg-maroon-700 px-8 py-3 text-center font-medium text-white shadow-sm hover:bg-maroon-800 sm:w-auto"
               >
                 Start your family archive
               </Link>
               <Link
                 href="/login"
-                className="rounded-lg border border-stone-300 px-8 py-3 font-medium text-stone-700 hover:bg-white"
+                className="w-full rounded-lg border border-stone-300 px-8 py-3 text-center font-medium text-stone-700 hover:bg-white sm:w-auto"
               >
                 Sign in
               </Link>

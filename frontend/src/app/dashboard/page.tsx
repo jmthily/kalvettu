@@ -14,15 +14,15 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="p-6 lg:p-8">
-      <div className="mb-8 flex items-center justify-between">
+    <div className="p-4 sm:p-6 lg:p-8">
+      <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
         <SectionTitle
           title="Dashboard"
           subtitle="Manage memorials and approve family contributions"
         />
         <button
           onClick={signOut}
-          className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-600"
+          className="w-full rounded-lg border border-stone-300 px-4 py-2.5 text-sm text-stone-600 sm:w-auto"
         >
           Sign out
         </button>

@@ -78,7 +78,7 @@ export default function EventRsvpPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl p-6 lg:p-8">
+    <div className="mx-auto max-w-2xl p-4 sm:p-6 lg:p-8">
       <Link href={`/memorial/${slug}`} className="text-sm text-maroon-700 underline">← Back to memorial</Link>
       <div className="mt-4">
         <SectionTitle
@@ -110,7 +110,7 @@ export default function EventRsvpPage() {
             />
           </div>
         )}
-        <form onSubmit={submit} className="mt-6 space-y-4 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <form onSubmit={submit} className="mt-6 space-y-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
           <label className="block text-sm text-stone-700">Name
             <input value={name} onChange={(e)=>setName(e.target.value)} className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2" />
           </label>
@@ -134,7 +134,7 @@ export default function EventRsvpPage() {
             <textarea rows={3} value={note} onChange={(e)=>setNote(e.target.value)} className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2" />
           </label>
           {message && <p className="text-sm text-green-700">{message}</p>}
-          <button disabled={busy} className="rounded-lg bg-maroon-700 px-5 py-2 text-sm text-white disabled:opacity-50">{busy ? "Submitting…" : "Submit RSVP"}</button>
+          <button disabled={busy} className="w-full rounded-lg bg-maroon-700 px-5 py-2.5 text-sm text-white disabled:opacity-50 sm:w-auto sm:py-2">{busy ? "Submitting…" : "Submit RSVP"}</button>
         </form>
         </>
       ) : null}

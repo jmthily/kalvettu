@@ -79,7 +79,7 @@ export default function MemorialCarePage() {
   const published = care.filter((c) => c.approved);
 
   return (
-    <div className="p-6 lg:p-8">
+    <div className="p-4 sm:p-6 lg:p-8">
       <div className="mb-6">
         <Link href="/dashboard/memorials" className="text-sm text-maroon-700 underline">
           ← Back to memorials

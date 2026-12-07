@@ -1,9 +1,62 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 
 type Mode = "audio" | "video";
+
+function pickRecorderMime(mode: Mode): string | undefined {
+  const candidates =
+    mode === "audio"
+      ? [
+          "audio/webm;codecs=opus",
+          "audio/webm",
+          "audio/mp4",
+          "audio/aac",
+          "audio/ogg",
+        ]
+      : [
+          "video/webm;codecs=vp9,opus",
+          "video/webm;codecs=vp8,opus",
+          "video/webm",
+          "video/mp4",
+        ];
+  for (const mime of candidates) {
+    if (
+      typeof MediaRecorder !== "undefined" &&
+      MediaRecorder.isTypeSupported(mime)
+    ) {
+      return mime;
+    }
+  }
+  // Let the browser pick a default (common on older Safari).
+  return undefined;
+}
+
+function normalizeContentType(mode: Mode, raw: string | undefined): string {
+  let contentType = (raw ?? "").split(";")[0].trim().toLowerCase();
+  if (!contentType || contentType === "application/octet-stream") {
+    contentType = mode === "audio" ? "audio/webm" : "video/webm";
+  }
+  if (mode === "audio" && !contentType.startsWith("audio/")) {
+    // Some browsers label audio-only recordings as video/webm — force audio.
+    contentType = contentType.includes("mp4") ? "audio/mp4" : "audio/webm";
+  }
+  if (mode === "video" && !contentType.startsWith("video/")) {
+    contentType = contentType.includes("mp4") ? "video/mp4" : "video/webm";
+  }
+  return contentType;
+}
+
+function extensionFor(contentType: string): string {
+  if (contentType.includes("mp4") || contentType.includes("m4a") || contentType.includes("aac")) {
+    return "mp4";
+  }
+  if (contentType.includes("ogg")) return "ogg";
+  if (contentType.includes("mpeg") || contentType.includes("mp3")) return "mp3";
+  if (contentType.includes("wav")) return "wav";
+  return "webm";
+}
 
 /**
  * Record a short voice note or video memory and upload it for embedding in a tribute.
@@ -45,6 +98,8 @@ export function TributeMediaRecorder({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const recordedBlobRef = useRef<Blob | null>(null);
+  const recordedMimeRef = useRef<string>("");
   const streamRef = useRef<MediaStream | null>(null);
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -77,11 +132,19 @@ export function TributeMediaRecorder({
     mediaRecorderRef.current = null;
   }
 
+  function clearPreview() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(null);
+    recordedBlobRef.current = null;
+    recordedMimeRef.current = "";
+  }
+
   async function startRecording() {
     setError(null);
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
-      setPreviewUrl(null);
+    clearPreview();
+    if (typeof MediaRecorder === "undefined") {
+      setError("This browser cannot record audio/video. Try Chrome or Safari 14.3+.");
+      return;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia(
@@ -95,29 +158,35 @@ export function TributeMediaRecorder({
         void liveVideoRef.current.play();
       }
 
-      const mime =
-        mode === "audio"
-          ? MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-            ? "audio/webm;codecs=opus"
-            : "audio/webm"
-          : MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
-            ? "video/webm;codecs=vp9,opus"
-            : "video/webm";
-
-      const recorder = new MediaRecorder(stream, { mimeType: mime });
+      const mime = pickRecorderMime(mode);
+      const recorder = mime
+        ? new MediaRecorder(stream, { mimeType: mime })
+        : new MediaRecorder(stream);
       chunksRef.current = [];
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
       recorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: mime.split(";")[0] });
+        const fallbackType =
+          mime?.split(";")[0] ||
+          recorder.mimeType?.split(";")[0] ||
+          (mode === "audio" ? "audio/webm" : "video/webm");
+        const chunkType = chunksRef.current[0]?.type?.split(";")[0];
+        const blobType = normalizeContentType(
+          mode,
+          chunkType || fallbackType
+        );
+        const blob = new Blob(chunksRef.current, { type: blobType });
+        recordedBlobRef.current = blob;
+        recordedMimeRef.current = blobType;
         const url = URL.createObjectURL(blob);
         setPreviewUrl(url);
         stopStream();
         if (liveVideoRef.current) liveVideoRef.current.srcObject = null;
       };
       mediaRecorderRef.current = recorder;
-      recorder.start();
+      // Timeslice keeps data flowing on Safari; some builds emit nothing without it.
+      recorder.start(250);
       setRecording(true);
     } catch (err) {
       setError(
@@ -130,37 +199,38 @@ export function TributeMediaRecorder({
   }
 
   function stopRecording() {
-    mediaRecorderRef.current?.stop();
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== "inactive") {
+      try {
+        recorder.requestData?.();
+      } catch {
+        /* older browsers */
+      }
+      recorder.stop();
+    }
     setRecording(false);
   }
 
   async function uploadRecording() {
-    if (!previewUrl) return;
+    const blob = recordedBlobRef.current;
+    if (!blob) {
+      setError("No recording to attach — record again, then Attach.");
+      return;
+    }
+    if (blob.size <= 0) {
+      setError("Recording is empty — hold record a second longer, then try again.");
+      return;
+    }
+
     setBusy(true);
     setError(null);
     try {
-      const blob = await fetch(previewUrl).then((r) => r.blob());
       const mediaType = mode === "audio" ? "audio" : "video";
-      // Force a MIME that matches the recorder mode — empty blob.type used to
-      // fall through and get validated as photo on the API.
-      const rawType =
-        blob.type && blob.type !== "application/octet-stream"
-          ? blob.type
-          : mode === "audio"
-            ? "audio/webm"
-            : "video/webm";
-      let contentType = rawType.split(";")[0].trim().toLowerCase();
-      if (mode === "audio" && !contentType.startsWith("audio/")) {
-        contentType = "audio/webm";
-      }
-      if (mode === "video" && !contentType.startsWith("video/")) {
-        contentType = "video/webm";
-      }
-      const ext = contentType.includes("mp4")
-        ? "mp4"
-        : contentType.includes("ogg")
-          ? "ogg"
-          : "webm";
+      const contentType = normalizeContentType(
+        mode,
+        recordedMimeRef.current || blob.type
+      );
+      const ext = extensionFor(contentType);
 
       const { fileKey, uploadUrl } = await api.tributes.presignMedia(memorialId, {
         mediaType,
@@ -168,29 +238,47 @@ export function TributeMediaRecorder({
         fileSize: blob.size,
         fileExtension: ext,
       });
+
+      // Upload the same Blob we previewed — do not re-fetch the object URL
+      // (Safari often returns an empty/wrong Content-Type that way).
       const put = await fetch(uploadUrl, {
         method: "PUT",
         body: blob,
         headers: { "Content-Type": contentType },
       });
-      if (!put.ok) throw new Error("Upload to storage failed");
+      if (!put.ok) {
+        const detail = await put.text().catch(() => "");
+        throw new Error(
+          detail
+            ? `Upload to storage failed (${put.status}): ${detail.slice(0, 180)}`
+            : `Upload to storage failed (${put.status}). Check S3 CORS for this site.`
+        );
+      }
 
       const confirmed = await api.tributes.confirmMedia(memorialId, fileKey);
-      // Persist stable s3: key — signed URLs expire and break playback later.
       const storageHtml =
         mode === "audio"
           ? `<p><audio controls src="s3:${fileKey}"></audio></p>`
           : `<p><video controls src="s3:${fileKey}" style="max-width:100%;border-radius:0.5rem"></video></p>`;
       onUploaded({
         storageHtml,
-        previewUrl: confirmed.mediaUrl,
+        previewUrl: confirmed.mediaUrl || confirmed.imageUrl,
         kind: mode,
         fileKey,
       });
-      URL.revokeObjectURL(previewUrl);
-      setPreviewUrl(null);
+      clearPreview();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not upload recording");
+      if (err instanceof ApiError) {
+        const hint =
+          /not allowed for photo/i.test(err.message)
+            ? " Redeploy the App Runner API so voice/video uploads are allowed."
+            : err.status === 404
+              ? " Memorial may be private — sign in as admin, or make it public."
+              : "";
+        setError(`${err.message}${hint}`);
+      } else {
+        setError(err instanceof Error ? err.message : "Could not upload recording");
+      }
     } finally {
       setBusy(false);
     }
@@ -225,6 +313,7 @@ export function TributeMediaRecorder({
             type="button"
             onClick={() => {
               stopStream();
+              clearPreview();
               setOpen(false);
             }}
             className="text-xs text-stone-500 underline hover:text-stone-700"
@@ -237,7 +326,10 @@ export function TributeMediaRecorder({
         <button
           type="button"
           disabled={disabled || recording || busy}
-          onClick={() => setMode("audio")}
+          onClick={() => {
+            clearPreview();
+            setMode("audio");
+          }}
           className={`rounded-lg px-3 py-1.5 text-sm ${
             mode === "audio"
               ? "bg-maroon-700 text-white"
@@ -249,7 +341,10 @@ export function TributeMediaRecorder({
         <button
           type="button"
           disabled={disabled || recording || busy}
-          onClick={() => setMode("video")}
+          onClick={() => {
+            clearPreview();
+            setMode("video");
+          }}
           className={`rounded-lg px-3 py-1.5 text-sm ${
             mode === "video"
               ? "bg-maroon-700 text-white"
@@ -269,13 +364,13 @@ export function TributeMediaRecorder({
         />
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         {!recording ? (
           <button
             type="button"
             disabled={disabled || busy}
             onClick={() => void startRecording()}
-            className="rounded-lg bg-maroon-700 px-3 py-1.5 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
+            className="w-full rounded-lg bg-maroon-700 px-3 py-2.5 text-sm text-white hover:bg-maroon-800 disabled:opacity-50 sm:w-auto sm:py-1.5"
           >
             Start recording
           </button>
@@ -283,7 +378,7 @@ export function TributeMediaRecorder({
           <button
             type="button"
             onClick={stopRecording}
-            className="rounded-lg bg-red-700 px-3 py-1.5 text-sm text-white hover:bg-red-800"
+            className="w-full rounded-lg bg-red-700 px-3 py-2.5 text-sm text-white hover:bg-red-800 sm:w-auto sm:py-1.5"
           >
             Stop
           </button>
@@ -291,22 +386,31 @@ export function TributeMediaRecorder({
         {previewUrl && !recording && (
           <>
             {mode === "audio" ? (
-              <audio src={previewUrl} controls className="h-10" />
+              <audio src={previewUrl} controls className="w-full sm:h-10 sm:w-auto" />
             ) : (
-              <video src={previewUrl} controls className="max-h-40 rounded-lg" />
+              <video
+                src={previewUrl}
+                controls
+                playsInline
+                className="w-full max-h-48 rounded-lg sm:max-h-40"
+              />
             )}
             <button
               type="button"
               disabled={busy}
               onClick={() => void uploadRecording()}
-              className="rounded-lg border border-maroon-300 bg-white px-3 py-1.5 text-sm text-maroon-800 hover:bg-maroon-50 disabled:opacity-50"
+              className="w-full rounded-lg border border-maroon-300 bg-white px-3 py-2.5 text-sm font-medium text-maroon-800 hover:bg-maroon-50 disabled:opacity-50 sm:w-auto sm:py-1.5"
             >
               {busy ? "Uploading…" : "Attach to tribute"}
             </button>
           </>
         )}
       </div>
-      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {error && (
+        <p className="mt-2 break-words text-sm text-red-600" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

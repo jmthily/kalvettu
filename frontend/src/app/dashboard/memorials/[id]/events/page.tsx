@@ -341,7 +341,7 @@ export default function MemorialEventsPage() {
   }
 
   return (
-    <div className="p-6 lg:p-8">
+    <div className="p-4 sm:p-6 lg:p-8">
       <div className="mb-6">
         <Link href="/dashboard/memorials" className="text-sm text-maroon-700 underline">
           ← Back to memorials
@@ -522,8 +522,14 @@ export default function MemorialEventsPage() {
           )}
         </div>
 
-        <div className="flex gap-2">
-          <button disabled={busy} type="submit" className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white disabled:opacity-50">{busy ? "Saving…" : editing ? "Save event" : "Create event"}</button>
+        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+          <button
+            disabled={busy}
+            type="submit"
+            className="w-full rounded-lg bg-maroon-700 px-4 py-2.5 text-sm text-white disabled:opacity-50 sm:w-auto sm:py-2"
+          >
+            {busy ? "Saving…" : editing ? "Save event" : "Create event"}
+          </button>
           {editing && (
             <button
               type="button"
@@ -532,7 +538,7 @@ export default function MemorialEventsPage() {
                 setForm(empty);
                 setPendingPhotos([]);
               }}
-              className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700"
+              className="w-full rounded-lg border border-stone-300 px-4 py-2.5 text-sm text-stone-700 sm:w-auto sm:py-2"
             >
               Cancel
             </button>

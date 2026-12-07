@@ -70,7 +70,7 @@ export default function FamilyInvitePage() {
 
   if (error && !payload) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-16 text-center">
+      <div className="mx-auto max-w-lg px-4 py-10 sm:py-16 text-center">
         <p className="text-red-600">{error}</p>
         <Link href="/" className="mt-4 inline-block text-maroon-700 underline">
           Back home
@@ -81,7 +81,7 @@ export default function FamilyInvitePage() {
 
   if (!payload) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-16 text-center text-stone-500">
+      <div className="mx-auto max-w-lg px-4 py-10 sm:py-16 text-center text-stone-500">
         Loading invitation…
       </div>
     );
@@ -95,11 +95,11 @@ export default function FamilyInvitePage() {
       : rootName;
 
   return (
-    <div className="mx-auto max-w-lg px-4 py-16">
+    <div className="mx-auto max-w-lg px-4 py-10 sm:py-16">
       <Link href="/" className="font-serif text-2xl font-bold text-maroon-800">
         Kalvettu
       </Link>
-      <div className="mt-8 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+      <div className="mt-8 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
         <h1 className="font-serif text-2xl text-maroon-800">Family invitation</h1>
         <p className="mt-2 text-stone-600">
           Memorial for <strong>{payload.profile.fullName}</strong>

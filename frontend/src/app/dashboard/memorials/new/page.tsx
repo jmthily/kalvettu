@@ -38,12 +38,12 @@ export default function NewMemorialPage() {
   }
 
   return (
-    <div className="mx-auto max-w-lg p-6">
+    <div className="mx-auto max-w-lg p-4 sm:p-6">
       <MemorialAdminTabs active="edit" placeholder />
       <SectionTitle title="Create a Memorial" subtitle="Honour a loved one" />
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-xl border border-stone-200 bg-white p-6 shadow-sm"
+        className="space-y-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6"
       >
         <FormInput label="Full name" name="full_name" required />
         <FormInput label="Tamil name" name="tamil_name" />

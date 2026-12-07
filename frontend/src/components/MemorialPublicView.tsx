@@ -160,8 +160,8 @@ function MemorialContent({
       <div className="no-print">
         <SiteHeader memorialSlug={slug} memorialName={memorial.fullName} />
       </div>
-      <header className="no-print bg-gradient-to-b from-maroon-800 to-maroon-700 px-4 py-16 text-center text-white">
-        <div className="mb-6">
+      <header className="no-print bg-gradient-to-b from-maroon-800 to-maroon-700 px-4 py-10 text-center text-white sm:py-16">
+        <div className="mb-4 sm:mb-6">
           <MemorialPortraitGestures
             photoUrl={memorial.profilePhotoUrl}
             name={memorial.fullName}
@@ -171,15 +171,19 @@ function MemorialContent({
             size={128}
           />
         </div>
-        <h1 className="font-serif text-4xl font-bold">{memorial.fullName}</h1>
-        {memorial.tamilName && <p className="mt-2 text-xl text-gold-100">{memorial.tamilName}</p>}
-        {memorial.knownAs && <p className="mt-1 text-gold-200">Known as {memorial.knownAs}</p>}
+        <h1 className="font-serif text-2xl font-bold sm:text-4xl">{memorial.fullName}</h1>
+        {memorial.tamilName && (
+          <p className="mt-2 text-lg text-gold-100 sm:text-xl">{memorial.tamilName}</p>
+        )}
+        {memorial.knownAs && <p className="mt-1 text-sm text-gold-200 sm:text-base">Known as {memorial.knownAs}</p>}
         {formatGender(memorial.gender) && (
           <p className="mt-1 text-sm text-gold-200">{formatGender(memorial.gender)}</p>
         )}
-        <p className="mt-3 text-gold-100">{formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}</p>
+        <p className="mt-3 text-sm text-gold-100 sm:text-base">
+          {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
+        </p>
         {memorial.village && <p className="mt-1 text-sm text-gold-200">{memorial.village}</p>}
-        <div className="mt-6">
+        <div className="mt-5 sm:mt-6">
           <Link
             href={
               view === "classic"
@@ -187,14 +191,14 @@ function MemorialContent({
                 : `/memorial/${slug}`
             }
             scroll={false}
-            className="inline-block rounded-lg border border-gold-200 bg-maroon-900/20 px-5 py-2.5 text-sm text-white hover:bg-maroon-900/35"
+            className="inline-block rounded-lg border border-gold-200 bg-maroon-900/20 px-4 py-2.5 text-sm text-white hover:bg-maroon-900/35 sm:px-5"
           >
             {view === "classic" ? "📖 View as book" : "↩ Back to classic view"}
           </Link>
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl flex-1 px-4 py-12">
+      <main className="mx-auto max-w-4xl flex-1 overflow-x-hidden px-4 py-8 sm:py-12">
         {view === "classic" ? (
           <ClassicMemorial
             memorial={memorial}
@@ -393,7 +397,7 @@ function ClassicMemorial({
         )}
       </section>
 
-      <section className="rounded-xl border border-maroon-200 bg-maroon-50 p-8 text-center">
+      <section className="rounded-xl border border-maroon-200 bg-maroon-50 p-4 text-center sm:p-8">
         <h3 className="font-serif text-xl text-maroon-800">Share your memory</h3>
         <p className="mt-2 text-sm text-stone-600">
           Family and friends can leave a tribute — write it, speak it, or both. Tributes appear after the family admin approves them.
@@ -699,7 +703,7 @@ function BookMemorial({
           id: "share",
           title: "Share Memory",
           content: (
-            <div className="rounded-xl border border-maroon-200 bg-maroon-50 p-6 text-center">
+            <div className="rounded-xl border border-maroon-200 bg-maroon-50 p-4 text-center sm:p-6">
               <p className="text-sm text-stone-700">
                 Add a written or spoken memory for this memorial page.
               </p>
@@ -799,24 +803,24 @@ function BookMemorial({
 
   return (
     <section className="mx-auto max-w-3xl">
-      <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-stone-600">
-        <span>
+      <div className="no-print mb-3 flex flex-col gap-3 text-sm text-stone-600 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <span className="min-w-0">
           Page {page + 1} of {pages.length}
           <span className="mx-2 text-stone-300">·</span>
-          {current?.title}
+          <span className="break-words">{current?.title}</span>
         </span>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <button
             type="button"
             onClick={() => void readAloud()}
-            className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 hover:bg-white"
+            className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-700 hover:bg-white sm:w-auto sm:py-1.5"
           >
             {reading ? "Stop reading" : "Read aloud"}
           </button>
           <button
             type="button"
             onClick={printAsPdf}
-            className="rounded-lg border border-maroon-300 px-3 py-1.5 text-sm text-maroon-800 hover:bg-maroon-50"
+            className="w-full rounded-lg border border-maroon-300 px-3 py-2 text-sm text-maroon-800 hover:bg-maroon-50 sm:w-auto sm:py-1.5"
           >
             Print / Save as PDF
           </button>
@@ -825,9 +829,11 @@ function BookMemorial({
 
       <article
         ref={articleRef}
-        className="no-print min-h-[28rem] rounded-2xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8"
+        className="no-print min-h-[20rem] rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:min-h-[28rem] sm:p-8"
       >
-        <h2 className="mb-6 font-serif text-2xl text-maroon-800">{current?.title}</h2>
+        <h2 className="mb-4 font-serif text-xl text-maroon-800 sm:mb-6 sm:text-2xl">
+          {current?.title}
+        </h2>
         {current?.content}
       </article>
 

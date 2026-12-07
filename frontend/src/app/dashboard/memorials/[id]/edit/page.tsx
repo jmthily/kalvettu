@@ -100,7 +100,7 @@ export default function EditMemorialPage() {
   }
 
   return (
-    <div className="mx-auto max-w-lg p-6">
+    <div className="mx-auto max-w-lg p-4 sm:p-6">
       <Link
         href="/dashboard/memorials"
         className="text-sm text-maroon-700 underline"
@@ -116,7 +116,7 @@ export default function EditMemorialPage() {
       />
 
       {memorial && (
-        <div className="mt-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <div className="mt-6 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
           <p className="text-sm font-medium text-stone-700">Profile photo</p>
           <div className="mt-3 flex items-center gap-4">
             {memorial.profilePhotoUrl ? (
@@ -155,7 +155,7 @@ export default function EditMemorialPage() {
       {memorial && (
         <form
           onSubmit={handleSubmit}
-          className="mt-6 space-y-4 rounded-xl border border-stone-200 bg-white p-6 shadow-sm"
+          className="mt-6 space-y-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6"
         >
           <FormInput
             label="Full name"

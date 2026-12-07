@@ -428,7 +428,7 @@ export default function MemorialFamilyPage() {
   }
 
   return (
-    <div className="p-6 lg:p-8">
+    <div className="p-4 sm:p-6 lg:p-8">
       <Link
         href="/dashboard/memorials"
         className="text-sm text-maroon-700 underline"
@@ -686,7 +686,7 @@ export default function MemorialFamilyPage() {
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          className="mt-6 max-w-lg space-y-4 rounded-xl border border-stone-200 bg-white p-6 shadow-sm"
+          className="mt-6 max-w-lg space-y-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6"
         >
           <h3 className="font-serif text-lg text-maroon-800">Edit family member</h3>
           <div className="space-y-1.5">
@@ -947,11 +947,11 @@ export default function MemorialFamilyPage() {
             />
             Living
           </label>
-          <div className="flex gap-2">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
+              className="w-full rounded-lg bg-maroon-700 px-4 py-2.5 text-sm text-white hover:bg-maroon-800 disabled:opacity-50 sm:w-auto sm:py-2"
             >
               {saving ? "Saving…" : editingId ? "Save changes" : "Add"}
             </button>
@@ -963,7 +963,7 @@ export default function MemorialFamilyPage() {
                 setEditingPhotoUrl(null);
                 setForm(emptyForm);
               }}
-              className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-600"
+              className="w-full rounded-lg border border-stone-300 px-4 py-2.5 text-sm text-stone-600 sm:w-auto sm:py-2"
             >
               Cancel
             </button>
@@ -974,7 +974,7 @@ export default function MemorialFamilyPage() {
       {!memorial && !error ? (
         <p className="mt-8 text-stone-500">Loading…</p>
       ) : people.length === 0 && !showForm && !showWizard ? (
-        <div className="mt-8 rounded-xl border border-dashed border-stone-300 bg-white p-12 text-center">
+        <div className="mt-8 rounded-xl border border-dashed border-stone-300 bg-white p-6 text-center sm:p-12">
           <p className="text-stone-600">No family members yet.</p>
           <button
             type="button"

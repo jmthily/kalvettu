@@ -234,7 +234,7 @@ export default function AdminsPage() {
   if (!me && !error) return <p className="p-6 text-stone-500">Loading…</p>;
 
   return (
-    <div className="mx-auto max-w-3xl p-6 lg:p-8">
+    <div className="mx-auto max-w-3xl p-4 sm:p-6 lg:p-8">
       <SectionTitle
         title="Admins"
         subtitle="Invite other admins and choose which pages of each memorial they can manage"
@@ -244,7 +244,7 @@ export default function AdminsPage() {
       {message && <p className="mt-4 text-sm text-green-700">{message}</p>}
 
       {me && !me.isOwner && (
-        <div className="mt-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <div className="mt-6 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6">
           <p className="text-sm text-stone-700">
             You are signed in as <strong>{me.email}</strong>. Your page
             permissions:
@@ -277,7 +277,7 @@ export default function AdminsPage() {
         <>
           <form
             onSubmit={handleInvite}
-            className="mt-6 space-y-4 rounded-xl border border-stone-200 bg-white p-6 shadow-sm"
+            className="mt-6 space-y-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6"
           >
             <h3 className="font-serif text-lg text-maroon-800">Invite an admin</h3>
             <FormInput
@@ -397,7 +397,7 @@ export default function AdminsPage() {
             {admins.map((admin) => (
               <div
                 key={admin.email}
-                className="rounded-xl border border-stone-200 bg-white p-6 shadow-sm"
+                className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-medium text-stone-800">{admin.email}</p>
@@ -422,12 +422,12 @@ export default function AdminsPage() {
                         }
                       />
                     </div>
-                    <div className="mt-4 flex gap-2">
+                    <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row">
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => saveGrants(admin)}
-                        className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
+                        className="w-full rounded-lg bg-maroon-700 px-4 py-2.5 text-sm text-white hover:bg-maroon-800 disabled:opacity-50 sm:w-auto sm:py-2"
                       >
                         Save permissions
                       </button>
@@ -435,7 +435,7 @@ export default function AdminsPage() {
                         type="button"
                         disabled={busy}
                         onClick={() => removeAdmin(admin)}
-                        className="rounded-lg border border-red-200 px-4 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
+                        className="w-full rounded-lg border border-red-200 px-4 py-2.5 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50 sm:w-auto sm:py-2"
                       >
                         Remove admin
                       </button>

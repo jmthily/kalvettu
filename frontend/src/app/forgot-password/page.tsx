@@ -38,7 +38,7 @@ export default function ForgotPasswordPage() {
         </div>
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 rounded-xl border border-stone-200 bg-white p-6 shadow-sm"
+          className="space-y-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6"
         >
           <FormInput label="Admin email" name="email" type="email" required />
           {error && <p className="text-sm text-red-600">{error}</p>}

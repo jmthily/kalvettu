@@ -270,7 +270,7 @@ export function FamilyTreeSetupWizard({
   }
 
   return (
-    <div className="rounded-xl border border-maroon-200 bg-white p-6 shadow-sm">
+    <div className="rounded-xl border border-maroon-200 bg-white p-4 shadow-sm sm:p-6">
       <h3 className="font-serif text-xl text-maroon-800">Family tree setup</h3>
       <p className="mt-1 text-sm text-stone-600">
         Step {stepIndex + 1} of {steps.length} — guided setup for{" "}

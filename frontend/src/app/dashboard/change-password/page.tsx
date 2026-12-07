@@ -40,7 +40,7 @@ export default function ChangePasswordForm() {
 
   if (done) {
     return (
-      <div className="mx-auto max-w-md p-6">
+      <div className="mx-auto max-w-md p-4 sm:p-6">
         <h1 className="font-serif text-2xl text-maroon-800">Password updated</h1>
         <p className="mt-4 text-stone-600">Your password has been changed successfully.</p>
         <Link href="/dashboard" className="mt-6 inline-block text-maroon-700 underline">
@@ -51,7 +51,7 @@ export default function ChangePasswordForm() {
   }
 
   return (
-    <div className="mx-auto max-w-md p-6">
+    <div className="mx-auto max-w-md p-4 sm:p-6">
       <Link href="/dashboard" className="text-sm text-maroon-700 underline">
         ← Dashboard
       </Link>

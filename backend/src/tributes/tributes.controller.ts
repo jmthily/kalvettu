@@ -136,16 +136,18 @@ export class MemorialTributesController {
     @CurrentUser() user?: AuthUserPayload,
   ) {
     await this.assertCanUploadTributeMedia(memorialId, user);
+    // Strip codec params so S3 signature Content-Type matches the browser PUT.
+    const contentType = dto.contentType.split(';')[0].trim().toLowerCase();
     // Always derive from MIME when possible so voice/video are never rejected as photo.
-    const mediaType = this.s3.resolveMediaType(dto.mediaType, dto.contentType);
-    this.s3.validateUpload(mediaType, dto.contentType, dto.fileSize);
-    const mediaId = newId();
-    const fileKey = this.s3.buildTributeUploadKey(
-      memorialId,
-      mediaId,
-      dto.fileExtension,
+    const mediaType = this.s3.validateUpload(
+      this.s3.resolveMediaType(dto.mediaType, contentType),
+      contentType,
+      dto.fileSize,
     );
-    const uploadUrl = await this.s3.getUploadUrl(fileKey, dto.contentType);
+    const mediaId = newId();
+    const ext = (dto.fileExtension || 'webm').replace(/^\./, '').toLowerCase();
+    const fileKey = this.s3.buildTributeUploadKey(memorialId, mediaId, ext);
+    const uploadUrl = await this.s3.getUploadUrl(fileKey, contentType);
     return { fileKey, uploadUrl, mediaType };
   }
 

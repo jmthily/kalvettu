@@ -22,40 +22,45 @@ export function MemorialAdminTabs({
   /** Placeholder mode for pages before a memorial ID exists (e.g. create flow). */
   placeholder?: boolean;
 }) {
+  const tabClass = (isActive: boolean, enabled: boolean) => {
+    if (!enabled) {
+      return isActive
+        ? "shrink-0 rounded-lg bg-maroon-100 px-2.5 py-1.5 text-xs font-medium text-maroon-800 sm:px-3 sm:text-sm"
+        : "shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium text-stone-400 sm:px-3 sm:text-sm";
+    }
+    return isActive
+      ? "shrink-0 rounded-lg bg-maroon-700 px-2.5 py-1.5 text-xs font-medium text-white sm:px-3 sm:text-sm"
+      : "shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium text-stone-600 hover:bg-stone-100 sm:px-3 sm:text-sm";
+  };
+
   return (
-    <div className="mb-6 flex flex-wrap items-center gap-2 rounded-xl border border-stone-200 bg-white p-2">
-      {tabs.map((tab) => {
-        const isActive = tab.key === active;
-        if (placeholder || !memorialId) {
+    <div className="-mx-1 mb-6 overflow-x-auto">
+      <div className="flex w-max min-w-full flex-nowrap items-center gap-1.5 rounded-xl border border-stone-200 bg-white p-2 sm:gap-2">
+        {tabs.map((tab) => {
+          const isActive = tab.key === active;
+          if (placeholder || !memorialId) {
+            return (
+              <span
+                key={tab.key}
+                className={tabClass(isActive, false)}
+                aria-disabled="true"
+              >
+                {tab.label}
+              </span>
+            );
+          }
           return (
-            <span
+            <Link
               key={tab.key}
-              className={
-                isActive
-                  ? "rounded-lg bg-maroon-100 px-3 py-1.5 text-sm font-medium text-maroon-800"
-                  : "rounded-lg px-3 py-1.5 text-sm font-medium text-stone-400"
-              }
-              aria-disabled="true"
+              href={tab.path(memorialId)}
+              className={tabClass(isActive, true)}
+              aria-current={isActive ? "page" : undefined}
             >
               {tab.label}
-            </span>
+            </Link>
           );
-        }
-        return (
-          <Link
-            key={tab.key}
-            href={tab.path(memorialId)}
-            className={
-              isActive
-                ? "rounded-lg bg-maroon-700 px-3 py-1.5 text-sm font-medium text-white"
-                : "rounded-lg px-3 py-1.5 text-sm font-medium text-stone-600 hover:bg-stone-100"
-            }
-            aria-current={isActive ? "page" : undefined}
-          >
-            {tab.label}
-          </Link>
-        );
-      })}
+        })}
+      </div>
     </div>
   );
 }

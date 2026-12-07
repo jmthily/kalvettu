@@ -43,7 +43,7 @@ export default function LoginForm() {
         </div>
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 rounded-xl border border-stone-200 bg-white p-6 shadow-sm"
+          className="space-y-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6"
         >
           <FormInput label="Email" name="email" type="email" required />
           <FormInput label="Password" name="password" type="password" required />

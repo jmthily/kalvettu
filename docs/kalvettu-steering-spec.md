@@ -1,0 +1,317 @@
+# Kalvettu — Steering Specification
+
+Steering document for product behaviour, technical constraints, and agent guidance.
+Use this when implementing or reviewing memorial, tribute, media, book-view, and deploy work.
+
+**Stack:** Next.js 15 (`frontend/`) → NestJS API (`backend/`) → DynamoDB + S3 + SES  
+**Hosts:** Vercel (frontend) · AWS App Runner (API) · custom domains under tamilmarabu.com
+
+---
+
+## 1. Product identity
+
+Kalvettu is a **digital memory book** for Tamil heritage memorials:
+
+- Public memorial pages (classic + book views)
+- Family tree, tributes/memories, care gestures, events/RSVP, media gallery
+- Admin dashboard for owners and granted admins
+- No account required for public tribute contribution (family approval before publish)
+
+Brand / UX rules for new UI:
+
+- Prefer existing cream / maroon / gold design language already in the app
+- Do not invent a separate purple/AI-default theme
+- Mobile-first: phone must be usable for memorial nav, contribute, book view, and recording
+
+---
+
+## 2. Deploy rules (critical)
+
+| Change location | Redeploy |
+|-----------------|----------|
+| `frontend/**` only | **Vercel** |
+| `backend/**` (API, S3 validation, tribute upload, signed URLs) | **App Runner** |
+| Both | Both |
+
+Voice/video **attach will fail** on production if App Runner is stale (classic error: `File type audio/webm not allowed for photo`).
+
+Local ports (dev): frontend `:3020`, API `:3021`.
+
+---
+
+## 3. Memorial public experience
+
+### 3.1 Views
+
+- **Classic:** long-scroll sections with anchors (`#biography`, `#family`, `#media`, `#events`, `#tributes`, `#care`)
+- **Book:** paginated “book” experience (`?view=book`) with:
+  - Read aloud (speechSynthesis + play embedded audio/video in order)
+  - Print / Save as PDF (`window.print` + print CSS)
+
+### 3.2 Navigation
+
+- Desktop: header links for memorial sections
+- Mobile: hamburger menu must expose the same links (Biography, Family, Media, Events, Tributes, Care, Book view, Share / Voice memory)
+- Dashboard memorial card links: View page, Edit, Family, Events, Tributes, Care, **Media**, **View media**, History
+
+### 3.3 Media section
+
+Public **Media** section shows approved gallery items:
+
+- Photos
+- Videos
+- Voice recordings (admin gallery audio)
+
+Tribute-attached voice/video live **inside the tribute message**, not only in the Media gallery.
+
+### 3.4 Book settings (admin-controlled; stored on memorial profile)
+
+Fields on memorial / profile (when present):
+
+| Field | Meaning |
+|-------|---------|
+| `bookSectionOrder` | Ordered list of section keys for book pages (e.g. `bio`, `family`, `media`, `events`, `tributes`, `care`, `share`) |
+| `bookPhotoMode` | `all` \| `selected` |
+| `bookSelectedPhotoIds` | Media IDs used when mode is `selected` |
+
+Cover page always comes first. Empty sections are skipped.
+
+---
+
+## 4. Tributes & memories
+
+### 4.1 Lifecycle
+
+1. Public or admin creates tribute (HTML message ± images ± audio/video)
+2. Public submissions start **pending** (`approved: false`)
+3. Admin **Approves** → appears on public wall / book tributes page
+4. Admin can **Edit**, **Reorder** published tributes, **Delete tribute**, or **Delete recording** (individual AV clip)
+
+Admin-created tributes publish immediately.
+
+### 4.2 Content model
+
+- Message is HTML (rich text)
+- Images: max **3** per tribute (`MAX_TRIBUTE_IMAGES`)
+- Voice/video clips: max **2** per tribute (`MAX_TRIBUTE_AV`)
+- Storage of media `src` must use durable keys: `src="s3:profiles/{memorialId}/tribute-uploads/{id}.{ext}"`
+- On read (list/get), resolve `s3:` → fresh signed URLs (HTML-escape `&` as `&amp;` in attributes)
+
+### 4.3 Critical implementation rule — never put AV in contentEditable
+
+Browsers strip `<audio>` / `<video>` from contentEditable. Therefore:
+
+- Keep written HTML in the rich-text editor
+- Keep recordings in a separate **attachments** list
+- Merge on save: `mergeTributeHtml(textHtml, avStorageHtml[])`
+- On load: `splitTributeAv(message)` to separate text vs clips
+
+### 4.4 Record / attach flow (must work)
+
+1. Open recorder (Voice or Video)
+2. Start → Stop → preview player
+3. **Attach to tribute** (upload via presign PUT + confirm)
+4. UI must show player under **Attached voice / video**
+5. Contributor/admin clicks **Submit** / **Save changes (including voice/video)**
+
+If Attach fails with `not allowed for photo`, backend is classifying MIME incorrectly — fix/redeploy API.
+
+### 4.5 Upload typing rules (backend)
+
+Tribute upload DTO must accept `mediaType: photo | video | audio`.
+
+Always classify from MIME when possible:
+
+- `audio/*` → audio
+- `video/*` → video
+- `image/*` → photo
+
+Allowed examples:
+
+- audio: `audio/webm`, `audio/mpeg`, `audio/wav`, `audio/ogg`, `audio/mp4`
+- video: `video/webm`, `video/mp4`, `video/quicktime`, `video/ogg`
+
+Strip codec params before validate (`audio/webm;codecs=opus` → `audio/webm`).
+
+Public memorials: anyone may upload tribute media.  
+Non-public memorials: logged-in admin may upload (OptionalAuth + admin role).
+
+### 4.6 Delete rules
+
+| Actor | When | What |
+|-------|------|------|
+| Contributor | Before Submit | **Delete recording** on attached preview |
+| Admin | After save | **Delete recording** on each clip in Review Tributes |
+| Admin | Anytime | **Delete tribute** (whole post) |
+| Public visitor | After submit | **Cannot** delete |
+
+### 4.7 Display (Review Tributes + public wall)
+
+Use `TributeContent`:
+
+- Render text HTML sanitized (DOMPurify; allow `audio`, `video`, `source`, `controls`)
+- Extract AV with **regex** (not DOMParser alone) so signed URLs with `&` are not mangled
+- Show labelled players: “Voice message” / “Video message”
+
+If Review Tributes shows no player:
+
+- Recording may never have been stored (attach failed or save skipped)
+- Or App Runner not redeployed / message has no `<audio>`/`<video>`
+- Or signed URL resolution failed (message still has unusable `s3:` or expired non-normalized URLs)
+
+---
+
+## 5. Admin Media gallery
+
+Dashboard tab **Media** (`/dashboard/memorials/[id]/photos`):
+
+- Upload photo / video / audio
+- Approve / unapprove / delete
+- Dedupe photos by content hash when available
+- Approved items appear on public Media section
+
+This is separate from tribute-embedded recordings.
+
+---
+
+## 6. Family, events, care (related)
+
+- **Family tree:** editable by admins / scoped family editors; export/import supported in product
+- **Events & RSVP:** create events, RSVP pages, WhatsApp share, event photos
+- **Care:** candle / flowers / prayer / incense gestures; animate onto portrait; admin approve/delete
+
+Do not break these when changing tribute/media/book code.
+
+---
+
+## 7. Auth & permissions
+
+Memorial page grants (per admin, per memorial): e.g. `memorial`, `family`, `tributes`, `media`.
+
+- Owner has full access
+- Invited admins honour grants
+- Public tribute create does not require login
+- Admin tribute update/approve/reject/reorder requires auth + tributes permission
+
+---
+
+## 8. API surface (tributes / media highlights)
+
+### Tributes (memorial-scoped)
+
+- `GET /memorials/:id/tributes/public` — approved only, S3-resolved
+- `GET /memorials/:id/tributes` — admin list, S3-resolved
+- `POST /memorials/:id/tributes` — public create (normalize HTML for storage)
+- `POST /memorials/:id/tributes/admin` — admin create (auto-approved)
+- `POST /memorials/:id/tributes/upload/presign` — photo/video/audio
+- `POST /memorials/:id/tributes/upload/confirm`
+- `PUT /memorials/:id/tributes/reorder`
+- `PATCH /tributes/:tributeId` — update
+- `POST /tributes/:tributeId/approve`
+- `POST /tributes/:tributeId/reject` — deletes
+
+### Gallery media
+
+- Under `/profiles/:id/media/...` (list public/admin, presign, confirm, approve, delete, dedupe)
+
+### Memorial book settings (when implemented/persisted)
+
+- Via memorial `PATCH` fields: `bookSectionOrder`, `bookPhotoMode`, `bookSelectedPhotoIds`
+
+---
+
+## 9. Frontend key files
+
+| Area | Files |
+|------|--------|
+| Public memorial / book | `frontend/src/components/MemorialPublicView.tsx` |
+| Tribute HTML utils | `frontend/src/lib/tribute-html.ts` |
+| Tribute display | `frontend/src/components/TributeContent.tsx` |
+| Admin tribute form | `frontend/src/components/TributeEditForm.tsx` |
+| Recorder | `frontend/src/components/TributeMediaRecorder.tsx` |
+| Public contribute | `frontend/src/app/memorial/[slug]/contribute/page.tsx` |
+| Admin review | `frontend/src/app/dashboard/memorials/[id]/tributes/page.tsx` |
+| Gallery admin | `frontend/src/app/dashboard/memorials/[id]/photos/page.tsx` |
+| Site nav (mobile menu) | `frontend/src/components/home/HomeChrome.tsx`, `AuthNav.tsx` |
+| API client | `frontend/src/lib/api.ts` |
+
+Backend:
+
+| Area | Files |
+|------|--------|
+| Tributes | `backend/src/tributes/tributes.controller.ts`, `dto/tribute-image.dto.ts` |
+| S3 | `backend/src/s3/s3.service.ts` (`resolveMediaType`, `validateUpload`) |
+| HTML S3 helpers | `backend/src/common/content-media.util.ts` |
+| Memorial mapping | `backend/src/common/memorial-mapper.ts`, `memorials/*` |
+
+---
+
+## 10. Mobile responsiveness requirements
+
+Must work on small iPhone screens:
+
+- Memorial hamburger nav with all section links
+- Contribute / record / attach buttons full-width where needed
+- Book view: Previous/Next stack vertically on mobile (`flex-col` → `sm:flex-row`)
+- Audio/video players `w-full`
+- Avoid horizontal overflow; use wrap / stack for toolbars
+
+---
+
+## 11. Planned / requested (not all necessarily shipped)
+
+- **Transcription:** optional speech-to-text when tribute has voice/video but little/no written text, so content can be “read” digitally / aloud
+- Admin UI to reorder **classic** sections as well as book
+- Book photo picker UI: all vs selected gallery photos (fields exist in model/book renderer path — ensure admin edit UI + App Runner persist)
+
+---
+
+## 12. Agent / contributor checklist
+
+When changing tributes or media:
+
+1. Never rely on contentEditable to retain audio/video
+2. Store `s3:` keys; resolve on read; escape `&` in HTML attributes
+3. Infer media type from MIME; do not default AV to photo
+4. Redeploy **App Runner** for backend MIME/upload/resolve changes
+5. Redeploy **Vercel** for UI/player/nav changes
+6. Verify on **Review Tributes**: Attach → Save → reload → player visible
+7. Verify public page after approve
+8. Keep mobile usable
+
+---
+
+## 13. Acceptance tests (manual)
+
+### Voice tribute (admin)
+
+1. Tributes → Add voice on a tribute  
+2. Record short clip → Attach (see player)  
+3. Save changes  
+4. Leave edit mode — player still visible  
+5. Approve if pending — public tribute wall shows player  
+
+### Video tribute
+
+Same as voice; MIME `video/webm` or `video/mp4` must attach without photo error.
+
+### Delete
+
+1. Before submit: Delete recording removes preview  
+2. After save (admin): Delete recording removes clip only  
+3. Delete tribute removes entire entry  
+
+### Book view (phone)
+
+1. Open memorial → Book view  
+2. Nav / Previous / Next usable without horizontal cut-off  
+3. Read aloud / Print controls wrap  
+
+### Deploy sanity
+
+1. After backend change, App Runner health OK  
+2. Attach no longer returns `not allowed for photo` for webm audio/video  
+
+---
+
+*Last updated from Kalvettu memorial / tribute / media / book workstreams. Prefer this file over ad-hoc chat memory when continuing product work.*

@@ -146,7 +146,7 @@ export default function MemorialPhotosPage() {
   }
 
   return (
-    <div className="p-6 lg:p-8">
+    <div className="p-4 sm:p-6 lg:p-8">
       <div className="mb-6">
         <Link href="/dashboard/memorials" className="text-sm text-maroon-700 underline">
           ← Back to memorials
@@ -190,24 +190,26 @@ export default function MemorialPhotosPage() {
             onChange={(e) => setCaption(e.target.value)}
           />
         </label>
-        <label className="inline-flex cursor-pointer items-center rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50">
-          {busy ? "Working…" : `Choose ${uploadKind}`}
-          <input
-            type="file"
-            accept={ACCEPT[uploadKind]}
-            className="hidden"
+        <div className="flex flex-wrap gap-2">
+          <label className="inline-flex cursor-pointer items-center rounded-lg bg-maroon-700 px-4 py-2.5 text-sm text-white hover:bg-maroon-800 disabled:opacity-50 sm:py-2">
+            {busy ? "Working…" : `Choose ${uploadKind}`}
+            <input
+              type="file"
+              accept={ACCEPT[uploadKind]}
+              className="hidden"
+              disabled={busy}
+              onChange={handleUpload}
+            />
+          </label>
+          <button
+            type="button"
             disabled={busy}
-            onChange={handleUpload}
-          />
-        </label>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={dedupe}
-          className="ml-2 rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700 disabled:opacity-50"
-        >
-          Remove duplicates
-        </button>
+            onClick={dedupe}
+            className="rounded-lg border border-stone-300 px-4 py-2.5 text-sm text-stone-700 disabled:opacity-50 sm:py-2"
+          >
+            Remove duplicates
+          </button>
+        </div>
       </div>
 
       <section className="mt-8">

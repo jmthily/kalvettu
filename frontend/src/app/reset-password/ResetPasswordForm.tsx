@@ -51,7 +51,7 @@ export default function ResetPasswordForm() {
         </div>
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 rounded-xl border border-stone-200 bg-white p-6 shadow-sm"
+          className="space-y-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6"
         >
           <FormInput label="New password" name="new_password" type="password" required minLength={8} />
           <FormInput label="Confirm password" name="confirm_password" type="password" required minLength={8} />

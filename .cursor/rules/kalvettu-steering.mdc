@@ -1,0 +1,17 @@
+---
+description: Kalvettu product/tech steering — tributes AV, book view, media, deploy
+alwaysApply: true
+---
+
+# Kalvettu steering
+
+Full specifications live in **`docs/kalvettu-steering-spec.md`**. Read that file before changing tributes, media uploads, book view, memorial nav, or deploy-related behaviour.
+
+Hard rules (summary):
+
+- Frontend → Vercel; backend → App Runner. MIME/upload/S3 fixes need App Runner.
+- Never keep `<audio>`/`<video>` only inside contentEditable — use attachments + merge on save (`s3:` keys).
+- Infer `mediaType` from MIME (`audio/*` / `video/*`); do not treat webm as photo.
+- Resolve `s3:` on read; HTML-escape `&` in signed URL attributes.
+- Mobile: hamburger + stacked book controls; players full width.
+- Admin can delete recordings and whole tributes; contributors only before submit.

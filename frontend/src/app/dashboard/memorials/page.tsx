@@ -32,13 +32,13 @@ export default function MemorialsPage() {
   const showOwnerActions = isOwner || meUnavailable;
 
   return (
-    <div className="p-6 lg:p-8">
-      <div className="mb-8 flex items-center justify-between">
+    <div className="p-4 sm:p-6 lg:p-8">
+      <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
         <SectionTitle title="Memorials" subtitle="Pages you manage" />
         {showOwnerActions && (
           <Link
             href="/dashboard/memorials/new"
-            className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800"
+            className="inline-flex w-full items-center justify-center rounded-lg bg-maroon-700 px-4 py-2.5 text-sm text-white hover:bg-maroon-800 sm:w-auto"
           >
             + Create New
           </Link>
@@ -54,7 +54,7 @@ export default function MemorialsPage() {
       )}
 
       {memorials.length === 0 && !error ? (
-        <div className="rounded-xl border border-dashed border-stone-300 bg-white p-12 text-center">
+        <div className="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-center sm:p-12">
           <p className="text-lg text-stone-600">No memorials yet.</p>
           {showOwnerActions && (
             <Link
@@ -66,7 +66,7 @@ export default function MemorialsPage() {
           )}
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 xl:grid-cols-2">
           {memorials.map((m) => (
             <MemorialCard
               key={m.memorialId}

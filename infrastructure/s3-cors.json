@@ -5,7 +5,10 @@
     "AllowedOrigins": [
       "http://localhost:3020",
       "http://127.0.0.1:3020",
-      "https://kalvettu.tamilmarabu.com"
+      "https://kalvettu.tamilmarabu.com",
+      "https://tamilmarabu.com",
+      "https://www.tamilmarabu.com",
+      "https://*.vercel.app"
     ],
     "ExposeHeaders": ["ETag", "x-amz-request-id"],
     "MaxAgeSeconds": 3000

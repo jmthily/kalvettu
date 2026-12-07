@@ -668,6 +668,9 @@ export function FamilyTreeView({
 
   return (
     <div className="family-tree overflow-x-auto rounded-xl border border-stone-200 bg-cream-50/50 px-3 py-8 sm:px-4">
+      <p className="mb-3 text-center text-xs text-stone-400 sm:hidden">
+        Swipe sideways to see more of the tree
+      </p>
       {interactive && (
         <p className="mb-4 text-center text-sm text-stone-600">
           Click a person to <strong>edit birth order</strong> or add their{" "}

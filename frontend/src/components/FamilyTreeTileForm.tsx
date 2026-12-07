@@ -237,11 +237,11 @@ export function FamilyTreeTileForm({
         Living
       </label>
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <div className="flex gap-2">
+      <div className="flex flex-col-reverse gap-2 sm:flex-row">
         <button
           type="submit"
           disabled={saving}
-          className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
+          className="w-full rounded-lg bg-maroon-700 px-4 py-2.5 text-sm text-white hover:bg-maroon-800 disabled:opacity-50 sm:w-auto sm:py-2"
         >
           {saving ? "Saving…" : "Save"}
         </button>
@@ -249,7 +249,7 @@ export function FamilyTreeTileForm({
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-600"
+          className="w-full rounded-lg border border-stone-300 px-4 py-2.5 text-sm text-stone-600 sm:w-auto sm:py-2"
         >
           Cancel
         </button>

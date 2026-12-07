@@ -208,20 +208,23 @@ function ContributeForm() {
   return (
     <div className="flex min-h-screen flex-col bg-cream-50">
       <SiteHeader memorialSlug={slug} memorialName={memorial.fullName} />
-      <div className="flex-1 px-4 py-12">
+      <div className="flex-1 px-4 py-8 sm:py-12">
         <div className="mx-auto max-w-2xl">
-          <nav className="text-sm text-stone-500" aria-label="Breadcrumb">
+          <nav className="break-words text-sm text-stone-500" aria-label="Breadcrumb">
             <Link href="/" className="hover:text-maroon-700">
               Home
             </Link>
             <span className="mx-2">/</span>
-            <Link href={`/memorial/${slug}`} className="hover:text-maroon-700">
+            <Link
+              href={`/memorial/${slug}`}
+              className="inline break-words hover:text-maroon-700"
+            >
               {memorial.fullName}
             </Link>
             <span className="mx-2">/</span>
             <span className="text-stone-700">Share a memory</span>
           </nav>
-          <h1 className="mt-4 font-serif text-2xl text-maroon-800">
+          <h1 className="mt-4 break-words font-serif text-xl text-maroon-800 sm:text-2xl">
             {voiceFirst
               ? `Voice a memory of ${memorial.fullName}`
               : `Share a memory of ${memorial.fullName}`}
@@ -232,7 +235,7 @@ function ContributeForm() {
           </p>
           <form
             onSubmit={handleSubmit}
-            className="mt-6 space-y-4 rounded-xl border border-stone-200 bg-white p-6 shadow-sm"
+            className="mt-6 space-y-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6"
           >
             <FormInput
               label="Tribute from (your name)"

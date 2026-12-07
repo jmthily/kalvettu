@@ -10,7 +10,7 @@ type Size = "sm" | "md" | "lg";
 const sizeClass: Record<Size, string> = {
   sm: "h-20 w-20",
   md: "h-28 w-28 sm:h-32 sm:w-32",
-  lg: "h-40 w-40 sm:h-48 sm:w-48",
+  lg: "h-28 w-28 sm:h-40 sm:w-40 md:h-48 md:w-48",
 };
 
 export function EventPhotoGallery({
