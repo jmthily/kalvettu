@@ -1,8 +1,23 @@
 import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class CreateCareDto {
-  @IsEnum(['candle', 'flowers', 'prayer', 'incense'])
-  gesture!: 'candle' | 'flowers' | 'prayer' | 'incense';
+  @IsEnum([
+    'candle',
+    'flowers',
+    'prayer',
+    'incense',
+    'lamp',
+    'leaves',
+    'garland',
+  ])
+  gesture!:
+    | 'candle'
+    | 'flowers'
+    | 'prayer'
+    | 'incense'
+    | 'lamp'
+    | 'leaves'
+    | 'garland';
 
   @IsOptional()
   @IsString()

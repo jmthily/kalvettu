@@ -3,28 +3,23 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import type { CareGesture, CareGestureKind } from "@/lib/types";
-
-const GESTURE_EMOJI: Record<CareGestureKind, string> = {
-  candle: "🕯️",
-  flowers: "🌸",
-  prayer: "🙏",
-  incense: "🌿",
-};
+import { CARE_GESTURE_META } from "@/lib/care-gestures";
 
 type Burst = {
   id: string;
   gesture: CareGestureKind;
 };
 
-/** ~5cm portrait with an outer ring that holds care gestures. */
+/**
+ * Memorial portrait with outer gesture ring.
+ * Default size ≈ half of A3 (A4 short side = 210mm / 21cm), clamped for smaller screens.
+ */
 export function MemorialPortraitGestures({
   photoUrl,
   name,
   care,
   burstGesture,
   burstNonce = 0,
-  /** Portrait diameter in CSS (default 5cm ≈ physical photo size). */
-  photoSize = "5cm",
 }: {
   photoUrl?: string | null;
   name: string;
@@ -33,7 +28,6 @@ export function MemorialPortraitGestures({
   burstGesture?: CareGestureKind | null;
   /** Bump to replay burst for the same gesture kind. */
   burstNonce?: number;
-  photoSize?: string;
 }) {
   const [burst, setBurst] = useState<Burst | null>(null);
 
@@ -50,10 +44,8 @@ export function MemorialPortraitGestures({
     const capped = approved.slice(0, 12);
     const n = Math.max(capped.length, 1);
     return capped.map((entry, i) => {
-      // Evenly around the outer ring, starting at top.
       const angleDeg = -90 + (i * 360) / n;
       const angleRad = (angleDeg * Math.PI) / 180;
-      // Radius as % of outer box — sits on the decorative ring.
       const r = 46;
       return {
         entry,
@@ -65,56 +57,39 @@ export function MemorialPortraitGestures({
   }, [care]);
 
   return (
-    <div
-      id="memorial-portrait"
-      className="memorial-portrait relative mx-auto"
-      style={{
-        // Outer box: photo + ring margin for gestures
-        width: `calc(${photoSize} + 3.25cm)`,
-        height: `calc(${photoSize} + 3.25cm)`,
-      }}
-    >
-      {/* Outer gesture ring */}
+    <div id="memorial-portrait" className="memorial-portrait relative mx-auto">
       <div
-        className="memorial-portrait__ring pointer-events-none absolute inset-[0.55cm] rounded-full"
+        className="memorial-portrait__ring pointer-events-none absolute rounded-full"
         aria-hidden
       />
 
-      {/* Soft halo between ring and photo */}
       <div
-        className="pointer-events-none absolute inset-[1.1cm] rounded-full bg-maroon-900/10"
+        className="memorial-portrait__halo pointer-events-none absolute rounded-full bg-maroon-900/10"
         aria-hidden
       />
 
-      {/* Portrait */}
-      <div
-        className="absolute left-1/2 top-1/2 overflow-hidden rounded-full border-[3px] border-gold-300 bg-maroon-900 shadow-lg"
-        style={{
-          width: photoSize,
-          height: photoSize,
-          transform: "translate(-50%, -50%)",
-        }}
-      >
+      <div className="memorial-portrait__photo absolute left-1/2 top-1/2 overflow-hidden rounded-full border-[3px] border-gold-300 bg-maroon-900 shadow-lg">
         {photoUrl ? (
           <Image
             src={photoUrl}
             alt={name}
-            width={220}
-            height={220}
+            width={840}
+            height={840}
             className="h-full w-full object-cover"
             unoptimized
+            priority
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center font-serif text-5xl text-gold-200">
+          <div className="flex h-full w-full items-center justify-center font-serif text-6xl text-gold-200 sm:text-7xl md:text-8xl">
             {name.charAt(0).toUpperCase()}
           </div>
         )}
       </div>
 
-      {/* Persistent approved gestures on the outer ring */}
       {placed.map(({ entry, x, y, delay }) => {
         const from = entry.name?.trim();
         const label = from ? `From ${from}` : "A gesture of care";
+        const emoji = CARE_GESTURE_META[entry.gesture]?.emoji ?? "💛";
         return (
           <span
             key={entry.careId}
@@ -128,20 +103,19 @@ export function MemorialPortraitGestures({
             aria-label={label}
           >
             <span className="memorial-gesture__icon" aria-hidden>
-              {GESTURE_EMOJI[entry.gesture]}
+              {emoji}
             </span>
           </span>
         );
       })}
 
-      {/* One-shot burst when a new gesture is sent */}
       {burst && (
         <span
           key={burst.id}
           className={`memorial-gesture-burst memorial-gesture-burst--${burst.gesture}`}
           aria-live="polite"
         >
-          {GESTURE_EMOJI[burst.gesture]}
+          {CARE_GESTURE_META[burst.gesture]?.emoji ?? "💛"}
         </span>
       )}
     </div>

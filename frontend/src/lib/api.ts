@@ -453,7 +453,18 @@ export const api = {
       apiFetch<CareGesture[]>(`/memorials/${memorialId}/care`),
     create: (
       memorialId: string,
-      body: { gesture: "candle" | "flowers" | "prayer" | "incense"; name?: string; note?: string }
+      body: {
+        gesture:
+          | "candle"
+          | "flowers"
+          | "prayer"
+          | "incense"
+          | "lamp"
+          | "leaves"
+          | "garland";
+        name?: string;
+        note?: string;
+      }
     ) =>
       apiFetch<CareGesture>(`/memorials/${memorialId}/care`, {
         method: "POST",

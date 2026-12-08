@@ -104,7 +104,14 @@ export interface MemorialEventDto {
 export interface CareGestureDto {
   careId: string;
   memorialId: string;
-  gesture: 'candle' | 'flowers' | 'prayer' | 'incense';
+  gesture:
+    | 'candle'
+    | 'flowers'
+    | 'prayer'
+    | 'incense'
+    | 'lamp'
+    | 'leaves'
+    | 'garland';
   name?: string;
   note?: string;
   approved: boolean;

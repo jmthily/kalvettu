@@ -28,6 +28,12 @@ import {
   normalizeSectionOrder,
   type MemorialSectionKey,
 } from "@/lib/memorial-sections";
+import {
+  CARE_GESTURE_META,
+  CARE_STAT_ORDER,
+  countCareGestures,
+  totalCareGestures,
+} from "@/lib/care-gestures";
 
 type MemorialViewMode = "classic" | "book";
 
@@ -35,13 +41,6 @@ type BookPage = {
   id: string;
   title: string;
   content: React.ReactNode;
-};
-
-const GESTURE_META: Record<CareGestureKind, { label: string; emoji: string }> = {
-  candle: { label: "Light a candle", emoji: "🕯️" },
-  flowers: { label: "Leave flowers", emoji: "🌸" },
-  prayer: { label: "Offer a prayer", emoji: "🙏" },
-  incense: { label: "Leave incense", emoji: "🌿" },
 };
 
 export default function MemorialPublicView({
@@ -172,7 +171,6 @@ function MemorialContent({
             care={care}
             burstGesture={burstGesture}
             burstNonce={burstKey}
-            photoSize="5cm"
           />
         </div>
         <h1 className="font-serif text-2xl font-bold sm:text-4xl">{memorial.fullName}</h1>
@@ -201,6 +199,8 @@ function MemorialContent({
           </Link>
         </div>
       </header>
+
+      <RememberedWithLoveStats care={care} />
 
       <main className="mx-auto max-w-4xl flex-1 overflow-x-hidden px-4 py-8 sm:py-12">
         {view === "classic" ? (
@@ -783,12 +783,26 @@ function BookMemorial({
 
   const [page, setPage] = useState(0);
   const [reading, setReading] = useState(false);
+  const [showPrintOptions, setShowPrintOptions] = useState(false);
+  const [printSectionIds, setPrintSectionIds] = useState<string[]>([]);
   const articleRef = useRef<HTMLElement>(null);
+  const printRootRef = useRef<HTMLDivElement>(null);
   const abortReadRef = useRef(false);
 
   useEffect(() => {
     setPage(0);
   }, [pages.length]);
+
+  // Keep print selection in sync with available book pages.
+  useEffect(() => {
+    const ids = pages.map((p) => p.id);
+    setPrintSectionIds((prev) => {
+      if (prev.length === 0) return ids;
+      const kept = prev.filter((id) => ids.includes(id));
+      const added = ids.filter((id) => !prev.includes(id));
+      return [...kept, ...added];
+    });
+  }, [pages]);
 
   useEffect(() => {
     return () => {
@@ -798,6 +812,7 @@ function BookMemorial({
   }, []);
 
   const current = pages[page] ?? pages[0];
+  const printPages = pages.filter((p) => printSectionIds.includes(p.id));
 
   function stopReading() {
     abortReadRef.current = true;
@@ -833,9 +848,58 @@ function BookMemorial({
     setReading(false);
   }
 
+  function scalePrintFamilyTrees() {
+    const root = printRootRef.current;
+    if (!root) return;
+    const inners = root.querySelectorAll<HTMLElement>(".family-tree-inner");
+    inners.forEach((inner) => {
+      const host = inner.closest(".family-tree") as HTMLElement | null;
+      if (!host) return;
+      inner.style.transform = "";
+      inner.style.width = "";
+      host.style.height = "";
+      // Usable page width ~ A4 with margins.
+      const maxWidth = Math.min(720, window.innerWidth * 0.9);
+      const natural = Math.max(inner.scrollWidth, 1);
+      const scale = Math.min(1, maxWidth / natural);
+      inner.style.transformOrigin = "top center";
+      inner.style.transform = `scale(${scale})`;
+      // Reserve layout height so following pages don't overlap.
+      host.style.height = `${Math.ceil(inner.scrollHeight * scale) + 16}px`;
+      host.style.overflow = "hidden";
+    });
+  }
+
+  function resetPrintFamilyTrees() {
+    const root = printRootRef.current;
+    if (!root) return;
+    root.querySelectorAll<HTMLElement>(".family-tree-inner").forEach((inner) => {
+      inner.style.transform = "";
+      inner.style.transformOrigin = "";
+    });
+    root.querySelectorAll<HTMLElement>(".family-tree").forEach((host) => {
+      host.style.height = "";
+      host.style.overflow = "";
+    });
+  }
+
   function printAsPdf() {
+    if (printPages.length === 0) return;
     stopReading();
-    window.print();
+    scalePrintFamilyTrees();
+    const cleanup = () => {
+      resetPrintFamilyTrees();
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+    // Let layout settle after scale before opening the dialog.
+    window.setTimeout(() => window.print(), 50);
+  }
+
+  function togglePrintSection(id: string) {
+    setPrintSectionIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
   }
 
   return (
@@ -856,13 +920,69 @@ function BookMemorial({
           </button>
           <button
             type="button"
-            onClick={printAsPdf}
+            onClick={() => setShowPrintOptions((o) => !o)}
             className="w-full rounded-lg border border-maroon-300 px-3 py-2 text-sm text-maroon-800 hover:bg-maroon-50 sm:w-auto sm:py-1.5"
           >
-            Print / Save as PDF
+            {showPrintOptions ? "Hide print options" : "Print / Save as PDF"}
           </button>
         </div>
       </div>
+
+      {showPrintOptions && (
+        <div className="no-print mb-4 rounded-xl border border-maroon-200 bg-maroon-50/40 p-4">
+          <p className="text-sm font-medium text-maroon-800">
+            Choose sections to print
+          </p>
+          <p className="mt-1 text-xs text-stone-500">
+            Uncheck anything you want to leave out of the PDF. The family tree
+            is scaled to fit the page width when printing.
+          </p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {pages.map((p) => {
+              const checked = printSectionIds.includes(p.id);
+              return (
+                <label
+                  key={p.id}
+                  className="flex cursor-pointer items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm text-stone-700"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => togglePrintSection(p.id)}
+                    className="rounded border-stone-300 text-maroon-700 focus:ring-maroon-500"
+                  />
+                  <span className="min-w-0 break-words">{p.title}</span>
+                </label>
+              );
+            })}
+          </div>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <button
+              type="button"
+              onClick={() => setPrintSectionIds(pages.map((p) => p.id))}
+              className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 hover:bg-white"
+            >
+              Select all
+            </button>
+            <button
+              type="button"
+              onClick={() => setPrintSectionIds([])}
+              className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 hover:bg-white"
+            >
+              Clear all
+            </button>
+            <button
+              type="button"
+              onClick={printAsPdf}
+              disabled={printPages.length === 0}
+              className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-40 sm:ml-auto"
+            >
+              Print {printPages.length} section
+              {printPages.length === 1 ? "" : "s"}
+            </button>
+          </div>
+        </div>
+      )}
 
       <article
         ref={articleRef}
@@ -899,21 +1019,72 @@ function BookMemorial({
         </button>
       </div>
 
-      <div className="book-print-only" aria-hidden>
+      <div ref={printRootRef} className="book-print-only" aria-hidden>
         <header className="mb-8 text-center">
-          <p className="text-sm uppercase tracking-widest text-stone-500">In loving memory</p>
-          <h1 className="mt-2 font-serif text-3xl text-maroon-800">{memorial.fullName}</h1>
-          {memorial.tamilName && <p className="mt-1 text-lg text-stone-700">{memorial.tamilName}</p>}
+          <p className="text-sm uppercase tracking-widest text-stone-500">
+            In loving memory
+          </p>
+          <h1 className="mt-2 font-serif text-3xl text-maroon-800">
+            {memorial.fullName}
+          </h1>
+          {memorial.tamilName && (
+            <p className="mt-1 text-lg text-stone-700">{memorial.tamilName}</p>
+          )}
           <p className="mt-2 text-stone-600">
             {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
           </p>
         </header>
-        {pages.map((p) => (
-          <article key={p.id} className="book-print-page">
+        {printPages.map((p) => (
+          <article
+            key={p.id}
+            className={`book-print-page${p.id === "family" ? " book-print-page--family" : ""}`}
+          >
             <h2 className="mb-4 font-serif text-2xl text-maroon-800">{p.title}</h2>
             {p.content}
           </article>
         ))}
+      </div>
+    </section>
+  );
+}
+
+function RememberedWithLoveStats({ care }: { care: CareGesture[] }) {
+  const counts = countCareGestures(care);
+  const total = totalCareGestures(care);
+
+  return (
+    <section
+      className="no-print border-b border-stone-200 bg-cream-100/80 px-4 py-8"
+      aria-label="Remembrance statistics"
+    >
+      <div className="mx-auto max-w-4xl text-center">
+        <p className="font-serif text-xl text-maroon-800 sm:text-2xl">
+          Remembered with love
+        </p>
+        {total > 0 ? (
+          <p className="mt-1 text-sm text-stone-500">
+            {total} gesture{total === 1 ? "" : "s"} of care
+          </p>
+        ) : (
+          <p className="mt-1 text-sm text-stone-500">
+            Be the first to leave a gesture below
+          </p>
+        )}
+        <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7">
+          {CARE_STAT_ORDER.map((kind) => (
+            <div key={kind} className="min-w-0">
+              <p className="font-serif text-3xl tabular-nums text-maroon-800 sm:text-4xl">
+                {counts[kind]}
+              </p>
+              <p className="mt-1 text-xs uppercase tracking-wider text-stone-500">
+                <span aria-hidden className="mr-1">
+                  {CARE_GESTURE_META[kind].emoji}
+                </span>
+                {CARE_GESTURE_META[kind].statLabel}
+              </p>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -930,7 +1101,7 @@ function CarePanel({
   onCreated: (entry: CareGesture) => void;
   compact: boolean;
 }) {
-  const [gesture, setGesture] = useState<CareGestureKind>("candle");
+  const [gesture, setGesture] = useState<CareGestureKind>("flowers");
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -968,7 +1139,7 @@ function CarePanel({
           Leave a quiet gesture of care — it will animate onto the memorial portrait above.
         </p>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          {(Object.keys(GESTURE_META) as CareGestureKind[]).map((kind) => (
+          {CARE_STAT_ORDER.map((kind) => (
             <button
               key={kind}
               type="button"
@@ -979,7 +1150,7 @@ function CarePanel({
                   : "border-stone-200 bg-white text-stone-700"
               }`}
             >
-              {GESTURE_META[kind].emoji} {GESTURE_META[kind].label}
+              {CARE_GESTURE_META[kind].emoji} {CARE_GESTURE_META[kind].actionLabel}
             </button>
           ))}
         </div>
@@ -1020,7 +1191,8 @@ function CarePanel({
             {care.slice(0, compact ? 6 : 10).map((entry) => (
               <li key={entry.careId} className="rounded-lg border border-stone-100 bg-stone-50 p-3">
                 <p className="text-sm font-medium text-maroon-800">
-                  {GESTURE_META[entry.gesture].emoji} {GESTURE_META[entry.gesture].label}
+                  {CARE_GESTURE_META[entry.gesture]?.emoji ?? "💛"}{" "}
+                  {CARE_GESTURE_META[entry.gesture]?.actionLabel ?? entry.gesture}
                 </p>
                 <p className="text-xs text-stone-500">
                   {entry.name?.trim() || "Anonymous"} • {formatDate(entry.createdAt)}

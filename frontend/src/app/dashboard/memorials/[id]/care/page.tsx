@@ -10,10 +10,13 @@ import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import type { CareGesture, Memorial } from "@/lib/types";
 
 const CARE_GESTURE_LABEL: Record<CareGesture["gesture"], string> = {
-  candle: "Light a candle",
   flowers: "Leave flowers",
+  garland: "Offer a garland",
+  lamp: "Light a lamp",
+  candle: "Light a candle",
   prayer: "Offer a prayer",
   incense: "Leave incense",
+  leaves: "Leave leaves",
 };
 
 export default function MemorialCarePage() {
@@ -90,7 +93,7 @@ export default function MemorialCarePage() {
 
       <SectionTitle
         title={memorial ? `Care — ${memorial.fullName}` : "Care"}
-        subtitle="Approve and manage candle, flower, prayer, and incense gestures"
+        subtitle="Approve and manage flowers, garlands, lamps, candles, prayers, incense, and leaves"
       />
 
       {error && (

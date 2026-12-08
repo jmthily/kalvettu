@@ -91,7 +91,14 @@ export interface Tribute {
 }
 
 
-export type CareGestureKind = "candle" | "flowers" | "prayer" | "incense";
+export type CareGestureKind =
+  | "candle"
+  | "flowers"
+  | "prayer"
+  | "incense"
+  | "lamp"
+  | "leaves"
+  | "garland";
 
 
 export type EventType = "day_31" | "death_anniversary" | "birthday_remembrance" | "custom";

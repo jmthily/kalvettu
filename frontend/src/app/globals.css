@@ -151,6 +151,62 @@ html {
   body {
     background: white !important;
   }
+
+  /* Family tree: fit within printable page width */
+  .book-print-page--family {
+    overflow: hidden;
+  }
+
+  .book-print-only .family-tree {
+    overflow: hidden !important;
+    border: none !important;
+    background: transparent !important;
+    padding: 0.25rem 0 !important;
+    max-width: 100%;
+  }
+
+  .book-print-only .family-tree-inner {
+    transform-origin: top center;
+  }
+
+  .book-print-only .family-tree-sibling-popover,
+  .book-print-only .family-tree-node__hint,
+  .book-print-only .mb-3.text-center.text-xs {
+    display: none !important;
+  }
+
+  .book-print-only .family-tree-node--lg {
+    min-width: 5.5rem !important;
+    max-width: 6.5rem !important;
+    padding: 0.35rem 0.4rem !important;
+  }
+
+  .book-print-only .family-tree-node--md,
+  .book-print-only .family-tree-node--sm {
+    min-width: 4.5rem !important;
+    max-width: 5.5rem !important;
+    padding: 0.25rem 0.3rem !important;
+  }
+
+  .book-print-only .family-tree-node__name {
+    font-size: 0.7rem !important;
+    line-height: 1.15 !important;
+  }
+
+  .book-print-only .family-tree-node__label {
+    font-size: 0.55rem !important;
+  }
+
+  .book-print-only .family-tree-node__avatar--lg {
+    width: 2.25rem !important;
+    height: 2.25rem !important;
+  }
+
+  .book-print-only .family-tree-node__avatar--md,
+  .book-print-only .family-tree-node__avatar--sm {
+    width: 1.75rem !important;
+    height: 1.75rem !important;
+  }
 }
 
 .book-print-only {
@@ -801,12 +857,27 @@ html {
   padding: 0 0.25rem;
 }
 
-/* Memorial portrait + care gesture animations */
+/* Memorial portrait + care gesture animations
+   Half of A3 ≈ A4 short side = 210mm (21cm). Clamp down on small screens. */
 .memorial-portrait {
+  --portrait-size: clamp(11cm, 58vmin, 21cm);
+  --portrait-ring-pad: clamp(1.6cm, 7vmin, 3.6cm);
   isolation: isolate;
+  width: calc(var(--portrait-size) + var(--portrait-ring-pad) * 2);
+  height: calc(var(--portrait-size) + var(--portrait-ring-pad) * 2);
+  max-width: 100%;
+}
+
+.memorial-portrait__photo {
+  width: var(--portrait-size);
+  height: var(--portrait-size);
+  max-width: calc(100% - var(--portrait-ring-pad) * 2);
+  max-height: calc(100% - var(--portrait-ring-pad) * 2);
+  transform: translate(-50%, -50%);
 }
 
 .memorial-portrait__ring {
+  inset: calc(var(--portrait-ring-pad) * 0.28);
   border: 2px solid rgb(212 168 67 / 0.55);
   box-shadow:
     0 0 0 6px rgb(127 29 29 / 0.08),
@@ -819,20 +890,31 @@ html {
   );
 }
 
+.memorial-portrait__halo {
+  inset: calc(var(--portrait-ring-pad) * 0.62);
+}
+
+@media (min-width: 768px) {
+  .memorial-portrait {
+    /* Full half-A3 diameter on tablet/desktop when space allows */
+    --portrait-size: clamp(14cm, 42vw, 21cm);
+  }
+}
+
 .memorial-gesture {
   position: absolute;
   z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  margin-left: -0.875rem;
-  margin-top: -0.875rem;
+  width: clamp(1.75rem, 4.5vmin, 2.5rem);
+  height: clamp(1.75rem, 4.5vmin, 2.5rem);
+  margin-left: calc(clamp(1.75rem, 4.5vmin, 2.5rem) / -2);
+  margin-top: calc(clamp(1.75rem, 4.5vmin, 2.5rem) / -2);
   border-radius: 9999px;
   background: rgb(255 255 255 / 0.92);
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
-  font-size: 0.95rem;
+  font-size: clamp(0.95rem, 2.4vmin, 1.25rem);
   line-height: 1;
   cursor: default;
   animation: memorial-gesture-float 3.6s ease-in-out infinite;
@@ -908,6 +990,45 @@ html {
   box-shadow:
     0 0 12px 3px rgb(134 188 120 / 0.5),
     0 6px 16px rgb(0 0 0 / 0.16);
+}
+
+.memorial-gesture--lamp {
+  background: radial-gradient(
+    circle at 50% 40%,
+    rgb(255 248 220 / 0.98),
+    rgb(255 220 150 / 0.95) 50%,
+    rgb(255 255 255 / 0.92) 100%
+  );
+  box-shadow:
+    0 0 10px 2px rgb(255 186 72 / 0.45),
+    0 4px 14px rgb(0 0 0 / 0.16);
+  animation-duration: 3.4s;
+}
+
+.memorial-gesture--leaves {
+  animation-duration: 4.4s;
+}
+
+.memorial-gesture--leaves:hover {
+  filter: brightness(1.08) saturate(1.2);
+  box-shadow:
+    0 0 12px 3px rgb(134 188 120 / 0.45),
+    0 6px 16px rgb(0 0 0 / 0.16);
+}
+
+.memorial-gesture--garland {
+  animation-duration: 4s;
+}
+
+.memorial-gesture--garland:hover {
+  filter: brightness(1.1) saturate(1.25);
+  box-shadow:
+    0 0 12px 3px rgb(244 163 177 / 0.5),
+    0 6px 16px rgb(0 0 0 / 0.16);
+}
+
+.memorial-gesture--garland:hover .memorial-gesture__icon {
+  transform: scale(1.35);
 }
 
 .memorial-gesture--incense:hover .memorial-gesture__icon {
