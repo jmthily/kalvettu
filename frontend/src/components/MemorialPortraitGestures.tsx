@@ -124,6 +124,8 @@ export function MemorialPortraitGestures({
       ? allEntries[rotateIndex % allEntries.length]
       : null;
   const highlightKind = current?.gesture ?? null;
+  const tipAnchor =
+    ringIcons.find((icon) => icon.kind === highlightKind) ?? null;
 
   return (
     <div
@@ -198,12 +200,16 @@ export function MemorialPortraitGestures({
         );
       })}
 
-      {current && (
+      {current && tipAnchor && (
         <div
           key={current.careId}
           className="memorial-gesture-tip memorial-gesture-tip--rotate"
           role="status"
           aria-live="polite"
+          style={{
+            left: `calc(50% + ${tipAnchor.x}%)`,
+            top: `calc(50% + ${tipAnchor.y}%)`,
+          }}
         >
           <p className="memorial-gesture-tip__gesture">
             {CARE_GESTURE_META[current.gesture]?.emoji ?? "💛"}{" "}

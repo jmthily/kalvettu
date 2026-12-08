@@ -1345,9 +1345,8 @@ html {
 }
 
 .memorial-gesture-tip--rotate {
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  /* Anchored above the active ring gesture (left/top set inline) */
+  transform: translate(-50%, calc(-100% - 1.4rem));
   animation: memorial-gesture-tip-fade 0.35s ease;
 }
 
@@ -1406,11 +1405,11 @@ html {
 @keyframes memorial-gesture-tip-fade {
   from {
     opacity: 0;
-    transform: translate(-50%, -46%);
+    transform: translate(-50%, calc(-100% - 0.9rem));
   }
   to {
     opacity: 1;
-    transform: translate(-50%, -50%);
+    transform: translate(-50%, calc(-100% - 1.4rem));
   }
 }
 
