@@ -31,12 +31,19 @@ const RING_RADIUS = 46;
 const ROTATE_MS = 2800;
 
 function approvedGestures(care: CareGesture[]): CareGesture[] {
-  return care
-    .filter((c) => c.approved !== false)
-    .sort(
-      (a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
+  return care.filter((c) => c.approved !== false);
+}
+
+/** Fisher–Yates shuffle (new array). */
+function shuffleGestures(entries: CareGesture[]): CareGesture[] {
+  const out = [...entries];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = out[i];
+    out[i] = out[j];
+    out[j] = tmp;
+  }
+  return out;
 }
 
 /** One icon per gesture kind on a single circle (no duplicate icons). */
@@ -87,6 +94,8 @@ export function MemorialPortraitGestures({
   const [burst, setBurst] = useState<Burst | null>(null);
   const [hovering, setHovering] = useState(false);
   const [rotateIndex, setRotateIndex] = useState(0);
+  /** Fresh random order each time the portrait is hovered. */
+  const [rotationOrder, setRotationOrder] = useState<CareGesture[]>([]);
   const preset = normalizePortraitSize(size);
   const cm = portraitSizeCm(preset);
   const ratio = cm / 21;
@@ -108,18 +117,24 @@ export function MemorialPortraitGestures({
   useEffect(() => {
     if (!hovering || allEntries.length === 0) {
       setRotateIndex(0);
+      setRotationOrder([]);
       return;
     }
-    if (allEntries.length === 1) return;
+    setRotationOrder(shuffleGestures(allEntries));
+    setRotateIndex(0);
+  }, [hovering, allEntries]);
+
+  useEffect(() => {
+    if (!hovering || rotationOrder.length <= 1) return;
     const t = window.setInterval(() => {
-      setRotateIndex((i) => (i + 1) % allEntries.length);
+      setRotateIndex((i) => (i + 1) % rotationOrder.length);
     }, ROTATE_MS);
     return () => window.clearInterval(t);
-  }, [hovering, allEntries.length]);
+  }, [hovering, rotationOrder]);
 
   const current =
-    hovering && allEntries.length > 0
-      ? allEntries[rotateIndex % allEntries.length]
+    hovering && rotationOrder.length > 0
+      ? rotationOrder[rotateIndex % rotationOrder.length]
       : null;
   const highlightKind = current?.gesture ?? null;
   const tipAnchor =
@@ -217,9 +232,10 @@ export function MemorialPortraitGestures({
           <p className="memorial-gesture-tip__date">
             {formatDate(current.createdAt)}
           </p>
-          {allEntries.length > 1 && (
+          {rotationOrder.length > 1 && (
             <p className="memorial-gesture-tip__pager">
-              {(rotateIndex % allEntries.length) + 1} / {allEntries.length}
+              {(rotateIndex % rotationOrder.length) + 1} /{" "}
+              {rotationOrder.length}
             </p>
           )}
         </div>
