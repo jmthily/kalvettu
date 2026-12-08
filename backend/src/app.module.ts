@@ -18,6 +18,7 @@ import { TributesModule } from './tributes/tributes.module';
 import { HistoryModule } from './history/history.module';
 import { CareModule } from './care/care.module';
 import { EventsModule } from './events/events.module';
+import { HealthController } from './health/health.controller';
 
 @Module({
   imports: [
@@ -40,5 +41,6 @@ import { EventsModule } from './events/events.module';
     CareModule,
     EventsModule,
   ],
+  controllers: [HealthController],
 })
 export class AppModule {}

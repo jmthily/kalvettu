@@ -269,12 +269,11 @@ export function TributeMediaRecorder({
       clearPreview();
     } catch (err) {
       if (err instanceof ApiError) {
-        const hint =
-          /not allowed for photo/i.test(err.message)
-            ? " Redeploy the App Runner API so voice/video uploads are allowed."
-            : err.status === 404
-              ? " Memorial may be private — sign in as admin, or make it public."
-              : "";
+        const hint = /not allowed for photo/i.test(err.message)
+          ? " Your live API is still on an old build. In AWS App Runner → your Kalvettu API service → Deploy → Deploy latest source (root: backend). After deploy, open /api/health and confirm apiRevision is tribute-av-upload-v2."
+          : err.status === 404
+            ? " Memorial may be private — sign in as admin, or make it public."
+            : "";
         setError(`${err.message}${hint}`);
       } else {
         setError(err instanceof Error ? err.message : "Could not upload recording");
