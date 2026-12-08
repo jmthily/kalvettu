@@ -171,6 +171,7 @@ function MemorialContent({
             care={care}
             burstGesture={burstGesture}
             burstNonce={burstKey}
+            size={memorial.portraitSize}
           />
         </div>
         <h1 className="font-serif text-2xl font-bold sm:text-4xl">{memorial.fullName}</h1>

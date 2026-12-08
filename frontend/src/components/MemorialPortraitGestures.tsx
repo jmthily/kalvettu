@@ -1,9 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import type { CareGesture, CareGestureKind } from "@/lib/types";
 import { CARE_GESTURE_META } from "@/lib/care-gestures";
+import {
+  normalizePortraitSize,
+  portraitSizeCm,
+  type PortraitSize,
+} from "@/lib/portrait-size";
 
 type Burst = {
   id: string;
@@ -12,7 +17,7 @@ type Burst = {
 
 /**
  * Memorial portrait with outer gesture ring.
- * Default size ≈ half of A3 (A4 short side = 210mm / 21cm), clamped for smaller screens.
+ * Size is admin-controlled (sm–xl); xl ≈ half of A3 (21 cm).
  */
 export function MemorialPortraitGestures({
   photoUrl,
@@ -20,6 +25,7 @@ export function MemorialPortraitGestures({
   care,
   burstGesture,
   burstNonce = 0,
+  size,
 }: {
   photoUrl?: string | null;
   name: string;
@@ -28,8 +34,12 @@ export function MemorialPortraitGestures({
   burstGesture?: CareGestureKind | null;
   /** Bump to replay burst for the same gesture kind. */
   burstNonce?: number;
+  /** Admin preset: sm | md | lg | xl */
+  size?: PortraitSize | string | null;
 }) {
   const [burst, setBurst] = useState<Burst | null>(null);
+  const preset = normalizePortraitSize(size);
+  const cm = portraitSizeCm(preset);
 
   useEffect(() => {
     if (!burstGesture || !burstNonce) return;
@@ -57,7 +67,12 @@ export function MemorialPortraitGestures({
   }, [care]);
 
   return (
-    <div id="memorial-portrait" className="memorial-portrait relative mx-auto">
+    <div
+      id="memorial-portrait"
+      className="memorial-portrait relative mx-auto"
+      data-portrait-size={preset}
+      style={{ ["--portrait-size"]: `${cm}cm` } as CSSProperties}
+    >
       <div
         className="memorial-portrait__ring pointer-events-none absolute rounded-full"
         aria-hidden

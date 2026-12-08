@@ -14,6 +14,12 @@ import {
   normalizeSectionOrder,
   type MemorialSectionKey,
 } from "@/lib/memorial-sections";
+import {
+  DEFAULT_PORTRAIT_SIZE,
+  normalizePortraitSize,
+  PORTRAIT_SIZE_OPTIONS,
+  type PortraitSize,
+} from "@/lib/portrait-size";
 
 function fileExtension(name: string): string {
   const parts = name.split(".");
@@ -30,6 +36,8 @@ export default function EditMemorialPage() {
   const [sectionOrder, setSectionOrder] = useState<MemorialSectionKey[]>(
     normalizeSectionOrder(null)
   );
+  const [portraitSize, setPortraitSize] =
+    useState<PortraitSize>(DEFAULT_PORTRAIT_SIZE);
 
   const load = useCallback(() => {
     api.memorials
@@ -37,6 +45,7 @@ export default function EditMemorialPage() {
       .then((m) => {
         setMemorial(m);
         setSectionOrder(normalizeSectionOrder(m.bookSectionOrder));
+        setPortraitSize(normalizePortraitSize(m.portraitSize));
       })
       .catch((e) =>
         setError(e instanceof Error ? e.message : "Failed to load memorial")
@@ -109,6 +118,7 @@ export default function EditMemorialPage() {
         biography: fd.get("biography") || undefined,
         lifeHistory: fd.get("life_history") || undefined,
         bookSectionOrder: sectionOrder,
+        portraitSize,
       });
       router.push(`/memorial/${updated.slug}`);
     } catch (err) {
@@ -170,6 +180,33 @@ export default function EditMemorialPage() {
               </label>
               <p className="mt-2 text-xs text-stone-500">JPEG, PNG, WebP or GIF</p>
             </div>
+          </div>
+
+          <div className="mt-5 space-y-1.5 border-t border-stone-100 pt-4">
+            <label
+              htmlFor="portrait_size"
+              className="block text-sm font-medium text-stone-700"
+            >
+              Memorial photo size on public page
+            </label>
+            <select
+              id="portrait_size"
+              value={portraitSize}
+              onChange={(e) =>
+                setPortraitSize(normalizePortraitSize(e.target.value))
+              }
+              className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-stone-900"
+            >
+              {PORTRAIT_SIZE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-stone-500">
+              Half A3 is about 21 cm across. Smaller sizes work better on phones;
+              the page still scales down on narrow screens.
+            </p>
           </div>
         </div>
       )}

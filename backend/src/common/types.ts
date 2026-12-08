@@ -59,6 +59,8 @@ export interface ProfileRecord {
   bookSectionOrder?: string[];
   bookPhotoMode?: 'all' | 'selected';
   bookSelectedPhotoIds?: string[];
+  /** Public memorial portrait size preset: sm | md | lg | xl. */
+  portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
   createdAt: string;
   updatedAt: string;
 }

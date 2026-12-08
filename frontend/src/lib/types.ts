@@ -20,6 +20,8 @@ export interface Memorial {
   bookSectionOrder?: string[] | null;
   bookPhotoMode?: "all" | "selected" | null;
   bookSelectedPhotoIds?: string[] | null;
+  /** Public memorial portrait diameter: sm | md | lg | xl (half A3). */
+  portraitSize?: "sm" | "md" | "lg" | "xl" | null;
 }
 
 export interface FamilyMember {

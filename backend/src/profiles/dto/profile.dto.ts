@@ -75,4 +75,8 @@ export class UpdateProfileDto {
   @IsArray()
   @IsString({ each: true })
   bookSelectedPhotoIds?: string[];
+
+  @IsOptional()
+  @IsEnum(['sm', 'md', 'lg', 'xl'])
+  portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
 }

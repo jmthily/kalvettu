@@ -857,20 +857,22 @@ html {
   padding: 0 0.25rem;
 }
 
-/* Memorial portrait + care gesture animations
-   Half of A3 ≈ A4 short side = 210mm (21cm). Clamp down on small screens. */
+/* Memorial portrait + care gesture animations.
+   --portrait-size is set inline from the admin preset (sm–xl / up to 21cm).
+   On narrow screens we cap with min() so the ring still fits. */
 .memorial-portrait {
-  --portrait-size: clamp(11cm, 58vmin, 21cm);
-  --portrait-ring-pad: clamp(1.6cm, 7vmin, 3.6cm);
+  --portrait-size: 21cm;
+  --portrait-ring-pad: clamp(1.4cm, 0.18 * var(--portrait-size), 3.6cm);
+  --portrait-display-size: min(var(--portrait-size), 72vmin, 100%);
   isolation: isolate;
-  width: calc(var(--portrait-size) + var(--portrait-ring-pad) * 2);
-  height: calc(var(--portrait-size) + var(--portrait-ring-pad) * 2);
+  width: calc(var(--portrait-display-size) + var(--portrait-ring-pad) * 2);
+  height: calc(var(--portrait-display-size) + var(--portrait-ring-pad) * 2);
   max-width: 100%;
 }
 
 .memorial-portrait__photo {
-  width: var(--portrait-size);
-  height: var(--portrait-size);
+  width: var(--portrait-display-size);
+  height: var(--portrait-display-size);
   max-width: calc(100% - var(--portrait-ring-pad) * 2);
   max-height: calc(100% - var(--portrait-ring-pad) * 2);
   transform: translate(-50%, -50%);
@@ -892,13 +894,6 @@ html {
 
 .memorial-portrait__halo {
   inset: calc(var(--portrait-ring-pad) * 0.62);
-}
-
-@media (min-width: 768px) {
-  .memorial-portrait {
-    /* Full half-A3 diameter on tablet/desktop when space allows */
-    --portrait-size: clamp(14cm, 42vw, 21cm);
-  }
 }
 
 .memorial-gesture {

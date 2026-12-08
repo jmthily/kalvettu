@@ -36,5 +36,6 @@ export function memorialToUpdateProfile(dto: UpdateMemorialDto): UpdateProfileDt
     bookSectionOrder: dto.bookSectionOrder,
     bookPhotoMode: dto.bookPhotoMode,
     bookSelectedPhotoIds: dto.bookSelectedPhotoIds,
+    portraitSize: dto.portraitSize,
   };
 }
