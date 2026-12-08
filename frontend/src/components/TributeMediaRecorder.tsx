@@ -5,14 +5,25 @@ import { ApiError, api } from "@/lib/api";
 
 type Mode = "audio" | "video";
 
+/** Safari/iOS often save an empty blob unless MediaRecorder uses a timeslice. */
+function needsRecorderTimeslice(): boolean {
+  if (typeof navigator === "undefined") return true;
+  const ua = navigator.userAgent;
+  const isIOS = /iPad|iPhone|iPod/.test(ua);
+  const isSafari = /Safari/.test(ua) && !/Chrome|CriOS|FxiOS|Edg|Chromium/.test(ua);
+  return isIOS || isSafari;
+}
+
 function pickRecorderMime(mode: Mode): string | undefined {
+  // Prefer mp4 for audio when available — timesliced WebM often only plays the
+  // first cluster in <audio> (sounds like the first line of a poem).
   const candidates =
     mode === "audio"
       ? [
-          "audio/webm;codecs=opus",
-          "audio/webm",
           "audio/mp4",
           "audio/aac",
+          "audio/webm;codecs=opus",
+          "audio/webm",
           "audio/ogg",
         ]
       : [
@@ -167,31 +178,41 @@ export function TributeMediaRecorder({
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
       recorder.onstop = () => {
-        const fallbackType =
-          mime?.split(";")[0] ||
-          recorder.mimeType?.split(";")[0] ||
-          (mode === "audio" ? "audio/webm" : "video/webm");
-        const chunkType = chunksRef.current[0]?.type?.split(";")[0];
-        const blobType = normalizeContentType(
-          mode,
-          chunkType || fallbackType
-        );
-        const blob = new Blob(chunksRef.current, { type: blobType });
-        recordedBlobRef.current = blob;
-        recordedMimeRef.current = blobType;
-        const url = URL.createObjectURL(blob);
-        setPreviewUrl(url);
-        stopStream();
-        if (liveVideoRef.current) liveVideoRef.current.srcObject = null;
+        // Final dataavailable from stop() can arrive just before onstop; defer
+        // so we do not finalize an empty chunk list on Safari.
+        queue Promise.resolve().then(() => {
+          const fallbackType =
+            mime?.split(";")[0] ||
+            recorder.mimeType?.split(";")[0] ||
+            (mode === "audio" ? "audio/webm" : "video/webm");
+          const chunkType = chunksRef.current[0]?.type?.split(";")[0];
+          const blobType = normalizeContentType(
+            mode,
+            chunkType || fallbackType
+          );
+          const blob = new Blob(chunksRef.current, { type: blobType });
+          recordedBlobRef.current = blob;
+          recordedMimeRef.current = blobType;
+          if (blob.size > 0) {
+            const url = URL.createObjectURL(blob);
+            setPreviewUrl(url);
+          } else {
+            setError(
+              "Recording is empty — hold record a second longer, then try again."
+            );
+          }
+          stopStream();
+          if (liveVideoRef.current) liveVideoRef.current.srcObject = null;
+        });
       };
       mediaRecorderRef.current = recorder;
-      // Audio: one blob on stop. Timesliced WebM often only plays the first
-      // cluster in <audio> (sounds like “only the first line”).
-      // Video: short timeslice still helps Safari emit chunks reliably.
-      if (mode === "audio") {
+      // Chrome audio: no timeslice → one blob that plays fully.
+      // Safari/iOS: timeslice required or the saved blob is often empty.
+      // mp4 (preferred above) still plays fully with timeslice; WebM may not.
+      if (mode === "audio" && !needsRecorderTimeslice()) {
         recorder.start();
       } else {
-        recorder.start(1000);
+        recorder.start(250);
       }
       setRecording(true);
     } catch (err) {
@@ -206,15 +227,26 @@ export function TributeMediaRecorder({
 
   function stopRecording() {
     const recorder = mediaRecorderRef.current;
-    if (recorder && recorder.state !== "inactive") {
-      try {
-        recorder.requestData?.();
-      } catch {
-        /* older browsers */
-      }
-      recorder.stop();
+    if (!recorder || recorder.state === "inactive") {
+      setRecording(false);
+      return;
     }
     setRecording(false);
+    try {
+      recorder.requestData?.();
+    } catch {
+      /* older browsers */
+    }
+    // Brief delay so requestData can flush before stop on flaky WebKit builds.
+    window.setTimeout(() => {
+      if (recorder.state !== "inactive") {
+        try {
+          recorder.stop();
+        } catch {
+          /* already stopped */
+        }
+      }
+    }, 80);
   }
 
   async function uploadRecording() {
