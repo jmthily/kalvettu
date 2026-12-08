@@ -912,17 +912,20 @@ html {
 }
 
 /* Memorial portrait + care gesture animations.
-   --portrait-size is set inline from the admin preset (sm–xl / up to 21cm).
-   Cap with vmin only — never use 100% here (parent width depends on this box). */
+   --portrait-size / --portrait-ratio are set inline from the admin preset (sm–xl).
+   Scale the largest preset (21cm) to fit the viewport, then apply the ratio so
+   sm/md/lg/xl stay visibly different (a flat vmin/vw cap made them identical). */
 .memorial-portrait {
   --portrait-size: 21cm;
-  --portrait-display-size: min(var(--portrait-size), 70vmin);
+  --portrait-ratio: 1;
+  --portrait-fit: min(21cm, 85vw, 70vh);
+  --portrait-display-size: calc(var(--portrait-ratio) * var(--portrait-fit));
   --portrait-ring-pad: clamp(1.25cm, calc(0.16 * var(--portrait-display-size)), 3.25cm);
   isolation: isolate;
   box-sizing: border-box;
   width: calc(var(--portrait-display-size) + (var(--portrait-ring-pad) * 2));
   height: calc(var(--portrait-display-size) + (var(--portrait-ring-pad) * 2));
-  max-width: min(100%, calc(70vmin + 6.5cm));
+  max-width: 100%;
 }
 
 .memorial-portrait__photo {

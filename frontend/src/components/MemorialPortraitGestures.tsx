@@ -39,6 +39,8 @@ export function MemorialPortraitGestures({
   const [burst, setBurst] = useState<Burst | null>(null);
   const preset = normalizePortraitSize(size);
   const cm = portraitSizeCm(preset);
+  /** Ratio vs largest preset (21cm) so smaller sizes stay visibly distinct when scaled to fit. */
+  const ratio = cm / 21;
 
   useEffect(() => {
     if (!burstGesture || !burstNonce) return;
@@ -70,7 +72,12 @@ export function MemorialPortraitGestures({
       id="memorial-portrait"
       className="memorial-portrait relative mx-auto"
       data-portrait-size={preset}
-      style={{ ["--portrait-size"]: `${cm}cm` } as CSSProperties}
+      style={
+        {
+          ["--portrait-size"]: `${cm}cm`,
+          ["--portrait-ratio"]: String(ratio),
+        } as CSSProperties
+      }
     >
       <div
         className="memorial-portrait__ring pointer-events-none absolute rounded-full"

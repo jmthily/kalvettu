@@ -1,4 +1,4 @@
-import { IsArray, IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsEnum, IsIn, IsNumber, IsOptional, IsString } from 'class-validator';
 
 export class CreateProfileDto {
   @IsEnum(['living', 'memorial', 'ancestor'])
@@ -77,6 +77,6 @@ export class UpdateProfileDto {
   bookSelectedPhotoIds?: string[];
 
   @IsOptional()
-  @IsEnum(['sm', 'md', 'lg', 'xl'])
+  @IsIn(['sm', 'md', 'lg', 'xl'])
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
 }

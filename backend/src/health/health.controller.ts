@@ -7,7 +7,7 @@ export class HealthController {
     return {
       ok: true,
       // Bump when upload/MIME behaviour changes — use to confirm App Runner redeployed.
-      apiRevision: 'care-gestures-isin-v3',
+      apiRevision: 'portrait-size-isin-v4',
       tributeAudioVideoUpload: true,
       careGestures: [
         'candle',

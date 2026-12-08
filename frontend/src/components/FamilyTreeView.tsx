@@ -43,6 +43,11 @@ function partnerVariant(variant: NodeVariant): NodeVariant {
   return "default";
 }
 
+/** Prefer அமரர் when the name is in Tamil script; otherwise English "Late". */
+function deceasedHonorific(name: string): string {
+  return /[\u0B80-\u0BFF]/.test(name) ? "அமரர்" : "Late";
+}
+
 function PersonNode({
   person,
   variant = person?.isMemorial ? "memorial" : "default",
@@ -94,7 +99,9 @@ function PersonNode({
       <p className="family-tree-node__name">{name}</p>
       <p className="family-tree-node__label">{person.relationshipLabel ?? ""}</p>
       {!person.isLiving && !person.isMemorial && (
-        <span className="family-tree-node__memory">In memory</span>
+        <span className="family-tree-node__memory">
+          {deceasedHonorific(name)}
+        </span>
       )}
       {interactive && (
         <span className="family-tree-node__hint">Click to edit</span>

@@ -54,6 +54,6 @@ export class UpdateMemorialDto {
   bookSelectedPhotoIds?: string[];
 
   @IsOptional()
-  @IsEnum(['sm', 'md', 'lg', 'xl'])
+  @IsIn(['sm', 'md', 'lg', 'xl'])
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
 }
