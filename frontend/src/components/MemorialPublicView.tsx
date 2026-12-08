@@ -1127,7 +1127,12 @@ function CarePanel({
         "Thank you — your gesture appears on the memorial portrait above."
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not submit remembrance");
+      const raw = err instanceof Error ? err.message : "Could not submit remembrance";
+      setError(
+        /must be one of the following values/i.test(raw)
+          ? `${raw} — Redeploy the App Runner API so garland/lamp/leaves are accepted.`
+          : raw
+      );
     } finally {
       setBusy(false);
     }

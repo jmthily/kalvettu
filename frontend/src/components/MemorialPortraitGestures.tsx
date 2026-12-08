@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import Image from "next/image";
 import type { CareGesture, CareGestureKind } from "@/lib/types";
 import { CARE_GESTURE_META } from "@/lib/care-gestures";
 import {
@@ -85,14 +84,12 @@ export function MemorialPortraitGestures({
 
       <div className="memorial-portrait__photo absolute left-1/2 top-1/2 overflow-hidden rounded-full border-[3px] border-gold-300 bg-maroon-900 shadow-lg">
         {photoUrl ? (
-          <Image
+          // Use plain img for signed S3 URLs — more reliable than next/image sizing.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
             src={photoUrl}
             alt={name}
-            width={840}
-            height={840}
-            className="h-full w-full object-cover"
-            unoptimized
-            priority
+            className="block h-full w-full object-cover"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center font-serif text-6xl text-gold-200 sm:text-7xl md:text-8xl">

@@ -859,22 +859,22 @@ html {
 
 /* Memorial portrait + care gesture animations.
    --portrait-size is set inline from the admin preset (sm–xl / up to 21cm).
-   On narrow screens we cap with min() so the ring still fits. */
+   Cap with vmin only — never use 100% here (parent width depends on this box). */
 .memorial-portrait {
   --portrait-size: 21cm;
-  --portrait-ring-pad: clamp(1.4cm, 0.18 * var(--portrait-size), 3.6cm);
-  --portrait-display-size: min(var(--portrait-size), 72vmin, 100%);
+  --portrait-display-size: min(var(--portrait-size), 70vmin);
+  --portrait-ring-pad: clamp(1.25cm, calc(0.16 * var(--portrait-display-size)), 3.25cm);
   isolation: isolate;
-  width: calc(var(--portrait-display-size) + var(--portrait-ring-pad) * 2);
-  height: calc(var(--portrait-display-size) + var(--portrait-ring-pad) * 2);
-  max-width: 100%;
+  box-sizing: border-box;
+  width: calc(var(--portrait-display-size) + (var(--portrait-ring-pad) * 2));
+  height: calc(var(--portrait-display-size) + (var(--portrait-ring-pad) * 2));
+  max-width: min(100%, calc(70vmin + 6.5cm));
 }
 
 .memorial-portrait__photo {
+  box-sizing: border-box;
   width: var(--portrait-display-size);
   height: var(--portrait-display-size);
-  max-width: calc(100% - var(--portrait-ring-pad) * 2);
-  max-height: calc(100% - var(--portrait-ring-pad) * 2);
   transform: translate(-50%, -50%);
 }
 

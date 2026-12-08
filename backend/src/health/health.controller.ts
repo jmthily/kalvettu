@@ -7,8 +7,17 @@ export class HealthController {
     return {
       ok: true,
       // Bump when upload/MIME behaviour changes — use to confirm App Runner redeployed.
-      apiRevision: 'tribute-av-upload-v2',
+      apiRevision: 'care-gestures-isin-v3',
       tributeAudioVideoUpload: true,
+      careGestures: [
+        'candle',
+        'flowers',
+        'prayer',
+        'incense',
+        'lamp',
+        'leaves',
+        'garland',
+      ],
     };
   }
 }
