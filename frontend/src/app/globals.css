@@ -695,7 +695,7 @@ html {
   padding: 0.35rem 0.5rem;
   border-radius: 0.875rem;
   background: rgb(248 250 252 / 0.85);
-  border: 1px dashed rgb(148 163 184 / 0.45);
+  border: 1px solid rgb(148 163 184 / 0.55);
 }
 
 .family-tree-branch-column--memorial {
@@ -999,7 +999,7 @@ html {
 
 /* Sibling partners — lighter slate */
 .family-tree-node--sibling-partner {
-  border: 1px dashed rgb(148 163 184 / 0.7);
+  border: 1px solid rgb(148 163 184 / 0.7);
   background: white;
 }
 
