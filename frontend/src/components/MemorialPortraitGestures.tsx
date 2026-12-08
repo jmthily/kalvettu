@@ -1,6 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+} from "react";
 import type { CareGesture, CareGestureKind } from "@/lib/types";
 import { CARE_GESTURE_META } from "@/lib/care-gestures";
 import {
@@ -8,15 +13,65 @@ import {
   portraitSizeCm,
   type PortraitSize,
 } from "@/lib/portrait-size";
+import { formatDate } from "@/lib/utils";
 
 type Burst = {
   id: string;
   gesture: CareGestureKind;
 };
 
+type PlacedGesture = {
+  entry: CareGesture;
+  x: number;
+  y: number;
+  delay: number;
+  ring: number;
+};
+
+/** Max icons per ring before starting another concentric ring. */
+const MAX_PER_RING = 18;
+const RING_RADII = [40, 48, 56] as const;
+
+function placeAllGestures(care: CareGesture[]): PlacedGesture[] {
+  const approved = care
+    .filter((c) => c.approved !== false)
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  if (approved.length === 0) return [];
+
+  const ringCount = Math.min(
+    RING_RADII.length,
+    Math.max(1, Math.ceil(approved.length / MAX_PER_RING))
+  );
+  const perRing = Math.ceil(approved.length / ringCount);
+
+  return approved.map((entry, i) => {
+    const ring = Math.min(ringCount - 1, Math.floor(i / perRing));
+    const indexInRing = i - ring * perRing;
+    const countInRing = Math.min(
+      perRing,
+      approved.length - ring * perRing
+    );
+    const angleDeg = -90 + (indexInRing * 360) / Math.max(countInRing, 1);
+    const angleRad = (angleDeg * Math.PI) / 180;
+    const r = RING_RADII[ring] ?? RING_RADII[RING_RADII.length - 1];
+    return {
+      entry,
+      x: Math.cos(angleRad) * r,
+      y: Math.sin(angleRad) * r,
+      delay: (i % 8) * 0.28,
+      ring,
+    };
+  });
+}
+
 /**
- * Memorial portrait with outer gesture ring.
+ * Memorial portrait with outer gesture ring(s).
  * Size is admin-controlled (sm–xl); xl ≈ half of A3 (21 cm).
+ * All approved gestures are shown (multiple rings when needed); hover
+ * reveals name, gesture, note, and date.
  */
 export function MemorialPortraitGestures({
   photoUrl,
@@ -37,6 +92,7 @@ export function MemorialPortraitGestures({
   size?: PortraitSize | string | null;
 }) {
   const [burst, setBurst] = useState<Burst | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const preset = normalizePortraitSize(size);
   const cm = portraitSizeCm(preset);
   /** Ratio vs largest preset (21cm) so smaller sizes stay visibly distinct when scaled to fit. */
@@ -50,22 +106,8 @@ export function MemorialPortraitGestures({
     return () => window.clearTimeout(t);
   }, [burstGesture, burstNonce]);
 
-  const placed = useMemo(() => {
-    const approved = care.filter((c) => c.approved !== false);
-    const capped = approved.slice(0, 12);
-    const n = Math.max(capped.length, 1);
-    return capped.map((entry, i) => {
-      const angleDeg = -90 + (i * 360) / n;
-      const angleRad = (angleDeg * Math.PI) / 180;
-      const r = 46;
-      return {
-        entry,
-        x: Math.cos(angleRad) * r,
-        y: Math.sin(angleRad) * r,
-        delay: (i % 6) * 0.35,
-      };
-    });
-  }, [care]);
+  const placed = useMemo(() => placeAllGestures(care), [care]);
+  const active = placed.find((p) => p.entry.careId === activeId) ?? null;
 
   return (
     <div
@@ -105,28 +147,82 @@ export function MemorialPortraitGestures({
         )}
       </div>
 
-      {placed.map(({ entry, x, y, delay }) => {
+      {placed.map(({ entry, x, y, delay, ring }) => {
         const from = entry.name?.trim();
-        const label = from ? `From ${from}` : "A gesture of care";
+        const action =
+          CARE_GESTURE_META[entry.gesture]?.actionLabel ?? entry.gesture;
+        const label = from ? `${action} — from ${from}` : action;
         const emoji = CARE_GESTURE_META[entry.gesture]?.emoji ?? "💛";
+        const isActive = activeId === entry.careId;
         return (
-          <span
+          <button
             key={entry.careId}
-            className={`memorial-gesture memorial-gesture--${entry.gesture}`}
+            type="button"
+            className={`memorial-gesture memorial-gesture--${entry.gesture}${
+              ring > 0 ? ` memorial-gesture--ring-${ring}` : ""
+            }${isActive ? " memorial-gesture--active" : ""}`}
             style={{
               left: `calc(50% + ${x}%)`,
               top: `calc(50% + ${y}%)`,
               animationDelay: `${delay}s`,
             }}
-            title={label}
             aria-label={label}
+            aria-expanded={isActive}
+            onMouseEnter={() => setActiveId(entry.careId)}
+            onMouseLeave={() =>
+              setActiveId((id) => (id === entry.careId ? null : id))
+            }
+            onFocus={() => setActiveId(entry.careId)}
+            onBlur={() =>
+              setActiveId((id) => (id === entry.careId ? null : id))
+            }
+            onClick={() =>
+              setActiveId((id) => (id === entry.careId ? null : entry.careId))
+            }
           >
             <span className="memorial-gesture__icon" aria-hidden>
               {emoji}
             </span>
-          </span>
+          </button>
         );
       })}
+
+      {active && (
+        <div
+          className="memorial-gesture-tip"
+          role="tooltip"
+          style={{
+            left: `calc(50% + ${active.x}%)`,
+            top: `calc(50% + ${active.y}%)`,
+          }}
+          onMouseEnter={() => setActiveId(active.entry.careId)}
+          onMouseLeave={() => setActiveId(null)}
+        >
+          <p className="memorial-gesture-tip__gesture">
+            {CARE_GESTURE_META[active.entry.gesture]?.emoji ?? "💛"}{" "}
+            {CARE_GESTURE_META[active.entry.gesture]?.actionLabel ??
+              active.entry.gesture}
+          </p>
+          <p className="memorial-gesture-tip__from">
+            {active.entry.name?.trim() || "Anonymous"}
+          </p>
+          {active.entry.note?.trim() && (
+            <p className="memorial-gesture-tip__note">
+              {active.entry.note.trim()}
+            </p>
+          )}
+          <p className="memorial-gesture-tip__date">
+            {formatDate(active.entry.createdAt)}
+          </p>
+        </div>
+      )}
+
+      {placed.length > 0 && (
+        <p className="memorial-portrait__count sr-only">
+          {placed.length} care gesture{placed.length === 1 ? "" : "s"} around
+          the portrait. Hover or tap each to read who left it.
+        </p>
+      )}
 
       {burst && (
         <span
