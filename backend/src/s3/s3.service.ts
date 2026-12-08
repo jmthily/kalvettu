@@ -97,9 +97,12 @@ export class S3Service {
         } else if (baseType.startsWith('image/')) {
           type = 'photo';
         } else {
-          const detected = Object.entries(ALLOWED_TYPES).find(([, types]) =>
-            types.includes(baseType),
-          );
+          const detected = (
+            Object.entries(ALLOWED_TYPES) as [
+              'photo' | 'video' | 'audio' | 'document',
+              string[],
+            ][]
+          ).find(([, types]) => types.includes(baseType));
           if (detected) {
             type = detected[0];
           } else {
