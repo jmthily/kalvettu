@@ -179,7 +179,8 @@ function ContributeForm() {
         defaultMode="audio"
         openLabel="Voice a new memory"
         title="Voice a new memory"
-        hint="Record, Attach, then Submit. You should see a player under Attached first."
+        hint="Turn on Transcribe, pick Tamil / English / Sinhala, then Record → Attach → Submit."
+        enableTranscript
         onUploaded={attachRecording}
       />
       {attachments.length > 0 && (

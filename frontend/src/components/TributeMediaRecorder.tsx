@@ -122,8 +122,11 @@ export function TributeMediaRecorder({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [speechLang, setSpeechLang] =
     useState<TributeSpeechLang>(defaultSpeechLang);
+  const [wantTranscript, setWantTranscript] = useState(enableTranscript);
   const [transcriptDraft, setTranscriptDraft] = useState("");
   const [interimTranscript, setInterimTranscript] = useState("");
+  /** Detect after mount — SSR has no window.SpeechRecognition. */
+  const [sttSupported, setSttSupported] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const recordedBlobRef = useRef<Blob | null>(null);
@@ -133,7 +136,7 @@ export function TributeMediaRecorder({
   const panelRef = useRef<HTMLDivElement | null>(null);
   const stopTranscriptRef = useRef<(() => void) | null>(null);
   const transcriptRef = useRef("");
-  const canTranscribe = enableTranscript && speechRecognitionSupported();
+  const canTranscribe = wantTranscript && sttSupported;
 
   useEffect(() => {
     setOpen(defaultOpen);
@@ -142,6 +145,10 @@ export function TributeMediaRecorder({
   useEffect(() => {
     setMode(defaultMode);
   }, [defaultMode]);
+
+  useEffect(() => {
+    setSttSupported(speechRecognitionSupported());
+  }, []);
 
   useEffect(() => {
     if (open && panelRef.current) {
@@ -181,8 +188,8 @@ export function TributeMediaRecorder({
   function startTranscript() {
     stopTranscript();
     if (!canTranscribe) return;
-    transcriptRef.current = "";
-    setTranscriptDraft("");
+    // Keep any text the user already typed; append live speech after it.
+    transcriptRef.current = transcriptDraft.trim();
     setInterimTranscript("");
     stopTranscriptRef.current = startSpeechTranscript(speechLang, {
       onFinal: (text) => {
@@ -203,6 +210,12 @@ export function TributeMediaRecorder({
       return;
     }
     try {
+      // Start speech recognition before MediaRecorder so both can share the mic
+      // session more reliably (Chrome often fails if STT starts second).
+      if (canTranscribe) {
+        startTranscript();
+      }
+
       const stream = await navigator.mediaDevices.getUserMedia(
         mode === "audio"
           ? { audio: true }
@@ -268,7 +281,6 @@ export function TributeMediaRecorder({
       } else {
         recorder.start(250);
       }
-      startTranscript();
       setRecording(true);
     } catch (err) {
       stopTranscript();
@@ -356,12 +368,14 @@ export function TributeMediaRecorder({
         mode === "audio"
           ? `<p><audio controls src="s3:${fileKey}"></audio></p>`
           : `<p><video controls src="s3:${fileKey}" style="max-width:100%;border-radius:0.5rem"></video></p>`;
+      const transcript =
+        (transcriptDraft || transcriptRef.current).trim() || undefined;
       onUploaded({
         storageHtml,
         previewUrl: confirmed.mediaUrl || confirmed.imageUrl,
         kind: mode,
         fileKey,
-        transcript: transcriptRef.current.trim() || undefined,
+        transcript: wantTranscript ? transcript : undefined,
       });
       clearPreview();
       transcriptRef.current = "";
@@ -455,33 +469,92 @@ export function TributeMediaRecorder({
       </div>
 
       {enableTranscript && (
-        <div className="mt-3">
-          <label
-            htmlFor="tribute-speech-lang"
-            className="block text-xs font-medium text-stone-600"
-          >
-            Spoken language (for transcription)
+        <div className="mt-3 space-y-3 rounded-lg border border-maroon-200 bg-white p-3">
+          <label className="flex cursor-pointer items-start gap-2">
+            <input
+              type="checkbox"
+              checked={wantTranscript}
+              disabled={disabled || recording || busy}
+              onChange={(e) => setWantTranscript(e.target.checked)}
+              className="mt-0.5 rounded border-stone-300 text-maroon-700 focus:ring-maroon-500"
+            />
+            <span>
+              <span className="block text-sm font-medium text-maroon-900">
+                Transcribe to written text
+              </span>
+              <span className="block text-xs text-stone-500">
+                Choose Tamil, English, or Sinhala. Live speech-to-text runs while
+                you record (best in Chrome). You can also type or edit below.
+              </span>
+            </span>
           </label>
-          <select
-            id="tribute-speech-lang"
-            value={speechLang}
-            disabled={disabled || recording || busy}
-            onChange={(e) =>
-              setSpeechLang(e.target.value as TributeSpeechLang)
-            }
-            className="mt-1 w-full max-w-xs rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800"
-          >
-            {TRIBUTE_SPEECH_LANGS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-          {!canTranscribe && (
-            <p className="mt-1 text-xs text-stone-500">
-              Live transcription needs Chrome (or another browser with speech
-              recognition). You can still attach the recording without typing.
-            </p>
+
+          {wantTranscript && (
+            <>
+              <div>
+                <label
+                  htmlFor="tribute-speech-lang"
+                  className="block text-xs font-medium text-stone-600"
+                >
+                  Spoken language
+                </label>
+                <select
+                  id="tribute-speech-lang"
+                  value={speechLang}
+                  disabled={disabled || recording || busy}
+                  onChange={(e) =>
+                    setSpeechLang(e.target.value as TributeSpeechLang)
+                  }
+                  className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800 sm:max-w-xs"
+                >
+                  {TRIBUTE_SPEECH_LANGS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                {!sttSupported && (
+                  <p className="mt-1 text-xs text-amber-800">
+                    This browser cannot auto-transcribe. Type what you said in
+                    the box below, or open this page in Chrome for live
+                    transcription.
+                  </p>
+                )}
+              </div>
+              <div>
+                <label
+                  htmlFor="tribute-transcript"
+                  className="block text-xs font-medium text-stone-600"
+                >
+                  {recording
+                    ? "Transcript (live)"
+                    : "Transcript (edit before attach)"}
+                </label>
+                <textarea
+                  id="tribute-transcript"
+                  rows={3}
+                  value={
+                    recording && interimTranscript
+                      ? `${transcriptDraft}${
+                          transcriptDraft ? " " : ""
+                        }${interimTranscript}`
+                      : transcriptDraft
+                  }
+                  onChange={(e) => {
+                    if (recording) return;
+                    setTranscriptDraft(e.target.value);
+                    transcriptRef.current = e.target.value;
+                  }}
+                  readOnly={recording}
+                  placeholder={
+                    sttSupported
+                      ? "Text appears here as you speak…"
+                      : "Type the words you spoke…"
+                  }
+                  className="mt-1 w-full rounded-lg border border-stone-300 bg-cream-50 px-3 py-2 text-sm text-stone-800 placeholder:text-stone-400"
+                />
+              </div>
+            </>
           )}
         </div>
       )}
@@ -537,23 +610,6 @@ export function TributeMediaRecorder({
           </>
         )}
       </div>
-      {(recording || transcriptDraft || interimTranscript) &&
-        enableTranscript && (
-          <div className="mt-3 rounded-lg border border-stone-200 bg-white p-3">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">
-              {recording ? "Transcribing…" : "Transcript"}
-            </p>
-            <p className="mt-1 text-sm text-stone-700">
-              {transcriptDraft || interimTranscript
-                ? `${transcriptDraft}${
-                    interimTranscript
-                      ? `${transcriptDraft ? " " : ""}${interimTranscript}`
-                      : ""
-                  }`
-                : "Speak clearly — text appears here when supported."}
-            </p>
-          </div>
-        )}
       {error && (
         <p className="mt-2 break-words text-sm text-red-600" role="alert">
           {error}
