@@ -34,6 +34,8 @@ export interface Memorial {
   portraitGesturePlacement?: "around" | "tray" | null;
   /** Photo-real garland + taller brass lamp images instead of SVG décor. */
   portraitRichDecor?: boolean | null;
+  /** Header/cover backdrop behind the portrait. */
+  portraitBackdrop?: "maroon" | "black" | null;
 }
 
 export interface FamilyMember {

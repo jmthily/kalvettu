@@ -164,7 +164,16 @@ function MemorialContent({
       <div className="no-print">
         <SiteHeader memorialSlug={slug} memorialName={memorial.fullName} />
       </div>
-      <header className="no-print bg-gradient-to-b from-maroon-800 to-maroon-700 px-4 py-10 text-center text-white sm:py-16">
+      <header
+        className={`no-print px-4 py-10 text-center text-white sm:py-16 ${
+          memorial.portraitBackdrop === "black"
+            ? "bg-black"
+            : "bg-gradient-to-b from-maroon-800 to-maroon-700"
+        }`}
+        data-portrait-backdrop={
+          memorial.portraitBackdrop === "black" ? "black" : "maroon"
+        }
+      >
         <div className="mb-4 sm:mb-6">
           <MemorialPortraitGestures
             photoUrl={memorial.profilePhotoUrl}

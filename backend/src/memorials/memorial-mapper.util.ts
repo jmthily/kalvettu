@@ -43,5 +43,6 @@ export function memorialToUpdateProfile(dto: UpdateMemorialDto): UpdateProfileDt
     portraitGarland: dto.portraitGarland,
     portraitGesturePlacement: dto.portraitGesturePlacement,
     portraitRichDecor: dto.portraitRichDecor,
+    portraitBackdrop: dto.portraitBackdrop,
   };
 }

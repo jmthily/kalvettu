@@ -72,6 +72,8 @@ export interface ProfileRecord {
   portraitGesturePlacement?: 'around' | 'tray';
   /** Photo-real garland + taller brass lamp images instead of SVG décor. */
   portraitRichDecor?: boolean;
+  /** Header/cover backdrop behind the portrait. */
+  portraitBackdrop?: 'maroon' | 'black';
   createdAt: string;
   updatedAt: string;
 }

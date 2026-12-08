@@ -7,7 +7,18 @@ import {
   IsOptional,
   IsString,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
+
+function toOptionalBoolean({ value }: { value: unknown }): boolean | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (value === true || value === 'true' || value === 1 || value === '1') {
+    return true;
+  }
+  if (value === false || value === 'false' || value === 0 || value === '0') {
+    return false;
+  }
+  return value as boolean;
+}
 
 export class CreateMemorialDto {
   @IsString()
@@ -78,6 +89,7 @@ export class UpdateMemorialDto {
   portraitShape?: 'circle' | 'square';
 
   @IsOptional()
+  @Transform(toOptionalBoolean)
   @IsBoolean()
   portraitGarland?: boolean;
 
@@ -86,6 +98,11 @@ export class UpdateMemorialDto {
   portraitGesturePlacement?: 'around' | 'tray';
 
   @IsOptional()
+  @Transform(toOptionalBoolean)
   @IsBoolean()
   portraitRichDecor?: boolean;
+
+  @IsOptional()
+  @IsIn(['maroon', 'black'])
+  portraitBackdrop?: 'maroon' | 'black';
 }

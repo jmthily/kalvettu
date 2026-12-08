@@ -34,6 +34,7 @@ export interface MemorialDto {
   portraitGarland?: boolean;
   portraitGesturePlacement?: 'around' | 'tray';
   portraitRichDecor?: boolean;
+  portraitBackdrop?: 'maroon' | 'black';
   createdAt: string;
   updatedAt: string;
 }
@@ -162,6 +163,7 @@ export function toMemorial(p: ProfileRecord): MemorialDto {
     portraitGarland: p.portraitGarland,
     portraitGesturePlacement: p.portraitGesturePlacement,
     portraitRichDecor: p.portraitRichDecor,
+    portraitBackdrop: p.portraitBackdrop,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
   };

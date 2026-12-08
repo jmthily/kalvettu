@@ -1605,6 +1605,15 @@ html {
   text-align: center;
 }
 
+/* Black cover backdrop (announcement style) */
+header[data-portrait-backdrop="black"] {
+  background: #000;
+}
+
+header[data-portrait-backdrop="black"] .memorial-altar__tray-empty {
+  color: rgb(69 26 3 / 0.85);
+}
+
 .memorial-altar__tray-decor {
   position: absolute;
   inset: 0;
