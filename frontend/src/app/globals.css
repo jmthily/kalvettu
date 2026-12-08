@@ -852,6 +852,34 @@ html {
   color: rgb(148 163 184);
 }
 
+/* Equalize sibling + sibling-partner tiles to the largest measured frame */
+.family-tree-siblings--equalized .family-tree-node--sibling,
+.family-tree-siblings--equalized .family-tree-node--sibling-partner {
+  box-sizing: border-box;
+  display: flex;
+  width: var(--ft-sibling-w);
+  min-width: var(--ft-sibling-w);
+  max-width: var(--ft-sibling-w);
+  height: var(--ft-sibling-h);
+  min-height: var(--ft-sibling-h);
+  max-height: var(--ft-sibling-h);
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+}
+
+.family-tree-siblings--equalized .family-tree-node--sibling .family-tree-node__name,
+.family-tree-siblings--equalized
+  .family-tree-node--sibling-partner
+  .family-tree-node__name,
+.family-tree-siblings--equalized .family-tree-node--sibling .family-tree-node__label,
+.family-tree-siblings--equalized
+  .family-tree-node--sibling-partner
+  .family-tree-node__label {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
 /* Avatars */
 .family-tree-node__avatar {
   margin: 0 auto 0.5rem;

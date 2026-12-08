@@ -338,6 +338,74 @@ function PedigreeKidsRow({
   );
 }
 
+const SIBLING_NODE_SELECTOR =
+  ".family-tree-node--sibling, .family-tree-node--sibling-partner";
+
+/**
+ * Make every sibling / sibling-partner tile the same size as the largest
+ * one in this lineage row (memorial + partner sides together).
+ */
+function useEqualSiblingFrames(fingerprint: string) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+
+    const clearEqualized = () => {
+      root.classList.remove("family-tree-siblings--equalized");
+      root.style.removeProperty("--ft-sibling-w");
+      root.style.removeProperty("--ft-sibling-h");
+    };
+
+    const measure = () => {
+      clearEqualized();
+      void root.offsetWidth;
+
+      const nodes = root.querySelectorAll<HTMLElement>(SIBLING_NODE_SELECTOR);
+      if (nodes.length < 2) return;
+
+      let maxW = 0;
+      let maxH = 0;
+      nodes.forEach((node) => {
+        const rect = node.getBoundingClientRect();
+        maxW = Math.max(maxW, rect.width);
+        maxH = Math.max(maxH, rect.height);
+      });
+      if (maxW <= 0 || maxH <= 0) return;
+
+      root.style.setProperty("--ft-sibling-w", `${Math.ceil(maxW)}px`);
+      root.style.setProperty("--ft-sibling-h", `${Math.ceil(maxH)}px`);
+      root.classList.add("family-tree-siblings--equalized");
+    };
+
+    const ro = new ResizeObserver(() => {
+      // Disconnect while measuring so equalize size changes don't loop.
+      ro.disconnect();
+      measure();
+      ro.observe(root);
+      root
+        .querySelectorAll<HTMLElement>(SIBLING_NODE_SELECTOR)
+        .forEach((node) => ro.observe(node));
+    });
+
+    measure();
+    ro.observe(root);
+    root
+      .querySelectorAll<HTMLElement>(SIBLING_NODE_SELECTOR)
+      .forEach((node) => ro.observe(node));
+    window.addEventListener("resize", measure);
+
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+      clearEqualized();
+    };
+  }, [fingerprint]);
+
+  return ref;
+}
+
 function SiblingHoverCard({
   node,
   interactive,
@@ -531,6 +599,24 @@ function CoupleLineages({
   const showMemorialParents = pairHasParents(memorialParents);
   const showPartnerParents = Boolean(spouse) && pairHasParents(partnerParents);
 
+  const siblingFrameKey = [...memorialSiblings, ...partnerSiblings]
+    .map((slot) => {
+      const p = slot.node.person;
+      const s = slot.node.spouse;
+      return [
+        p.id,
+        p.fullName,
+        p.isLiving ? "1" : "0",
+        p.relationshipLabel ?? "",
+        s?.id ?? "",
+        s?.fullName ?? "",
+        s?.isLiving ? "1" : "0",
+        s?.relationshipLabel ?? "",
+      ].join(":");
+    })
+    .join("|");
+  const lineagesRef = useEqualSiblingFrames(siblingFrameKey);
+
   return (
     <div className="family-tree-tier">
       <p className="mb-3 text-center text-xs font-medium uppercase tracking-wider text-stone-400">
@@ -540,7 +626,7 @@ function CoupleLineages({
             ? "Memorial person & siblings"
             : "Memorial person"}
       </p>
-      <div className="family-tree-lineages">
+      <div ref={lineagesRef} className="family-tree-lineages">
         <LineageBranch
           label="Memorial person's parents"
           parents={memorialParents}
