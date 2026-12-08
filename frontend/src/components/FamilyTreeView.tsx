@@ -392,9 +392,34 @@ function useEqualSiblingFrames(fingerprint: string) {
       let maxW = 0;
       let maxH = 0;
       nodes.forEach((node) => {
-        // Prefer scrollWidth so one-line names (nowrap) drive the shared width.
-        const w = Math.max(node.scrollWidth, node.getBoundingClientRect().width);
-        const h = Math.max(node.scrollHeight, node.getBoundingClientRect().height);
+        const nameEl = node.querySelector<HTMLElement>(
+          ".family-tree-node__name"
+        );
+        const labelEl = node.querySelector<HTMLElement>(
+          ".family-tree-node__label"
+        );
+        const style = getComputedStyle(node);
+        const padX =
+          parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+        const borderX =
+          parseFloat(style.borderLeftWidth) +
+          parseFloat(style.borderRightWidth);
+        const contentW = Math.max(
+          nameEl?.scrollWidth ?? 0,
+          labelEl?.scrollWidth ?? 0,
+          0
+        );
+        // Content + padding + border, with a small buffer so the last letter
+        // (e.g. “…m” in Thangavelayutham) never drops to the next line.
+        const w = Math.max(
+          contentW + padX + borderX + 6,
+          node.scrollWidth,
+          node.getBoundingClientRect().width
+        );
+        const h = Math.max(
+          node.scrollHeight,
+          node.getBoundingClientRect().height
+        );
         maxW = Math.max(maxW, w);
         maxH = Math.max(maxH, h);
       });

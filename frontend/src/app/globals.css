@@ -809,7 +809,9 @@ html {
   flex-wrap: nowrap;
 }
 
-/* Person nodes — base */
+/* Person nodes — base.
+   Non-descendant tiles grow with the name so long single tokens
+   (e.g. Thangavelayutham) stay on one line instead of wrapping the last letter. */
 .family-tree-node {
   min-width: 118px;
   max-width: 150px;
@@ -819,6 +821,22 @@ html {
   padding: 0.65rem 0.75rem;
   text-align: center;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.06);
+}
+
+.family-tree-node:not(.family-tree-node--child):not(
+    .family-tree-node--grandchild
+  ):not(.family-tree-node--great-grandchild) {
+  width: max-content;
+  max-width: none;
+}
+
+.family-tree-node:not(.family-tree-node--child):not(
+    .family-tree-node--grandchild
+  ):not(.family-tree-node--great-grandchild)
+  .family-tree-node__name {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .family-tree-node--interactive {
@@ -872,9 +890,9 @@ html {
 }
 
 .family-tree-node--child {
-  width: 9rem;
-  min-width: 9rem;
-  max-width: 9rem;
+  width: 12rem;
+  min-width: 12rem;
+  max-width: 12rem;
   height: 11.5rem;
   padding: 0.8rem 0.7rem;
 }
@@ -897,9 +915,9 @@ html {
 
 @media (min-width: 640px) {
   .family-tree-node--child {
-    width: 10rem;
-    min-width: 10rem;
-    max-width: 10rem;
+    width: 13rem;
+    min-width: 13rem;
+    max-width: 13rem;
     height: 12rem;
   }
 
@@ -918,7 +936,16 @@ html {
   }
 }
 
-.family-tree-node--child .family-tree-node__name,
+.family-tree-node--child .family-tree-node__name {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
 .family-tree-node--grandchild .family-tree-node__name,
 .family-tree-node--great-grandchild .family-tree-node__name {
   display: -webkit-box;
@@ -948,8 +975,12 @@ html {
   -webkit-line-clamp: 1;
 }
 
-/* Memorial person — largest, maroon */
-.family-tree-node--memorial {
+/* Memorial person — largest, maroon; grow so long names stay on one line */
+.family-tree-node--memorial,
+.family-tree-node--memorial.family-tree-node--lg {
+  width: max-content;
+  min-width: 158px;
+  max-width: none;
   border: 2px solid rgb(185 28 28 / 0.55);
   background: linear-gradient(160deg, rgb(254 242 242), rgb(254 226 226 / 0.5));
   box-shadow: 0 4px 12px rgb(127 29 29 / 0.12);
@@ -961,6 +992,9 @@ html {
   font-size: 1.05rem;
   font-weight: 600;
   line-height: 1.25;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 @media (min-width: 640px) {
@@ -970,7 +1004,11 @@ html {
 }
 
 /* Memorial partner — gold accent, large */
-.family-tree-node--memorial-partner {
+.family-tree-node--memorial-partner,
+.family-tree-node--memorial-partner.family-tree-node--lg {
+  width: max-content;
+  min-width: 158px;
+  max-width: none;
   border: 2px solid rgb(212 168 67 / 0.65);
   background: linear-gradient(160deg, rgb(254 249 231), rgb(253 230 138 / 0.25));
   box-shadow: 0 3px 10px rgb(184 134 11 / 0.1);
@@ -979,6 +1017,9 @@ html {
 .family-tree-node--memorial-partner .family-tree-node__name {
   color: rgb(133 77 14);
   font-weight: 600;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 /* Siblings — slate accent.
@@ -997,6 +1038,8 @@ html {
   color: rgb(51 65 85);
   font-weight: 600;
   white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .family-tree-node--sibling .family-tree-node__label {
@@ -1018,6 +1061,8 @@ html {
   color: rgb(71 85 105);
   font-weight: 500;
   white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .family-tree-node--sibling-partner .family-tree-node__label {
@@ -1038,7 +1083,7 @@ html {
   max-height: var(--ft-sibling-h);
   flex-direction: column;
   align-items: center;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .family-tree-siblings--equalized .family-tree-node--sibling .family-tree-node__name,
@@ -1053,6 +1098,7 @@ html {
   max-width: none;
   white-space: nowrap;
   overflow-wrap: normal;
+  word-break: normal;
 }
 
 /* Avatars */
