@@ -173,6 +173,9 @@ function MemorialContent({
             burstGesture={burstGesture}
             burstNonce={burstKey}
             size={memorial.portraitSize}
+            shape={memorial.portraitShape}
+            garland={memorial.portraitGarland}
+            gesturePlacement={memorial.portraitGesturePlacement}
           />
         </div>
         <h1 className="font-serif text-2xl font-bold sm:text-4xl">{memorial.fullName}</h1>

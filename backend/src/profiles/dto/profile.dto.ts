@@ -1,4 +1,12 @@
-import { IsArray, IsEnum, IsIn, IsNumber, IsOptional, IsString } from 'class-validator';
+import {
+  IsArray,
+  IsBoolean,
+  IsEnum,
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsString,
+} from 'class-validator';
 
 export class CreateProfileDto {
   @IsEnum(['living', 'memorial', 'ancestor'])
@@ -87,4 +95,16 @@ export class UpdateProfileDto {
   @IsOptional()
   @IsIn(['sm', 'md', 'lg', 'xl'])
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
+
+  @IsOptional()
+  @IsIn(['circle', 'square'])
+  portraitShape?: 'circle' | 'square';
+
+  @IsOptional()
+  @IsBoolean()
+  portraitGarland?: boolean;
+
+  @IsOptional()
+  @IsIn(['around', 'tray'])
+  portraitGesturePlacement?: 'around' | 'tray';
 }

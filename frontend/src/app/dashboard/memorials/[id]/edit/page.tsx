@@ -20,6 +20,18 @@ import {
   PORTRAIT_SIZE_OPTIONS,
   type PortraitSize,
 } from "@/lib/portrait-size";
+import {
+  DEFAULT_PORTRAIT_GARLAND,
+  DEFAULT_PORTRAIT_GESTURE_PLACEMENT,
+  DEFAULT_PORTRAIT_SHAPE,
+  normalizePortraitGarland,
+  normalizePortraitGesturePlacement,
+  normalizePortraitShape,
+  PORTRAIT_GESTURE_OPTIONS,
+  PORTRAIT_SHAPE_OPTIONS,
+  type PortraitGesturePlacement,
+  type PortraitShape,
+} from "@/lib/portrait-cover";
 
 type BookCoverMode = "profile" | "media" | "none";
 
@@ -46,6 +58,13 @@ export default function EditMemorialPage() {
   );
   const [portraitSize, setPortraitSize] =
     useState<PortraitSize>(DEFAULT_PORTRAIT_SIZE);
+  const [portraitShape, setPortraitShape] =
+    useState<PortraitShape>(DEFAULT_PORTRAIT_SHAPE);
+  const [portraitGarland, setPortraitGarland] = useState(
+    DEFAULT_PORTRAIT_GARLAND
+  );
+  const [portraitGesturePlacement, setPortraitGesturePlacement] =
+    useState<PortraitGesturePlacement>(DEFAULT_PORTRAIT_GESTURE_PLACEMENT);
   const [bookCoverMode, setBookCoverMode] =
     useState<BookCoverMode>("profile");
   const [bookCoverMediaId, setBookCoverMediaId] = useState("");
@@ -59,6 +78,11 @@ export default function EditMemorialPage() {
         setMemorial(m);
         setSectionOrder(normalizeSectionOrder(m.bookSectionOrder));
         setPortraitSize(normalizePortraitSize(m.portraitSize));
+        setPortraitShape(normalizePortraitShape(m.portraitShape));
+        setPortraitGarland(normalizePortraitGarland(m.portraitGarland));
+        setPortraitGesturePlacement(
+          normalizePortraitGesturePlacement(m.portraitGesturePlacement)
+        );
         setBookCoverMode(normalizeCoverMode(m.bookCoverMode));
         setBookCoverMediaId(m.bookCoverMediaId ?? "");
         setGalleryPhotos(
@@ -137,6 +161,9 @@ export default function EditMemorialPage() {
         lifeHistory: fd.get("life_history") || undefined,
         bookSectionOrder: sectionOrder,
         portraitSize,
+        portraitShape,
+        portraitGarland,
+        portraitGesturePlacement,
         bookCoverMode,
         bookCoverMediaId:
           bookCoverMode === "media" && bookCoverMediaId
@@ -230,6 +257,85 @@ export default function EditMemorialPage() {
               Half A3 is about 21 cm across. Smaller sizes work better on phones;
               the page still scales down on narrow screens.
             </p>
+          </div>
+
+          <div className="mt-5 space-y-4 border-t border-stone-100 pt-4">
+            <div>
+              <p className="text-sm font-medium text-stone-700">
+                Cover photo style
+              </p>
+              <p className="mt-1 text-xs text-stone-500">
+                Choose the classic circle, or a square gold frame with lamps.
+                Garland and gesture placement can be mixed with either shape.
+              </p>
+            </div>
+
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-stone-700">
+                Shape
+              </legend>
+              {PORTRAIT_SHAPE_OPTIONS.map((opt) => (
+                <label
+                  key={opt.value}
+                  className="flex cursor-pointer items-start gap-2 text-sm text-stone-700"
+                >
+                  <input
+                    type="radio"
+                    name="portrait_shape"
+                    className="mt-1"
+                    checked={portraitShape === opt.value}
+                    onChange={() => setPortraitShape(opt.value)}
+                  />
+                  <span>
+                    <span className="font-medium">{opt.label}</span>
+                    <span className="mt-0.5 block text-xs text-stone-500">
+                      {opt.hint}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+
+            <label className="flex cursor-pointer items-start gap-2 text-sm text-stone-700">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={portraitGarland}
+                onChange={(e) => setPortraitGarland(e.target.checked)}
+              />
+              <span>
+                <span className="font-medium">Flower garland</span>
+                <span className="mt-0.5 block text-xs text-stone-500">
+                  Drape a colourful garland over the memorial photo
+                </span>
+              </span>
+            </label>
+
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-stone-700">
+                Care gestures
+              </legend>
+              {PORTRAIT_GESTURE_OPTIONS.map((opt) => (
+                <label
+                  key={opt.value}
+                  className="flex cursor-pointer items-start gap-2 text-sm text-stone-700"
+                >
+                  <input
+                    type="radio"
+                    name="portrait_gesture_placement"
+                    className="mt-1"
+                    checked={portraitGesturePlacement === opt.value}
+                    onChange={() => setPortraitGesturePlacement(opt.value)}
+                  />
+                  <span>
+                    <span className="font-medium">{opt.label}</span>
+                    <span className="mt-0.5 block text-xs text-stone-500">
+                      {opt.hint}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
           </div>
 
           <div className="mt-5 space-y-3 border-t border-stone-100 pt-4">

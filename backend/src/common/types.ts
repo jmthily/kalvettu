@@ -64,6 +64,12 @@ export interface ProfileRecord {
   bookCoverMediaId?: string;
   /** Public memorial portrait size preset: sm | md | lg | xl. */
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
+  /** Circle (classic) or square framed cover. */
+  portraitShape?: 'circle' | 'square';
+  /** Drape a flower garland over the portrait. */
+  portraitGarland?: boolean;
+  /** Care gestures around the photo, or on the offering tray below. */
+  portraitGesturePlacement?: 'around' | 'tray';
   createdAt: string;
   updatedAt: string;
 }

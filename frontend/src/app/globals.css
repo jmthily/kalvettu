@@ -1301,21 +1301,100 @@ html {
   padding: 0 0.25rem;
 }
 
-/* Memorial cover altar: framed portrait, default garland, side lamps,
-   care gestures on an offering tray. --portrait-ratio scales admin presets. */
+/* Memorial cover: circle or square, optional garland, gestures around or tray.
+   --portrait-ratio scales admin size presets (sm–xl). */
 .memorial-portrait {
   --portrait-size: 21cm;
   --portrait-ratio: 1;
-  --portrait-fit: min(21cm, 72vw, 52vh);
+  --portrait-fit: min(21cm, 85vw, 70vh);
   --portrait-display-size: calc(var(--portrait-ratio) * var(--portrait-fit));
+  --portrait-ring-pad: clamp(1.25cm, calc(0.16 * var(--portrait-display-size)), 3.25cm);
   isolation: isolate;
   box-sizing: border-box;
-  width: min(
-    calc(var(--portrait-display-size) + 7.5rem),
-    100%
-  );
   max-width: 100%;
+}
+
+/* Classic circle + gestures around the photo */
+.memorial-portrait--circle.memorial-portrait--gestures-around {
+  width: calc(var(--portrait-display-size) + (var(--portrait-ring-pad) * 2));
+  height: calc(var(--portrait-display-size) + (var(--portrait-ring-pad) * 2));
+}
+
+.memorial-portrait--circle.memorial-portrait--gestures-around
+  .memorial-altar__stage {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.memorial-portrait--circle.memorial-portrait--gestures-around
+  .memorial-altar__frame-wrap {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  max-width: none;
+}
+
+.memorial-portrait--circle.memorial-portrait--gestures-around
+  .memorial-portrait__lamp,
+.memorial-portrait--circle.memorial-portrait--gestures-around
+  .memorial-altar__lamp {
+  display: none;
+}
+
+/* Circle + tray (photo centred, tray below) */
+.memorial-portrait--circle.memorial-portrait--gestures-tray {
+  --portrait-fit: min(21cm, 72vw, 52vh);
+  width: min(calc(var(--portrait-display-size) + 2rem), 100%);
   height: auto;
+}
+
+.memorial-portrait--circle.memorial-portrait--gestures-tray
+  .memorial-altar__stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--portrait-display-size);
+}
+
+.memorial-portrait--circle.memorial-portrait--gestures-tray
+  .memorial-altar__frame-wrap {
+  position: relative;
+  width: var(--portrait-display-size);
+  height: var(--portrait-display-size);
+  max-width: 100%;
+}
+
+.memorial-portrait--circle.memorial-portrait--gestures-tray
+  .memorial-portrait__photo-shell {
+  position: absolute;
+  inset: 0;
+  left: 0;
+  top: 0;
+  transform: none;
+  width: 100%;
+  height: 100%;
+}
+
+/* Square framed cover (with optional side lamps) */
+.memorial-portrait--square {
+  --portrait-fit: min(21cm, 72vw, 52vh);
+  width: min(calc(var(--portrait-display-size) + 7.5rem), 100%);
+  height: auto;
+}
+
+.memorial-portrait--square.memorial-portrait--gestures-around {
+  /* Extra pad so the ring clears the gold frame + lamps */
+  padding-block: calc(var(--portrait-ring-pad) * 0.55);
+  padding-inline: calc(var(--portrait-ring-pad) * 0.35);
+  overflow: visible;
+}
+
+.memorial-portrait--square.memorial-portrait--gestures-around
+  .memorial-altar__frame-wrap {
+  /* Host for around-the-frame gesture ring */
+  min-height: calc(var(--portrait-display-size) * 1.15);
+  overflow: visible;
 }
 
 .memorial-altar__stage {
@@ -1331,6 +1410,66 @@ html {
   flex: none;
   width: var(--portrait-display-size);
   max-width: min(var(--portrait-display-size), calc(100% - 4.5rem));
+}
+
+.memorial-portrait__photo-shell {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--portrait-display-size);
+  height: var(--portrait-display-size);
+  transform: translate(-50%, -50%);
+  overflow: visible;
+}
+
+.memorial-portrait--circle.memorial-portrait--gestures-tray
+  .memorial-portrait__photo-shell {
+  transform: none;
+}
+
+.memorial-portrait__photo {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+}
+
+.memorial-portrait__ring {
+  inset: calc(var(--portrait-ring-pad) * 0.28);
+  border: 2px solid rgb(212 168 67 / 0.55);
+  box-shadow:
+    0 0 0 6px rgb(127 29 29 / 0.08),
+    inset 0 0 0 1px rgb(255 255 255 / 0.35);
+  background: radial-gradient(
+    circle,
+    transparent 62%,
+    rgb(254 249 231 / 0.35) 72%,
+    transparent 78%
+  );
+}
+
+.memorial-portrait__halo {
+  inset: calc(var(--portrait-ring-pad) * 0.62);
+}
+
+.memorial-portrait__hover-hit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  width: var(--portrait-display-size);
+  height: var(--portrait-display-size);
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  cursor: default;
+}
+
+.memorial-portrait--square .memorial-portrait__hover-hit {
+  border-radius: 0.35rem;
 }
 
 .memorial-altar__frame {
@@ -1509,14 +1648,12 @@ html {
 }
 
 .memorial-gesture {
-  position: relative;
   z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
   width: clamp(1.75rem, 4.5vmin, 2.5rem);
   height: clamp(1.75rem, 4.5vmin, 2.5rem);
-  margin: 0;
   padding: 0;
   border: none;
   border-radius: 9999px;
@@ -1531,8 +1668,16 @@ html {
     filter 0.2s ease;
 }
 
+.memorial-gesture--ring {
+  position: absolute;
+  margin-left: calc(clamp(1.75rem, 4.5vmin, 2.5rem) / -2);
+  margin-top: calc(clamp(1.75rem, 4.5vmin, 2.5rem) / -2);
+}
+
 .memorial-gesture--tray {
+  position: relative;
   flex: none;
+  margin: 0;
 }
 
 .memorial-gesture--active {
@@ -1556,6 +1701,11 @@ html {
   box-shadow: 0 10px 28px rgb(28 25 23 / 0.18);
   text-align: left;
   pointer-events: none;
+}
+
+.memorial-gesture-tip--rotate {
+  transform: translate(-50%, calc(-100% - 1.4rem));
+  animation: memorial-gesture-tip-fade-ring 0.35s ease;
 }
 
 .memorial-gesture-tip--tray {
@@ -1609,6 +1759,17 @@ html {
   to {
     opacity: 1;
     transform: translate(-50%, calc(-100% - 0.55rem));
+  }
+}
+
+@keyframes memorial-gesture-tip-fade-ring {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% - 0.9rem));
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, calc(-100% - 1.4rem));
   }
 }
 

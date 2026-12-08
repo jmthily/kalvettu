@@ -30,6 +30,9 @@ export interface MemorialDto {
   bookCoverMode?: 'profile' | 'media' | 'none';
   bookCoverMediaId?: string;
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
+  portraitShape?: 'circle' | 'square';
+  portraitGarland?: boolean;
+  portraitGesturePlacement?: 'around' | 'tray';
   createdAt: string;
   updatedAt: string;
 }
@@ -154,6 +157,9 @@ export function toMemorial(p: ProfileRecord): MemorialDto {
     bookCoverMode: p.bookCoverMode,
     bookCoverMediaId: p.bookCoverMediaId,
     portraitSize: p.portraitSize,
+    portraitShape: p.portraitShape,
+    portraitGarland: p.portraitGarland,
+    portraitGesturePlacement: p.portraitGesturePlacement,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
   };

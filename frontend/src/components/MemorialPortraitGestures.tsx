@@ -5,9 +5,17 @@ import {
   useMemo,
   useState,
   type CSSProperties,
+  type FocusEvent,
 } from "react";
 import type { CareGesture, CareGestureKind } from "@/lib/types";
 import { CARE_GESTURE_META, CARE_STAT_ORDER } from "@/lib/care-gestures";
+import {
+  normalizePortraitGarland,
+  normalizePortraitGesturePlacement,
+  normalizePortraitShape,
+  type PortraitGesturePlacement,
+  type PortraitShape,
+} from "@/lib/portrait-cover";
 import {
   normalizePortraitSize,
   portraitSizeCm,
@@ -20,13 +28,20 @@ type Burst = {
   gesture: CareGestureKind;
 };
 
+type RingIcon = {
+  kind: CareGestureKind;
+  x: number;
+  y: number;
+  delay: number;
+};
+
+const RING_RADIUS = 46;
 const ROTATE_MS = 2800;
 
 function approvedGestures(care: CareGesture[]): CareGesture[] {
   return care.filter((c) => c.approved !== false);
 }
 
-/** Fisher–Yates shuffle (new array). */
 function shuffleGestures(entries: CareGesture[]): CareGesture[] {
   const out = [...entries];
   for (let i = out.length - 1; i > 0; i--) {
@@ -38,7 +53,6 @@ function shuffleGestures(entries: CareGesture[]): CareGesture[] {
   return out;
 }
 
-/** Unique gesture kinds that have at least one remembrance (tray icons). */
 function uniqueKinds(entries: CareGesture[]): CareGestureKind[] {
   const counts = Object.fromEntries(
     CARE_STAT_ORDER.map((k) => [k, 0])
@@ -49,7 +63,21 @@ function uniqueKinds(entries: CareGesture[]): CareGestureKind[] {
   return CARE_STAT_ORDER.filter((k) => counts[k] > 0);
 }
 
-/** Tall brass kuthu vilakku flanking the portrait. */
+function placeUniqueKinds(entries: CareGesture[]): RingIcon[] {
+  const kinds = uniqueKinds(entries);
+  const n = Math.max(kinds.length, 1);
+  return kinds.map((kind, i) => {
+    const angleDeg = -90 + (i * 360) / n;
+    const angleRad = (angleDeg * Math.PI) / 180;
+    return {
+      kind,
+      x: Math.cos(angleRad) * RING_RADIUS,
+      y: Math.sin(angleRad) * RING_RADIUS,
+      delay: (i % 6) * 0.35,
+    };
+  });
+}
+
 function KuthuVilakku({ side }: { side: "left" | "right" }) {
   return (
     <svg
@@ -58,7 +86,6 @@ function KuthuVilakku({ side }: { side: "left" | "right" }) {
       aria-hidden
       focusable="false"
     >
-      {/* Flame */}
       <ellipse
         className="memorial-altar__flame"
         cx="24"
@@ -68,19 +95,16 @@ function KuthuVilakku({ side }: { side: "left" | "right" }) {
         fill="#fbbf24"
       />
       <ellipse cx="24" cy="20" rx="3.5" ry="7" fill="#fef3c7" opacity="0.9" />
-      {/* Bowl / wick cup */}
       <path
         d="M12 32 C12 28 36 28 36 32 L34 40 C34 44 14 44 14 40 Z"
         fill="#b45309"
       />
       <ellipse cx="24" cy="32" rx="12" ry="4" fill="#f59e0b" />
-      {/* Stem with rings */}
       <rect x="20" y="40" width="8" height="130" rx="2" fill="#d97706" />
       <ellipse cx="24" cy="55" rx="11" ry="3.5" fill="#b45309" />
       <ellipse cx="24" cy="80" rx="10" ry="3" fill="#b45309" />
       <ellipse cx="24" cy="110" rx="11" ry="3.5" fill="#b45309" />
       <ellipse cx="24" cy="140" rx="10" ry="3" fill="#b45309" />
-      {/* Base */}
       <path
         d="M8 170 C8 162 40 162 40 170 L38 188 C38 198 10 198 10 188 Z"
         fill="#92400e"
@@ -92,7 +116,6 @@ function KuthuVilakku({ side }: { side: "left" | "right" }) {
   );
 }
 
-/** Draped flower garland over the frame (always shown). */
 function PortraitGarland() {
   return (
     <svg
@@ -102,7 +125,6 @@ function PortraitGarland() {
       aria-hidden
       focusable="false"
     >
-      {/* Main U drape */}
       <path
         d="M28 48 C40 20 80 8 160 8 C240 8 280 20 292 48 C300 120 280 220 248 300 C230 340 200 350 160 352 C120 350 90 340 72 300 C40 220 20 120 28 48 Z"
         fill="none"
@@ -119,7 +141,6 @@ function PortraitGarland() {
         strokeLinecap="round"
         opacity="0.7"
       />
-      {/* Flower blooms along the drape */}
       {[
         [48, 56, "#f43f5e", "#fecdd3"],
         [72, 36, "#fb923c", "#ffedd5"],
@@ -145,7 +166,6 @@ function PortraitGarland() {
           <circle r="3.5" fill={String(center)} />
         </g>
       ))}
-      {/* Jasmine / white accents */}
       {[
         [90, 48],
         [130, 28],
@@ -170,7 +190,6 @@ function PortraitGarland() {
   );
 }
 
-/** Small decorative offerings around the tray rim. */
 function TrayDecor() {
   return (
     <div className="memorial-altar__tray-decor" aria-hidden>
@@ -190,9 +209,52 @@ function TrayDecor() {
   );
 }
 
+function GestureTip({
+  current,
+  rotateIndex,
+  total,
+  className,
+  style,
+}: {
+  current: CareGesture;
+  rotateIndex: number;
+  total: number;
+  className: string;
+  style?: CSSProperties;
+}) {
+  return (
+    <div
+      key={current.careId}
+      className={className}
+      role="status"
+      aria-live="polite"
+      style={style}
+    >
+      <p className="memorial-gesture-tip__gesture">
+        {CARE_GESTURE_META[current.gesture]?.emoji ?? "💛"}{" "}
+        {CARE_GESTURE_META[current.gesture]?.actionLabel ?? current.gesture}
+      </p>
+      <p className="memorial-gesture-tip__from">
+        {current.name?.trim() || "Anonymous"}
+      </p>
+      {current.note?.trim() && (
+        <p className="memorial-gesture-tip__note">{current.note.trim()}</p>
+      )}
+      <p className="memorial-gesture-tip__date">
+        {formatDate(current.createdAt)}
+      </p>
+      {total > 1 && (
+        <p className="memorial-gesture-tip__pager">
+          {(rotateIndex % total) + 1} / {total}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /**
- * Memorial cover altar: framed portrait, default flower garland,
- * flanking kuthu vilakku, and care gestures on an offering tray below.
+ * Memorial cover portrait with selectable shape, optional garland,
+ * and gestures either around the photo or on an offering tray.
  */
 export function MemorialPortraitGestures({
   photoUrl,
@@ -201,27 +263,39 @@ export function MemorialPortraitGestures({
   burstGesture,
   burstNonce = 0,
   size,
+  shape,
+  garland,
+  gesturePlacement,
 }: {
   photoUrl?: string | null;
   name: string;
   care: CareGesture[];
-  /** Fires a one-shot fly-in when a visitor just sent this gesture. */
   burstGesture?: CareGestureKind | null;
-  /** Bump to replay burst for the same gesture kind. */
   burstNonce?: number;
-  /** Admin preset: sm | md | lg | xl */
   size?: PortraitSize | string | null;
+  shape?: PortraitShape | string | null;
+  garland?: boolean | string | null;
+  gesturePlacement?: PortraitGesturePlacement | string | null;
 }) {
   const [burst, setBurst] = useState<Burst | null>(null);
   const [hovering, setHovering] = useState(false);
   const [rotateIndex, setRotateIndex] = useState(0);
-  /** Fresh random order each time the tray is hovered. */
   const [rotationOrder, setRotationOrder] = useState<CareGesture[]>([]);
+
   const preset = normalizePortraitSize(size);
   const cm = portraitSizeCm(preset);
   const ratio = cm / 21;
+  const coverShape = normalizePortraitShape(shape);
+  const showGarland = normalizePortraitGarland(garland);
+  const placement = normalizePortraitGesturePlacement(gesturePlacement);
+  const isSquare = coverShape === "square";
+  const useTray = placement === "tray";
 
   const allEntries = useMemo(() => approvedGestures(care), [care]);
+  const ringIcons = useMemo(
+    () => placeUniqueKinds(allEntries),
+    [allEntries]
+  );
   const trayKinds = useMemo(() => uniqueKinds(allEntries), [allEntries]);
 
   useEffect(() => {
@@ -255,145 +329,221 @@ export function MemorialPortraitGestures({
       ? rotationOrder[rotateIndex % rotationOrder.length]
       : null;
   const highlightKind = current?.gesture ?? null;
+  const tipAnchor =
+    !useTray && current
+      ? ringIcons.find((icon) => icon.kind === current.gesture) ?? null
+      : null;
+
+  const photo = photoUrl ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={photoUrl}
+      alt={name}
+      className="block h-full w-full object-cover"
+    />
+  ) : (
+    <div
+      className={`flex h-full w-full items-center justify-center bg-maroon-900 font-serif text-6xl text-gold-200 sm:text-7xl md:text-8xl`}
+    >
+      {name.charAt(0).toUpperCase()}
+    </div>
+  );
+
+  const hoverHandlers = {
+    onMouseEnter: () => setHovering(true),
+    onMouseLeave: () => setHovering(false),
+    onFocusCapture: () => setHovering(true),
+    onBlurCapture: (e: FocusEvent<HTMLDivElement>) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+        setHovering(false);
+      }
+    },
+  };
 
   return (
     <div
       id="memorial-portrait"
-      className="memorial-portrait memorial-altar relative mx-auto"
+      className={`memorial-portrait memorial-altar relative mx-auto memorial-portrait--${coverShape} memorial-portrait--gestures-${placement}`}
       data-portrait-size={preset}
+      data-portrait-shape={coverShape}
+      data-portrait-gestures={placement}
       style={
         {
           ["--portrait-size"]: `${cm}cm`,
           ["--portrait-ratio"]: String(ratio),
         } as CSSProperties
       }
+      {...(!useTray ? hoverHandlers : {})}
     >
       <div className="memorial-altar__stage">
-        <KuthuVilakku side="left" />
+        {isSquare && <KuthuVilakku side="left" />}
 
         <div className="memorial-altar__frame-wrap">
-          <div className="memorial-altar__frame">
-            <div className="memorial-altar__photo">
-              {photoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={photoUrl}
-                  alt={name}
-                  className="block h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-maroon-900 font-serif text-6xl text-gold-200 sm:text-7xl md:text-8xl">
-                  {name.charAt(0).toUpperCase()}
-                </div>
-              )}
-            </div>
-            <PortraitGarland />
-          </div>
-        </div>
-
-        <KuthuVilakku side="right" />
-      </div>
-
-      <div
-        className="memorial-altar__tray"
-        onMouseEnter={() => setHovering(true)}
-        onMouseLeave={() => setHovering(false)}
-        onFocusCapture={() => setHovering(true)}
-        onBlurCapture={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-            setHovering(false);
-          }
-        }}
-      >
-        <TrayDecor />
-        <div className="memorial-altar__tray-plate">
-          {trayKinds.length > 0 ? (
-            <div className="memorial-altar__tray-gestures">
-              {trayKinds.map((kind, i) => {
-                const emoji = CARE_GESTURE_META[kind]?.emoji ?? "💛";
-                const label = CARE_GESTURE_META[kind]?.actionLabel ?? kind;
-                const isLit = highlightKind === kind;
-                return (
-                  <span
-                    key={kind}
-                    className={`memorial-gesture memorial-gesture--tray memorial-gesture--${kind}${
-                      isLit ? " memorial-gesture--active" : ""
-                    }`}
-                    style={{ animationDelay: `${(i % 6) * 0.35}s` }}
-                    title={label}
-                    aria-hidden
-                  >
-                    <span className="memorial-gesture__icon">{emoji}</span>
-                  </span>
-                );
-              })}
+          {isSquare ? (
+            <div className="memorial-altar__frame">
+              <div className="memorial-altar__photo">{photo}</div>
+              {showGarland && <PortraitGarland />}
             </div>
           ) : (
-            <p className="memorial-altar__tray-empty">
-              Offerings appear here when visitors leave a gesture
-            </p>
+            <>
+              {!useTray && (
+                <>
+                  <div
+                    className="memorial-portrait__ring pointer-events-none absolute rounded-full"
+                    aria-hidden
+                  />
+                  <div
+                    className="memorial-portrait__halo pointer-events-none absolute rounded-full bg-maroon-900/10"
+                    aria-hidden
+                  />
+                </>
+              )}
+              <div className="memorial-portrait__photo-shell absolute left-1/2 top-1/2">
+                <div className="memorial-portrait__photo overflow-hidden rounded-full border-[3px] border-gold-300 bg-maroon-900 shadow-lg">
+                  {photo}
+                </div>
+                {showGarland && <PortraitGarland />}
+              </div>
+            </>
+          )}
+
+          {!useTray &&
+            ringIcons.map(({ kind, x, y, delay }) => {
+              const emoji = CARE_GESTURE_META[kind]?.emoji ?? "💛";
+              const label = CARE_GESTURE_META[kind]?.actionLabel ?? kind;
+              const isLit = highlightKind === kind;
+              return (
+                <span
+                  key={kind}
+                  className={`memorial-gesture memorial-gesture--ring memorial-gesture--${kind}${
+                    isLit ? " memorial-gesture--active" : ""
+                  }`}
+                  style={{
+                    left: `calc(50% + ${x}%)`,
+                    top: `calc(50% + ${y}%)`,
+                    animationDelay: `${delay}s`,
+                  }}
+                  title={label}
+                  aria-hidden
+                >
+                  <span className="memorial-gesture__icon">{emoji}</span>
+                </span>
+              );
+            })}
+
+          {!useTray && current && tipAnchor && (
+            <GestureTip
+              current={current}
+              rotateIndex={rotateIndex}
+              total={rotationOrder.length}
+              className="memorial-gesture-tip memorial-gesture-tip--rotate"
+              style={{
+                left: `calc(50% + ${tipAnchor.x}%)`,
+                top: `calc(50% + ${tipAnchor.y}%)`,
+              }}
+            />
+          )}
+
+          {!useTray && allEntries.length > 0 && (
+            <>
+              <p className="sr-only">
+                {allEntries.length} care gesture
+                {allEntries.length === 1 ? "" : "s"}. Hover or focus the portrait
+                to rotate through each remembrance.
+              </p>
+              <button
+                type="button"
+                className="memorial-portrait__hover-hit"
+                aria-label={`View ${allEntries.length} care gestures in rotation`}
+                onFocus={() => setHovering(true)}
+                onBlur={() => setHovering(false)}
+              />
+            </>
+          )}
+
+          {!useTray && burst && (
+            <span
+              key={burst.id}
+              className={`memorial-gesture-burst memorial-gesture-burst--${burst.gesture}`}
+              aria-live="polite"
+            >
+              {CARE_GESTURE_META[burst.gesture]?.emoji ?? "💛"}
+            </span>
           )}
         </div>
 
-        {current && (
-          <div
-            key={current.careId}
-            className="memorial-gesture-tip memorial-gesture-tip--tray"
-            role="status"
-            aria-live="polite"
-          >
-            <p className="memorial-gesture-tip__gesture">
-              {CARE_GESTURE_META[current.gesture]?.emoji ?? "💛"}{" "}
-              {CARE_GESTURE_META[current.gesture]?.actionLabel ??
-                current.gesture}
-            </p>
-            <p className="memorial-gesture-tip__from">
-              {current.name?.trim() || "Anonymous"}
-            </p>
-            {current.note?.trim() && (
-              <p className="memorial-gesture-tip__note">
-                {current.note.trim()}
-              </p>
-            )}
-            <p className="memorial-gesture-tip__date">
-              {formatDate(current.createdAt)}
-            </p>
-            {rotationOrder.length > 1 && (
-              <p className="memorial-gesture-tip__pager">
-                {(rotateIndex % rotationOrder.length) + 1} /{" "}
-                {rotationOrder.length}
+        {isSquare && <KuthuVilakku side="right" />}
+      </div>
+
+      {useTray && (
+        <div className="memorial-altar__tray" {...hoverHandlers}>
+          <TrayDecor />
+          <div className="memorial-altar__tray-plate">
+            {trayKinds.length > 0 ? (
+              <div className="memorial-altar__tray-gestures">
+                {trayKinds.map((kind, i) => {
+                  const emoji = CARE_GESTURE_META[kind]?.emoji ?? "💛";
+                  const label = CARE_GESTURE_META[kind]?.actionLabel ?? kind;
+                  const isLit = highlightKind === kind;
+                  return (
+                    <span
+                      key={kind}
+                      className={`memorial-gesture memorial-gesture--tray memorial-gesture--${kind}${
+                        isLit ? " memorial-gesture--active" : ""
+                      }`}
+                      style={{ animationDelay: `${(i % 6) * 0.35}s` }}
+                      title={label}
+                      aria-hidden
+                    >
+                      <span className="memorial-gesture__icon">{emoji}</span>
+                    </span>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="memorial-altar__tray-empty">
+                Offerings appear here when visitors leave a gesture
               </p>
             )}
           </div>
-        )}
 
-        {allEntries.length > 0 && (
-          <>
-            <p className="sr-only">
-              {allEntries.length} care gesture
-              {allEntries.length === 1 ? "" : "s"} on the offering tray. Hover or
-              focus the tray to rotate through each remembrance.
-            </p>
-            <button
-              type="button"
-              className="memorial-altar__tray-hit"
-              aria-label={`View ${allEntries.length} care gestures in rotation`}
-              onFocus={() => setHovering(true)}
-              onBlur={() => setHovering(false)}
+          {current && (
+            <GestureTip
+              current={current}
+              rotateIndex={rotateIndex}
+              total={rotationOrder.length}
+              className="memorial-gesture-tip memorial-gesture-tip--tray"
             />
-          </>
-        )}
+          )}
 
-        {burst && (
-          <span
-            key={burst.id}
-            className={`memorial-gesture-burst memorial-gesture-burst--tray memorial-gesture-burst--${burst.gesture}`}
-            aria-live="polite"
-          >
-            {CARE_GESTURE_META[burst.gesture]?.emoji ?? "💛"}
-          </span>
-        )}
-      </div>
+          {allEntries.length > 0 && (
+            <>
+              <p className="sr-only">
+                {allEntries.length} care gesture
+                {allEntries.length === 1 ? "" : "s"} on the offering tray. Hover
+                or focus the tray to rotate through each remembrance.
+              </p>
+              <button
+                type="button"
+                className="memorial-altar__tray-hit"
+                aria-label={`View ${allEntries.length} care gestures in rotation`}
+                onFocus={() => setHovering(true)}
+                onBlur={() => setHovering(false)}
+              />
+            </>
+          )}
+
+          {burst && (
+            <span
+              key={burst.id}
+              className={`memorial-gesture-burst memorial-gesture-burst--tray memorial-gesture-burst--${burst.gesture}`}
+              aria-live="polite"
+            >
+              {CARE_GESTURE_META[burst.gesture]?.emoji ?? "💛"}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

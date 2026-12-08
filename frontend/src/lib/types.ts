@@ -26,6 +26,12 @@ export interface Memorial {
   bookCoverMediaId?: string | null;
   /** Public memorial portrait diameter: sm | md | lg | xl (half A3). */
   portraitSize?: "sm" | "md" | "lg" | "xl" | null;
+  /** Circle (classic) or square framed cover. */
+  portraitShape?: "circle" | "square" | null;
+  /** Drape a flower garland over the portrait. */
+  portraitGarland?: boolean | null;
+  /** Care gestures around the photo, or on the offering tray below. */
+  portraitGesturePlacement?: "around" | "tray" | null;
 }
 
 export interface FamilyMember {

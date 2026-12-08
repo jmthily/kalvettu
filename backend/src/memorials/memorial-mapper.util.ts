@@ -39,5 +39,8 @@ export function memorialToUpdateProfile(dto: UpdateMemorialDto): UpdateProfileDt
     bookCoverMode: dto.bookCoverMode,
     bookCoverMediaId: dto.bookCoverMediaId,
     portraitSize: dto.portraitSize,
+    portraitShape: dto.portraitShape,
+    portraitGarland: dto.portraitGarland,
+    portraitGesturePlacement: dto.portraitGesturePlacement,
   };
 }
