@@ -667,7 +667,7 @@ export function FamilyTreeView({
   }
 
   return (
-    <div className="family-tree overflow-x-auto rounded-xl border border-stone-200 bg-cream-50/50 px-3 py-8 sm:px-4">
+    <div className="family-tree max-w-full overflow-x-auto overscroll-x-contain rounded-none border-y border-stone-200 bg-cream-50/50 px-3 py-6 sm:rounded-xl sm:border sm:px-4 sm:py-8">
       <p className="mb-3 text-center text-xs text-stone-400 sm:hidden">
         Swipe sideways to see more of the tree
       </p>

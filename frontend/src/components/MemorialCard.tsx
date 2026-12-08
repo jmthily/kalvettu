@@ -3,7 +3,7 @@ import type { Memorial } from "@/lib/types";
 import { formatLifeDates } from "@/lib/utils";
 
 const linkClass =
-  "shrink-0 whitespace-nowrap text-maroon-700 underline underline-offset-2";
+  "block w-full py-1.5 text-sm text-maroon-700 underline underline-offset-2 hover:text-maroon-800";
 
 export function MemorialCard({
   memorial,
@@ -45,70 +45,71 @@ export function MemorialCard({
         </div>
       </div>
 
-      <div className="-mx-1 mt-3 overflow-x-auto pb-1">
-        <div className="flex w-max flex-nowrap items-center gap-x-3 gap-y-1 px-1 text-sm">
-          <Link href={`/memorial/${memorial.slug}`} className={linkClass}>
-            View page
-          </Link>
-          {can("memorial") && (
-            <Link
-              href={`/dashboard/memorials/${memorial.memorialId}/edit`}
-              className={linkClass}
-            >
-              Edit memorial
-            </Link>
-          )}
-          {can("family") && (
-            <Link
-              href={`/dashboard/memorials/${memorial.memorialId}/family`}
-              className={linkClass}
-            >
-              Family tree
-            </Link>
-          )}
-          {can("memorial") && (
-            <Link
-              href={`/dashboard/memorials/${memorial.memorialId}/events`}
-              className={linkClass}
-            >
-              Events & RSVP
-            </Link>
-          )}
-          {can("tributes") && (
-            <>
-              <Link
-                href={`/dashboard/memorials/${memorial.memorialId}/tributes`}
-                className={linkClass}
-              >
-                Review tributes
-              </Link>
-              <Link
-                href={`/dashboard/memorials/${memorial.memorialId}/care`}
-                className={linkClass}
-              >
-                Review care
-              </Link>
-            </>
-          )}
-          {can("media") && (
-            <Link
-              href={`/dashboard/memorials/${memorial.memorialId}/photos`}
-              className={linkClass}
-            >
-              Media
-            </Link>
-          )}
-          <Link href={`/memorial/${memorial.slug}#media`} className={linkClass}>
-            View media
-          </Link>
+      <nav
+        className="mt-4 flex flex-col divide-y divide-stone-200 border-t border-stone-200 pt-1"
+        aria-label={`${memorial.fullName} actions`}
+      >
+        <Link href={`/memorial/${memorial.slug}`} className={linkClass}>
+          View page
+        </Link>
+        {can("memorial") && (
           <Link
-            href={`/dashboard/memorials/${memorial.memorialId}/history`}
+            href={`/dashboard/memorials/${memorial.memorialId}/edit`}
             className={linkClass}
           >
-            History
+            Edit memorial
           </Link>
-        </div>
-      </div>
+        )}
+        {can("family") && (
+          <Link
+            href={`/dashboard/memorials/${memorial.memorialId}/family`}
+            className={linkClass}
+          >
+            Family tree
+          </Link>
+        )}
+        {can("memorial") && (
+          <Link
+            href={`/dashboard/memorials/${memorial.memorialId}/events`}
+            className={linkClass}
+          >
+            Events & RSVP
+          </Link>
+        )}
+        {can("tributes") && (
+          <>
+            <Link
+              href={`/dashboard/memorials/${memorial.memorialId}/tributes`}
+              className={linkClass}
+            >
+              Review tributes
+            </Link>
+            <Link
+              href={`/dashboard/memorials/${memorial.memorialId}/care`}
+              className={linkClass}
+            >
+              Review care
+            </Link>
+          </>
+        )}
+        {can("media") && (
+          <Link
+            href={`/dashboard/memorials/${memorial.memorialId}/photos`}
+            className={linkClass}
+          >
+            Media
+          </Link>
+        )}
+        <Link href={`/memorial/${memorial.slug}#media`} className={linkClass}>
+          View media
+        </Link>
+        <Link
+          href={`/dashboard/memorials/${memorial.memorialId}/history`}
+          className={linkClass}
+        >
+          History
+        </Link>
+      </nav>
     </div>
   );
 }

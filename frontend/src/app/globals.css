@@ -111,20 +111,32 @@ html {
   font-style: italic;
 }
 
+.tribute-content {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
+
 .tribute-content audio,
 .rich-text-editor audio {
   display: block;
   width: 100%;
-  max-width: 28rem;
+  max-width: 100%;
   margin: 0.75rem 0;
 }
 
 .tribute-content video,
 .rich-text-editor video {
   display: block;
+  width: 100%;
   max-width: 100%;
   margin: 0.75rem 0;
   border-radius: 0.5rem;
+}
+
+.tribute-content iframe,
+.tribute-content table {
+  max-width: 100%;
 }
 
 /* Book view: print / Save as PDF */
@@ -221,6 +233,12 @@ html {
    (.family-tree). width:max-content makes overflowing rows start at the
    left edge so they can be scrolled to; min-width:100% + auto margins
    keep a narrower tree centred. */
+.family-tree {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  max-width: 100%;
+}
+
 .family-tree-inner {
   width: max-content;
   min-width: 100%;

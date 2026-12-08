@@ -203,7 +203,7 @@ function MemorialContent({
 
       <RememberedWithLoveStats care={care} />
 
-      <main className="mx-auto max-w-4xl flex-1 overflow-x-hidden px-4 py-8 sm:py-12">
+      <main className="mx-auto w-full min-w-0 max-w-4xl flex-1 overflow-x-hidden px-3 py-6 sm:px-4 sm:py-12">
         {view === "classic" ? (
           <ClassicMemorial
             memorial={memorial}
@@ -278,21 +278,25 @@ function ClassicMemorial({
 }) {
   const sectionOrder = normalizeSectionOrder(memorial.bookSectionOrder);
 
+  const sectionClass = "mb-8 min-w-0 scroll-mt-24 sm:mb-10";
+
   const sections: Record<MemorialSectionKey, ReactNode> = {
     bio: (
-      <section id="biography" className="mb-10 scroll-mt-24">
+      <section id="biography" className={sectionClass}>
         {memorial.biography || memorial.lifeHistory ? (
           <>
             {memorial.biography && (
               <>
                 <SectionTitle title="Biography" />
-                <p className="leading-relaxed text-stone-700">{memorial.biography}</p>
+                <p className="break-words text-sm leading-relaxed text-stone-700 sm:text-base">
+                  {memorial.biography}
+                </p>
               </>
             )}
             {memorial.lifeHistory && (
-              <div className={memorial.biography ? "mt-8" : ""}>
+              <div className={memorial.biography ? "mt-6 sm:mt-8" : ""}>
                 <SectionTitle title="Life History" />
-                <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
+                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-700 sm:text-base">
                   {memorial.lifeHistory}
                 </p>
               </div>
@@ -309,10 +313,12 @@ function ClassicMemorial({
       </section>
     ),
     family: (
-      <section id="family" className="mb-10 scroll-mt-24">
+      <section id="family" className={sectionClass}>
         <SectionTitle title="Family Tree" />
         {family.length > 0 ? (
-          <FamilyTreeView memorial={memorial} members={family} />
+          <div className="-mx-4 min-w-0 sm:mx-0">
+            <FamilyTreeView memorial={memorial} members={family} />
+          </div>
         ) : (
           <p className="text-sm text-stone-500">
             Family members will appear here when added.
@@ -321,31 +327,35 @@ function ClassicMemorial({
       </section>
     ),
     media: (
-      <section id="media" className="mb-10 scroll-mt-24">
+      <section id="media" className={sectionClass}>
         <div id="gallery" className="scroll-mt-24" />
         <SectionTitle title="Media" />
-        <p className="mb-4 text-sm text-stone-600">
+        <p className="mb-3 text-sm text-stone-600 sm:mb-4">
           Photos, videos, and voice recordings shared on this memorial.
         </p>
         {photos.length === 0 && videos.length === 0 && audios.length === 0 ? (
           <p className="text-sm text-stone-500">No media published yet.</p>
         ) : (
-          <div className="space-y-10">
+          <div className="space-y-8 sm:space-y-10">
             {photos.length > 0 && (
-              <div>
-                <h3 className="mb-3 font-serif text-lg text-maroon-800">Photos</h3>
+              <div className="min-w-0">
+                <h3 className="mb-3 font-serif text-base text-maroon-800 sm:text-lg">
+                  Photos
+                </h3>
                 <MediaGallery items={photos} />
               </div>
             )}
             {videos.length > 0 && (
-              <div>
-                <h3 className="mb-3 font-serif text-lg text-maroon-800">Videos</h3>
+              <div className="min-w-0">
+                <h3 className="mb-3 font-serif text-base text-maroon-800 sm:text-lg">
+                  Videos
+                </h3>
                 <MediaGallery items={videos} />
               </div>
             )}
             {audios.length > 0 && (
-              <div>
-                <h3 className="mb-3 font-serif text-lg text-maroon-800">
+              <div className="min-w-0">
+                <h3 className="mb-3 font-serif text-base text-maroon-800 sm:text-lg">
                   Voice recordings
                 </h3>
                 <MediaGallery items={audios} />
@@ -356,7 +366,7 @@ function ClassicMemorial({
       </section>
     ),
     events: (
-      <section id="events" className="mb-10 scroll-mt-24">
+      <section id="events" className={sectionClass}>
         <SectionTitle title="Events & RSVP" />
         {events.length > 0 ? (
           <div className="space-y-3">
@@ -365,10 +375,10 @@ function ClassicMemorial({
               return (
                 <div
                   key={ev.eventId}
-                  className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"
+                  className="min-w-0 rounded-xl border border-stone-200 bg-white p-3 shadow-sm sm:p-4"
                 >
-                  <Link href={rsvpPath} className="block">
-                    <p className="font-medium text-maroon-800 hover:underline">
+                  <Link href={rsvpPath} className="block min-w-0">
+                    <p className="break-words font-medium text-maroon-800 hover:underline">
                       {ev.title}
                     </p>
                     <p className="text-sm text-stone-600">
@@ -376,13 +386,15 @@ function ClassicMemorial({
                       {ev.startTime ? ` · ${ev.startTime}` : ""}
                     </p>
                     {ev.location && (
-                      <p className="text-sm text-stone-500">{ev.location}</p>
+                      <p className="break-words text-sm text-stone-500">
+                        {ev.location}
+                      </p>
                     )}
                   </Link>
-                  <div className="mt-3">
+                  <div className="mt-3 overflow-x-auto">
                     <EventPhotoGallery photos={ev.photos} size="md" />
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-3">
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-3">
                     <Link
                       href={rsvpPath}
                       className="text-sm text-maroon-700 underline"
@@ -391,7 +403,7 @@ function ClassicMemorial({
                     </Link>
                     <button
                       type="button"
-                      className="text-sm text-emerald-800 underline"
+                      className="text-left text-sm text-emerald-800 underline"
                       onClick={() => {
                         const url = buildEventWhatsAppShare({
                           memorialName: memorial.fullName,
@@ -418,7 +430,7 @@ function ClassicMemorial({
       </section>
     ),
     care: (
-      <section id="care" className="mb-10 scroll-mt-24">
+      <section id="care" className={sectionClass}>
         <SectionTitle title="Care & Remembrance" />
         <CarePanel
           memorialId={memorial.memorialId}
@@ -429,7 +441,7 @@ function ClassicMemorial({
       </section>
     ),
     tributes: (
-      <section id="tributes" className="mb-10 scroll-mt-24 space-y-4">
+      <section id="tributes" className={`${sectionClass} space-y-3 sm:space-y-4`}>
         <SectionTitle title="Tributes & Memories" />
         {tributes.length > 0 ? (
           tributes.map((t) => <TributeCard key={t.tributeId} tribute={t} />)
@@ -442,21 +454,23 @@ function ClassicMemorial({
     ),
     share: (
       <section className="rounded-xl border border-maroon-200 bg-maroon-50 p-4 text-center sm:p-8">
-        <h3 className="font-serif text-xl text-maroon-800">Share your memory</h3>
+        <h3 className="font-serif text-lg text-maroon-800 sm:text-xl">
+          Share your memory
+        </h3>
         <p className="mt-2 text-sm text-stone-600">
           Family and friends can leave a tribute — write it, speak it, or both.
           Tributes appear after the family admin approves them.
         </p>
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+        <div className="mt-4 flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center">
           <Link
             href={`/memorial/${slug}/contribute`}
-            className="inline-block rounded-lg bg-maroon-700 px-6 py-2.5 text-white hover:bg-maroon-800"
+            className="inline-block w-full rounded-lg bg-maroon-700 px-6 py-2.5 text-white hover:bg-maroon-800 sm:w-auto"
           >
             Write a tribute
           </Link>
           <Link
             href={`/memorial/${slug}/contribute?voice=1`}
-            className="inline-block rounded-lg border border-maroon-300 bg-white px-6 py-2.5 text-maroon-800 hover:bg-maroon-50"
+            className="inline-block w-full rounded-lg border border-maroon-300 bg-white px-6 py-2.5 text-maroon-800 hover:bg-maroon-50 sm:w-auto"
           >
             Voice a new memory
           </Link>
@@ -466,11 +480,13 @@ function ClassicMemorial({
   };
 
   return (
-    <>
+    <div className="min-w-0 space-y-0">
       {sectionOrder.map((key) => (
-        <div key={key}>{sections[key]}</div>
+        <div key={key} className="min-w-0">
+          {sections[key]}
+        </div>
       ))}
-    </>
+    </div>
   );
 }
 
@@ -1055,11 +1071,11 @@ function RememberedWithLoveStats({ care }: { care: CareGesture[] }) {
 
   return (
     <section
-      className="no-print border-b border-stone-200 bg-cream-100/80 px-4 py-8"
+      className="no-print border-b border-stone-200 bg-cream-100/80 px-3 py-6 sm:px-4 sm:py-8"
       aria-label="Remembrance statistics"
     >
       <div className="mx-auto max-w-4xl text-center">
-        <p className="font-serif text-xl text-maroon-800 sm:text-2xl">
+        <p className="font-serif text-lg text-maroon-800 sm:text-2xl">
           Remembered with love
         </p>
         {total > 0 ? (
@@ -1071,13 +1087,13 @@ function RememberedWithLoveStats({ care }: { care: CareGesture[] }) {
             Be the first to leave a gesture below
           </p>
         )}
-        <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7">
+        <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-4 sm:mt-6 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-6 md:grid-cols-4 lg:grid-cols-7">
           {CARE_STAT_ORDER.map((kind) => (
-            <div key={kind} className="min-w-0">
-              <p className="font-serif text-3xl tabular-nums text-maroon-800 sm:text-4xl">
+            <div key={kind} className="min-w-0 px-1">
+              <p className="font-serif text-2xl tabular-nums text-maroon-800 sm:text-4xl">
                 {counts[kind]}
               </p>
-              <p className="mt-1 text-xs uppercase tracking-wider text-stone-500">
+              <p className="mt-1 break-words text-[0.65rem] uppercase tracking-wider text-stone-500 sm:text-xs">
                 <span aria-hidden className="mr-1">
                   {CARE_GESTURE_META[kind].emoji}
                 </span>
@@ -1139,24 +1155,30 @@ function CarePanel({
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <form onSubmit={submit} className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+    <div className="grid min-w-0 gap-4 sm:gap-6 lg:grid-cols-2">
+      <form
+        onSubmit={submit}
+        className="min-w-0 rounded-xl border border-stone-200 bg-white p-3 shadow-sm sm:p-5"
+      >
         <p className="text-sm text-stone-600">
           Leave a quiet gesture of care — it will animate onto the memorial portrait above.
         </p>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {CARE_STAT_ORDER.map((kind) => (
             <button
               key={kind}
               type="button"
               onClick={() => setGesture(kind)}
-              className={`rounded-lg border px-3 py-2 text-left text-sm ${
+              className={`rounded-lg border px-3 py-2.5 text-left text-sm ${
                 gesture === kind
                   ? "border-maroon-300 bg-maroon-50 text-maroon-800"
                   : "border-stone-200 bg-white text-stone-700"
               }`}
             >
-              {CARE_GESTURE_META[kind].emoji} {CARE_GESTURE_META[kind].actionLabel}
+              <span className="mr-1" aria-hidden>
+                {CARE_GESTURE_META[kind].emoji}
+              </span>
+              <span className="break-words">{CARE_GESTURE_META[kind].actionLabel}</span>
             </button>
           ))}
         </div>
@@ -1177,33 +1199,46 @@ function CarePanel({
             rows={compact ? 3 : 4}
           />
         </div>
-        {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+        {error && (
+          <p className="mt-2 break-words text-sm text-red-600" role="alert">
+            {error}
+          </p>
+        )}
         {message && <p className="mt-2 text-sm text-green-700">{message}</p>}
         <button
           type="submit"
           disabled={busy}
-          className="mt-4 rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
+          className="mt-4 w-full rounded-lg bg-maroon-700 px-4 py-2.5 text-sm text-white hover:bg-maroon-800 disabled:opacity-50 sm:w-auto sm:py-2"
         >
           {busy ? "Saving…" : "Leave this gesture"}
         </button>
       </form>
 
-      <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
-        <h4 className="font-serif text-lg text-maroon-800">Recent gestures</h4>
+      <div className="min-w-0 rounded-xl border border-stone-200 bg-white p-3 shadow-sm sm:p-5">
+        <h4 className="font-serif text-base text-maroon-800 sm:text-lg">
+          Recent gestures
+        </h4>
         {care.length === 0 ? (
-          <p className="mt-3 text-sm text-stone-500">No gestures yet. Be the first to leave one.</p>
+          <p className="mt-3 text-sm text-stone-500">
+            No gestures yet. Be the first to leave one.
+          </p>
         ) : (
           <ul className="mt-3 space-y-3">
             {care.slice(0, compact ? 6 : 10).map((entry) => (
-              <li key={entry.careId} className="rounded-lg border border-stone-100 bg-stone-50 p-3">
-                <p className="text-sm font-medium text-maroon-800">
+              <li
+                key={entry.careId}
+                className="rounded-lg border border-stone-100 bg-stone-50 p-3"
+              >
+                <p className="break-words text-sm font-medium text-maroon-800">
                   {CARE_GESTURE_META[entry.gesture]?.emoji ?? "💛"}{" "}
                   {CARE_GESTURE_META[entry.gesture]?.actionLabel ?? entry.gesture}
                 </p>
                 <p className="text-xs text-stone-500">
                   {entry.name?.trim() || "Anonymous"} • {formatDate(entry.createdAt)}
                 </p>
-                {entry.note && <p className="mt-1 text-sm text-stone-700">{entry.note}</p>}
+                {entry.note && (
+                  <p className="mt-1 break-words text-sm text-stone-700">{entry.note}</p>
+                )}
               </li>
             ))}
           </ul>
