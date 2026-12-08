@@ -25,7 +25,6 @@ type RingIcon = {
   x: number;
   y: number;
   delay: number;
-  count: number;
 };
 
 const RING_RADIUS = 46;
@@ -58,7 +57,6 @@ function placeUniqueKinds(entries: CareGesture[]): RingIcon[] {
       x: Math.cos(angleRad) * RING_RADIUS,
       y: Math.sin(angleRad) * RING_RADIUS,
       delay: (i % 6) * 0.35,
-      count: counts[kind],
     };
   });
 }
@@ -172,7 +170,7 @@ export function MemorialPortraitGestures({
         )}
       </div>
 
-      {ringIcons.map(({ kind, x, y, delay, count }) => {
+      {ringIcons.map(({ kind, x, y, delay }) => {
         const emoji = CARE_GESTURE_META[kind]?.emoji ?? "💛";
         const label = CARE_GESTURE_META[kind]?.actionLabel ?? kind;
         const isLit = highlightKind === kind;
@@ -187,15 +185,10 @@ export function MemorialPortraitGestures({
               top: `calc(50% + ${y}%)`,
               animationDelay: `${delay}s`,
             }}
-            title={`${label}${count > 1 ? ` (${count})` : ""}`}
+            title={label}
             aria-hidden
           >
             <span className="memorial-gesture__icon">{emoji}</span>
-            {count > 1 && (
-              <span className="memorial-gesture__count" aria-hidden>
-                {count}
-              </span>
-            )}
           </span>
         );
       })}
