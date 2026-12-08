@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -10,7 +11,12 @@ import {
 import { StoriesService } from '../stories/stories.service';
 import { ProfilesService } from '../profiles/profiles.service';
 import { toCareGesture } from '../common/memorial-mapper';
-import { CreateCareDto } from './dto/create-care.dto';
+import {
+  CARE_GESTURE_VALUES,
+  CreateCareDto,
+  isCareGestureValue,
+  type CareGestureValue,
+} from './dto/create-care.dto';
 import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
 import { RequirePermission } from '../common/require-permission.decorator';
@@ -18,6 +24,31 @@ import { CareActionDto } from './dto/care-action.dto';
 import { HistoryService } from '../history/history.service';
 import { CurrentUser } from '../auth/user.decorator';
 import type { AuthUserPayload } from '../common/types';
+
+function resolveGestures(dto: CreateCareDto): CareGestureValue[] {
+  const raw = [
+    ...(Array.isArray(dto.gestures) ? dto.gestures : []),
+    ...(dto.gesture ? [dto.gesture] : []),
+  ]
+    .map((g) => (typeof g === 'string' ? g.trim().toLowerCase() : ''))
+    .filter(Boolean);
+
+  const unique = [...new Set(raw)];
+  if (unique.length === 0) {
+    throw new BadRequestException(
+      `Select at least one gesture. Allowed: ${CARE_GESTURE_VALUES.join(', ')}`,
+    );
+  }
+
+  const invalid = unique.filter((g) => !isCareGestureValue(g));
+  if (invalid.length > 0) {
+    throw new BadRequestException(
+      `Invalid gesture(s): ${invalid.join(', ')}. Allowed: ${CARE_GESTURE_VALUES.join(', ')}`,
+    );
+  }
+
+  return unique as CareGestureValue[];
+}
 
 @Controller('memorials/:memorialId/care')
 export class CareController {
@@ -56,30 +87,37 @@ export class CareController {
     @Body() dto: CreateCareDto,
   ) {
     await this.assertPublicMemorial(memorialId);
-    const story = await this.stories.create(
-      memorialId,
-      undefined,
-      {
-        storyType: 'care',
-        content: JSON.stringify({
-          gesture: dto.gesture,
-          note: dto.note?.trim() || '',
-        }),
-        contributorName: dto.name?.trim() || undefined,
-        privacyLevel: 'public',
-      },
-      // Care gestures appear on the memorial portrait immediately.
-      true,
-    );
-    await this.history.record({
-      memorialId,
-      actorEmail: dto.name?.trim() || 'public-visitor',
-      action: 'create',
-      entity: 'care',
-      entityId: story.storyId,
-      summary: `Care gesture submitted (${dto.gesture})`,
-    });
-    return toCareGesture(story);
+    const gestures = resolveGestures(dto);
+    const note = dto.note?.trim() || '';
+    const name = dto.name?.trim() || undefined;
+    const created = [];
+
+    for (const gesture of gestures) {
+      const story = await this.stories.create(
+        memorialId,
+        undefined,
+        {
+          storyType: 'care',
+          content: JSON.stringify({ gesture, note }),
+          contributorName: name,
+          privacyLevel: 'public',
+        },
+        // Care gestures appear on the memorial portrait immediately.
+        true,
+      );
+      await this.history.record({
+        memorialId,
+        actorEmail: name || 'public-visitor',
+        action: 'create',
+        entity: 'care',
+        entityId: story.storyId,
+        summary: `Care gesture submitted (${gesture})`,
+      });
+      created.push(toCareGesture(story));
+    }
+
+    // Always return an array so multi-select and single submit share one shape.
+    return created;
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)

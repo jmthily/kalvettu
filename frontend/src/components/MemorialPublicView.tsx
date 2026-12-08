@@ -1252,35 +1252,51 @@ function CarePanel({
   onCreated: (entry: CareGesture) => void;
   compact: boolean;
 }) {
-  const [gesture, setGesture] = useState<CareGestureKind>("flowers");
+  const [selected, setSelected] = useState<CareGestureKind[]>(["flowers"]);
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
+  function toggleGesture(kind: CareGestureKind) {
+    setSelected((prev) =>
+      prev.includes(kind) ? prev.filter((k) => k !== kind) : [...prev, kind]
+    );
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (selected.length === 0) {
+      setError("Choose at least one gesture.");
+      return;
+    }
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
-      const row = await api.care.create(memorialId, {
-        gesture,
+      const rows = await api.care.create(memorialId, {
+        gestures: selected,
         name: name.trim() || undefined,
         note: note.trim() || undefined,
       });
-      onCreated(row);
+      for (const row of rows) {
+        onCreated(row);
+      }
       setName("");
       setNote("");
+      setSelected(["flowers"]);
       setMessage(
-        "Thank you — your gesture appears on the memorial portrait above."
+        rows.length > 1
+          ? `Thank you — your ${rows.length} gestures appear on the memorial portrait above.`
+          : "Thank you — your gesture appears on the memorial portrait above."
       );
     } catch (err) {
-      const raw = err instanceof Error ? err.message : "Could not submit remembrance";
+      const raw =
+        err instanceof Error ? err.message : "Could not submit remembrance";
       setError(
         /must be one of the following values/i.test(raw)
-          ? `${raw} — Redeploy the App Runner API so garland/lamp/leaves are accepted.`
+          ? `${raw} Open /api/health and confirm apiRevision is care-manual-validate-v6, then redeploy App Runner from the latest main (source directory: backend).`
           : raw
       );
     } finally {
@@ -1295,27 +1311,39 @@ function CarePanel({
         className="min-w-0 rounded-xl border border-stone-200 bg-white p-3 shadow-sm sm:p-5"
       >
         <p className="text-sm text-stone-600">
-          Leave a quiet gesture of care — it will animate onto the memorial portrait above.
+          Leave a quiet gesture of care — you can select more than one. They
+          animate onto the memorial portrait above.
         </p>
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {CARE_STAT_ORDER.map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              onClick={() => setGesture(kind)}
-              className={`rounded-lg border px-3 py-2.5 text-left text-sm ${
-                gesture === kind
-                  ? "border-maroon-300 bg-maroon-50 text-maroon-800"
-                  : "border-stone-200 bg-white text-stone-700"
-              }`}
-            >
-              <span className="mr-1" aria-hidden>
-                {CARE_GESTURE_META[kind].emoji}
-              </span>
-              <span className="break-words">{CARE_GESTURE_META[kind].actionLabel}</span>
-            </button>
-          ))}
+          {CARE_STAT_ORDER.map((kind) => {
+            const active = selected.includes(kind);
+            return (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => toggleGesture(kind)}
+                aria-pressed={active}
+                className={`rounded-lg border px-3 py-2.5 text-left text-sm ${
+                  active
+                    ? "border-maroon-300 bg-maroon-50 text-maroon-800"
+                    : "border-stone-200 bg-white text-stone-700"
+                }`}
+              >
+                <span className="mr-1" aria-hidden>
+                  {CARE_GESTURE_META[kind].emoji}
+                </span>
+                <span className="break-words">
+                  {CARE_GESTURE_META[kind].actionLabel}
+                </span>
+              </button>
+            );
+          })}
         </div>
+        <p className="mt-2 text-xs text-stone-500">
+          {selected.length === 0
+            ? "Select one or more gestures."
+            : `${selected.length} selected`}
+        </p>
         <div className="mt-4">
           <FormInput
             label="Your name (optional)"
@@ -1341,10 +1369,14 @@ function CarePanel({
         {message && <p className="mt-2 text-sm text-green-700">{message}</p>}
         <button
           type="submit"
-          disabled={busy}
+          disabled={busy || selected.length === 0}
           className="mt-4 w-full rounded-lg bg-maroon-700 px-4 py-2.5 text-sm text-white hover:bg-maroon-800 disabled:opacity-50 sm:w-auto sm:py-2"
         >
-          {busy ? "Saving…" : "Leave this gesture"}
+          {busy
+            ? "Saving…"
+            : selected.length > 1
+              ? `Leave ${selected.length} gestures`
+              : "Leave this gesture"}
         </button>
       </form>
 

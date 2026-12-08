@@ -102,11 +102,6 @@ function PersonNode({
         </span>
       )}
       <p className="family-tree-node__name">{name}</p>
-      {!person.isLiving && (
-        <span className="family-tree-node__memory family-tree-node__memory--below">
-          {deceasedHonorific(name)}
-        </span>
-      )}
       <p className="family-tree-node__label">{person.relationshipLabel ?? ""}</p>
       {interactive && (
         <span className="family-tree-node__hint">Click to edit</span>

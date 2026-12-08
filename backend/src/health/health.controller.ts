@@ -7,7 +7,8 @@ export class HealthController {
     return {
       ok: true,
       // Bump when upload/MIME behaviour changes — use to confirm App Runner redeployed.
-      apiRevision: 'book-cover-v5',
+      // Confirm App Runner picked this up: GET /api/health → apiRevision
+      apiRevision: 'care-manual-validate-v6',
       tributeAudioVideoUpload: true,
       careGestures: [
         'candle',
@@ -18,6 +19,7 @@ export class HealthController {
         'leaves',
         'garland',
       ],
+      careValidation: 'manual-whitelist',
     };
   }
 }
