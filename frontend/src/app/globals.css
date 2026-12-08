@@ -1508,6 +1508,17 @@ html {
   filter: drop-shadow(0 4px 8px rgb(0 0 0 / 0.25));
 }
 
+.memorial-altar__garland--rich {
+  inset: -10% -8% -12%;
+  object-fit: contain;
+  width: 116%;
+  height: 120%;
+  left: -8%;
+  top: -10%;
+  right: auto;
+  bottom: auto;
+}
+
 .memorial-altar__lamp {
   flex: none;
   width: clamp(1.65rem, 5.5vw, 2.75rem);
@@ -1515,6 +1526,17 @@ html {
   align-self: flex-end;
   margin-bottom: 0.35rem;
   filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.35));
+}
+
+.memorial-altar__lamp--rich {
+  width: clamp(2.35rem, 8vw, 3.75rem);
+  height: clamp(10.5rem, 40vw, 17rem);
+  object-fit: contain;
+  object-position: bottom center;
+}
+
+.memorial-portrait--rich-decor.memorial-portrait--square {
+  width: min(calc(var(--portrait-display-size) + 10rem), 100%);
 }
 
 .memorial-altar__flame {

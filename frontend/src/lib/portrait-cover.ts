@@ -33,6 +33,11 @@ export const DEFAULT_PORTRAIT_SHAPE: PortraitShape = "circle";
 export const DEFAULT_PORTRAIT_GARLAND = false;
 export const DEFAULT_PORTRAIT_GESTURE_PLACEMENT: PortraitGesturePlacement =
   "around";
+/** Photo-real garland + taller brass lamp images instead of SVG décor. */
+export const DEFAULT_PORTRAIT_RICH_DECOR = false;
+
+export const PORTRAIT_GARLAND_SRC = "/memorial/garland.png";
+export const PORTRAIT_LAMP_SRC = "/memorial/kuthu-vilakku.png";
 
 export function normalizePortraitShape(
   raw?: string | null
@@ -56,4 +61,16 @@ export function normalizePortraitGesturePlacement(
   raw?: string | null
 ): PortraitGesturePlacement {
   return raw === "tray" ? "tray" : DEFAULT_PORTRAIT_GESTURE_PLACEMENT;
+}
+
+export function normalizePortraitRichDecor(
+  raw?: boolean | string | null
+): boolean {
+  if (raw === true || raw === "true" || raw === "1" || raw === "on") {
+    return true;
+  }
+  if (raw === false || raw === "false" || raw === "0" || raw === "off") {
+    return false;
+  }
+  return DEFAULT_PORTRAIT_RICH_DECOR;
 }

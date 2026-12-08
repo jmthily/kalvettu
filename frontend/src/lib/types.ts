@@ -32,6 +32,8 @@ export interface Memorial {
   portraitGarland?: boolean | null;
   /** Care gestures around the photo, or on the offering tray below. */
   portraitGesturePlacement?: "around" | "tray" | null;
+  /** Photo-real garland + taller brass lamp images instead of SVG décor. */
+  portraitRichDecor?: boolean | null;
 }
 
 export interface FamilyMember {

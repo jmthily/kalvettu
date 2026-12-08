@@ -23,9 +23,11 @@ import {
 import {
   DEFAULT_PORTRAIT_GARLAND,
   DEFAULT_PORTRAIT_GESTURE_PLACEMENT,
+  DEFAULT_PORTRAIT_RICH_DECOR,
   DEFAULT_PORTRAIT_SHAPE,
   normalizePortraitGarland,
   normalizePortraitGesturePlacement,
+  normalizePortraitRichDecor,
   normalizePortraitShape,
   PORTRAIT_GESTURE_OPTIONS,
   PORTRAIT_SHAPE_OPTIONS,
@@ -65,6 +67,9 @@ export default function EditMemorialPage() {
   );
   const [portraitGesturePlacement, setPortraitGesturePlacement] =
     useState<PortraitGesturePlacement>(DEFAULT_PORTRAIT_GESTURE_PLACEMENT);
+  const [portraitRichDecor, setPortraitRichDecor] = useState(
+    DEFAULT_PORTRAIT_RICH_DECOR
+  );
   const [bookCoverMode, setBookCoverMode] =
     useState<BookCoverMode>("profile");
   const [bookCoverMediaId, setBookCoverMediaId] = useState("");
@@ -83,6 +88,7 @@ export default function EditMemorialPage() {
         setPortraitGesturePlacement(
           normalizePortraitGesturePlacement(m.portraitGesturePlacement)
         );
+        setPortraitRichDecor(normalizePortraitRichDecor(m.portraitRichDecor));
         setBookCoverMode(normalizeCoverMode(m.bookCoverMode));
         setBookCoverMediaId(m.bookCoverMediaId ?? "");
         setGalleryPhotos(
@@ -164,6 +170,7 @@ export default function EditMemorialPage() {
         portraitShape,
         portraitGarland,
         portraitGesturePlacement,
+        portraitRichDecor,
         bookCoverMode,
         bookCoverMediaId:
           bookCoverMode === "media" && bookCoverMediaId
@@ -307,6 +314,25 @@ export default function EditMemorialPage() {
                 <span className="font-medium">Flower garland</span>
                 <span className="mt-0.5 block text-xs text-stone-500">
                   Drape a colourful garland over the memorial photo
+                </span>
+              </span>
+            </label>
+
+            <label className="flex cursor-pointer items-start gap-2 text-sm text-stone-700">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={portraitRichDecor}
+                onChange={(e) => setPortraitRichDecor(e.target.checked)}
+              />
+              <span>
+                <span className="font-medium">
+                  Photo-real garland &amp; taller lamps
+                </span>
+                <span className="mt-0.5 block text-xs text-stone-500">
+                  Use richer flower and brass lamp images instead of simple
+                  drawings (square frame shows the tall lamps; garland uses the
+                  photo-real mala when garland is on)
                 </span>
               </span>
             </label>

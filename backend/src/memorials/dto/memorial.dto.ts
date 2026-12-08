@@ -84,4 +84,8 @@ export class UpdateMemorialDto {
   @IsOptional()
   @IsIn(['around', 'tray'])
   portraitGesturePlacement?: 'around' | 'tray';
+
+  @IsOptional()
+  @IsBoolean()
+  portraitRichDecor?: boolean;
 }

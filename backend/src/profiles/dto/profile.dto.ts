@@ -107,4 +107,8 @@ export class UpdateProfileDto {
   @IsOptional()
   @IsIn(['around', 'tray'])
   portraitGesturePlacement?: 'around' | 'tray';
+
+  @IsOptional()
+  @IsBoolean()
+  portraitRichDecor?: boolean;
 }

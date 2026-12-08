@@ -176,6 +176,7 @@ function MemorialContent({
             shape={memorial.portraitShape}
             garland={memorial.portraitGarland}
             gesturePlacement={memorial.portraitGesturePlacement}
+            richDecor={memorial.portraitRichDecor}
           />
         </div>
         <h1 className="font-serif text-2xl font-bold sm:text-4xl">{memorial.fullName}</h1>

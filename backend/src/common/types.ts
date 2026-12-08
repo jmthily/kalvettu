@@ -70,6 +70,8 @@ export interface ProfileRecord {
   portraitGarland?: boolean;
   /** Care gestures around the photo, or on the offering tray below. */
   portraitGesturePlacement?: 'around' | 'tray';
+  /** Photo-real garland + taller brass lamp images instead of SVG décor. */
+  portraitRichDecor?: boolean;
   createdAt: string;
   updatedAt: string;
 }

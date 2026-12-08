@@ -12,7 +12,10 @@ import { CARE_GESTURE_META, CARE_STAT_ORDER } from "@/lib/care-gestures";
 import {
   normalizePortraitGarland,
   normalizePortraitGesturePlacement,
+  normalizePortraitRichDecor,
   normalizePortraitShape,
+  PORTRAIT_GARLAND_SRC,
+  PORTRAIT_LAMP_SRC,
   type PortraitGesturePlacement,
   type PortraitShape,
 } from "@/lib/portrait-cover";
@@ -78,7 +81,26 @@ function placeUniqueKinds(entries: CareGesture[]): RingIcon[] {
   });
 }
 
-function KuthuVilakku({ side }: { side: "left" | "right" }) {
+function KuthuVilakku({
+  side,
+  rich,
+}: {
+  side: "left" | "right";
+  rich: boolean;
+}) {
+  if (rich) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={PORTRAIT_LAMP_SRC}
+        alt=""
+        className={`memorial-altar__lamp memorial-altar__lamp--${side} memorial-altar__lamp--rich`}
+        aria-hidden
+        draggable={false}
+      />
+    );
+  }
+
   return (
     <svg
       className={`memorial-altar__lamp memorial-altar__lamp--${side}`}
@@ -116,7 +138,20 @@ function KuthuVilakku({ side }: { side: "left" | "right" }) {
   );
 }
 
-function PortraitGarland() {
+function PortraitGarland({ rich }: { rich: boolean }) {
+  if (rich) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={PORTRAIT_GARLAND_SRC}
+        alt=""
+        className="memorial-altar__garland memorial-altar__garland--rich"
+        aria-hidden
+        draggable={false}
+      />
+    );
+  }
+
   return (
     <svg
       className="memorial-altar__garland"
@@ -266,6 +301,7 @@ export function MemorialPortraitGestures({
   shape,
   garland,
   gesturePlacement,
+  richDecor,
 }: {
   photoUrl?: string | null;
   name: string;
@@ -276,6 +312,7 @@ export function MemorialPortraitGestures({
   shape?: PortraitShape | string | null;
   garland?: boolean | string | null;
   gesturePlacement?: PortraitGesturePlacement | string | null;
+  richDecor?: boolean | string | null;
 }) {
   const [burst, setBurst] = useState<Burst | null>(null);
   const [hovering, setHovering] = useState(false);
@@ -288,6 +325,7 @@ export function MemorialPortraitGestures({
   const coverShape = normalizePortraitShape(shape);
   const showGarland = normalizePortraitGarland(garland);
   const placement = normalizePortraitGesturePlacement(gesturePlacement);
+  const useRichDecor = normalizePortraitRichDecor(richDecor);
   const isSquare = coverShape === "square";
   const useTray = placement === "tray";
 
@@ -363,10 +401,13 @@ export function MemorialPortraitGestures({
   return (
     <div
       id="memorial-portrait"
-      className={`memorial-portrait memorial-altar relative mx-auto memorial-portrait--${coverShape} memorial-portrait--gestures-${placement}`}
+      className={`memorial-portrait memorial-altar relative mx-auto memorial-portrait--${coverShape} memorial-portrait--gestures-${placement}${
+        useRichDecor ? " memorial-portrait--rich-decor" : ""
+      }`}
       data-portrait-size={preset}
       data-portrait-shape={coverShape}
       data-portrait-gestures={placement}
+      data-portrait-rich={useRichDecor ? "true" : "false"}
       style={
         {
           ["--portrait-size"]: `${cm}cm`,
@@ -376,13 +417,13 @@ export function MemorialPortraitGestures({
       {...(!useTray ? hoverHandlers : {})}
     >
       <div className="memorial-altar__stage">
-        {isSquare && <KuthuVilakku side="left" />}
+        {isSquare && <KuthuVilakku side="left" rich={useRichDecor} />}
 
         <div className="memorial-altar__frame-wrap">
           {isSquare ? (
             <div className="memorial-altar__frame">
               <div className="memorial-altar__photo">{photo}</div>
-              {showGarland && <PortraitGarland />}
+              {showGarland && <PortraitGarland rich={useRichDecor} />}
             </div>
           ) : (
             <>
@@ -402,7 +443,7 @@ export function MemorialPortraitGestures({
                 <div className="memorial-portrait__photo overflow-hidden rounded-full border-[3px] border-gold-300 bg-maroon-900 shadow-lg">
                   {photo}
                 </div>
-                {showGarland && <PortraitGarland />}
+                {showGarland && <PortraitGarland rich={useRichDecor} />}
               </div>
             </>
           )}
@@ -472,7 +513,7 @@ export function MemorialPortraitGestures({
           )}
         </div>
 
-        {isSquare && <KuthuVilakku side="right" />}
+        {isSquare && <KuthuVilakku side="right" rich={useRichDecor} />}
       </div>
 
       {useTray && (
