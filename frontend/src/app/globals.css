@@ -434,16 +434,6 @@ html {
   max-width: 100%;
 }
 
-.family-tree-descent__kids:not(.family-tree-descent__kids--single)::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 12%;
-  right: 12%;
-  height: 2px;
-  background: linear-gradient(to right, #d4a843, #b8860b);
-}
-
 .family-tree-descent__child {
   position: relative;
   display: flex;
@@ -614,16 +604,14 @@ html {
   width: max-content;
 }
 
-/* Horizontal bar across the sibling group (under the stem) */
-.family-tree-lineage:has(.family-tree-pedigree)
-  .family-tree-pedigree__kids:not(.family-tree-pedigree__kids--single)::before {
-  content: "";
+/* Horizontal rail: left/width set in JS from first→last child centres */
+.family-tree-pedigree__rail {
   position: absolute;
   top: 0;
-  left: 12%;
-  right: 12%;
   height: 2px;
   background: linear-gradient(to right, #d4a843, #b8860b);
+  pointer-events: none;
+  z-index: 1;
 }
 
 .family-tree-pedigree__child {

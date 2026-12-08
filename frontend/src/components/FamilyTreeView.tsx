@@ -1,6 +1,11 @@
 "use client";
 
-import type { ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import Image from "next/image";
 import type { FamilyMember, Memorial } from "@/lib/types";
 import {
@@ -262,6 +267,77 @@ function PedigreeChild({ children }: { children: ReactNode }) {
   return <div className="family-tree-pedigree__child">{children}</div>;
 }
 
+/**
+ * Kids row with a horizontal rail measured from the first child's centre
+ * to the last child's centre (percentage insets miss wide end columns).
+ */
+function PedigreeKidsRow({
+  childCount,
+  className,
+  showRail = true,
+  children,
+}: {
+  childCount: number;
+  className: string;
+  /** When false (e.g. no parents row), skip the horizontal connector. */
+  showRail?: boolean;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [rail, setRail] = useState<{ left: number; width: number } | null>(
+    null
+  );
+
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root || !showRail || childCount < 2) {
+      setRail(null);
+      return;
+    }
+
+    const measure = () => {
+      const kids = root.querySelectorAll<HTMLElement>(
+        ":scope > .family-tree-pedigree__child, :scope > .family-tree-descent__child"
+      );
+      if (kids.length < 2) {
+        setRail(null);
+        return;
+      }
+      const rootRect = root.getBoundingClientRect();
+      const first = kids[0].getBoundingClientRect();
+      const last = kids[kids.length - 1].getBoundingClientRect();
+      const left = first.left + first.width / 2 - rootRect.left;
+      const right = last.left + last.width / 2 - rootRect.left;
+      setRail({ left, width: Math.max(0, right - left) });
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(root);
+    Array.from(root.children).forEach((child) => {
+      if (child instanceof HTMLElement) ro.observe(child);
+    });
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [childCount, children, showRail]);
+
+  return (
+    <div ref={ref} className={className}>
+      {rail && rail.width > 0 ? (
+        <span
+          className="family-tree-pedigree__rail"
+          style={{ left: rail.left, width: rail.width }}
+          aria-hidden
+        />
+      ) : null}
+      {children}
+    </div>
+  );
+}
+
 function SiblingHoverCard({
   node,
   interactive,
@@ -389,13 +465,15 @@ function LineageBranch({
         />
       )}
       {showParents && <PedigreeConnector childCount={childCount} />}
-      <div
+      <PedigreeKidsRow
+        childCount={childCount}
+        showRail={showParents}
         className={`family-tree-pedigree__kids ${
           childCount === 1 ? "family-tree-pedigree__kids--single" : ""
         }`}
       >
         {children}
-      </div>
+      </PedigreeKidsRow>
     </div>
   );
 }
@@ -596,13 +674,14 @@ function DescentPedigree({
         )}
         <span className="family-tree-descent__stem" />
       </div>
-      <div
+      <PedigreeKidsRow
+        childCount={childCount}
         className={`family-tree-descent__kids ${
           childCount === 1 ? "family-tree-descent__kids--single" : ""
         }`}
       >
         {children}
-      </div>
+      </PedigreeKidsRow>
     </div>
   );
 }
