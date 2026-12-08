@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import Image from "next/image";
 import { api } from "@/lib/api";
@@ -593,15 +594,39 @@ function BookMemorial({
     const hasMedia =
       bookPhotos.length > 0 || videos.length > 0 || audios.length > 0;
 
+    const coverMode = memorial.bookCoverMode ?? "profile";
+    const coverFromGallery =
+      coverMode === "media" && memorial.bookCoverMediaId
+        ? photos.find((p) => p.mediaId === memorial.bookCoverMediaId)?.fileUrl
+        : null;
+    const coverImageUrl =
+      coverMode === "none"
+        ? null
+        : coverMode === "media"
+          ? coverFromGallery || memorial.profilePhotoUrl || null
+          : memorial.profilePhotoUrl || null;
+
     const result: BookPage[] = [
       {
         id: "cover",
         title: "Cover",
         content: (
-          <div className="space-y-3 text-center">
+          <div className="space-y-4 text-center">
             <p className="text-sm uppercase tracking-widest text-stone-500">
               In loving memory
             </p>
+            {coverImageUrl && (
+              <div className="mx-auto h-48 w-48 overflow-hidden rounded-full border-4 border-gold-200 shadow-sm sm:h-56 sm:w-56">
+                <Image
+                  src={coverImageUrl}
+                  alt={memorial.fullName}
+                  width={224}
+                  height={224}
+                  className="h-full w-full object-cover"
+                  unoptimized
+                />
+              </div>
+            )}
             <h2 className="font-serif text-3xl text-maroon-800">
               {memorial.fullName}
             </h2>
@@ -618,6 +643,33 @@ function BookMemorial({
         ),
       },
     ];
+
+    if (memorial.profilePhotoUrl) {
+      result.push({
+        id: "portrait",
+        title: "Portrait",
+        content: (
+          <div className="flex flex-col items-center gap-4 text-center">
+            <div className="mx-auto w-full max-w-md overflow-hidden rounded-2xl border border-stone-200 bg-stone-50 shadow-sm">
+              <Image
+                src={memorial.profilePhotoUrl}
+                alt={memorial.fullName}
+                width={640}
+                height={800}
+                className="h-auto w-full object-contain"
+                unoptimized
+              />
+            </div>
+            <p className="font-serif text-xl text-maroon-800">
+              {memorial.fullName}
+            </p>
+            {memorial.tamilName && (
+              <p className="text-stone-600">{memorial.tamilName}</p>
+            )}
+          </div>
+        ),
+      });
+    }
 
     for (const sectionKey of sectionOrder) {
       if (sectionKey === "bio" && (memorial.biography || memorial.lifeHistory)) {
@@ -790,6 +842,9 @@ function BookMemorial({
     memorial.bookPhotoMode,
     memorial.bookSectionOrder,
     memorial.bookSelectedPhotoIds,
+    memorial.bookCoverMode,
+    memorial.bookCoverMediaId,
+    memorial.profilePhotoUrl,
     memorial,
     onCareCreated,
     photos,
@@ -908,10 +963,14 @@ function BookMemorial({
 
   function runPrint(opts: { familyOnly: boolean }) {
     const landscape = opts.familyOnly;
-    setFamilyOnlyPrint(opts.familyOnly);
     stopReading();
 
-    // Apply body class before measuring so landscape styles can take effect.
+    // Commit print mode before opening the dialog so we never print the cover
+    // (or stale section selection) instead of the family tree.
+    flushSync(() => {
+      setFamilyOnlyPrint(opts.familyOnly);
+    });
+
     if (landscape) {
       document.body.classList.add("print-family-landscape");
     } else {
@@ -926,11 +985,10 @@ function BookMemorial({
     };
     window.addEventListener("afterprint", cleanup);
 
-    // Wait a tick so React re-renders printPages for family-only.
     window.setTimeout(() => {
       scalePrintFamilyTrees(landscape);
-      window.setTimeout(() => window.print(), 40);
-    }, 30);
+      window.setTimeout(() => window.print(), 50);
+    }, 40);
   }
 
   function printAsPdf() {
@@ -1107,26 +1165,32 @@ function BookMemorial({
       </div>
 
       <div ref={printRootRef} className="book-print-only" aria-hidden>
-        <header className="mb-8 text-center">
-          <p className="text-sm uppercase tracking-widest text-stone-500">
-            In loving memory
-          </p>
-          <h1 className="mt-2 font-serif text-3xl text-maroon-800">
-            {memorial.fullName}
-          </h1>
-          {memorial.tamilName && (
-            <p className="mt-1 text-lg text-stone-700">{memorial.tamilName}</p>
-          )}
-          <p className="mt-2 text-stone-600">
-            {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
-          </p>
-        </header>
+        {!familyOnlyPrint && (
+          <header className="mb-8 text-center">
+            <p className="text-sm uppercase tracking-widest text-stone-500">
+              In loving memory
+            </p>
+            <h1 className="mt-2 font-serif text-3xl text-maroon-800">
+              {memorial.fullName}
+            </h1>
+            {memorial.tamilName && (
+              <p className="mt-1 text-lg text-stone-700">{memorial.tamilName}</p>
+            )}
+            <p className="mt-2 text-stone-600">
+              {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
+            </p>
+          </header>
+        )}
         {printPages.map((p) => (
           <article
             key={p.id}
             className={`book-print-page${p.id === "family" ? " book-print-page--family" : ""}`}
           >
-            <h2 className="mb-4 font-serif text-2xl text-maroon-800">{p.title}</h2>
+            {!familyOnlyPrint && (
+              <h2 className="mb-4 font-serif text-2xl text-maroon-800">
+                {p.title}
+              </h2>
+            )}
             {p.content}
           </article>
         ))}

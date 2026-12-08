@@ -868,9 +868,10 @@ html {
 }
 
 .family-tree-node__memory {
-  margin-top: 0.25rem;
-  display: inline-block;
+  display: block;
+  margin-bottom: 0.1rem;
   font-size: 0.6875rem;
+  line-height: 1.2;
   color: rgb(168 162 158);
 }
 

@@ -59,6 +59,9 @@ export interface ProfileRecord {
   bookSectionOrder?: string[];
   bookPhotoMode?: 'all' | 'selected';
   bookSelectedPhotoIds?: string[];
+  /** Book cover: profile photo, a gallery media item, or none. */
+  bookCoverMode?: 'profile' | 'media' | 'none';
+  bookCoverMediaId?: string;
   /** Public memorial portrait size preset: sm | md | lg | xl. */
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
   createdAt: string;

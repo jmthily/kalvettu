@@ -27,6 +27,8 @@ export interface MemorialDto {
   bookSectionOrder?: string[];
   bookPhotoMode?: 'all' | 'selected';
   bookSelectedPhotoIds?: string[];
+  bookCoverMode?: 'profile' | 'media' | 'none';
+  bookCoverMediaId?: string;
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
   createdAt: string;
   updatedAt: string;
@@ -149,6 +151,8 @@ export function toMemorial(p: ProfileRecord): MemorialDto {
     bookSectionOrder: p.bookSectionOrder,
     bookPhotoMode: p.bookPhotoMode,
     bookSelectedPhotoIds: p.bookSelectedPhotoIds,
+    bookCoverMode: p.bookCoverMode,
+    bookCoverMediaId: p.bookCoverMediaId,
     portraitSize: p.portraitSize,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,

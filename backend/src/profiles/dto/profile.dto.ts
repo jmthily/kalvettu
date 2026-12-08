@@ -77,6 +77,14 @@ export class UpdateProfileDto {
   bookSelectedPhotoIds?: string[];
 
   @IsOptional()
+  @IsIn(['profile', 'media', 'none'])
+  bookCoverMode?: 'profile' | 'media' | 'none';
+
+  @IsOptional()
+  @IsString()
+  bookCoverMediaId?: string;
+
+  @IsOptional()
   @IsIn(['sm', 'md', 'lg', 'xl'])
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
 }

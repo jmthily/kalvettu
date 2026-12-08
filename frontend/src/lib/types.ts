@@ -20,6 +20,10 @@ export interface Memorial {
   bookSectionOrder?: string[] | null;
   bookPhotoMode?: "all" | "selected" | null;
   bookSelectedPhotoIds?: string[] | null;
+  /** Book cover image source. */
+  bookCoverMode?: "profile" | "media" | "none" | null;
+  /** Gallery mediaId when bookCoverMode is "media". */
+  bookCoverMediaId?: string | null;
   /** Public memorial portrait diameter: sm | md | lg | xl (half A3). */
   portraitSize?: "sm" | "md" | "lg" | "xl" | null;
 }

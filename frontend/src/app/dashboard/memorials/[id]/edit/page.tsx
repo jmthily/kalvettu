@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { FormInput, TextAreaInput } from "@/components/FormInput";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
-import type { Memorial } from "@/lib/types";
+import type { MediaItem, Memorial } from "@/lib/types";
 import {
   MEMORIAL_SECTION_LABELS,
   normalizeSectionOrder,
@@ -21,15 +21,23 @@ import {
   type PortraitSize,
 } from "@/lib/portrait-size";
 
+type BookCoverMode = "profile" | "media" | "none";
+
 function fileExtension(name: string): string {
   const parts = name.split(".");
   return parts.length > 1 ? parts.pop()!.toLowerCase() : "jpg";
+}
+
+function normalizeCoverMode(raw?: string | null): BookCoverMode {
+  if (raw === "media" || raw === "none" || raw === "profile") return raw;
+  return "profile";
 }
 
 export default function EditMemorialPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [memorial, setMemorial] = useState<Memorial | null>(null);
+  const [galleryPhotos, setGalleryPhotos] = useState<MediaItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [photoUploading, setPhotoUploading] = useState(false);
@@ -38,14 +46,24 @@ export default function EditMemorialPage() {
   );
   const [portraitSize, setPortraitSize] =
     useState<PortraitSize>(DEFAULT_PORTRAIT_SIZE);
+  const [bookCoverMode, setBookCoverMode] =
+    useState<BookCoverMode>("profile");
+  const [bookCoverMediaId, setBookCoverMediaId] = useState("");
 
   const load = useCallback(() => {
-    api.memorials
-      .get(id)
-      .then((m) => {
+    Promise.all([
+      api.memorials.get(id),
+      api.media.list(id).catch(() => [] as MediaItem[]),
+    ])
+      .then(([m, media]) => {
         setMemorial(m);
         setSectionOrder(normalizeSectionOrder(m.bookSectionOrder));
         setPortraitSize(normalizePortraitSize(m.portraitSize));
+        setBookCoverMode(normalizeCoverMode(m.bookCoverMode));
+        setBookCoverMediaId(m.bookCoverMediaId ?? "");
+        setGalleryPhotos(
+          media.filter((item) => item.mediaType === "photo" && item.approved)
+        );
       })
       .catch((e) =>
         setError(e instanceof Error ? e.message : "Failed to load memorial")
@@ -119,6 +137,11 @@ export default function EditMemorialPage() {
         lifeHistory: fd.get("life_history") || undefined,
         bookSectionOrder: sectionOrder,
         portraitSize,
+        bookCoverMode,
+        bookCoverMediaId:
+          bookCoverMode === "media" && bookCoverMediaId
+            ? bookCoverMediaId
+            : undefined,
       });
       router.push(`/memorial/${updated.slug}`);
     } catch (err) {
@@ -207,6 +230,88 @@ export default function EditMemorialPage() {
               Half A3 is about 21 cm across. Smaller sizes work better on phones;
               the page still scales down on narrow screens.
             </p>
+          </div>
+
+          <div className="mt-5 space-y-3 border-t border-stone-100 pt-4">
+            <p className="text-sm font-medium text-stone-700">
+              Book cover image
+            </p>
+            <p className="text-xs text-stone-500">
+              Shown on the book cover page. A separate Portrait page with the
+              memorial profile photo is added automatically when a profile photo
+              exists.
+            </p>
+            <div className="space-y-2">
+              {(
+                [
+                  {
+                    value: "profile" as const,
+                    label: "Use memorial profile photo",
+                  },
+                  {
+                    value: "media" as const,
+                    label: "Choose a photo from Media gallery",
+                  },
+                  { value: "none" as const, label: "No cover image" },
+                ] as const
+              ).map((opt) => (
+                <label
+                  key={opt.value}
+                  className="flex cursor-pointer items-center gap-2 text-sm text-stone-700"
+                >
+                  <input
+                    type="radio"
+                    name="book_cover_mode"
+                    checked={bookCoverMode === opt.value}
+                    onChange={() => setBookCoverMode(opt.value)}
+                  />
+                  {opt.label}
+                </label>
+              ))}
+            </div>
+            {bookCoverMode === "media" && (
+              <div className="space-y-2">
+                {galleryPhotos.length === 0 ? (
+                  <p className="text-xs text-amber-700">
+                    No approved gallery photos yet. Upload and approve photos in
+                    the Media tab first.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                    {galleryPhotos.map((photo) => {
+                      const selected = bookCoverMediaId === photo.mediaId;
+                      return (
+                        <button
+                          key={photo.mediaId}
+                          type="button"
+                          onClick={() => setBookCoverMediaId(photo.mediaId)}
+                          className={`overflow-hidden rounded-lg border-2 ${
+                            selected
+                              ? "border-maroon-600 ring-2 ring-maroon-200"
+                              : "border-stone-200 hover:border-maroon-300"
+                          }`}
+                        >
+                          {photo.fileUrl ? (
+                            <Image
+                              src={photo.fileUrl}
+                              alt={photo.caption || "Gallery photo"}
+                              width={120}
+                              height={120}
+                              className="aspect-square w-full object-cover"
+                              unoptimized
+                            />
+                          ) : (
+                            <div className="flex aspect-square items-center justify-center bg-stone-100 text-xs text-stone-400">
+                              No preview
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
