@@ -296,14 +296,20 @@ function PedigreeKidsRow({
       return;
     }
 
-    const anchorCenter = (kid: HTMLElement, rootRect: DOMRect) => {
-      // Prefer the couple/person tile centre (matches the vertical drop), not a
-      // wide wrapper that can leave the rail short of the leftmost child.
-      const anchor =
-        kid.querySelector<HTMLElement>(":scope .family-tree-couple-row") ??
+    /** Blood child = left person in the couple row (not the couple midpoint). */
+    const bloodChild = (kid: HTMLElement): HTMLElement => {
+      const couple = kid.querySelector<HTMLElement>(
+        ":scope .family-tree-couple-row"
+      );
+      return (
+        couple?.querySelector<HTMLElement>(":scope > .family-tree-node") ??
         kid.querySelector<HTMLElement>(":scope .family-tree-node") ??
-        kid;
-      const rect = anchor.getBoundingClientRect();
+        kid
+      );
+    };
+
+    const anchorCenter = (kid: HTMLElement, rootRect: DOMRect) => {
+      const rect = bloodChild(kid).getBoundingClientRect();
       return rect.left + rect.width / 2 - rootRect.left;
     };
 
@@ -328,6 +334,17 @@ function PedigreeKidsRow({
       if (zoomVal && zoomVal !== "" && Number(zoomVal) > 0 && Number(zoomVal) < 1) {
         return;
       }
+
+      // Drop stems sit over each blood child (spouse sits beside, no drop).
+      kids.forEach((kid) => {
+        const blood = bloodChild(kid);
+        const kidRect = kid.getBoundingClientRect();
+        const bloodRect = blood.getBoundingClientRect();
+        const dropX =
+          bloodRect.left + bloodRect.width / 2 - kidRect.left;
+        kid.style.setProperty("--ft-drop-x", `${dropX}px`);
+      });
+
       const left = anchorCenter(kids[0], rootRect);
       const right = anchorCenter(kids[kids.length - 1], rootRect);
       const width = Math.max(0, right - left);
@@ -339,7 +356,11 @@ function PedigreeKidsRow({
     const ro = new ResizeObserver(measure);
     ro.observe(root);
     Array.from(root.children).forEach((child) => {
-      if (child instanceof HTMLElement) ro.observe(child);
+      if (!(child instanceof HTMLElement)) return;
+      ro.observe(child);
+      // Watch the blood-child tile so name/width changes re-anchor the rail.
+      const blood = bloodChild(child);
+      if (blood !== child) ro.observe(blood);
     });
     window.addEventListener("resize", measure);
     return () => {

@@ -604,7 +604,8 @@ html {
   content: "";
   position: absolute;
   top: 0;
-  left: 50%;
+  /* --ft-drop-x = blood-child centre (set in JS); falls back to column mid */
+  left: var(--ft-drop-x, 50%);
   width: 2px;
   height: 0.85rem;
   margin-left: -1px;
@@ -789,7 +790,7 @@ html {
   content: "";
   position: absolute;
   top: 0;
-  left: 50%;
+  left: var(--ft-drop-x, 50%);
   width: 2px;
   height: 0.85rem;
   margin-left: -1px;
