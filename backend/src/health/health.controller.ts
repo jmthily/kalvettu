@@ -8,7 +8,7 @@ export class HealthController {
       ok: true,
       // Bump when upload/MIME behaviour changes — use to confirm App Runner redeployed.
       // Confirm App Runner picked this up: GET /api/health → apiRevision
-      apiRevision: 'care-manual-validate-v6',
+      apiRevision: 'apprunner-build-v8',
       tributeAudioVideoUpload: true,
       careGestures: [
         'candle',

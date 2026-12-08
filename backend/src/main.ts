@@ -45,8 +45,17 @@ async function bootstrap() {
     }),
   );
 
-  const port = process.env.PORT ?? LOCAL_DEV_PORTS.api;
-  await app.listen(port);
-  console.log(`Kalvettu API running on http://localhost:${port}/api`);
+  // Extra probes for App Runner (Nest serves /api/health via HealthController).
+  const http = app.getHttpAdapter().getInstance();
+  const ok = (_req: unknown, res: { status: (code: number) => { json: (body: unknown) => void } }) => {
+    res.status(200).json({ ok: true, service: 'kalvettu-api' });
+  };
+  http.get('/', ok);
+  http.get('/health', ok);
+
+  const port = Number(process.env.PORT ?? LOCAL_DEV_PORTS.api);
+  // Bind all interfaces so App Runner health checks can reach the process.
+  await app.listen(port, '0.0.0.0');
+  console.log(`Kalvettu API running on http://0.0.0.0:${port}/api`);
 }
 bootstrap();

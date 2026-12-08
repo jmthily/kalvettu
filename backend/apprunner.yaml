@@ -1,0 +1,18 @@
+# App Runner config (Source directory must be: backend)
+version: 1.0
+runtime: nodejs22
+build:
+  commands:
+    build:
+      # Include build tools even when NODE_ENV=production is set on the service
+      - npm ci --include=dev
+      - npm run build
+run:
+  runtime-version: 22
+  command: node dist/main.js
+  network:
+    port: 8080
+    env: PORT
+  env:
+    - name: PORT
+      value: "8080"
