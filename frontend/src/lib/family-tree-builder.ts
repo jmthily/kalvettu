@@ -2,6 +2,7 @@ import type { FamilyMember, Memorial } from "@/lib/types";
 import { sortByOrder } from "@/lib/family-groups";
 import {
   resolveMemorialSiblingOrder,
+  resolvePartnerSiblingOrder,
   siblingBirthOrder,
 } from "@/lib/family-sibling-order";
 
@@ -134,10 +135,7 @@ function normalizeSpouseLabel(
   return member.relationship;
 }
 
-function findMainSpouse(
-  members: FamilyMember[],
-  memorialGender?: Memorial["gender"]
-): TreePerson | null {
+function findMainSpouseMember(members: FamilyMember[]): FamilyMember | null {
   const spouses = sortByOrder(
     members.filter(
       (m) =>
@@ -146,24 +144,13 @@ function findMainSpouse(
         !m.spousePersonId
     )
   );
-  if (spouses.length === 0) {
-    const linked = sortByOrder(
-      members.filter(
-        (m) => m.relationshipGroup === "spouse" && !m.parentPersonId
-      )
-    );
-    if (linked.length === 0) return null;
-    const s = linked[0];
-    return {
-      ...toTreePerson(s),
-      relationshipLabel: normalizeSpouseLabel(s, memorialGender),
-    };
-  }
-  const s = spouses[0];
-  return {
-    ...toTreePerson(s),
-    relationshipLabel: normalizeSpouseLabel(s, memorialGender),
-  };
+  if (spouses.length > 0) return spouses[0];
+  const linked = sortByOrder(
+    members.filter(
+      (m) => m.relationshipGroup === "spouse" && !m.parentPersonId
+    )
+  );
+  return linked[0] ?? null;
 }
 
 function buildParentPair(
@@ -334,6 +321,8 @@ export type FamilyTreeLayout = {
   /** True when partner + their siblings should sit on a separate row. */
   splitPartnerRow: boolean;
   memorialSiblingOrder: number;
+  /** Partner's birth order among their siblings (1 = eldest). */
+  partnerSiblingOrder: number;
   /** Legacy combined view — kept for any older callers. */
   parentsGenerationSlots: ParentsGenerationSlot[];
   others: TreePerson[];
@@ -344,7 +333,13 @@ export function buildFamilyTreeLayout(
   members: FamilyMember[]
 ): FamilyTreeLayout {
   const deceased = memorialToTreePerson(memorial);
-  const spouse = findMainSpouse(members, memorial.gender);
+  const spouseMember = findMainSpouseMember(members);
+  const spouse = spouseMember
+    ? {
+        ...toTreePerson(spouseMember),
+        relationshipLabel: normalizeSpouseLabel(spouseMember, memorial.gender),
+      }
+    : null;
   const deceasedParents = buildParentPair(members, "deceased");
   const partnerParents = buildParentPair(members, "partner");
 
@@ -359,6 +354,7 @@ export function buildFamilyTreeLayout(
   );
 
   const memorialSiblingOrder = resolveMemorialSiblingOrder(memorial);
+  const partnerSiblingOrder = resolvePartnerSiblingOrder(spouseMember);
   const memorialSiblings = buildSiblingSlots(members, "deceased", memorial.gender);
   const partnerSiblings = buildSiblingSlots(members, "partner", memorial.gender);
 
@@ -399,6 +395,7 @@ export function buildFamilyTreeLayout(
     partnerSiblings,
     splitPartnerRow,
     memorialSiblingOrder,
+    partnerSiblingOrder,
     parentsGenerationSlots,
     others,
   };

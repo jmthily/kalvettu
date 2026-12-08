@@ -410,6 +410,7 @@ function CoupleLineages({
   memorialSiblings,
   memorialParents,
   spouse,
+  partnerOrder,
   partnerSiblings,
   partnerParents,
   interactive,
@@ -421,31 +422,31 @@ function CoupleLineages({
   memorialSiblings: SiblingSlot[];
   memorialParents: ParentPair;
   spouse: TreePerson | null;
+  partnerOrder: number;
   partnerSiblings: SiblingSlot[];
   partnerParents: ParentPair;
   interactive?: boolean;
   selectedId?: string | null;
   onTileClick?: (personId: string) => void;
 }) {
+  const byOrderThenName = (a: SiblingSlot, b: SiblingSlot) =>
+    a.order - b.order ||
+    a.node.person.fullName.localeCompare(b.node.person.fullName);
+
   const memorialLeft = memorialSiblings
     .filter((slot) => slot.order < memorialOrder)
-    .sort(
-      (a, b) =>
-        a.order - b.order ||
-        a.node.person.fullName.localeCompare(b.node.person.fullName)
-    );
+    .sort(byOrderThenName);
   const memorialRight = memorialSiblings
     .filter((slot) => slot.order >= memorialOrder)
-    .sort(
-      (a, b) =>
-        a.order - b.order ||
-        a.node.person.fullName.localeCompare(b.node.person.fullName)
-    );
-  const partnerSibs = [...partnerSiblings].sort(
-    (a, b) =>
-      a.order - b.order ||
-      a.node.person.fullName.localeCompare(b.node.person.fullName)
-  );
+    .sort(byOrderThenName);
+
+  // Same as memorial: siblings with lower birth order sit left of the partner.
+  const partnerLeft = partnerSiblings
+    .filter((slot) => slot.order < partnerOrder)
+    .sort(byOrderThenName);
+  const partnerRight = partnerSiblings
+    .filter((slot) => slot.order >= partnerOrder)
+    .sort(byOrderThenName);
 
   const memorialChildCount = memorialSiblings.length + 1;
   const partnerChildCount = spouse ? partnerSiblings.length + 1 : 0;
@@ -523,6 +524,16 @@ function CoupleLineages({
             selectedId={selectedId}
             onTileClick={onTileClick}
           >
+            {partnerLeft.map((slot) => (
+              <PedigreeChild key={slot.node.person.id}>
+                <SiblingHoverCard
+                  node={slot.node}
+                  interactive={interactive}
+                  selectedId={selectedId}
+                  onTileClick={onTileClick}
+                />
+              </PedigreeChild>
+            ))}
             <PedigreeChild>
               <div className="family-tree-branch-column family-tree-branch-column--partner">
                 <PersonNode
@@ -535,7 +546,7 @@ function CoupleLineages({
                 />
               </div>
             </PedigreeChild>
-            {partnerSibs.map((slot) => (
+            {partnerRight.map((slot) => (
               <PedigreeChild key={slot.node.person.id}>
                 <SiblingHoverCard
                   node={slot.node}
@@ -723,6 +734,7 @@ export function FamilyTreeView({
           memorialSiblings={layout.memorialSiblings}
           memorialParents={layout.deceasedParents}
           spouse={layout.spouse}
+          partnerOrder={layout.partnerSiblingOrder}
           partnerSiblings={layout.partnerSiblings}
           partnerParents={layout.partnerParents}
           interactive={interactive}

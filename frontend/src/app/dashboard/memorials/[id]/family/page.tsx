@@ -546,10 +546,17 @@ export default function MemorialFamilyPage() {
                   />
                 )}
 
-                {tileContext.role === "sibling" && tileContext.member && (
+                {(tileContext.role === "sibling" ||
+                  tileContext.role === "main_partner") &&
+                  tileContext.member && (
                   <FamilyMemberBirthOrderControl
                     memorialId={id}
                     person={tileContext.member}
+                    hint={
+                      tileContext.role === "main_partner"
+                        ? "Order among the partner's siblings (1 = eldest). Lower numbers appear left of the partner; higher appear right."
+                        : undefined
+                    }
                     onSaved={(sortOrder) =>
                       handleSiblingOrderSaved(tileContext.member!.personId, sortOrder)
                     }

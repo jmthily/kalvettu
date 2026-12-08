@@ -9,6 +9,16 @@ export function resolveMemorialSiblingOrder(memorial: Memorial): number {
   return 1;
 }
 
+/** Birth order of the memorial person's main partner among their own siblings. */
+export function resolvePartnerSiblingOrder(
+  partner?: Pick<FamilyMember, "sortOrder"> | null
+): number {
+  if (partner?.sortOrder != null && partner.sortOrder > 0) {
+    return partner.sortOrder;
+  }
+  return 1;
+}
+
 export function siblingBirthOrder(member: FamilyMember): number {
   return member.sortOrder ?? Number.MAX_SAFE_INTEGER;
 }

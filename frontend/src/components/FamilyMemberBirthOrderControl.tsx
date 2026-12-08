@@ -9,12 +9,15 @@ type Props = {
   memorialId: string;
   person: FamilyMember;
   onSaved: (sortOrder: number) => void;
+  /** Overrides the default memorial-sibling placement hint. */
+  hint?: string;
 };
 
 export function FamilyMemberBirthOrderControl({
   memorialId,
   person,
   onSaved,
+  hint,
 }: Props) {
   const [value, setValue] = useState(
     person.sortOrder != null ? String(person.sortOrder) : "1"
@@ -77,8 +80,8 @@ export function FamilyMemberBirthOrderControl({
         </button>
       </div>
       <p className="mt-1 text-xs text-stone-500">
-        Lower than the memorial person&apos;s order → left of memorial. Higher →
-        right.
+        {hint ??
+          "Lower than the memorial person's order → left of memorial. Higher → right."}
       </p>
       {saved && (
         <p className="mt-2 text-sm text-green-700">Birth order saved.</p>
