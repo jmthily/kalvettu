@@ -180,12 +180,20 @@ export function TributeMediaRecorder({
       recorder.onstop = () => {
         // Final dataavailable from stop() can arrive just before onstop; defer
         // so we do not finalize an empty chunk list on Safari.
-        queue Promise.resolve().then(() => {
+        window.setTimeout(() => {
+          const mimeBase = mime ? mime.split(";")[0] : "";
+          const recorderMime = recorder.mimeType
+            ? recorder.mimeType.split(";")[0]
+            : "";
           const fallbackType =
-            mime?.split(";")[0] ||
-            recorder.mimeType?.split(";")[0] ||
+            mimeBase ||
+            recorderMime ||
             (mode === "audio" ? "audio/webm" : "video/webm");
-          const chunkType = chunksRef.current[0]?.type?.split(";")[0];
+          const firstChunk = chunksRef.current[0];
+          const chunkType =
+            firstChunk && firstChunk.type
+              ? firstChunk.type.split(";")[0]
+              : "";
           const blobType = normalizeContentType(
             mode,
             chunkType || fallbackType
@@ -203,7 +211,7 @@ export function TributeMediaRecorder({
           }
           stopStream();
           if (liveVideoRef.current) liveVideoRef.current.srcObject = null;
-        });
+        }, 0);
       };
       mediaRecorderRef.current = recorder;
       // Chrome audio: no timeslice → one blob that plays fully.
