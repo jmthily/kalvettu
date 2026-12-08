@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import Image from "next/image";
@@ -727,39 +728,197 @@ function CoupleLineages({
   );
 }
 
+type DescentAnchorMode = "previous-couple" | "memorial-couple";
+
+type DescentJoinGeom = {
+  left: number;
+  right: number;
+  mid: number;
+  /** Leg top offsets relative to the join box (often negative to reach parents). */
+  leftTop: number;
+  rightTop: number;
+  leftHeight: number;
+  rightHeight: number;
+};
+
+function resolveDescentAnchors(
+  descentRoot: HTMLElement,
+  mode: DescentAnchorMode
+): { left: HTMLElement; right: HTMLElement | null } | null {
+  if (mode === "memorial-couple") {
+    const tree = descentRoot.closest(".family-tree-inner");
+    if (!tree) return null;
+    const memorial = tree.querySelector<HTMLElement>(
+      ".family-tree-node--memorial"
+    );
+    if (!memorial) return null;
+    const partner = tree.querySelector<HTMLElement>(
+      ".family-tree-node--memorial-partner"
+    );
+    return { left: memorial, right: partner };
+  }
+
+  const prev = descentRoot.previousElementSibling;
+  if (!(prev instanceof HTMLElement)) return null;
+  const nodes = prev.querySelectorAll<HTMLElement>(".family-tree-node");
+  if (nodes.length === 0) return null;
+  return {
+    left: nodes[0],
+    right: nodes.length > 1 ? nodes[nodes.length - 1] : null,
+  };
+}
+
 /**
  * Pedigree join under a couple (or single parent):
  * verticals from parents → horizontal bar → centre stem →
  * horizontal bar across children → vertical to each child.
+ *
+ * Legs are measured to the parent person centres (memorial + partner,
+ * or the couple row directly above) instead of a fixed middle width.
  */
 function DescentPedigree({
   hasCouple,
   childCount,
+  anchorMode = "previous-couple",
+  label,
   children,
 }: {
   hasCouple: boolean;
   childCount: number;
+  anchorMode?: DescentAnchorMode;
+  label?: string;
   children: ReactNode;
 }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [geom, setGeom] = useState<DescentJoinGeom | null>(null);
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root || childCount <= 0) {
+      setGeom(null);
+      return;
+    }
+
+    const measure = () => {
+      const anchors = resolveDescentAnchors(root, anchorMode);
+      const join = root.querySelector<HTMLElement>(
+        ".family-tree-descent__join"
+      );
+      if (!anchors || !join) {
+        setGeom(null);
+        return;
+      }
+
+      const rootRect = root.getBoundingClientRect();
+      const joinRect = join.getBoundingClientRect();
+      const leftRect = anchors.left.getBoundingClientRect();
+      const rightRect = anchors.right
+        ? anchors.right.getBoundingClientRect()
+        : leftRect;
+
+      const left = leftRect.left + leftRect.width / 2 - rootRect.left;
+      const right = rightRect.left + rightRect.width / 2 - rootRect.left;
+
+      // Reach from each person's bottom up/down to the crossbar (0.85rem).
+      const rem = parseFloat(
+        getComputedStyle(document.documentElement).fontSize || "16"
+      );
+      const crossbarY = 0.85 * rem;
+      const leftTop = leftRect.bottom - joinRect.top;
+      const rightTop = rightRect.bottom - joinRect.top;
+
+      setGeom({
+        left,
+        right,
+        mid: (left + right) / 2,
+        leftTop,
+        rightTop,
+        leftHeight: Math.max(crossbarY - leftTop, crossbarY),
+        rightHeight: Math.max(crossbarY - rightTop, crossbarY),
+      });
+    };
+
+    const ro = new ResizeObserver(() => {
+      ro.disconnect();
+      measure();
+      ro.observe(root);
+      const anchors = resolveDescentAnchors(root, anchorMode);
+      if (anchors) {
+        ro.observe(anchors.left);
+        if (anchors.right) ro.observe(anchors.right);
+      }
+      const tree = root.closest(".family-tree-inner");
+      if (tree instanceof HTMLElement) ro.observe(tree);
+    });
+
+    measure();
+    ro.observe(root);
+    const anchors = resolveDescentAnchors(root, anchorMode);
+    if (anchors) {
+      ro.observe(anchors.left);
+      if (anchors.right) ro.observe(anchors.right);
+    }
+    const tree = root.closest(".family-tree-inner");
+    if (tree instanceof HTMLElement) ro.observe(tree);
+    window.addEventListener("resize", measure);
+
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [hasCouple, childCount, anchorMode, children]);
+
   if (childCount <= 0) return null;
+
+  const coupleSpread =
+    hasCouple && geom ? Math.max(0, geom.right - geom.left) : 0;
+
   return (
     <div
+      ref={rootRef}
       className={`family-tree-descent ${
         hasCouple
           ? "family-tree-descent--couple"
           : "family-tree-descent--single"
-      }`}
+      }${anchorMode === "memorial-couple" ? " family-tree-descent--memorial" : ""}`}
+      style={
+        geom
+          ? ({ ["--ft-descent-mid"]: `${geom.mid}px` } as CSSProperties)
+          : undefined
+      }
     >
       <div className="family-tree-descent__join" aria-hidden>
-        {hasCouple && (
+        {hasCouple && geom && coupleSpread > 0 ? (
           <>
-            <span className="family-tree-descent__leg family-tree-descent__leg--left" />
-            <span className="family-tree-descent__leg family-tree-descent__leg--right" />
-            <span className="family-tree-descent__crossbar" />
+            <span
+              className="family-tree-descent__leg"
+              style={{
+                left: geom.left,
+                top: geom.leftTop,
+                height: geom.leftHeight,
+              }}
+            />
+            <span
+              className="family-tree-descent__leg"
+              style={{
+                left: geom.right,
+                top: geom.rightTop,
+                height: geom.rightHeight,
+              }}
+            />
+            <span
+              className="family-tree-descent__crossbar"
+              style={{ left: geom.left, width: coupleSpread }}
+            />
           </>
-        )}
+        ) : null}
         <span className="family-tree-descent__stem" />
       </div>
+      {label ? (
+        <p className="family-tree-descent__label">
+          <span>{label}</span>
+        </p>
+      ) : null}
       <PedigreeKidsRow
         childCount={childCount}
         className={`family-tree-descent__kids ${
@@ -788,10 +947,12 @@ function DescendantsTier({
   if (childNodes.length === 0) return null;
   return (
     <div className="family-tree-tier family-tree-tier--descendants">
-      <p className="mb-2 text-center text-xs font-medium uppercase tracking-wider text-stone-400">
-        Children & descendants
-      </p>
-      <DescentPedigree hasCouple={hasCouple} childCount={childNodes.length}>
+      <DescentPedigree
+        hasCouple={hasCouple}
+        childCount={childNodes.length}
+        anchorMode="memorial-couple"
+        label="Children & descendants"
+      >
         {childNodes.map((node) => (
           <div key={node.person.id} className="family-tree-descent__child">
             <SubtreeBranch

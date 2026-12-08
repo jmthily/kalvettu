@@ -356,24 +356,24 @@ html {
 }
 
 /* Descendants pedigree:
-   couple legs → crossbar → centre stem → kids bar → drop to each child */
+   couple legs (at person centres) → crossbar → centre stem → kids bar */
 .family-tree-descent {
   display: flex;
   flex-direction: column;
   align-items: center;
   width: 100%;
   margin-top: 0.15rem;
+  --ft-descent-mid: 50%;
 }
 
 .family-tree-descent__join {
   position: relative;
-  width: 6.5rem;
+  width: 100%;
   height: 2.15rem;
   flex-shrink: 0;
 }
 
 .family-tree-descent--single .family-tree-descent__join {
-  width: 2px;
   height: 1.5rem;
 }
 
@@ -382,33 +382,24 @@ html {
   top: 0;
   width: 2px;
   height: 0.85rem;
+  margin-left: -1px;
   background: linear-gradient(to bottom, #d4a843, #b8860b);
-}
-
-.family-tree-descent__leg--left {
-  left: 0;
-}
-
-.family-tree-descent__leg--right {
-  right: 0;
 }
 
 .family-tree-descent__crossbar {
   position: absolute;
   top: 0.85rem;
-  left: 0;
-  right: 0;
   height: 2px;
   background: linear-gradient(to right, #d4a843, #b8860b);
 }
 
 .family-tree-descent__stem {
   position: absolute;
-  left: 50%;
+  left: var(--ft-descent-mid);
   bottom: 0;
   width: 2px;
   height: 1.3rem;
-  margin-left: -1px;
+  transform: translateX(-50%);
   background: linear-gradient(to bottom, #d4a843, #b8860b);
 }
 
@@ -418,8 +409,38 @@ html {
   height: 100%;
 }
 
-.family-tree-descent--couple .family-tree-descent__join {
-  width: min(14rem, 55vw);
+/* Section title sits on the stem between couple join and kids */
+.family-tree-descent__label {
+  position: relative;
+  width: 100%;
+  margin: 0;
+  padding: 0.2rem 0 0.35rem;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(168 162 158);
+}
+
+.family-tree-descent__label::before {
+  content: "";
+  position: absolute;
+  left: var(--ft-descent-mid);
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+  background: linear-gradient(to bottom, #d4a843, #b8860b);
+  z-index: 0;
+}
+
+.family-tree-descent__label > span {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  padding: 0 0.55rem;
+  background: rgb(250 248 245);
 }
 
 .family-tree-descent__kids {
@@ -460,7 +481,19 @@ html {
 }
 
 .family-tree-tier--descendants {
-  margin-top: 0.35rem;
+  margin-top: 0.15rem;
+  overflow: visible;
+}
+
+/* Hang the memorial→children join flush under the couple row;
+   legs may extend upward (negative top) to the couple tiles */
+.family-tree-descent--memorial {
+  margin-top: 0;
+  overflow: visible;
+}
+
+.family-tree-descent--memorial .family-tree-descent__join {
+  overflow: visible;
 }
 
 /* Branch columns */
