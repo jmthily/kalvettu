@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
-import Image from "next/image";
 import { api } from "@/lib/api";
 import { FamilyTreeView } from "@/components/FamilyTreeView";
 import { TributeCard } from "@/components/TributeCard";
@@ -496,16 +495,59 @@ type Speakable =
   | { kind: "text"; text: string }
   | { kind: "media"; el: HTMLMediaElement };
 
+/** Pick TTS language from script: Tamil, Sinhala, or English. */
+function detectSpeechLang(text: string): string {
+  if (/[\u0B80-\u0BFF]/.test(text)) return "ta-IN";
+  if (/[\u0D80-\u0DFF]/.test(text)) return "si-LK";
+  return "en-AU";
+}
+
+function pickSpeechVoice(lang: string): SpeechSynthesisVoice | null {
+  if (typeof window === "undefined" || !window.speechSynthesis) return null;
+  const voices = window.speechSynthesis.getVoices();
+  if (voices.length === 0) return null;
+  const normalized = lang.toLowerCase().replace("_", "-");
+  const prefix = normalized.split("-")[0];
+  return (
+    voices.find((v) => v.lang.replace("_", "-").toLowerCase() === normalized) ??
+    voices.find((v) =>
+      v.lang.replace("_", "-").toLowerCase().startsWith(prefix)
+    ) ??
+    null
+  );
+}
+
+function ensureSpeechVoices(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined" || !window.speechSynthesis) {
+      resolve();
+      return;
+    }
+    if (window.speechSynthesis.getVoices().length > 0) {
+      resolve();
+      return;
+    }
+    const done = () => {
+      window.speechSynthesis.removeEventListener("voiceschanged", done);
+      resolve();
+    };
+    window.speechSynthesis.addEventListener("voiceschanged", done);
+    window.setTimeout(done, 500);
+  });
+}
+
+/**
+ * Build read-aloud queue: play <audio> when present; otherwise speak text.
+ * Skip <video>. Inside [data-speak-block] with audio, play audio only (no TTS of transcript).
+ */
 function collectSpeakable(root: HTMLElement): Speakable[] {
   const out: Speakable[] = [];
-  function walk(node: Node) {
+
+  function walkText(node: Node) {
     if (node instanceof HTMLElement) {
-      if (node.matches("audio, video")) {
-        out.push({ kind: "media", el: node as HTMLMediaElement });
+      if (node.matches("audio, video, button, a, script, style, .no-read, .no-print")) {
         return;
       }
-      if (node.matches("button, a, script, style, .no-read, .no-print")) return;
-      // Preserve poem line breaks so read-aloud does not flatten into one cut-off utterance.
       if (node.matches("br")) {
         out.push({ kind: "text", text: "\n" });
         return;
@@ -513,7 +555,7 @@ function collectSpeakable(root: HTMLElement): Speakable[] {
       const isBlock = /^(P|DIV|LI|H[1-6]|BLOCKQUOTE|SECTION|ARTICLE)$/i.test(
         node.tagName
       );
-      for (const child of Array.from(node.childNodes)) walk(child);
+      for (const child of Array.from(node.childNodes)) walkText(child);
       if (isBlock) out.push({ kind: "text", text: "\n" });
       return;
     }
@@ -522,7 +564,49 @@ function collectSpeakable(root: HTMLElement): Speakable[] {
       if (text) out.push({ kind: "text", text });
     }
   }
+
+  function walk(node: Node) {
+    if (!(node instanceof HTMLElement)) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const text = node.textContent?.replace(/[ \t\f\v]+/g, " ").trim();
+        if (text) out.push({ kind: "text", text });
+      }
+      return;
+    }
+
+    if (node.matches("video, button, a, script, style, .no-read, .no-print")) {
+      return;
+    }
+    if (node.matches("audio")) {
+      out.push({ kind: "media", el: node as HTMLMediaElement });
+      return;
+    }
+    if (node.matches("br")) {
+      out.push({ kind: "text", text: "\n" });
+      return;
+    }
+
+    // Tribute (or similar): audio wins over reading the written message.
+    if (node.matches("[data-speak-block]")) {
+      const audios = node.querySelectorAll<HTMLAudioElement>("audio");
+      if (audios.length > 0) {
+        audios.forEach((el) => out.push({ kind: "media", el }));
+        return;
+      }
+      walkText(node);
+      out.push({ kind: "text", text: "\n" });
+      return;
+    }
+
+    const isBlock = /^(P|DIV|LI|H[1-6]|BLOCKQUOTE|SECTION|ARTICLE)$/i.test(
+      node.tagName
+    );
+    for (const child of Array.from(node.childNodes)) walk(child);
+    if (isBlock) out.push({ kind: "text", text: "\n" });
+  }
+
   walk(root);
+
   const merged: Speakable[] = [];
   for (const item of out) {
     const last = merged[merged.length - 1];
@@ -536,7 +620,9 @@ function collectSpeakable(root: HTMLElement): Speakable[] {
       merged.push(item);
     }
   }
-  return merged;
+  return merged.filter(
+    (item) => item.kind === "media" || item.text.replace(/\s+/g, "").length > 0
+  );
 }
 
 /** Chrome/Safari often truncate a single long SpeechSynthesisUtterance (e.g. a poem). */
@@ -570,14 +656,17 @@ function splitSpeechChunks(text: string): string[] {
   return chunks;
 }
 
-function speakChunk(text: string): Promise<void> {
+function speakChunk(text: string, lang: string): Promise<void> {
   return new Promise((resolve) => {
     if (!text.trim() || typeof window === "undefined" || !window.speechSynthesis) {
       resolve();
       return;
     }
     const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = lang;
     utterance.rate = 0.95;
+    const voice = pickSpeechVoice(lang);
+    if (voice) utterance.voice = voice;
     // Chrome bug: synthesis pauses forever after ~15s unless nudged.
     const keepAlive = window.setInterval(() => {
       if (!window.speechSynthesis.speaking) return;
@@ -598,9 +687,11 @@ async function speakText(text: string): Promise<void> {
   if (!text.trim() || typeof window === "undefined" || !window.speechSynthesis) {
     return;
   }
+  await ensureSpeechVoices();
   const chunks = splitSpeechChunks(text);
   for (const chunk of chunks) {
-    await speakChunk(chunk);
+    const lang = detectSpeechLang(chunk);
+    await speakChunk(chunk, lang);
   }
 }
 
@@ -1012,7 +1103,8 @@ function BookMemorial({
   function stopReading() {
     abortReadRef.current = true;
     window.speechSynthesis?.cancel();
-    articleRef.current?.querySelectorAll("audio, video").forEach((node) => {
+    const root = articleRef.current ?? bookScrollRef.current;
+    root?.querySelectorAll("audio, video").forEach((node) => {
       const media = node as HTMLMediaElement;
       media.pause();
     });
@@ -1024,13 +1116,20 @@ function BookMemorial({
       stopReading();
       return;
     }
-    const root = articleRef.current;
+    // Prefer the visible page; fall back to the book scroller.
+    const root =
+      articleRef.current ??
+      bookScrollRef.current?.querySelector<HTMLElement>(
+        `[data-book-page="${page}"]`
+      ) ??
+      null;
     if (!root) return;
     abortReadRef.current = false;
     setReading(true);
     root.querySelectorAll("audio, video").forEach((node) => {
       (node as HTMLMediaElement).pause();
     });
+    await ensureSpeechVoices();
     const items = collectSpeakable(root);
     for (const item of items) {
       if (abortReadRef.current) break;

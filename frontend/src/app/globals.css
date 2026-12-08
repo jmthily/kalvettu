@@ -526,8 +526,10 @@ html {
   gap: 0.75rem 1.25rem;
   position: relative;
   padding-top: 0.85rem;
+  /* Must grow with children — max-width:100% clipped the left rail short */
   width: max-content;
-  max-width: 100%;
+  max-width: none;
+  overflow: visible;
 }
 
 .family-tree-descent__child {
@@ -670,15 +672,6 @@ html {
   flex-direction: column;
   align-items: center;
   min-width: 0;
-}
-
-.family-tree-lineage-bridge {
-  display: flex;
-  align-items: center;
-  align-self: flex-end;
-  height: 11.5rem;
-  padding-bottom: 0.35rem;
-  flex-shrink: 0;
 }
 
 /* Parents → children connector (stem + bar + drops) */

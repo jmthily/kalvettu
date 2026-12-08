@@ -296,6 +296,17 @@ function PedigreeKidsRow({
       return;
     }
 
+    const anchorCenter = (kid: HTMLElement, rootRect: DOMRect) => {
+      // Prefer the couple/person tile centre (matches the vertical drop), not a
+      // wide wrapper that can leave the rail short of the leftmost child.
+      const anchor =
+        kid.querySelector<HTMLElement>(":scope .family-tree-couple-row") ??
+        kid.querySelector<HTMLElement>(":scope .family-tree-node") ??
+        kid;
+      const rect = anchor.getBoundingClientRect();
+      return rect.left + rect.width / 2 - rootRect.left;
+    };
+
     const measure = () => {
       const kids = root.querySelectorAll<HTMLElement>(
         ":scope > .family-tree-pedigree__child, :scope > .family-tree-descent__child"
@@ -305,10 +316,8 @@ function PedigreeKidsRow({
         return;
       }
       const rootRect = root.getBoundingClientRect();
-      const first = kids[0].getBoundingClientRect();
-      const last = kids[kids.length - 1].getBoundingClientRect();
-      const left = first.left + first.width / 2 - rootRect.left;
-      const right = last.left + last.width / 2 - rootRect.left;
+      const left = anchorCenter(kids[0], rootRect);
+      const right = anchorCenter(kids[kids.length - 1], rootRect);
       setRail({ left, width: Math.max(0, right - left) });
     };
 
@@ -671,12 +680,6 @@ function CoupleLineages({
             </PedigreeChild>
           ))}
         </LineageBranch>
-
-        {spouse && (
-          <div className="family-tree-lineage-bridge" aria-hidden>
-            <div className="family-tree-h-link family-tree-h-link--prominent" />
-          </div>
-        )}
 
         {spouse && (
           <LineageBranch

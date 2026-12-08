@@ -4,7 +4,10 @@ import { TributeContent } from "@/components/TributeContent";
 
 export function TributeCard({ tribute }: { tribute: Tribute }) {
   return (
-    <div className="min-w-0 overflow-hidden rounded-xl border border-stone-200 bg-cream-50 p-3 shadow-sm sm:p-5">
+    <div
+      data-speak-block
+      className="min-w-0 overflow-hidden rounded-xl border border-stone-200 bg-cream-50 p-3 shadow-sm sm:p-5"
+    >
       <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-2">
         <div className="min-w-0 flex-1">
           {tribute.name && (
