@@ -1,11 +1,14 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { FormInput } from "@/components/FormInput";
-import { RichTextEditor } from "@/components/RichTextEditor";
+import {
+  RichTextEditor,
+  type RichTextEditorHandle,
+} from "@/components/RichTextEditor";
 import { TributeMediaRecorder } from "@/components/TributeMediaRecorder";
 import { LocationInput } from "@/components/LocationInput";
 import { SiteHeader, SiteFooter } from "@/components/home/HomeChrome";
@@ -16,6 +19,7 @@ import {
   mergeTributeHtml,
   stripHtml,
 } from "@/lib/tribute-html";
+import { transcriptToHtml } from "@/lib/speech-transcript";
 import type { Memorial } from "@/lib/types";
 
 type AvAttachment = {
@@ -53,6 +57,7 @@ function ContributeForm() {
   const [attachments, setAttachments] = useState<AvAttachment[]>([]);
   const [location, setLocation] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const editorApiRef = useRef<RichTextEditorHandle | null>(null);
 
   useEffect(() => {
     api.memorials.getPublic(slug).then(setMemorial).catch(() => setMemorial(null));
@@ -105,6 +110,7 @@ function ContributeForm() {
     previewUrl: string;
     kind: "audio" | "video";
     fileKey: string;
+    transcript?: string;
   }) {
     if (attachments.length >= MAX_TRIBUTE_AV) {
       setError(`You can add up to ${MAX_TRIBUTE_AV} voice or video recordings.`);
@@ -119,6 +125,14 @@ function ContributeForm() {
         kind: payload.kind,
       },
     ]);
+    // Fill written message from speech when empty — typing is optional for voice/video.
+    const transcriptHtml = payload.transcript
+      ? transcriptToHtml(payload.transcript)
+      : "";
+    if (transcriptHtml && !stripHtml(textHtml)) {
+      editorApiRef.current?.setHtml(transcriptHtml);
+      setTextHtml(transcriptHtml);
+    }
   }
 
   if (!memorial) {
@@ -230,8 +244,9 @@ function ContributeForm() {
               : `Share a memory of ${memorial.fullName}`}
           </h1>
           <p className="mt-2 text-sm text-stone-600">
-            Write a tribute, record your voice, or both. Voice and video memories appear after
-            family approval.
+            {voiceFirst
+              ? "Record a voice or video memory — choose the spoken language for transcription. Typing is optional."
+              : "Write a tribute, record your voice or video, or both. Voice and video appear after family approval."}
           </p>
           <form
             onSubmit={handleSubmit}
@@ -253,7 +268,18 @@ function ContributeForm() {
             <RichTextEditor
               memorialId={memorial.memorialId}
               onChange={setTextHtml}
-              required
+              editorApiRef={editorApiRef}
+              label={
+                voiceFirst
+                  ? "Written message (optional — filled from speech when available)"
+                  : "Your memory"
+              }
+              placeholder={
+                voiceFirst
+                  ? "Optional. Leave blank if the recording + transcript is enough…"
+                  : "Share a story, blessing, or message…"
+              }
+              required={!voiceFirst && attachments.length === 0}
             />
             {!voiceFirst && recorder}
             {error && <p className="text-sm text-red-600">{error}</p>}

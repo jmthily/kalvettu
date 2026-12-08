@@ -14,6 +14,7 @@ import {
   splitTributeAv,
   stripHtml,
 } from "@/lib/tribute-html";
+import { transcriptToHtml } from "@/lib/speech-transcript";
 import type { Tribute } from "@/lib/types";
 
 type TributeFormProps = {
@@ -120,6 +121,7 @@ export function TributeForm({
     previewUrl: string;
     kind: "audio" | "video";
     fileKey: string;
+    transcript?: string;
   }) {
     if (attachments.length >= MAX_TRIBUTE_AV) {
       setError(`You can add up to ${MAX_TRIBUTE_AV} voice or video recordings per memory.`);
@@ -134,6 +136,14 @@ export function TributeForm({
         kind: payload.kind,
       },
     ]);
+    // New tributes: fill empty message from speech. Existing: keep written text as-is.
+    const transcriptHtml = payload.transcript
+      ? transcriptToHtml(payload.transcript)
+      : "";
+    if (transcriptHtml && isCreate && !stripHtml(textHtml)) {
+      editorApiRef.current?.setHtml(transcriptHtml);
+      setTextHtml(transcriptHtml);
+    }
     setSaveNote(
       payload.kind === "audio"
         ? "Voice attached — click Save changes to keep it on this tribute."
@@ -144,11 +154,14 @@ export function TributeForm({
   const recorder = (
     <div className="space-y-3 rounded-xl border-2 border-maroon-300 bg-maroon-50 p-4">
       <p className="text-sm font-semibold text-maroon-900">
-        {isCreate ? "Record voice or video for this tribute" : "Add voice or video to this tribute"}
+        {isCreate
+          ? "Record voice or video for this tribute"
+          : "Add voice or video to this tribute"}
       </p>
       <p className="text-xs text-stone-600">
-        1) Record → 2) Attach to tribute → 3) Save changes. The player below must appear before you
-        save.
+        {isCreate
+          ? "Choose spoken language, record, Attach, then Save. Typing is optional when you record."
+          : "You can attach voice or video no matter what is already written. Record → Attach → Save."}
       </p>
       <TributeMediaRecorder
         memorialId={memorialId}
@@ -157,7 +170,7 @@ export function TributeForm({
         defaultMode={focusMode}
         openLabel="Open voice / video recorder"
         title="Recorder"
-        hint="Switch Voice or Video, record, then Attach."
+        hint="Switch Voice or Video, pick language, record, then Attach."
         onUploaded={attachRecording}
       />
       {attachments.length > 0 && (
@@ -220,19 +233,27 @@ export function TributeForm({
       />
       <LocationInput value={location} onChange={setLocation} />
 
-      {!isCreate && recorder}
+      {/* Recorder always available — independent of written message content */}
+      {recorder}
 
       <RichTextEditor
         key={tribute?.tributeId ?? "new"}
         memorialId={memorialId}
-        label="Tribute message"
+        label={
+          isCreate
+            ? "Tribute message (optional if you attach voice/video)"
+            : "Tribute message"
+        }
         initialHtml={initial.textHtml}
         onChange={setTextHtml}
         editorApiRef={editorApiRef}
-        required
+        required={false}
+        placeholder={
+          isCreate
+            ? "Optional when recording — filled from speech when available…"
+            : "Edit the written message (voice/video attach separately above)…"
+        }
       />
-
-      {isCreate && recorder}
 
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row">

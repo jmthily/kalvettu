@@ -2,6 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
+import {
+  speechRecognitionSupported,
+  startSpeechTranscript,
+  TRIBUTE_SPEECH_LANGS,
+  type TributeSpeechLang,
+} from "@/lib/speech-transcript";
 
 type Mode = "audio" | "video";
 
@@ -81,17 +87,21 @@ export function TributeMediaRecorder({
   title = "Record a voice or video memory",
   hint = "Optional. Your recording is uploaded with the tribute and appears after approval.",
   openLabel = "Add voice or video",
+  enableTranscript = true,
+  defaultSpeechLang = "ta-IN",
 }: {
   memorialId: string;
   /**
    * Called after upload. `storageHtml` uses s3: keys for durable save;
    * `previewUrl` is a signed URL for immediate playback in the form.
+   * `transcript` is live speech-to-text when the browser supports it.
    */
   onUploaded: (payload: {
     storageHtml: string;
     previewUrl: string;
     kind: Mode;
     fileKey: string;
+    transcript?: string;
   }) => void;
   disabled?: boolean;
   defaultMode?: Mode;
@@ -100,6 +110,9 @@ export function TributeMediaRecorder({
   title?: string;
   hint?: string;
   openLabel?: string;
+  /** Live speech→text while recording (Tamil / English / Sinhala). */
+  enableTranscript?: boolean;
+  defaultSpeechLang?: TributeSpeechLang;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [mode, setMode] = useState<Mode>(defaultMode);
@@ -107,6 +120,10 @@ export function TributeMediaRecorder({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [speechLang, setSpeechLang] =
+    useState<TributeSpeechLang>(defaultSpeechLang);
+  const [transcriptDraft, setTranscriptDraft] = useState("");
+  const [interimTranscript, setInterimTranscript] = useState("");
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const recordedBlobRef = useRef<Blob | null>(null);
@@ -114,6 +131,9 @@ export function TributeMediaRecorder({
   const streamRef = useRef<MediaStream | null>(null);
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const stopTranscriptRef = useRef<(() => void) | null>(null);
+  const transcriptRef = useRef("");
+  const canTranscribe = enableTranscript && speechRecognitionSupported();
 
   useEffect(() => {
     setOpen(defaultOpen);
@@ -131,6 +151,8 @@ export function TributeMediaRecorder({
 
   useEffect(() => {
     return () => {
+      stopTranscriptRef.current?.();
+      stopTranscriptRef.current = null;
       stopStream();
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
@@ -148,6 +170,29 @@ export function TributeMediaRecorder({
     setPreviewUrl(null);
     recordedBlobRef.current = null;
     recordedMimeRef.current = "";
+  }
+
+  function stopTranscript() {
+    stopTranscriptRef.current?.();
+    stopTranscriptRef.current = null;
+    setInterimTranscript("");
+  }
+
+  function startTranscript() {
+    stopTranscript();
+    if (!canTranscribe) return;
+    transcriptRef.current = "";
+    setTranscriptDraft("");
+    setInterimTranscript("");
+    stopTranscriptRef.current = startSpeechTranscript(speechLang, {
+      onFinal: (text) => {
+        const next = `${transcriptRef.current} ${text}`.replace(/\s+/g, " ").trim();
+        transcriptRef.current = next;
+        setTranscriptDraft(next);
+      },
+      onInterim: setInterimTranscript,
+      onError: (message) => setError(message),
+    });
   }
 
   async function startRecording() {
@@ -181,6 +226,7 @@ export function TributeMediaRecorder({
         // Final dataavailable from stop() can arrive just before onstop; defer
         // so we do not finalize an empty chunk list on Safari.
         window.setTimeout(() => {
+          stopTranscript();
           const mimeBase = mime ? mime.split(";")[0] : "";
           const recorderMime = recorder.mimeType
             ? recorder.mimeType.split(";")[0]
@@ -222,8 +268,10 @@ export function TributeMediaRecorder({
       } else {
         recorder.start(250);
       }
+      startTranscript();
       setRecording(true);
     } catch (err) {
+      stopTranscript();
       setError(
         err instanceof Error
           ? err.message
@@ -236,10 +284,12 @@ export function TributeMediaRecorder({
   function stopRecording() {
     const recorder = mediaRecorderRef.current;
     if (!recorder || recorder.state === "inactive") {
+      stopTranscript();
       setRecording(false);
       return;
     }
     setRecording(false);
+    stopTranscript();
     try {
       recorder.requestData?.();
     } catch {
@@ -311,8 +361,12 @@ export function TributeMediaRecorder({
         previewUrl: confirmed.mediaUrl || confirmed.imageUrl,
         kind: mode,
         fileKey,
+        transcript: transcriptRef.current.trim() || undefined,
       });
       clearPreview();
+      transcriptRef.current = "";
+      setTranscriptDraft("");
+      setInterimTranscript("");
     } catch (err) {
       if (err instanceof ApiError) {
         const hint = /not allowed for photo/i.test(err.message)
@@ -400,6 +454,38 @@ export function TributeMediaRecorder({
         </button>
       </div>
 
+      {enableTranscript && (
+        <div className="mt-3">
+          <label
+            htmlFor="tribute-speech-lang"
+            className="block text-xs font-medium text-stone-600"
+          >
+            Spoken language (for transcription)
+          </label>
+          <select
+            id="tribute-speech-lang"
+            value={speechLang}
+            disabled={disabled || recording || busy}
+            onChange={(e) =>
+              setSpeechLang(e.target.value as TributeSpeechLang)
+            }
+            className="mt-1 w-full max-w-xs rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800"
+          >
+            {TRIBUTE_SPEECH_LANGS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          {!canTranscribe && (
+            <p className="mt-1 text-xs text-stone-500">
+              Live transcription needs Chrome (or another browser with speech
+              recognition). You can still attach the recording without typing.
+            </p>
+          )}
+        </div>
+      )}
+
       {mode === "video" && (
         <video
           ref={liveVideoRef}
@@ -451,6 +537,23 @@ export function TributeMediaRecorder({
           </>
         )}
       </div>
+      {(recording || transcriptDraft || interimTranscript) &&
+        enableTranscript && (
+          <div className="mt-3 rounded-lg border border-stone-200 bg-white p-3">
+            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">
+              {recording ? "Transcribing…" : "Transcript"}
+            </p>
+            <p className="mt-1 text-sm text-stone-700">
+              {transcriptDraft || interimTranscript
+                ? `${transcriptDraft}${
+                    interimTranscript
+                      ? `${transcriptDraft ? " " : ""}${interimTranscript}`
+                      : ""
+                  }`
+                : "Speak clearly — text appears here when supported."}
+            </p>
+          </div>
+        )}
       {error && (
         <p className="mt-2 break-words text-sm text-red-600" role="alert">
           {error}

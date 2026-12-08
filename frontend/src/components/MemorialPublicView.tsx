@@ -41,7 +41,8 @@ type MemorialViewMode = "classic" | "book";
 type BookPage = {
   id: string;
   title: string;
-  content: React.ReactNode;
+  /** Factory so screen + print each get their own element tree. */
+  render: () => ReactNode;
 };
 
 export default function MemorialPublicView({
@@ -673,20 +674,21 @@ function BookMemorial({
       {
         id: "cover",
         title: "Cover",
-        content: (
+        render: () => (
           <div className="space-y-4 text-center">
             <p className="text-sm uppercase tracking-widest text-stone-500">
               In loving memory
             </p>
             {coverImageUrl && (
               <div className="mx-auto h-48 w-48 overflow-hidden rounded-full border-4 border-gold-200 shadow-sm sm:h-56 sm:w-56">
-                <Image
+                {/* native img so Print/PDF always includes the memorial photo */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
                   src={coverImageUrl}
                   alt={memorial.fullName}
                   width={224}
                   height={224}
                   className="h-full w-full object-cover"
-                  unoptimized
                 />
               </div>
             )}
@@ -708,19 +710,20 @@ function BookMemorial({
     ];
 
     if (memorial.profilePhotoUrl) {
+      const portraitUrl = memorial.profilePhotoUrl;
       result.push({
         id: "portrait",
         title: "Portrait",
-        content: (
+        render: () => (
           <div className="flex flex-col items-center gap-4 text-center">
             <div className="mx-auto w-full max-w-md overflow-hidden rounded-2xl border border-stone-200 bg-stone-50 shadow-sm">
-              <Image
-                src={memorial.profilePhotoUrl}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={portraitUrl}
                 alt={memorial.fullName}
                 width={640}
                 height={800}
                 className="h-auto w-full object-contain"
-                unoptimized
               />
             </div>
             <p className="font-serif text-xl text-maroon-800">
@@ -739,7 +742,7 @@ function BookMemorial({
         result.push({
           id: "bio",
           title: "Biography",
-          content: (
+          render: () => (
             <div className="space-y-6">
               {memorial.biography && (
                 <p className="leading-relaxed text-stone-700">
@@ -760,7 +763,7 @@ function BookMemorial({
         result.push({
           id: "family",
           title: "Family",
-          content: <FamilyTreeView memorial={memorial} members={family} />,
+          render: () => <FamilyTreeView memorial={memorial} members={family} />,
         });
       }
 
@@ -768,7 +771,7 @@ function BookMemorial({
         result.push({
           id: "media",
           title: "Media",
-          content: (
+          render: () => (
             <div className="space-y-8">
               {bookPhotos.length > 0 && <MediaGallery items={bookPhotos} />}
               {videos.length > 0 && <MediaGallery items={videos} />}
@@ -782,7 +785,7 @@ function BookMemorial({
         result.push({
           id: "events",
           title: "Events & RSVP",
-          content: (
+          render: () => (
             <div className="space-y-3">
               {events.map((ev) => {
                 const rsvpPath = `/memorial/${slug}/events/${ev.eventId}/rsvp`;
@@ -842,7 +845,7 @@ function BookMemorial({
         result.push({
           id: "tributes",
           title: "Tributes & Memories",
-          content: (
+          render: () => (
             <div className="space-y-4">
               {tributes.map((t) => (
                 <TributeCard key={t.tributeId} tribute={t} />
@@ -856,7 +859,7 @@ function BookMemorial({
         result.push({
           id: "care",
           title: "Care & Remembrance",
-          content: (
+          render: () => (
             <CarePanel
               memorialId={memorial.memorialId}
               care={care}
@@ -871,7 +874,7 @@ function BookMemorial({
         result.push({
           id: "share",
           title: "Share Memory",
-          content: (
+          render: () => (
             <div className="rounded-xl border border-maroon-200 bg-maroon-50 p-4 text-center sm:p-6">
               <p className="text-sm text-stone-700">
                 Add a written or spoken memory for this memorial page.
@@ -923,22 +926,57 @@ function BookMemorial({
   /** When true, print job is family-tree-only (landscape-friendly). */
   const [familyOnlyPrint, setFamilyOnlyPrint] = useState(false);
   const articleRef = useRef<HTMLElement>(null);
+  const bookScrollRef = useRef<HTMLDivElement>(null);
   const printRootRef = useRef<HTMLDivElement>(null);
   const abortReadRef = useRef(false);
 
   useEffect(() => {
     setPage(0);
+    const scroller = bookScrollRef.current;
+    if (scroller) scroller.scrollTop = 0;
   }, [pages.length]);
 
   // Keep print selection in sync with available book pages.
+  // Default: include Cover (with photo) once — skip Portrait when Cover is present
+  // so name/photo do not print twice.
   useEffect(() => {
     const ids = pages.map((p) => p.id);
     setPrintSectionIds((prev) => {
-      if (prev.length === 0) return ids;
+      const withoutDupPortrait = (list: string[]) =>
+        list.filter(
+          (id) => !(id === "portrait" && list.includes("cover"))
+        );
+      if (prev.length === 0) return withoutDupPortrait(ids);
       const kept = prev.filter((id) => ids.includes(id));
       const added = ids.filter((id) => !prev.includes(id));
-      return [...kept, ...added];
+      return withoutDupPortrait([...kept, ...added]);
     });
+  }, [pages]);
+
+  // Track which snapped page is in view while scrolling the book.
+  useEffect(() => {
+    const scroller = bookScrollRef.current;
+    if (!scroller) return;
+    const panels = Array.from(
+      scroller.querySelectorAll<HTMLElement>("[data-book-page]")
+    );
+    if (panels.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (!visible) return;
+        const idx = Number(
+          (visible.target as HTMLElement).dataset.bookPage ?? "0"
+        );
+        if (!Number.isNaN(idx)) setPage(idx);
+      },
+      { root: scroller, threshold: [0.45, 0.6, 0.75] }
+    );
+    panels.forEach((panel) => observer.observe(panel));
+    return () => observer.disconnect();
   }, [pages]);
 
   useEffect(() => {
@@ -950,9 +988,26 @@ function BookMemorial({
 
   const current = pages[page] ?? pages[0];
   const familyPage = pages.find((p) => p.id === "family");
-  const printPages = familyOnlyPrint
-    ? pages.filter((p) => p.id === "family")
-    : pages.filter((p) => printSectionIds.includes(p.id));
+  const printPages = (() => {
+    if (familyOnlyPrint) return pages.filter((p) => p.id === "family");
+    const selected = pages.filter((p) => printSectionIds.includes(p.id));
+    // Cover already shows memorial identity + photo — drop duplicate portrait.
+    if (selected.some((p) => p.id === "cover")) {
+      return selected.filter((p) => p.id !== "portrait");
+    }
+    return selected;
+  })();
+  const printIncludesCover = printPages.some((p) => p.id === "cover");
+
+  function goToBookPage(next: number) {
+    const clamped = Math.max(0, Math.min(pages.length - 1, next));
+    setPage(clamped);
+    const scroller = bookScrollRef.current;
+    const panel = scroller?.querySelector<HTMLElement>(
+      `[data-book-page="${clamped}"]`
+    );
+    panel?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   function stopReading() {
     abortReadRef.current = true;
@@ -991,6 +1046,11 @@ function BookMemorial({
   function scalePrintFamilyTrees(landscape: boolean) {
     const root = printRootRef.current;
     if (!root) return;
+    // Print DOM is display:none on screen — measure off-screen first or scale is 0 → blank page.
+    root.classList.add("book-print-only--measure");
+    root.style.width = landscape ? "1100px" : "720px";
+    void root.offsetWidth;
+
     const inners = root.querySelectorAll<HTMLElement>(".family-tree-inner");
     inners.forEach((inner) => {
       const host = inner.closest(".family-tree") as HTMLElement | null;
@@ -998,15 +1058,13 @@ function BookMemorial({
       inner.style.transform = "";
       inner.style.width = "";
       host.style.height = "";
-      // Landscape A4 usable width is wider (~1000px); portrait ~720px.
-      const maxWidth = landscape
-        ? Math.min(1100, window.innerWidth * 0.95)
-        : Math.min(720, window.innerWidth * 0.9);
-      const natural = Math.max(inner.scrollWidth, 1);
+      const maxWidth = landscape ? 1000 : 680;
+      const natural = Math.max(inner.scrollWidth, inner.offsetWidth, 1);
       const scale = Math.min(1, maxWidth / natural);
       inner.style.transformOrigin = "top center";
       inner.style.transform = `scale(${scale})`;
-      host.style.height = `${Math.ceil(inner.scrollHeight * scale) + 16}px`;
+      const naturalHeight = Math.max(inner.scrollHeight, inner.offsetHeight, 1);
+      host.style.height = `${Math.ceil(naturalHeight * scale) + 24}px`;
       host.style.overflow = "hidden";
     });
   }
@@ -1014,6 +1072,8 @@ function BookMemorial({
   function resetPrintFamilyTrees() {
     const root = printRootRef.current;
     if (!root) return;
+    root.classList.remove("book-print-only--measure");
+    root.style.width = "";
     root.querySelectorAll<HTMLElement>(".family-tree-inner").forEach((inner) => {
       inner.style.transform = "";
       inner.style.transformOrigin = "";
@@ -1034,8 +1094,15 @@ function BookMemorial({
       setFamilyOnlyPrint(opts.familyOnly);
     });
 
+    const pageStyleId = "kalvettu-family-print-page";
+    document.getElementById(pageStyleId)?.remove();
     if (landscape) {
       document.body.classList.add("print-family-landscape");
+      const style = document.createElement("style");
+      style.id = pageStyleId;
+      style.textContent =
+        "@page { size: A4 landscape; margin: 0.4in; }";
+      document.head.appendChild(style);
     } else {
       document.body.classList.remove("print-family-landscape");
     }
@@ -1043,15 +1110,17 @@ function BookMemorial({
     const cleanup = () => {
       resetPrintFamilyTrees();
       document.body.classList.remove("print-family-landscape");
+      document.getElementById(pageStyleId)?.remove();
       setFamilyOnlyPrint(false);
       window.removeEventListener("afterprint", cleanup);
     };
     window.addEventListener("afterprint", cleanup);
 
+    // Wait for React + off-screen measure layout before print.
     window.setTimeout(() => {
       scalePrintFamilyTrees(landscape);
-      window.setTimeout(() => window.print(), 50);
-    }, 40);
+      window.setTimeout(() => window.print(), 120);
+    }, 80);
   }
 
   function printAsPdf() {
@@ -1192,43 +1261,63 @@ function BookMemorial({
         </div>
       )}
 
-      <article
-        ref={articleRef}
-        className="no-print min-h-[20rem] rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:min-h-[28rem] sm:p-8"
+      <div
+        ref={bookScrollRef}
+        className="book-scroll no-print"
+        aria-label="Memorial book pages"
       >
-        <h2 className="mb-4 font-serif text-xl text-maroon-800 sm:mb-6 sm:text-2xl">
-          {current?.title}
-        </h2>
-        {current?.content}
-      </article>
+        {pages.map((p, index) => (
+          <article
+            key={p.id}
+            data-book-page={index}
+            ref={index === page ? articleRef : undefined}
+            className={`book-scroll__page${
+              p.id === "cover" ? " book-scroll__page--cover" : ""
+            }`}
+          >
+            <div className="book-scroll__sheet">
+              <p className="book-scroll__folio">
+                {index + 1} / {pages.length}
+              </p>
+              {p.id !== "cover" && (
+                <h2 className="mb-4 font-serif text-xl text-maroon-800 sm:mb-6 sm:text-2xl">
+                  {p.title}
+                </h2>
+              )}
+              {p.render()}
+            </div>
+          </article>
+        ))}
+      </div>
 
       <div className="no-print mt-4 flex flex-col gap-2 sm:flex-row sm:justify-between">
         <button
           type="button"
           onClick={() => {
             stopReading();
-            setPage((p) => Math.max(0, p - 1));
+            goToBookPage(page - 1);
           }}
           disabled={page === 0}
           className="w-full rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700 disabled:opacity-40 sm:w-auto"
         >
-          ← Previous
+          ← Previous page
         </button>
         <button
           type="button"
           onClick={() => {
             stopReading();
-            setPage((p) => Math.min(pages.length - 1, p + 1));
+            goToBookPage(page + 1);
           }}
           disabled={page === pages.length - 1}
           className="w-full rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white disabled:opacity-40 sm:w-auto"
         >
-          Next →
+          Next page →
         </button>
       </div>
 
       <div ref={printRootRef} className="book-print-only" aria-hidden>
-        {!familyOnlyPrint && (
+        {/* Identity once: Cover page already has name/dates/photo — do not repeat a header. */}
+        {!familyOnlyPrint && !printIncludesCover && (
           <header className="mb-8 text-center">
             <p className="text-sm uppercase tracking-widest text-stone-500">
               In loving memory
@@ -1249,12 +1338,12 @@ function BookMemorial({
             key={p.id}
             className={`book-print-page${p.id === "family" ? " book-print-page--family" : ""}`}
           >
-            {!familyOnlyPrint && (
+            {!familyOnlyPrint && p.id !== "cover" && (
               <h2 className="mb-4 font-serif text-2xl text-maroon-800">
                 {p.title}
               </h2>
             )}
-            {p.content}
+            {p.render()}
           </article>
         ))}
       </div>
