@@ -195,12 +195,36 @@ html {
     overflow: visible !important;
     border: none !important;
     background: transparent !important;
-    padding: 0.25rem 0 !important;
+    padding: 0.15rem 0 !important;
     max-width: none !important;
+    width: max-content !important;
   }
 
   .book-print-only .family-tree-inner {
     transform-origin: top left;
+    width: max-content !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+
+  /* Solid connector colours — gradients often drop out of Save-as-PDF */
+  .book-print-only .family-tree-pedigree__rail,
+  .book-print-only .family-tree-pedigree__stem,
+  .book-print-only .family-tree-descent__crossbar,
+  .book-print-only .family-tree-descent__stem,
+  .book-print-only .family-tree-descent__leg,
+  .book-print-only .family-tree-h-link,
+  .book-print-only .family-tree-v-stem,
+  .book-print-only .family-tree-lineage:has(.family-tree-pedigree)
+    .family-tree-pedigree__kids:not(.family-tree-pedigree__kids--single)
+    .family-tree-pedigree__child::before,
+  .book-print-only
+    .family-tree-descent__kids:not(.family-tree-descent__kids--single)
+    .family-tree-descent__child::before,
+  .book-print-only .family-tree-descent__label::before {
+    background: #b8860b !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .book-print-only .family-tree-sibling-popover,
@@ -209,17 +233,44 @@ html {
     display: none !important;
   }
 
+  /* Compact tiles so wide partner-sibling rows fit landscape A4 */
   body.print-family-landscape .book-print-only .family-tree-node--lg {
-    min-width: 4.75rem !important;
-    max-width: 5.75rem !important;
-    padding: 0.3rem 0.35rem !important;
+    min-width: 3.75rem !important;
+    max-width: 4.5rem !important;
+    padding: 0.2rem 0.25rem !important;
   }
 
   body.print-family-landscape .book-print-only .family-tree-node--md,
   body.print-family-landscape .book-print-only .family-tree-node--sm {
-    min-width: 4rem !important;
-    max-width: 5rem !important;
-    padding: 0.2rem 0.25rem !important;
+    min-width: 3.25rem !important;
+    max-width: 4rem !important;
+    padding: 0.15rem 0.2rem !important;
+  }
+
+  body.print-family-landscape .book-print-only .family-tree-node--child {
+    width: 5.5rem !important;
+    min-width: 5.5rem !important;
+    max-width: 5.5rem !important;
+    height: 7.5rem !important;
+  }
+
+  body.print-family-landscape .book-print-only .family-tree-node--grandchild,
+  body.print-family-landscape
+    .book-print-only
+    .family-tree-node--great-grandchild {
+    width: 4.75rem !important;
+    min-width: 4.75rem !important;
+    max-width: 4.75rem !important;
+    height: 6.5rem !important;
+  }
+
+  body.print-family-landscape .book-print-only .family-tree-lineages {
+    gap: 0.2rem 0.35rem !important;
+  }
+
+  body.print-family-landscape .book-print-only .family-tree-pedigree__kids,
+  body.print-family-landscape .book-print-only .family-tree-descent__kids {
+    gap: 0.35rem 0.5rem !important;
   }
 
   .book-print-only .family-tree-node--lg {

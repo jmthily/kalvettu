@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AuthHomeLink, AuthSignLink } from "@/components/AuthNav";
+import { SHOW_EVENTS_ON_PUBLIC_MEMORIAL } from "@/lib/memorial-sections";
 
 const homeNavLinks = [
   { href: "/tamilmarabu/#mission", label: "Mission" },
@@ -39,7 +40,14 @@ export function SiteHeader({ memorialSlug, memorialName }: SiteHeaderProps = {})
         { href: `/memorial/${memorialSlug}#biography`, label: "Biography" },
         { href: `/memorial/${memorialSlug}#family`, label: "Family" },
         { href: `/memorial/${memorialSlug}#media`, label: "Media" },
-        { href: `/memorial/${memorialSlug}#events`, label: "Events" },
+        ...(SHOW_EVENTS_ON_PUBLIC_MEMORIAL
+          ? [
+              {
+                href: `/memorial/${memorialSlug}#events`,
+                label: "Events",
+              },
+            ]
+          : []),
         { href: `/memorial/${memorialSlug}#tributes`, label: "Tributes" },
         { href: `/memorial/${memorialSlug}#care`, label: "Care" },
         { href: `/memorial/${memorialSlug}?view=book`, label: "Book view", scroll: false },

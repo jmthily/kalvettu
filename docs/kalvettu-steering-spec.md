@@ -177,7 +177,7 @@ This is separate from tribute-embedded recordings.
 ## 6. Family, events, care (related)
 
 - **Family tree:** editable by admins / scoped family editors; export/import supported in product
-- **Events & RSVP:** create events, RSVP pages, WhatsApp share, event photos
+- **Events & RSVP:** create events, RSVP pages, WhatsApp share, event photos. Public memorial page hides Events for now (`SHOW_EVENTS_ON_PUBLIC_MEMORIAL = false`); invitees use direct RSVP links only.
 - **Care:** candle / flowers / prayer / incense gestures; animate onto portrait; admin approve/delete
 
 Do not break these when changing tribute/media/book code.

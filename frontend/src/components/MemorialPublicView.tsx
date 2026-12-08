@@ -1142,44 +1142,61 @@ function BookMemorial({
     setReading(false);
   }
 
+  function clearTreePrintScale(inner: HTMLElement, host: HTMLElement) {
+    inner.style.transform = "";
+    inner.style.transformOrigin = "";
+    inner.style.width = "";
+    inner.style.zoom = "";
+    host.style.height = "";
+    host.style.width = "";
+    host.style.overflow = "";
+    host.style.zoom = "";
+  }
+
   function scalePrintFamilyTrees(landscape: boolean) {
     const root = printRootRef.current;
     if (!root) return;
 
-    // 1) Lay out off-screen (display:none → 0 size and a blank PDF).
+    // Lay out off-screen at a wide width so partner siblings are not clipped
+    // during measurement. Print CSS overrides visibility/position for output.
     root.classList.add("book-print-only--measure");
-    root.style.width = landscape ? "1100px" : "720px";
+    root.style.width = "3200px";
     void root.offsetWidth;
 
     const inners = root.querySelectorAll<HTMLElement>(".family-tree-inner");
+    // Landscape A4 content width ≈ 10.5in − margins; stay under that.
+    const maxWidth = landscape ? 1080 : 700;
+
     inners.forEach((inner) => {
       const host = inner.closest(".family-tree") as HTMLElement | null;
       if (!host) return;
-      inner.style.transform = "";
-      inner.style.width = "";
-      host.style.height = "";
-      host.style.overflow = "";
+      clearTreePrintScale(inner, host);
 
-      const maxWidth = landscape ? 1000 : 680;
       const natural = Math.max(inner.scrollWidth, inner.offsetWidth, 1);
       const naturalHeight = Math.max(inner.scrollHeight, inner.offsetHeight, 1);
-
-      // If layout still failed, leave unscaled rather than clip to ~0 height.
       if (natural < 40 || naturalHeight < 40) return;
 
       const scale = Math.min(1, maxWidth / natural);
-      inner.style.transformOrigin = "top left";
-      inner.style.transform = `scale(${scale})`;
-      // transform does not change layout box — reserve scaled height/width.
-      host.style.width = `${Math.ceil(natural * scale)}px`;
-      host.style.height = `${Math.ceil(naturalHeight * scale) + 24}px`;
-      host.style.overflow = "visible";
+
+      // Prefer zoom: it shrinks the layout box. transform:scale() leaves a wide
+      // layout box that print engines clip — cutting off partner siblings.
+      const supportsZoom = typeof inner.style.zoom === "string";
+      if (supportsZoom) {
+        inner.style.zoom = String(scale);
+        host.style.overflow = "visible";
+        host.style.width = "max-content";
+        host.style.maxWidth = "none";
+      } else {
+        inner.style.transformOrigin = "top left";
+        inner.style.transform = `scale(${scale})`;
+        host.style.width = `${Math.ceil(natural * scale)}px`;
+        host.style.height = `${Math.ceil(naturalHeight * scale) + 24}px`;
+        host.style.overflow = "hidden";
+      }
     });
 
-    // 2) Critical: remove off-screen/hidden measure styles BEFORE print,
-    // or the PDF stays blank (visibility:hidden + left:-12000px).
-    root.classList.remove("book-print-only--measure");
-    root.style.width = "";
+    // Keep --measure through print so rail ResizeObservers do not see 0×0 and
+    // wipe horizontal connectors. @media print forces the tree on-page/visible.
   }
 
   function resetPrintFamilyTrees() {
@@ -1188,13 +1205,13 @@ function BookMemorial({
     root.classList.remove("book-print-only--measure");
     root.style.width = "";
     root.querySelectorAll<HTMLElement>(".family-tree-inner").forEach((inner) => {
-      inner.style.transform = "";
-      inner.style.transformOrigin = "";
-    });
-    root.querySelectorAll<HTMLElement>(".family-tree").forEach((host) => {
-      host.style.height = "";
-      host.style.width = "";
-      host.style.overflow = "";
+      const host = inner.closest(".family-tree") as HTMLElement | null;
+      if (host) clearTreePrintScale(inner, host);
+      else {
+        inner.style.transform = "";
+        inner.style.transformOrigin = "";
+        inner.style.zoom = "";
+      }
     });
   }
 
@@ -1214,8 +1231,9 @@ function BookMemorial({
       document.body.classList.add("print-family-landscape");
       const style = document.createElement("style");
       style.id = pageStyleId;
+      // Slightly tighter margins to fit wide partner-sibling rows.
       style.textContent =
-        "@page { size: A4 landscape; margin: 0.4in; }";
+        "@page { size: A4 landscape; margin: 0.3in; }";
       document.head.appendChild(style);
     } else {
       document.body.classList.remove("print-family-landscape");
@@ -1230,14 +1248,22 @@ function BookMemorial({
     };
     window.addEventListener("afterprint", cleanup);
 
-    // Wait for React to mount the family-only print DOM, measure, then print.
+    // Mount at full width (rails measure) → then zoom → print.
     window.setTimeout(() => {
-      scalePrintFamilyTrees(landscape);
-      // One more frame so layout settles after removing the measure class.
+      const root = printRootRef.current;
+      if (root) {
+        root.classList.add("book-print-only--measure");
+        root.style.width = "3200px";
+        void root.offsetWidth;
+      }
+      // Let PedigreeKidsRow / descent join measure unzoomed first.
       window.requestAnimationFrame(() => {
-        window.setTimeout(() => window.print(), 50);
+        window.requestAnimationFrame(() => {
+          scalePrintFamilyTrees(landscape);
+          window.setTimeout(() => window.print(), 100);
+        });
       });
-    }, 100);
+    }, 120);
   }
 
   function printAsPdf() {

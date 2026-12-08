@@ -1,3 +1,10 @@
+/**
+ * Events stay invite-only for now: hide from the public memorial page / book /
+ * nav. Direct RSVP links (`/memorial/.../events/.../rsvp`) still work for
+ * people who received an invite (e.g. WhatsApp). Set true to show publicly again.
+ */
+export const SHOW_EVENTS_ON_PUBLIC_MEMORIAL = false;
+
 /** Shared section keys for classic + book memorial layouts. */
 export const MEMORIAL_SECTION_KEYS = [
   "bio",
@@ -40,6 +47,10 @@ export function normalizeSectionOrder(
 
   for (const key of DEFAULT_MEMORIAL_SECTION_ORDER) {
     if (!seen.has(key)) ordered.push(key);
+  }
+
+  if (!SHOW_EVENTS_ON_PUBLIC_MEMORIAL) {
+    return ordered.filter((key) => key !== "events");
   }
 
   return ordered;

@@ -316,9 +316,23 @@ function PedigreeKidsRow({
         return;
       }
       const rootRect = root.getBoundingClientRect();
+      // Print prep hides this node (display:none) → width 0. Keep the last
+      // good rail so the PDF does not lose horizontal connectors.
+      if (rootRect.width < 8) return;
+      // After print zoom, getBoundingClientRect is scaled but CSS left is not —
+      // refuse to overwrite a good unzoomed rail.
+      const zoomedInner = root.closest(
+        ".family-tree-inner"
+      ) as HTMLElement | null;
+      const zoomVal = zoomedInner?.style.zoom;
+      if (zoomVal && zoomVal !== "" && Number(zoomVal) > 0 && Number(zoomVal) < 1) {
+        return;
+      }
       const left = anchorCenter(kids[0], rootRect);
       const right = anchorCenter(kids[kids.length - 1], rootRect);
-      setRail({ left, width: Math.max(0, right - left) });
+      const width = Math.max(0, right - left);
+      if (width < 1) return;
+      setRail({ left, width });
     };
 
     measure();
@@ -813,6 +827,9 @@ function DescentPedigree({
       }
 
       const rootRect = root.getBoundingClientRect();
+      // Keep last geometry when print DOM is temporarily display:none.
+      if (rootRect.width < 8) return;
+
       const joinRect = join.getBoundingClientRect();
       const leftRect = anchors.left.getBoundingClientRect();
       const rightRect = anchors.right
