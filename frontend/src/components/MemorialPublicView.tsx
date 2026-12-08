@@ -1145,7 +1145,8 @@ function BookMemorial({
   function scalePrintFamilyTrees(landscape: boolean) {
     const root = printRootRef.current;
     if (!root) return;
-    // Print DOM is display:none on screen — measure off-screen first or scale is 0 → blank page.
+
+    // 1) Lay out off-screen (display:none → 0 size and a blank PDF).
     root.classList.add("book-print-only--measure");
     root.style.width = landscape ? "1100px" : "720px";
     void root.offsetWidth;
@@ -1157,15 +1158,28 @@ function BookMemorial({
       inner.style.transform = "";
       inner.style.width = "";
       host.style.height = "";
+      host.style.overflow = "";
+
       const maxWidth = landscape ? 1000 : 680;
       const natural = Math.max(inner.scrollWidth, inner.offsetWidth, 1);
-      const scale = Math.min(1, maxWidth / natural);
-      inner.style.transformOrigin = "top center";
-      inner.style.transform = `scale(${scale})`;
       const naturalHeight = Math.max(inner.scrollHeight, inner.offsetHeight, 1);
+
+      // If layout still failed, leave unscaled rather than clip to ~0 height.
+      if (natural < 40 || naturalHeight < 40) return;
+
+      const scale = Math.min(1, maxWidth / natural);
+      inner.style.transformOrigin = "top left";
+      inner.style.transform = `scale(${scale})`;
+      // transform does not change layout box — reserve scaled height/width.
+      host.style.width = `${Math.ceil(natural * scale)}px`;
       host.style.height = `${Math.ceil(naturalHeight * scale) + 24}px`;
-      host.style.overflow = "hidden";
+      host.style.overflow = "visible";
     });
+
+    // 2) Critical: remove off-screen/hidden measure styles BEFORE print,
+    // or the PDF stays blank (visibility:hidden + left:-12000px).
+    root.classList.remove("book-print-only--measure");
+    root.style.width = "";
   }
 
   function resetPrintFamilyTrees() {
@@ -1179,6 +1193,7 @@ function BookMemorial({
     });
     root.querySelectorAll<HTMLElement>(".family-tree").forEach((host) => {
       host.style.height = "";
+      host.style.width = "";
       host.style.overflow = "";
     });
   }
@@ -1215,11 +1230,14 @@ function BookMemorial({
     };
     window.addEventListener("afterprint", cleanup);
 
-    // Wait for React + off-screen measure layout before print.
+    // Wait for React to mount the family-only print DOM, measure, then print.
     window.setTimeout(() => {
       scalePrintFamilyTrees(landscape);
-      window.setTimeout(() => window.print(), 120);
-    }, 80);
+      // One more frame so layout settles after removing the measure class.
+      window.requestAnimationFrame(() => {
+        window.setTimeout(() => window.print(), 50);
+      });
+    }, 100);
   }
 
   function printAsPdf() {

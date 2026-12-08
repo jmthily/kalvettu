@@ -147,6 +147,14 @@ html {
 
   .book-print-only {
     display: block !important;
+    /* Never leave the measure-mode off-screen styles active in the PDF */
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    visibility: visible !important;
+    width: auto !important;
+    z-index: auto !important;
+    pointer-events: auto !important;
   }
 
   .book-print-page {
@@ -180,19 +188,19 @@ html {
 
   /* Family tree: fit within printable page width */
   .book-print-page--family {
-    overflow: visible;
+    overflow: visible !important;
   }
 
   .book-print-only .family-tree {
-    overflow: hidden !important;
+    overflow: visible !important;
     border: none !important;
     background: transparent !important;
     padding: 0.25rem 0 !important;
-    max-width: 100%;
+    max-width: none !important;
   }
 
   .book-print-only .family-tree-inner {
-    transform-origin: top center;
+    transform-origin: top left;
   }
 
   .book-print-only .family-tree-sibling-popover,
