@@ -392,9 +392,11 @@ function useEqualSiblingFrames(fingerprint: string) {
       let maxW = 0;
       let maxH = 0;
       nodes.forEach((node) => {
-        const rect = node.getBoundingClientRect();
-        maxW = Math.max(maxW, rect.width);
-        maxH = Math.max(maxH, rect.height);
+        // Prefer scrollWidth so one-line names (nowrap) drive the shared width.
+        const w = Math.max(node.scrollWidth, node.getBoundingClientRect().width);
+        const h = Math.max(node.scrollHeight, node.getBoundingClientRect().height);
+        maxW = Math.max(maxW, w);
+        maxH = Math.max(maxH, h);
       });
       if (maxW <= 0 || maxH <= 0) return;
 

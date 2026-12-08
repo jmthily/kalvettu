@@ -981,8 +981,13 @@ html {
   font-weight: 600;
 }
 
-/* Siblings — slate accent */
-.family-tree-node--sibling {
+/* Siblings — slate accent.
+   Grow to the longest name (one line); equalize JS locks all tiles to that width. */
+.family-tree-node--sibling,
+.family-tree-node--sibling.family-tree-node--md {
+  width: max-content;
+  min-width: 128px;
+  max-width: none;
   border: 1.5px solid rgb(100 116 139 / 0.45);
   background: rgb(248 250 252);
   border-left: 3px solid rgb(100 116 139);
@@ -991,14 +996,20 @@ html {
 .family-tree-node--sibling .family-tree-node__name {
   color: rgb(51 65 85);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .family-tree-node--sibling .family-tree-node__label {
   color: rgb(100 116 139);
+  white-space: nowrap;
 }
 
 /* Sibling partners — lighter slate */
-.family-tree-node--sibling-partner {
+.family-tree-node--sibling-partner,
+.family-tree-node--sibling-partner.family-tree-node--md {
+  width: max-content;
+  min-width: 128px;
+  max-width: none;
   border: 1px solid rgb(148 163 184 / 0.7);
   background: white;
 }
@@ -1006,10 +1017,12 @@ html {
 .family-tree-node--sibling-partner .family-tree-node__name {
   color: rgb(71 85 105);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .family-tree-node--sibling-partner .family-tree-node__label {
   color: rgb(148 163 184);
+  white-space: nowrap;
 }
 
 /* Equalize sibling + sibling-partner tiles to the largest measured frame */
@@ -1036,8 +1049,10 @@ html {
 .family-tree-siblings--equalized
   .family-tree-node--sibling-partner
   .family-tree-node__label {
-  width: 100%;
-  overflow-wrap: anywhere;
+  width: max-content;
+  max-width: none;
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 /* Avatars */
