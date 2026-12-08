@@ -802,6 +802,8 @@ function BookMemorial({
   const [reading, setReading] = useState(false);
   const [showPrintOptions, setShowPrintOptions] = useState(false);
   const [printSectionIds, setPrintSectionIds] = useState<string[]>([]);
+  /** When true, print job is family-tree-only (landscape-friendly). */
+  const [familyOnlyPrint, setFamilyOnlyPrint] = useState(false);
   const articleRef = useRef<HTMLElement>(null);
   const printRootRef = useRef<HTMLDivElement>(null);
   const abortReadRef = useRef(false);
@@ -829,7 +831,10 @@ function BookMemorial({
   }, []);
 
   const current = pages[page] ?? pages[0];
-  const printPages = pages.filter((p) => printSectionIds.includes(p.id));
+  const familyPage = pages.find((p) => p.id === "family");
+  const printPages = familyOnlyPrint
+    ? pages.filter((p) => p.id === "family")
+    : pages.filter((p) => printSectionIds.includes(p.id));
 
   function stopReading() {
     abortReadRef.current = true;
@@ -865,7 +870,7 @@ function BookMemorial({
     setReading(false);
   }
 
-  function scalePrintFamilyTrees() {
+  function scalePrintFamilyTrees(landscape: boolean) {
     const root = printRootRef.current;
     if (!root) return;
     const inners = root.querySelectorAll<HTMLElement>(".family-tree-inner");
@@ -875,13 +880,14 @@ function BookMemorial({
       inner.style.transform = "";
       inner.style.width = "";
       host.style.height = "";
-      // Usable page width ~ A4 with margins.
-      const maxWidth = Math.min(720, window.innerWidth * 0.9);
+      // Landscape A4 usable width is wider (~1000px); portrait ~720px.
+      const maxWidth = landscape
+        ? Math.min(1100, window.innerWidth * 0.95)
+        : Math.min(720, window.innerWidth * 0.9);
       const natural = Math.max(inner.scrollWidth, 1);
       const scale = Math.min(1, maxWidth / natural);
       inner.style.transformOrigin = "top center";
       inner.style.transform = `scale(${scale})`;
-      // Reserve layout height so following pages don't overlap.
       host.style.height = `${Math.ceil(inner.scrollHeight * scale) + 16}px`;
       host.style.overflow = "hidden";
     });
@@ -900,17 +906,50 @@ function BookMemorial({
     });
   }
 
-  function printAsPdf() {
-    if (printPages.length === 0) return;
+  function runPrint(opts: { familyOnly: boolean }) {
+    const landscape = opts.familyOnly;
+    setFamilyOnlyPrint(opts.familyOnly);
     stopReading();
-    scalePrintFamilyTrees();
+
+    // Apply body class before measuring so landscape styles can take effect.
+    if (landscape) {
+      document.body.classList.add("print-family-landscape");
+    } else {
+      document.body.classList.remove("print-family-landscape");
+    }
+
     const cleanup = () => {
       resetPrintFamilyTrees();
+      document.body.classList.remove("print-family-landscape");
+      setFamilyOnlyPrint(false);
       window.removeEventListener("afterprint", cleanup);
     };
     window.addEventListener("afterprint", cleanup);
-    // Let layout settle after scale before opening the dialog.
-    window.setTimeout(() => window.print(), 50);
+
+    // Wait a tick so React re-renders printPages for family-only.
+    window.setTimeout(() => {
+      scalePrintFamilyTrees(landscape);
+      window.setTimeout(() => window.print(), 40);
+    }, 30);
+  }
+
+  function printAsPdf() {
+    if (printSectionIds.length === 0) return;
+    runPrint({ familyOnly: false });
+  }
+
+  function printFamilyTreeSeparately() {
+    if (!familyPage) return;
+    runPrint({ familyOnly: true });
+  }
+
+  function printBookWithoutFamily() {
+    const withoutFamily = pages.map((p) => p.id).filter((id) => id !== "family");
+    if (withoutFamily.length === 0) return;
+    setPrintSectionIds(withoutFamily);
+    setFamilyOnlyPrint(false);
+    // Wait for React to drop the family page from the print DOM, then print.
+    window.setTimeout(() => runPrint({ familyOnly: false }), 40);
   }
 
   function togglePrintSection(id: string) {
@@ -951,8 +990,9 @@ function BookMemorial({
             Choose sections to print
           </p>
           <p className="mt-1 text-xs text-stone-500">
-            Uncheck anything you want to leave out of the PDF. The family tree
-            is scaled to fit the page width when printing.
+            Wide family trees often need their own landscape PDF. Use the
+            shortcuts below, or uncheck Family and print the rest of the book
+            first.
           </p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {pages.map((p) => {
@@ -991,13 +1031,43 @@ function BookMemorial({
             <button
               type="button"
               onClick={printAsPdf}
-              disabled={printPages.length === 0}
+              disabled={printSectionIds.length === 0}
               className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-40 sm:ml-auto"
             >
-              Print {printPages.length} section
-              {printPages.length === 1 ? "" : "s"}
+              Print {printSectionIds.length} section
+              {printSectionIds.length === 1 ? "" : "s"}
             </button>
           </div>
+
+          {familyPage && (
+            <div className="mt-4 border-t border-maroon-100 pt-3">
+              <p className="text-sm font-medium text-maroon-800">
+                Family tree separately
+              </p>
+              <p className="mt-1 text-xs text-stone-500">
+                Prints the tree alone on a landscape page and scales it to the
+                wider width. In the print dialog, choose{" "}
+                <span className="font-medium text-stone-700">Landscape</span>{" "}
+                and Save as PDF if your browser does not switch automatically.
+              </p>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                <button
+                  type="button"
+                  onClick={printFamilyTreeSeparately}
+                  className="rounded-lg border border-maroon-400 bg-white px-4 py-2 text-sm text-maroon-800 hover:bg-maroon-50"
+                >
+                  Print family tree only (landscape)
+                </button>
+                <button
+                  type="button"
+                  onClick={printBookWithoutFamily}
+                  className="rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700 hover:bg-white"
+                >
+                  Print book without family tree
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

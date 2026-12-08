@@ -164,6 +164,29 @@ html {
     background: white !important;
   }
 
+  /* Dedicated family-tree print: use landscape paper */
+  body.print-family-landscape {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body.print-family-landscape .book-print-page {
+    padding: 0.35in 0.25in;
+  }
+
+  @page {
+    margin: 0.5in;
+  }
+
+  @page family-landscape {
+    size: A4 landscape;
+    margin: 0.4in;
+  }
+
+  body.print-family-landscape .book-print-page--family {
+    page: family-landscape;
+  }
+
   /* Family tree: fit within printable page width */
   .book-print-page--family {
     overflow: hidden;
@@ -185,6 +208,19 @@ html {
   .book-print-only .family-tree-node__hint,
   .book-print-only .mb-3.text-center.text-xs {
     display: none !important;
+  }
+
+  body.print-family-landscape .book-print-only .family-tree-node--lg {
+    min-width: 4.75rem !important;
+    max-width: 5.75rem !important;
+    padding: 0.3rem 0.35rem !important;
+  }
+
+  body.print-family-landscape .book-print-only .family-tree-node--md,
+  body.print-family-landscape .book-print-only .family-tree-node--sm {
+    min-width: 4rem !important;
+    max-width: 5rem !important;
+    padding: 0.2rem 0.25rem !important;
   }
 
   .book-print-only .family-tree-node--lg {
