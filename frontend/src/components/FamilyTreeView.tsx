@@ -563,13 +563,59 @@ function CoupleLineages({
   );
 }
 
+/**
+ * Pedigree join under a couple (or single parent):
+ * verticals from parents → horizontal bar → centre stem →
+ * horizontal bar across children → vertical to each child.
+ */
+function DescentPedigree({
+  hasCouple,
+  childCount,
+  children,
+}: {
+  hasCouple: boolean;
+  childCount: number;
+  children: ReactNode;
+}) {
+  if (childCount <= 0) return null;
+  return (
+    <div
+      className={`family-tree-descent ${
+        hasCouple
+          ? "family-tree-descent--couple"
+          : "family-tree-descent--single"
+      }`}
+    >
+      <div className="family-tree-descent__join" aria-hidden>
+        {hasCouple && (
+          <>
+            <span className="family-tree-descent__leg family-tree-descent__leg--left" />
+            <span className="family-tree-descent__leg family-tree-descent__leg--right" />
+            <span className="family-tree-descent__crossbar" />
+          </>
+        )}
+        <span className="family-tree-descent__stem" />
+      </div>
+      <div
+        className={`family-tree-descent__kids ${
+          childCount === 1 ? "family-tree-descent__kids--single" : ""
+        }`}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function DescendantsTier({
   childNodes,
+  hasCouple,
   interactive,
   selectedId,
   onTileClick,
 }: {
   childNodes: SubtreeNode[];
+  hasCouple: boolean;
   interactive?: boolean;
   selectedId?: string | null;
   onTileClick?: (personId: string) => void;
@@ -577,22 +623,22 @@ function DescendantsTier({
   if (childNodes.length === 0) return null;
   return (
     <div className="family-tree-tier family-tree-tier--descendants">
-      <VerticalStem short />
-      <p className="mb-3 text-center text-xs font-medium uppercase tracking-wider text-stone-400">
+      <p className="mb-2 text-center text-xs font-medium uppercase tracking-wider text-stone-400">
         Children & descendants
       </p>
-      <div className="family-subtree-children family-subtree-children--descendants">
+      <DescentPedigree hasCouple={hasCouple} childCount={childNodes.length}>
         {childNodes.map((node) => (
-          <SubtreeBranch
-            key={node.person.id}
-            node={node}
-            depth={1}
-            interactive={interactive}
-            selectedId={selectedId}
-            onTileClick={onTileClick}
-          />
+          <div key={node.person.id} className="family-tree-descent__child">
+            <SubtreeBranch
+              node={node}
+              depth={1}
+              interactive={interactive}
+              selectedId={selectedId}
+              onTileClick={onTileClick}
+            />
+          </div>
         ))}
-      </div>
+      </DescentPedigree>
     </div>
   );
 }
@@ -611,6 +657,7 @@ function SubtreeBranch({
   onTileClick?: (personId: string) => void;
 }) {
   const hasChildren = node.children.length > 0;
+  const hasCouple = Boolean(node.spouse);
   const descendantSize: NodeSize | undefined =
     depth === 1
       ? "child"
@@ -632,21 +679,19 @@ function SubtreeBranch({
         onTileClick={onTileClick}
       />
       {hasChildren && (
-        <>
-          <VerticalStem short />
-          <div className="family-subtree-children family-subtree-children--descendants">
-            {node.children.map((child) => (
+        <DescentPedigree hasCouple={hasCouple} childCount={node.children.length}>
+          {node.children.map((child) => (
+            <div key={child.person.id} className="family-tree-descent__child">
               <SubtreeBranch
-                key={child.person.id}
                 node={child}
                 depth={depth + 1}
                 interactive={interactive}
                 selectedId={selectedId}
                 onTileClick={onTileClick}
               />
-            ))}
-          </div>
-        </>
+            </div>
+          ))}
+        </DescentPedigree>
       )}
     </div>
   );
@@ -742,9 +787,10 @@ export function FamilyTreeView({
           onTileClick={onTileClick}
         />
 
-        {/* Children hang under the couple generations */}
+        {/* Children hang under the memorial couple with pedigree connectors */}
         <DescendantsTier
           childNodes={layout.children}
+          hasCouple={Boolean(layout.spouse)}
           interactive={interactive}
           selectedId={selectedId}
           onTileClick={onTileClick}

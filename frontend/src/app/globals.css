@@ -355,6 +355,124 @@ html {
   right: 15%;
 }
 
+/* Descendants pedigree:
+   couple legs → crossbar → centre stem → kids bar → drop to each child */
+.family-tree-descent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin-top: 0.15rem;
+}
+
+.family-tree-descent__join {
+  position: relative;
+  width: 6.5rem;
+  height: 2.15rem;
+  flex-shrink: 0;
+}
+
+.family-tree-descent--single .family-tree-descent__join {
+  width: 2px;
+  height: 1.5rem;
+}
+
+.family-tree-descent__leg {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 0.85rem;
+  background: linear-gradient(to bottom, #d4a843, #b8860b);
+}
+
+.family-tree-descent__leg--left {
+  left: 0;
+}
+
+.family-tree-descent__leg--right {
+  right: 0;
+}
+
+.family-tree-descent__crossbar {
+  position: absolute;
+  top: 0.85rem;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(to right, #d4a843, #b8860b);
+}
+
+.family-tree-descent__stem {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 2px;
+  height: 1.3rem;
+  margin-left: -1px;
+  background: linear-gradient(to bottom, #d4a843, #b8860b);
+}
+
+.family-tree-descent--single .family-tree-descent__stem {
+  top: 0;
+  bottom: auto;
+  height: 100%;
+}
+
+.family-tree-descent--couple .family-tree-descent__join {
+  width: min(14rem, 55vw);
+}
+
+.family-tree-descent__kids {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.75rem 1.25rem;
+  position: relative;
+  padding-top: 0.85rem;
+  width: max-content;
+  max-width: 100%;
+}
+
+.family-tree-descent__kids:not(.family-tree-descent__kids--single)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 2px;
+  background: linear-gradient(to right, #d4a843, #b8860b);
+}
+
+.family-tree-descent__child {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.family-tree-descent__kids:not(.family-tree-descent__kids--single)
+  .family-tree-descent__child::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2px;
+  height: 0.85rem;
+  margin-left: -1px;
+  transform: translateY(-100%);
+  background: linear-gradient(to bottom, #d4a843, #b8860b);
+}
+
+.family-tree-descent__kids--single {
+  padding-top: 0.15rem;
+}
+
+.family-tree-tier--descendants {
+  margin-top: 0.35rem;
+}
+
 /* Branch columns */
 .family-tree-branch-column {
   position: relative;
