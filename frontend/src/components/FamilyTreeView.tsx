@@ -96,13 +96,12 @@ function PersonNode({
       ) : (
         <div className={avatarClass}>{name.charAt(0).toUpperCase()}</div>
       )}
-      <p className="family-tree-node__name">{name}</p>
+      <p className="family-tree-node__name">
+        {!person.isLiving
+          ? `${deceasedHonorific(name)} ${name}`
+          : name}
+      </p>
       <p className="family-tree-node__label">{person.relationshipLabel ?? ""}</p>
-      {!person.isLiving && !person.isMemorial && (
-        <span className="family-tree-node__memory">
-          {deceasedHonorific(name)}
-        </span>
-      )}
       {interactive && (
         <span className="family-tree-node__hint">Click to edit</span>
       )}
