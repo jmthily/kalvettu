@@ -7,7 +7,7 @@ import {
   type CSSProperties,
 } from "react";
 import type { CareGesture, CareGestureKind } from "@/lib/types";
-import { CARE_GESTURE_META } from "@/lib/care-gestures";
+import { CARE_GESTURE_META, CARE_STAT_ORDER } from "@/lib/care-gestures";
 import {
   normalizePortraitSize,
   portraitSizeCm,
@@ -20,58 +20,53 @@ type Burst = {
   gesture: CareGestureKind;
 };
 
-type PlacedGesture = {
-  entry: CareGesture;
+type RingIcon = {
+  kind: CareGestureKind;
   x: number;
   y: number;
   delay: number;
-  ring: number;
+  count: number;
 };
 
-/** Max icons per ring before starting another concentric ring. */
-const MAX_PER_RING = 18;
-const RING_RADII = [40, 48, 56] as const;
+const RING_RADIUS = 46;
+const ROTATE_MS = 2800;
 
-function placeAllGestures(care: CareGesture[]): PlacedGesture[] {
-  const approved = care
+function approvedGestures(care: CareGesture[]): CareGesture[] {
+  return care
     .filter((c) => c.approved !== false)
     .sort(
       (a, b) =>
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
-  if (approved.length === 0) return [];
+}
 
-  const ringCount = Math.min(
-    RING_RADII.length,
-    Math.max(1, Math.ceil(approved.length / MAX_PER_RING))
-  );
-  const perRing = Math.ceil(approved.length / ringCount);
-
-  return approved.map((entry, i) => {
-    const ring = Math.min(ringCount - 1, Math.floor(i / perRing));
-    const indexInRing = i - ring * perRing;
-    const countInRing = Math.min(
-      perRing,
-      approved.length - ring * perRing
-    );
-    const angleDeg = -90 + (indexInRing * 360) / Math.max(countInRing, 1);
+/** One icon per gesture kind on a single circle (no duplicate icons). */
+function placeUniqueKinds(entries: CareGesture[]): RingIcon[] {
+  const counts = Object.fromEntries(
+    CARE_STAT_ORDER.map((k) => [k, 0])
+  ) as Record<CareGestureKind, number>;
+  for (const entry of entries) {
+    if (entry.gesture in counts) counts[entry.gesture] += 1;
+  }
+  const kinds = CARE_STAT_ORDER.filter((k) => counts[k] > 0);
+  const n = Math.max(kinds.length, 1);
+  return kinds.map((kind, i) => {
+    const angleDeg = -90 + (i * 360) / n;
     const angleRad = (angleDeg * Math.PI) / 180;
-    const r = RING_RADII[ring] ?? RING_RADII[RING_RADII.length - 1];
     return {
-      entry,
-      x: Math.cos(angleRad) * r,
-      y: Math.sin(angleRad) * r,
-      delay: (i % 8) * 0.28,
-      ring,
+      kind,
+      x: Math.cos(angleRad) * RING_RADIUS,
+      y: Math.sin(angleRad) * RING_RADIUS,
+      delay: (i % 6) * 0.35,
+      count: counts[kind],
     };
   });
 }
 
 /**
- * Memorial portrait with outer gesture ring(s).
- * Size is admin-controlled (sm–xl); xl ≈ half of A3 (21 cm).
- * All approved gestures are shown (multiple rings when needed); hover
- * reveals name, gesture, note, and date.
+ * Memorial portrait with a single outer gesture ring.
+ * Ring shows each gesture kind once; hover rotates through every individual
+ * remembrance (who / note / date).
  */
 export function MemorialPortraitGestures({
   photoUrl,
@@ -92,11 +87,17 @@ export function MemorialPortraitGestures({
   size?: PortraitSize | string | null;
 }) {
   const [burst, setBurst] = useState<Burst | null>(null);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [hovering, setHovering] = useState(false);
+  const [rotateIndex, setRotateIndex] = useState(0);
   const preset = normalizePortraitSize(size);
   const cm = portraitSizeCm(preset);
-  /** Ratio vs largest preset (21cm) so smaller sizes stay visibly distinct when scaled to fit. */
   const ratio = cm / 21;
+
+  const allEntries = useMemo(() => approvedGestures(care), [care]);
+  const ringIcons = useMemo(
+    () => placeUniqueKinds(allEntries),
+    [allEntries]
+  );
 
   useEffect(() => {
     if (!burstGesture || !burstNonce) return;
@@ -106,8 +107,23 @@ export function MemorialPortraitGestures({
     return () => window.clearTimeout(t);
   }, [burstGesture, burstNonce]);
 
-  const placed = useMemo(() => placeAllGestures(care), [care]);
-  const active = placed.find((p) => p.entry.careId === activeId) ?? null;
+  useEffect(() => {
+    if (!hovering || allEntries.length === 0) {
+      setRotateIndex(0);
+      return;
+    }
+    if (allEntries.length === 1) return;
+    const t = window.setInterval(() => {
+      setRotateIndex((i) => (i + 1) % allEntries.length);
+    }, ROTATE_MS);
+    return () => window.clearInterval(t);
+  }, [hovering, allEntries.length]);
+
+  const current =
+    hovering && allEntries.length > 0
+      ? allEntries[rotateIndex % allEntries.length]
+      : null;
+  const highlightKind = current?.gesture ?? null;
 
   return (
     <div
@@ -120,6 +136,14 @@ export function MemorialPortraitGestures({
           ["--portrait-ratio"]: String(ratio),
         } as CSSProperties
       }
+      onMouseEnter={() => setHovering(true)}
+      onMouseLeave={() => setHovering(false)}
+      onFocusCapture={() => setHovering(true)}
+      onBlurCapture={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setHovering(false);
+        }
+      }}
     >
       <div
         className="memorial-portrait__ring pointer-events-none absolute rounded-full"
@@ -133,7 +157,6 @@ export function MemorialPortraitGestures({
 
       <div className="memorial-portrait__photo absolute left-1/2 top-1/2 overflow-hidden rounded-full border-[3px] border-gold-300 bg-maroon-900 shadow-lg">
         {photoUrl ? (
-          // Use plain img for signed S3 URLs — more reliable than next/image sizing.
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={photoUrl}
@@ -147,81 +170,79 @@ export function MemorialPortraitGestures({
         )}
       </div>
 
-      {placed.map(({ entry, x, y, delay, ring }) => {
-        const from = entry.name?.trim();
-        const action =
-          CARE_GESTURE_META[entry.gesture]?.actionLabel ?? entry.gesture;
-        const label = from ? `${action} — from ${from}` : action;
-        const emoji = CARE_GESTURE_META[entry.gesture]?.emoji ?? "💛";
-        const isActive = activeId === entry.careId;
+      {ringIcons.map(({ kind, x, y, delay, count }) => {
+        const emoji = CARE_GESTURE_META[kind]?.emoji ?? "💛";
+        const label = CARE_GESTURE_META[kind]?.actionLabel ?? kind;
+        const isLit = highlightKind === kind;
         return (
-          <button
-            key={entry.careId}
-            type="button"
-            className={`memorial-gesture memorial-gesture--${entry.gesture}${
-              ring > 0 ? ` memorial-gesture--ring-${ring}` : ""
-            }${isActive ? " memorial-gesture--active" : ""}`}
+          <span
+            key={kind}
+            className={`memorial-gesture memorial-gesture--${kind}${
+              isLit ? " memorial-gesture--active" : ""
+            }`}
             style={{
               left: `calc(50% + ${x}%)`,
               top: `calc(50% + ${y}%)`,
               animationDelay: `${delay}s`,
             }}
-            aria-label={label}
-            aria-expanded={isActive}
-            onMouseEnter={() => setActiveId(entry.careId)}
-            onMouseLeave={() =>
-              setActiveId((id) => (id === entry.careId ? null : id))
-            }
-            onFocus={() => setActiveId(entry.careId)}
-            onBlur={() =>
-              setActiveId((id) => (id === entry.careId ? null : id))
-            }
-            onClick={() =>
-              setActiveId((id) => (id === entry.careId ? null : entry.careId))
-            }
+            title={`${label}${count > 1 ? ` (${count})` : ""}`}
+            aria-hidden
           >
-            <span className="memorial-gesture__icon" aria-hidden>
-              {emoji}
-            </span>
-          </button>
+            <span className="memorial-gesture__icon">{emoji}</span>
+            {count > 1 && (
+              <span className="memorial-gesture__count" aria-hidden>
+                {count}
+              </span>
+            )}
+          </span>
         );
       })}
 
-      {active && (
+      {current && (
         <div
-          className="memorial-gesture-tip"
-          role="tooltip"
-          style={{
-            left: `calc(50% + ${active.x}%)`,
-            top: `calc(50% + ${active.y}%)`,
-          }}
-          onMouseEnter={() => setActiveId(active.entry.careId)}
-          onMouseLeave={() => setActiveId(null)}
+          key={current.careId}
+          className="memorial-gesture-tip memorial-gesture-tip--rotate"
+          role="status"
+          aria-live="polite"
         >
           <p className="memorial-gesture-tip__gesture">
-            {CARE_GESTURE_META[active.entry.gesture]?.emoji ?? "💛"}{" "}
-            {CARE_GESTURE_META[active.entry.gesture]?.actionLabel ??
-              active.entry.gesture}
+            {CARE_GESTURE_META[current.gesture]?.emoji ?? "💛"}{" "}
+            {CARE_GESTURE_META[current.gesture]?.actionLabel ?? current.gesture}
           </p>
           <p className="memorial-gesture-tip__from">
-            {active.entry.name?.trim() || "Anonymous"}
+            {current.name?.trim() || "Anonymous"}
           </p>
-          {active.entry.note?.trim() && (
-            <p className="memorial-gesture-tip__note">
-              {active.entry.note.trim()}
-            </p>
+          {current.note?.trim() && (
+            <p className="memorial-gesture-tip__note">{current.note.trim()}</p>
           )}
           <p className="memorial-gesture-tip__date">
-            {formatDate(active.entry.createdAt)}
+            {formatDate(current.createdAt)}
           </p>
+          {allEntries.length > 1 && (
+            <p className="memorial-gesture-tip__pager">
+              {(rotateIndex % allEntries.length) + 1} / {allEntries.length}
+            </p>
+          )}
         </div>
       )}
 
-      {placed.length > 0 && (
-        <p className="memorial-portrait__count sr-only">
-          {placed.length} care gesture{placed.length === 1 ? "" : "s"} around
-          the portrait. Hover or tap each to read who left it.
+      {allEntries.length > 0 && (
+        <p className="sr-only">
+          {allEntries.length} care gesture
+          {allEntries.length === 1 ? "" : "s"}. Hover or focus the portrait to
+          rotate through each remembrance.
         </p>
+      )}
+
+      {/* Invisible focus target so keyboard users can start the rotation */}
+      {allEntries.length > 0 && (
+        <button
+          type="button"
+          className="memorial-portrait__hover-hit"
+          aria-label={`View ${allEntries.length} care gestures in rotation`}
+          onFocus={() => setHovering(true)}
+          onBlur={() => setHovering(false)}
+        />
       )}
 
       {burst && (
