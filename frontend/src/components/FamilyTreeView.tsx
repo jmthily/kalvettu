@@ -97,11 +97,16 @@ function PersonNode({
         <div className={avatarClass}>{name.charAt(0).toUpperCase()}</div>
       )}
       {!person.isLiving && (
-        <span className="family-tree-node__memory">
+        <span className="family-tree-node__memory family-tree-node__memory--top">
           {deceasedHonorific(name)}
         </span>
       )}
       <p className="family-tree-node__name">{name}</p>
+      {!person.isLiving && (
+        <span className="family-tree-node__memory family-tree-node__memory--below">
+          {deceasedHonorific(name)}
+        </span>
+      )}
       <p className="family-tree-node__label">{person.relationshipLabel ?? ""}</p>
       {interactive && (
         <span className="family-tree-node__hint">Click to edit</span>
@@ -262,29 +267,6 @@ function PedigreeChild({ children }: { children: ReactNode }) {
   return <div className="family-tree-pedigree__child">{children}</div>;
 }
 
-function DescendantMiniList({ nodes, depth = 0 }: { nodes: SubtreeNode[]; depth?: number }) {
-  if (nodes.length === 0) return null;
-  return (
-    <ul className={`space-y-1 ${depth > 0 ? "ml-3 border-l border-gold-200 pl-2" : ""}`}>
-      {nodes.map((n) => (
-        <li key={n.person.id}>
-          <span className="font-medium text-maroon-800">{n.person.fullName}</span>
-          <span className="text-stone-500"> · {n.person.relationshipLabel}</span>
-          {n.spouse && (
-            <span className="text-stone-500">
-              {" "}
-              & {n.spouse.fullName}
-            </span>
-          )}
-          {n.children.length > 0 && (
-            <DescendantMiniList nodes={n.children} depth={depth + 1} />
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function SiblingHoverCard({
   node,
   interactive,
@@ -297,6 +279,7 @@ function SiblingHoverCard({
   onTileClick?: (personId: string) => void;
 }) {
   const hasDescendants = node.children.length > 0;
+  const hasPartner = Boolean(node.spouse);
 
   return (
     <div
@@ -304,25 +287,71 @@ function SiblingHoverCard({
         hasDescendants ? "family-tree-sibling-hover--has-kids" : ""
       }`}
     >
-      <CoupleRow
-        left={node.person}
-        right={node.spouse}
-        leftVariant="sibling"
-        interactive={interactive}
-        selectedId={selectedId}
-        onTileClick={onTileClick}
-      />
+      {/* Sibling with partner stacked vertically; kids/descendants only on hover */}
+      <div className="family-tree-sibling-stack flex flex-col items-center">
+        <PersonNode
+          person={node.person}
+          variant="sibling"
+          interactive={interactive}
+          selected={selectedId === node.person.id}
+          onClick={onTileClick}
+        />
+        {hasPartner && node.spouse && (
+          <>
+            <VerticalStem short />
+            <PersonNode
+              person={node.spouse}
+              variant="sibling-partner"
+              interactive={interactive}
+              selected={selectedId === node.spouse.id}
+              onClick={onTileClick}
+            />
+          </>
+        )}
+      </div>
       {hasDescendants && (
         <div className="family-tree-sibling-popover" role="tooltip">
           <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-gold-700">
             Family of {node.person.fullName}
           </p>
-          <DescendantMiniList nodes={node.children} />
-          <p className="mt-2 text-[10px] text-stone-400">Hover to view · not shown in main tree</p>
+          <div className="family-tree-sibling-popover__kids">
+            {node.children.map((child) => (
+              <div
+                key={child.person.id}
+                className="family-tree-sibling-popover__kid"
+              >
+                <span className="font-medium text-maroon-800">
+                  {child.person.fullName}
+                </span>
+                <span className="block text-stone-500">
+                  {child.person.relationshipLabel}
+                </span>
+                {child.spouse && (
+                  <span className="block text-stone-500">
+                    & {child.spouse.fullName}
+                  </span>
+                )}
+                {child.children.length > 0 && (
+                  <div className="family-tree-sibling-popover__grandkids">
+                    {child.children.map((gc) => (
+                      <span key={gc.person.id} className="text-stone-500">
+                        {gc.person.fullName}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-[10px] text-stone-400">
+            Hover to view · not shown in main tree
+          </p>
         </div>
       )}
       {hasDescendants && (
-        <p className="mt-1 text-center text-[10px] text-stone-400">Hover for children</p>
+        <p className="mt-1 text-center text-[10px] text-stone-400">
+          Hover for children
+        </p>
       )}
     </div>
   );
