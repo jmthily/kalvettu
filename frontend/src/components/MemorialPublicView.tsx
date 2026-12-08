@@ -1536,6 +1536,8 @@ function RememberedWithLoveStats({ care }: { care: CareGesture[] }) {
   );
 }
 
+const CARE_GESTURE_PAGE_SIZE = 5;
+
 function CarePanel({
   memorialId,
   care,
@@ -1553,6 +1555,8 @@ function CarePanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [gestureSort, setGestureSort] = useState<"desc" | "asc">("desc");
+  const [gesturePage, setGesturePage] = useState(0);
 
   function toggleGesture(kind: CareGestureKind) {
     setSelected((prev) =>
@@ -1598,6 +1602,29 @@ function CarePanel({
       setBusy(false);
     }
   }
+
+  const sortedGestures = useMemo(() => {
+    const rows = care.filter((entry) => entry.approved !== false);
+    return [...rows].sort((a, b) => {
+      const aTime = new Date(a.createdAt).getTime();
+      const bTime = new Date(b.createdAt).getTime();
+      return gestureSort === "desc" ? bTime - aTime : aTime - bTime;
+    });
+  }, [care, gestureSort]);
+
+  const gesturePageCount = Math.max(
+    1,
+    Math.ceil(sortedGestures.length / CARE_GESTURE_PAGE_SIZE)
+  );
+  const safeGesturePage = Math.min(gesturePage, gesturePageCount - 1);
+  const pagedGestures = sortedGestures.slice(
+    safeGesturePage * CARE_GESTURE_PAGE_SIZE,
+    safeGesturePage * CARE_GESTURE_PAGE_SIZE + CARE_GESTURE_PAGE_SIZE
+  );
+
+  useEffect(() => {
+    setGesturePage(0);
+  }, [gestureSort, care.length]);
 
   return (
     <div className="grid min-w-0 gap-4 sm:gap-6 lg:grid-cols-2">
@@ -1676,33 +1703,117 @@ function CarePanel({
       </form>
 
       <div className="min-w-0 rounded-xl border border-stone-200 bg-white p-3 shadow-sm sm:p-5">
-        <h4 className="font-serif text-base text-maroon-800 sm:text-lg">
-          Recent gestures
-        </h4>
-        {care.length === 0 ? (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <h4 className="font-serif text-base text-maroon-800 sm:text-lg">
+            Recent gestures
+          </h4>
+          {sortedGestures.length > 0 && (
+            <label className="flex items-center gap-2 text-xs text-stone-600">
+              <span className="shrink-0">Sort</span>
+              <select
+                value={gestureSort}
+                onChange={(e) =>
+                  setGestureSort(e.target.value === "asc" ? "asc" : "desc")
+                }
+                className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs text-stone-700"
+                aria-label="Sort gestures by time"
+              >
+                <option value="desc">Newest first</option>
+                <option value="asc">Oldest first</option>
+              </select>
+            </label>
+          )}
+        </div>
+        {sortedGestures.length === 0 ? (
           <p className="mt-3 text-sm text-stone-500">
             No gestures yet. Be the first to leave one.
           </p>
         ) : (
-          <ul className="mt-3 space-y-3">
-            {care.slice(0, compact ? 6 : 10).map((entry) => (
-              <li
-                key={entry.careId}
-                className="rounded-lg border border-stone-100 bg-stone-50 p-3"
-              >
-                <p className="break-words text-sm font-medium text-maroon-800">
-                  {CARE_GESTURE_META[entry.gesture]?.emoji ?? "💛"}{" "}
-                  {CARE_GESTURE_META[entry.gesture]?.actionLabel ?? entry.gesture}
-                </p>
+          <>
+            <ul className="mt-3 space-y-3">
+              {pagedGestures.map((entry) => (
+                <li
+                  key={entry.careId}
+                  className="rounded-lg border border-stone-100 bg-stone-50 p-3"
+                >
+                  <p className="break-words text-sm font-medium text-maroon-800">
+                    {CARE_GESTURE_META[entry.gesture]?.emoji ?? "💛"}{" "}
+                    {CARE_GESTURE_META[entry.gesture]?.actionLabel ??
+                      entry.gesture}
+                  </p>
+                  <p className="text-xs text-stone-500">
+                    {entry.name?.trim() || "Anonymous"} •{" "}
+                    {formatDate(entry.createdAt)}
+                  </p>
+                  {entry.note && (
+                    <p className="mt-1 break-words text-sm text-stone-700">
+                      {entry.note}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {sortedGestures.length > CARE_GESTURE_PAGE_SIZE && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3">
                 <p className="text-xs text-stone-500">
-                  {entry.name?.trim() || "Anonymous"} • {formatDate(entry.createdAt)}
+                  {safeGesturePage * CARE_GESTURE_PAGE_SIZE + 1}–
+                  {Math.min(
+                    (safeGesturePage + 1) * CARE_GESTURE_PAGE_SIZE,
+                    sortedGestures.length
+                  )}{" "}
+                  of {sortedGestures.length}
+                  {compact ? "" : " gestures"}
                 </p>
-                {entry.note && (
-                  <p className="mt-1 break-words text-sm text-stone-700">{entry.note}</p>
-                )}
-              </li>
-            ))}
-          </ul>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setGesturePage(0)}
+                    disabled={safeGesturePage === 0}
+                    className="rounded border border-stone-300 px-2 py-1 text-xs text-stone-700 disabled:opacity-40"
+                    aria-label="First page"
+                  >
+                    {"<<"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setGesturePage((p) => Math.max(0, p - 1))
+                    }
+                    disabled={safeGesturePage === 0}
+                    className="rounded border border-stone-300 px-2 py-1 text-xs text-stone-700 disabled:opacity-40"
+                    aria-label="Previous page"
+                  >
+                    {"<"}
+                  </button>
+                  <span className="px-1 text-xs text-stone-500">
+                    {safeGesturePage + 1}/{gesturePageCount}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setGesturePage((p) =>
+                        Math.min(gesturePageCount - 1, p + 1)
+                      )
+                    }
+                    disabled={safeGesturePage >= gesturePageCount - 1}
+                    className="rounded border border-maroon-300 bg-maroon-50 px-2.5 py-1 text-xs font-medium text-maroon-800 disabled:opacity-40"
+                    aria-label="Next page — view more gestures"
+                  >
+                    {">"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGesturePage(gesturePageCount - 1)}
+                    disabled={safeGesturePage >= gesturePageCount - 1}
+                    className="rounded border border-stone-300 px-2 py-1 text-xs text-stone-700 disabled:opacity-40"
+                    aria-label="Last page — view all remaining gestures"
+                  >
+                    {">>"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
