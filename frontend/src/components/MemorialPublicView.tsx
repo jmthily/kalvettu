@@ -504,11 +504,20 @@ function collectSpeakable(root: HTMLElement): Speakable[] {
         return;
       }
       if (node.matches("button, a, script, style, .no-read, .no-print")) return;
+      // Preserve poem line breaks so read-aloud does not flatten into one cut-off utterance.
+      if (node.matches("br")) {
+        out.push({ kind: "text", text: "\n" });
+        return;
+      }
+      const isBlock = /^(P|DIV|LI|H[1-6]|BLOCKQUOTE|SECTION|ARTICLE)$/i.test(
+        node.tagName
+      );
       for (const child of Array.from(node.childNodes)) walk(child);
+      if (isBlock) out.push({ kind: "text", text: "\n" });
       return;
     }
     if (node.nodeType === Node.TEXT_NODE) {
-      const text = node.textContent?.replace(/\s+/g, " ").trim();
+      const text = node.textContent?.replace(/[ \t\f\v]+/g, " ").trim();
       if (text) out.push({ kind: "text", text });
     }
   }
@@ -517,7 +526,11 @@ function collectSpeakable(root: HTMLElement): Speakable[] {
   for (const item of out) {
     const last = merged[merged.length - 1];
     if (item.kind === "text" && last?.kind === "text") {
-      last.text = `${last.text} ${item.text}`;
+      const join =
+        last.text.endsWith("\n") || item.text.startsWith("\n") ? "" : " ";
+      last.text = `${last.text}${join}${item.text}`
+        .replace(/[ \t]+\n/g, "\n")
+        .replace(/\n[ \t]+/g, "\n");
     } else {
       merged.push(item);
     }
@@ -525,19 +538,69 @@ function collectSpeakable(root: HTMLElement): Speakable[] {
   return merged;
 }
 
-function speakText(text: string): Promise<void> {
+/** Chrome/Safari often truncate a single long SpeechSynthesisUtterance (e.g. a poem). */
+function splitSpeechChunks(text: string): string[] {
+  const normalized = text.replace(/\r\n/g, "\n").trim();
+  if (!normalized) return [];
+
+  const byLine = normalized
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const chunks: string[] = [];
+  for (const line of byLine) {
+    // Further split very long lines on sentence boundaries.
+    const parts = line.match(/[^.!?。！？]+[.!?。！？]*|[^.!?。！？]+$/g) ?? [line];
+    for (const part of parts) {
+      const trimmed = part.trim();
+      if (!trimmed) continue;
+      // Keep chunks short enough that engines do not silently stop mid-speak.
+      if (trimmed.length <= 180) {
+        chunks.push(trimmed);
+      } else {
+        for (let i = 0; i < trimmed.length; i += 160) {
+          const slice = trimmed.slice(i, i + 160).trim();
+          if (slice) chunks.push(slice);
+        }
+      }
+    }
+  }
+  return chunks;
+}
+
+function speakChunk(text: string): Promise<void> {
   return new Promise((resolve) => {
     if (!text.trim() || typeof window === "undefined" || !window.speechSynthesis) {
       resolve();
       return;
     }
-    window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = 0.95;
-    utterance.onend = () => resolve();
-    utterance.onerror = () => resolve();
+    // Chrome bug: synthesis pauses forever after ~15s unless nudged.
+    const keepAlive = window.setInterval(() => {
+      if (!window.speechSynthesis.speaking) return;
+      window.speechSynthesis.pause();
+      window.speechSynthesis.resume();
+    }, 8000);
+    const done = () => {
+      window.clearInterval(keepAlive);
+      resolve();
+    };
+    utterance.onend = done;
+    utterance.onerror = done;
     window.speechSynthesis.speak(utterance);
   });
+}
+
+async function speakText(text: string): Promise<void> {
+  if (!text.trim() || typeof window === "undefined" || !window.speechSynthesis) {
+    return;
+  }
+  const chunks = splitSpeechChunks(text);
+  for (const chunk of chunks) {
+    await speakChunk(chunk);
+  }
 }
 
 function playMediaElement(el: HTMLMediaElement): Promise<void> {

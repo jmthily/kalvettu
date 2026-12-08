@@ -185,8 +185,14 @@ export function TributeMediaRecorder({
         if (liveVideoRef.current) liveVideoRef.current.srcObject = null;
       };
       mediaRecorderRef.current = recorder;
-      // Timeslice keeps data flowing on Safari; some builds emit nothing without it.
-      recorder.start(250);
+      // Audio: one blob on stop. Timesliced WebM often only plays the first
+      // cluster in <audio> (sounds like “only the first line”).
+      // Video: short timeslice still helps Safari emit chunks reliably.
+      if (mode === "audio") {
+        recorder.start();
+      } else {
+        recorder.start(1000);
+      }
       setRecording(true);
     } catch (err) {
       setError(
