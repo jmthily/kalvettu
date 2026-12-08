@@ -1587,8 +1587,8 @@ function CarePanel({
       setSelected(["flowers"]);
       setMessage(
         rows.length > 1
-          ? `Thank you — your ${rows.length} gestures appear on the memorial portrait above.`
-          : "Thank you — your gesture appears on the memorial portrait above."
+          ? `Thank you — your ${rows.length} gestures appear on the offering tray above.`
+          : "Thank you — your gesture appears on the offering tray above."
       );
     } catch (err) {
       const raw =
@@ -1634,7 +1634,7 @@ function CarePanel({
       >
         <p className="text-sm text-stone-600">
           Leave a quiet gesture of care — you can select more than one. They
-          animate onto the memorial portrait above.
+          appear on the offering tray beneath the portrait.
         </p>
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {CARE_STAT_ORDER.map((kind) => {
