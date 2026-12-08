@@ -1627,7 +1627,7 @@ function CarePanel({
   }, [gestureSort, care.length]);
 
   return (
-    <div className="grid min-w-0 gap-4 sm:gap-6 lg:grid-cols-2">
+    <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
       <form
         onSubmit={submit}
         className="min-w-0 rounded-xl border border-stone-200 bg-white p-3 shadow-sm sm:p-5"
@@ -1636,7 +1636,7 @@ function CarePanel({
           Leave a quiet gesture of care — you can select more than one. They
           animate onto the memorial portrait above.
         </p>
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {CARE_STAT_ORDER.map((kind) => {
             const active = selected.includes(kind);
             return (
@@ -1666,21 +1666,23 @@ function CarePanel({
             ? "Select one or more gestures."
             : `${selected.length} selected`}
         </p>
-        <div className="mt-4">
+        <div
+          className={`mt-4 grid min-w-0 gap-3 ${
+            compact ? "" : "sm:grid-cols-2 sm:items-start"
+          }`}
+        >
           <FormInput
             label="Your name (optional)"
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={120}
           />
-        </div>
-        <div className="mt-3">
           <TextAreaInput
             label="Note (optional)"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             maxLength={280}
-            rows={compact ? 3 : 4}
+            rows={compact ? 2 : 3}
           />
         </div>
         {error && (
@@ -1702,20 +1704,20 @@ function CarePanel({
         </button>
       </form>
 
-      <div className="min-w-0 rounded-xl border border-stone-200 bg-white p-3 shadow-sm sm:p-5">
+      <div className="min-w-0 rounded-xl border border-maroon-200/70 bg-cream-50/80 p-4 shadow-sm sm:p-6">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <h4 className="font-serif text-base text-maroon-800 sm:text-lg">
+          <h4 className="font-serif text-lg text-maroon-800 sm:text-xl">
             Recent gestures
           </h4>
           {sortedGestures.length > 0 && (
-            <label className="flex items-center gap-2 text-xs text-stone-600">
+            <label className="flex items-center gap-2 text-sm text-stone-600">
               <span className="shrink-0">Sort</span>
               <select
                 value={gestureSort}
                 onChange={(e) =>
                   setGestureSort(e.target.value === "asc" ? "asc" : "desc")
                 }
-                className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs text-stone-700"
+                className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm text-stone-700"
                 aria-label="Sort gestures by time"
               >
                 <option value="desc">Newest first</option>
@@ -1725,28 +1727,28 @@ function CarePanel({
           )}
         </div>
         {sortedGestures.length === 0 ? (
-          <p className="mt-3 text-sm text-stone-500">
+          <p className="mt-4 text-sm text-stone-500">
             No gestures yet. Be the first to leave one.
           </p>
         ) : (
           <>
-            <ul className="mt-3 space-y-3">
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {pagedGestures.map((entry) => (
                 <li
                   key={entry.careId}
-                  className="rounded-lg border border-stone-100 bg-stone-50 p-3"
+                  className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"
                 >
-                  <p className="break-words text-sm font-medium text-maroon-800">
+                  <p className="break-words text-base font-medium text-maroon-800">
                     {CARE_GESTURE_META[entry.gesture]?.emoji ?? "💛"}{" "}
                     {CARE_GESTURE_META[entry.gesture]?.actionLabel ??
                       entry.gesture}
                   </p>
-                  <p className="text-xs text-stone-500">
+                  <p className="mt-1 text-sm text-stone-500">
                     {entry.name?.trim() || "Anonymous"} •{" "}
                     {formatDate(entry.createdAt)}
                   </p>
                   {entry.note && (
-                    <p className="mt-1 break-words text-sm text-stone-700">
+                    <p className="mt-2 break-words text-sm leading-relaxed text-stone-700">
                       {entry.note}
                     </p>
                   )}
@@ -1754,22 +1756,21 @@ function CarePanel({
               ))}
             </ul>
             {sortedGestures.length > CARE_GESTURE_PAGE_SIZE && (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3">
-                <p className="text-xs text-stone-500">
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-maroon-100 pt-4">
+                <p className="text-sm text-stone-500">
                   {safeGesturePage * CARE_GESTURE_PAGE_SIZE + 1}–
                   {Math.min(
                     (safeGesturePage + 1) * CARE_GESTURE_PAGE_SIZE,
                     sortedGestures.length
                   )}{" "}
-                  of {sortedGestures.length}
-                  {compact ? "" : " gestures"}
+                  of {sortedGestures.length} gestures
                 </p>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setGesturePage(0)}
                     disabled={safeGesturePage === 0}
-                    className="rounded border border-stone-300 px-2 py-1 text-xs text-stone-700 disabled:opacity-40"
+                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm text-stone-700 disabled:opacity-40"
                     aria-label="First page"
                   >
                     {"<<"}
@@ -1780,12 +1781,12 @@ function CarePanel({
                       setGesturePage((p) => Math.max(0, p - 1))
                     }
                     disabled={safeGesturePage === 0}
-                    className="rounded border border-stone-300 px-2 py-1 text-xs text-stone-700 disabled:opacity-40"
+                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm text-stone-700 disabled:opacity-40"
                     aria-label="Previous page"
                   >
                     {"<"}
                   </button>
-                  <span className="px-1 text-xs text-stone-500">
+                  <span className="px-1.5 text-sm text-stone-500">
                     {safeGesturePage + 1}/{gesturePageCount}
                   </span>
                   <button
@@ -1796,7 +1797,7 @@ function CarePanel({
                       )
                     }
                     disabled={safeGesturePage >= gesturePageCount - 1}
-                    className="rounded border border-maroon-300 bg-maroon-50 px-2.5 py-1 text-xs font-medium text-maroon-800 disabled:opacity-40"
+                    className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1.5 text-sm font-medium text-maroon-800 disabled:opacity-40"
                     aria-label="Next page — view more gestures"
                   >
                     {">"}
@@ -1805,7 +1806,7 @@ function CarePanel({
                     type="button"
                     onClick={() => setGesturePage(gesturePageCount - 1)}
                     disabled={safeGesturePage >= gesturePageCount - 1}
-                    className="rounded border border-stone-300 px-2 py-1 text-xs text-stone-700 disabled:opacity-40"
+                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm text-stone-700 disabled:opacity-40"
                     aria-label="Last page — view all remaining gestures"
                   >
                     {">>"}
