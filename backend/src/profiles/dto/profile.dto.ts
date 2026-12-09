@@ -113,6 +113,10 @@ export class UpdateProfileDto {
   portraitShape?: 'circle' | 'square';
 
   @IsOptional()
+  @IsIn(['ornate', 'medium', 'plain'])
+  portraitFrameStyle?: 'ornate' | 'medium' | 'plain';
+
+  @IsOptional()
   @Transform(toOptionalBoolean)
   @IsBoolean()
   portraitGarland?: boolean;

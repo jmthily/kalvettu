@@ -183,6 +183,7 @@ function MemorialContent({
             burstNonce={burstKey}
             size={memorial.portraitSize}
             shape={memorial.portraitShape}
+            frameStyle={memorial.portraitFrameStyle}
             garland={memorial.portraitGarland}
             garlandStyle={memorial.portraitGarlandStyle}
             gesturePlacement={memorial.portraitGesturePlacement}

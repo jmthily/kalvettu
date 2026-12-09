@@ -10,6 +10,7 @@ import {
 import type { CareGesture, CareGestureKind } from "@/lib/types";
 import { CARE_GESTURE_META, CARE_STAT_ORDER } from "@/lib/care-gestures";
 import {
+  normalizePortraitFrameStyle,
   normalizePortraitGarlandStyle,
   normalizePortraitGesturePlacement,
   normalizePortraitRichDecor,
@@ -19,6 +20,7 @@ import {
   PORTRAIT_INCENSE_HOLDER_SRC,
   PORTRAIT_LAMP_SRC,
   PORTRAIT_PANNEER_SEMBU_SRC,
+  type PortraitFrameStyle,
   type PortraitGarlandStyle,
   type PortraitGesturePlacement,
   type PortraitShape,
@@ -316,6 +318,7 @@ export function MemorialPortraitGestures({
   burstNonce = 0,
   size,
   shape,
+  frameStyle,
   garland,
   garlandStyle,
   gesturePlacement,
@@ -328,6 +331,7 @@ export function MemorialPortraitGestures({
   burstNonce?: number;
   size?: PortraitSize | string | null;
   shape?: PortraitShape | string | null;
+  frameStyle?: PortraitFrameStyle | string | null;
   garland?: boolean | string | null;
   garlandStyle?: PortraitGarlandStyle | string | null;
   gesturePlacement?: PortraitGesturePlacement | string | null;
@@ -342,12 +346,14 @@ export function MemorialPortraitGestures({
   const cm = portraitSizeCm(preset);
   const ratio = cm / 21;
   const coverShape = normalizePortraitShape(shape);
+  const frame = normalizePortraitFrameStyle(frameStyle);
   const style = normalizePortraitGarlandStyle(garlandStyle, garland);
   const showGarland = style !== "none";
   const placement = normalizePortraitGesturePlacement(gesturePlacement);
   const useRichDecor = normalizePortraitRichDecor(richDecor);
   const isSquare = coverShape === "square";
   const useTray = placement === "tray";
+  const showOrnateChrome = frame === "ornate";
 
   const allEntries = useMemo(() => approvedGestures(care), [care]);
   const ringIcons = useMemo(
@@ -416,11 +422,12 @@ export function MemorialPortraitGestures({
   return (
     <div
       id="memorial-portrait"
-      className={`memorial-portrait memorial-altar relative mx-auto memorial-portrait--${coverShape} memorial-portrait--gestures-${placement} memorial-portrait--garland-${style}${
+      className={`memorial-portrait memorial-altar relative mx-auto memorial-portrait--${coverShape} memorial-portrait--frame-${frame} memorial-portrait--gestures-${placement} memorial-portrait--garland-${style}${
         useRichDecor ? " memorial-portrait--rich-decor" : ""
       }`}
       data-portrait-size={preset}
       data-portrait-shape={coverShape}
+      data-portrait-frame={frame}
       data-portrait-gestures={placement}
       data-portrait-garland={style}
       data-portrait-rich={useRichDecor ? "true" : "false"}
@@ -438,7 +445,13 @@ export function MemorialPortraitGestures({
         <div className="memorial-altar__frame-wrap">
           {isSquare ? (
             <>
-              <div className="memorial-altar__frame">
+              <div className={`memorial-altar__frame memorial-altar__frame--${frame}`}>
+                {showOrnateChrome && (
+                  <>
+                    <span className="memorial-altar__frame-rail" aria-hidden />
+                    <span className="memorial-altar__frame-mat" aria-hidden />
+                  </>
+                )}
                 <div className="memorial-altar__photo">{photo}</div>
               </div>
               {/* Garland sits outside the gold frame (sibling), draped on the rim */}
@@ -459,7 +472,7 @@ export function MemorialPortraitGestures({
                 </>
               )}
               <div className="memorial-portrait__photo-shell absolute left-1/2 top-1/2">
-                <div className="memorial-portrait__photo overflow-hidden rounded-full border-[3px] border-gold-300 bg-maroon-900 shadow-lg">
+                <div className="memorial-portrait__photo memorial-portrait__photo--circle overflow-hidden rounded-full bg-maroon-900">
                   {photo}
                 </div>
                 {showGarland && <PortraitGarland style={style} />}

@@ -22,20 +22,24 @@ import {
 } from "@/lib/portrait-size";
 import {
   DEFAULT_PORTRAIT_BACKDROP,
+  DEFAULT_PORTRAIT_FRAME_STYLE,
   DEFAULT_PORTRAIT_GARLAND_STYLE,
   DEFAULT_PORTRAIT_GESTURE_PLACEMENT,
   DEFAULT_PORTRAIT_RICH_DECOR,
   DEFAULT_PORTRAIT_SHAPE,
   normalizePortraitBackdrop,
+  normalizePortraitFrameStyle,
   normalizePortraitGarlandStyle,
   normalizePortraitGesturePlacement,
   normalizePortraitRichDecor,
   normalizePortraitShape,
   PORTRAIT_BACKDROP_OPTIONS,
+  PORTRAIT_FRAME_STYLE_OPTIONS,
   PORTRAIT_GARLAND_STYLE_OPTIONS,
   PORTRAIT_GESTURE_OPTIONS,
   PORTRAIT_SHAPE_OPTIONS,
   type PortraitBackdrop,
+  type PortraitFrameStyle,
   type PortraitGarlandStyle,
   type PortraitGesturePlacement,
   type PortraitShape,
@@ -68,6 +72,8 @@ export default function EditMemorialPage() {
     useState<PortraitSize>(DEFAULT_PORTRAIT_SIZE);
   const [portraitShape, setPortraitShape] =
     useState<PortraitShape>(DEFAULT_PORTRAIT_SHAPE);
+  const [portraitFrameStyle, setPortraitFrameStyle] =
+    useState<PortraitFrameStyle>(DEFAULT_PORTRAIT_FRAME_STYLE);
   const [portraitGarlandStyle, setPortraitGarlandStyle] =
     useState<PortraitGarlandStyle>(DEFAULT_PORTRAIT_GARLAND_STYLE);
   const [portraitGesturePlacement, setPortraitGesturePlacement] =
@@ -92,6 +98,9 @@ export default function EditMemorialPage() {
         setSectionOrder(normalizeSectionOrder(m.bookSectionOrder));
         setPortraitSize(normalizePortraitSize(m.portraitSize));
         setPortraitShape(normalizePortraitShape(m.portraitShape));
+        setPortraitFrameStyle(
+          normalizePortraitFrameStyle(m.portraitFrameStyle)
+        );
         setPortraitGarlandStyle(
           normalizePortraitGarlandStyle(
             m.portraitGarlandStyle,
@@ -182,6 +191,7 @@ export default function EditMemorialPage() {
         bookSectionOrder: sectionOrder,
         portraitSize,
         portraitShape,
+        portraitFrameStyle,
         portraitGarland: portraitGarlandStyle !== "none",
         portraitGarlandStyle,
         portraitGesturePlacement,
@@ -199,6 +209,9 @@ export default function EditMemorialPage() {
       // surface that instead of looking like Save worked.
       const shapeSaved =
         normalizePortraitShape(updated.portraitShape) === portraitShape;
+      const frameSaved =
+        normalizePortraitFrameStyle(updated.portraitFrameStyle) ===
+        portraitFrameStyle;
       const garlandSaved =
         normalizePortraitGarlandStyle(
           updated.portraitGarlandStyle,
@@ -207,10 +220,10 @@ export default function EditMemorialPage() {
       const backdropSaved =
         normalizePortraitBackdrop(updated.portraitBackdrop) ===
         portraitBackdrop;
-      if (!shapeSaved || !garlandSaved || !backdropSaved) {
+      if (!shapeSaved || !frameSaved || !garlandSaved || !backdropSaved) {
         setMemorial(updated);
         setError(
-          "Cover style did not save on the server. Redeploy the Kalvettu API (App Runner) so portrait shape, garland, and backdrop fields are accepted, then save again."
+          "Cover style did not save on the server. Redeploy the Kalvettu API (App Runner) so portrait shape, frame, garland, and backdrop fields are accepted, then save again."
         );
         setLoading(false);
         return;
@@ -336,6 +349,32 @@ export default function EditMemorialPage() {
                       className="mt-1"
                       checked={portraitShape === opt.value}
                       onChange={() => setPortraitShape(opt.value)}
+                    />
+                    <span>
+                      <span className="font-medium">{opt.label}</span>
+                      <span className="mt-0.5 block text-xs text-stone-500">
+                        {opt.hint}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium text-stone-700">
+                  Photo frame
+                </legend>
+                {PORTRAIT_FRAME_STYLE_OPTIONS.map((opt) => (
+                  <label
+                    key={opt.value}
+                    className="flex cursor-pointer items-start gap-2 text-sm text-stone-700"
+                  >
+                    <input
+                      type="radio"
+                      name="portrait_frame_style"
+                      className="mt-1"
+                      checked={portraitFrameStyle === opt.value}
+                      onChange={() => setPortraitFrameStyle(opt.value)}
                     />
                     <span>
                       <span className="font-medium">{opt.label}</span>

@@ -5,6 +5,8 @@ export type PortraitGesturePlacement = "around" | "tray";
 export type PortraitBackdrop = "maroon" | "black";
 /** none = off; thin = rim U (face clear); thick = fuller mala. */
 export type PortraitGarlandStyle = "none" | "thin" | "thick";
+/** Gold photo-frame moulding width / ornament. */
+export type PortraitFrameStyle = "ornate" | "medium" | "plain";
 
 export const PORTRAIT_SHAPE_OPTIONS = [
   {
@@ -16,6 +18,24 @@ export const PORTRAIT_SHAPE_OPTIONS = [
     value: "square" as const,
     label: "Square frame",
     hint: "Rectangular gold frame with side lamps",
+  },
+] as const;
+
+export const PORTRAIT_FRAME_STYLE_OPTIONS = [
+  {
+    value: "ornate" as const,
+    label: "Decorative thick frame",
+    hint: "Ornate gold moulding ≈ 1 cm, corner accents and maroon mat",
+  },
+  {
+    value: "medium" as const,
+    label: "Medium frame",
+    hint: "Classic gold border ≈ 0.5 cm",
+  },
+  {
+    value: "plain" as const,
+    label: "Plain frame",
+    hint: "Simple slim gold edge ≈ 0.25 cm",
   },
 ] as const;
 
@@ -64,6 +84,7 @@ export const PORTRAIT_BACKDROP_OPTIONS = [
 ] as const;
 
 export const DEFAULT_PORTRAIT_SHAPE: PortraitShape = "circle";
+export const DEFAULT_PORTRAIT_FRAME_STYLE: PortraitFrameStyle = "ornate";
 export const DEFAULT_PORTRAIT_GARLAND = true;
 export const DEFAULT_PORTRAIT_GARLAND_STYLE: PortraitGarlandStyle = "thin";
 export const DEFAULT_PORTRAIT_GESTURE_PLACEMENT: PortraitGesturePlacement =
@@ -107,6 +128,16 @@ export function normalizePortraitShape(
   raw?: string | null
 ): PortraitShape {
   return raw === "square" ? "square" : DEFAULT_PORTRAIT_SHAPE;
+}
+
+export function normalizePortraitFrameStyle(
+  raw?: string | null
+): PortraitFrameStyle {
+  if (raw === "medium" || raw === "plain" || raw === "ornate") return raw;
+  // Legacy aliases
+  if (raw === "thick" || raw === "decorative") return "ornate";
+  if (raw === "thin") return "plain";
+  return DEFAULT_PORTRAIT_FRAME_STYLE;
 }
 
 export function normalizePortraitGarland(

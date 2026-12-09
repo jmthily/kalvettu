@@ -40,6 +40,7 @@ export function memorialToUpdateProfile(dto: UpdateMemorialDto): UpdateProfileDt
     bookCoverMediaId: dto.bookCoverMediaId,
     portraitSize: dto.portraitSize,
     portraitShape: dto.portraitShape,
+    portraitFrameStyle: dto.portraitFrameStyle,
     portraitGarland: dto.portraitGarland,
     portraitGarlandStyle: dto.portraitGarlandStyle,
     portraitGesturePlacement: dto.portraitGesturePlacement,

@@ -28,6 +28,8 @@ export interface Memorial {
   portraitSize?: "sm" | "md" | "lg" | "xl" | null;
   /** Circle (classic) or square framed cover. */
   portraitShape?: "circle" | "square" | null;
+  /** ornate (~1cm) | medium (~0.5cm) | plain (~0.25cm). */
+  portraitFrameStyle?: "ornate" | "medium" | "plain" | null;
   /** Drape a flower garland over the portrait (legacy; prefer portraitGarlandStyle). */
   portraitGarland?: boolean | null;
   /** none | thin (rim U) | thick (fuller mala). Legacy "exact" maps to thin. */

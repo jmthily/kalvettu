@@ -31,6 +31,7 @@ export interface MemorialDto {
   bookCoverMediaId?: string;
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
   portraitShape?: 'circle' | 'square';
+  portraitFrameStyle?: 'ornate' | 'medium' | 'plain';
   portraitGarland?: boolean;
   portraitGarlandStyle?: 'none' | 'thin' | 'thick' | 'exact';
   portraitGesturePlacement?: 'around' | 'tray';
@@ -161,6 +162,7 @@ export function toMemorial(p: ProfileRecord): MemorialDto {
     bookCoverMediaId: p.bookCoverMediaId,
     portraitSize: p.portraitSize,
     portraitShape: p.portraitShape,
+    portraitFrameStyle: p.portraitFrameStyle,
     portraitGarland: p.portraitGarland,
     portraitGarlandStyle: p.portraitGarlandStyle,
     portraitGesturePlacement: p.portraitGesturePlacement,
