@@ -25,8 +25,17 @@ export interface Memorial {
   bookTributeIds?: string[] | null;
   /** Book cover image source. */
   bookCoverMode?: "profile" | "media" | "none" | null;
-  /** Gallery mediaId when bookCoverMode is "media". */
+  /** Gallery mediaId when bookCoverMode is "media" (top half of Page 1). */
   bookCoverMediaId?: string | null;
+  /** Optional second cover image for the bottom half of Page 1. */
+  bookCoverBottomMediaId?: string | null;
+  /** Kalvettu book chapters. */
+  bookSamarpanam?: string | null;
+  bookPanchapuranam?: string | null;
+  bookSivapuranam?: string | null;
+  bookMudivurai?: string | null;
+  /** Last page / back cover: நன்றி நவிலல் / Acknowledgements. */
+  bookNanriNavilal?: string | null;
   /** Public memorial portrait diameter: sm | md | lg | xl (half A3). */
   portraitSize?: "sm" | "md" | "lg" | "xl" | null;
   /** Circle (classic) or square framed cover. */

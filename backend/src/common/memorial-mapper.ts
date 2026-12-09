@@ -31,6 +31,12 @@ export interface MemorialDto {
   bookTributeIds?: string[];
   bookCoverMode?: 'profile' | 'media' | 'none';
   bookCoverMediaId?: string;
+  bookCoverBottomMediaId?: string;
+  bookSamarpanam?: string;
+  bookPanchapuranam?: string;
+  bookSivapuranam?: string;
+  bookMudivurai?: string;
+  bookNanriNavilal?: string;
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
   portraitShape?: 'circle' | 'square';
   portraitFrameStyle?: 'ornate' | 'medium' | 'plain';
@@ -166,6 +172,12 @@ export function toMemorial(p: ProfileRecord): MemorialDto {
     bookTributeIds: p.bookTributeIds,
     bookCoverMode: p.bookCoverMode,
     bookCoverMediaId: p.bookCoverMediaId,
+    bookCoverBottomMediaId: p.bookCoverBottomMediaId,
+    bookSamarpanam: p.bookSamarpanam,
+    bookPanchapuranam: p.bookPanchapuranam,
+    bookSivapuranam: p.bookSivapuranam,
+    bookMudivurai: p.bookMudivurai,
+    bookNanriNavilal: p.bookNanriNavilal,
     portraitSize: p.portraitSize,
     portraitShape: p.portraitShape,
     portraitFrameStyle: p.portraitFrameStyle,

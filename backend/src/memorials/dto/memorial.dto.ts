@@ -91,6 +91,31 @@ export class UpdateMemorialDto {
   bookCoverMediaId?: string;
 
   @IsOptional()
+  @IsString()
+  bookCoverBottomMediaId?: string;
+
+  /** Kalvettu book chapters (Tamil / English). */
+  @IsOptional()
+  @IsString()
+  bookSamarpanam?: string;
+
+  @IsOptional()
+  @IsString()
+  bookPanchapuranam?: string;
+
+  @IsOptional()
+  @IsString()
+  bookSivapuranam?: string;
+
+  @IsOptional()
+  @IsString()
+  bookMudivurai?: string;
+
+  @IsOptional()
+  @IsString()
+  bookNanriNavilal?: string;
+
+  @IsOptional()
   @IsIn(['sm', 'md', 'lg', 'xl'])
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
 

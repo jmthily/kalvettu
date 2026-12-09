@@ -65,6 +65,12 @@ export interface ProfileRecord {
   /** Book cover: profile photo, a gallery media item, or none. */
   bookCoverMode?: 'profile' | 'media' | 'none';
   bookCoverMediaId?: string;
+  bookCoverBottomMediaId?: string;
+  bookSamarpanam?: string;
+  bookPanchapuranam?: string;
+  bookSivapuranam?: string;
+  bookMudivurai?: string;
+  bookNanriNavilal?: string;
   /** Public memorial portrait size preset: sm | md | lg | xl. */
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
   /** Circle (classic) or square framed cover. */

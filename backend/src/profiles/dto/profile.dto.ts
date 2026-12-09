@@ -114,6 +114,30 @@ export class UpdateProfileDto {
   bookCoverMediaId?: string;
 
   @IsOptional()
+  @IsString()
+  bookCoverBottomMediaId?: string;
+
+  @IsOptional()
+  @IsString()
+  bookSamarpanam?: string;
+
+  @IsOptional()
+  @IsString()
+  bookPanchapuranam?: string;
+
+  @IsOptional()
+  @IsString()
+  bookSivapuranam?: string;
+
+  @IsOptional()
+  @IsString()
+  bookMudivurai?: string;
+
+  @IsOptional()
+  @IsString()
+  bookNanriNavilal?: string;
+
+  @IsOptional()
   @IsIn(['sm', 'md', 'lg', 'xl'])
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
 

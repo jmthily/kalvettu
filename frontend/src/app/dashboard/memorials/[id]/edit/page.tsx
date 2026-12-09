@@ -65,6 +65,7 @@ export default function EditMemorialPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [photoUploading, setPhotoUploading] = useState(false);
+  const [coverUploading, setCoverUploading] = useState(false);
   const [sectionOrder, setSectionOrder] = useState<MemorialSectionKey[]>(
     normalizeSectionOrder(null)
   );
@@ -87,6 +88,7 @@ export default function EditMemorialPage() {
   const [bookCoverMode, setBookCoverMode] =
     useState<BookCoverMode>("profile");
   const [bookCoverMediaId, setBookCoverMediaId] = useState("");
+  const [bookCoverBottomMediaId, setBookCoverBottomMediaId] = useState("");
 
   const load = useCallback(() => {
     Promise.all([
@@ -114,6 +116,7 @@ export default function EditMemorialPage() {
         setPortraitBackdrop(normalizePortraitBackdrop(m.portraitBackdrop));
         setBookCoverMode(normalizeCoverMode(m.bookCoverMode));
         setBookCoverMediaId(m.bookCoverMediaId ?? "");
+        setBookCoverBottomMediaId(m.bookCoverBottomMediaId ?? "");
         setGalleryPhotos(
           media.filter((item) => item.mediaType === "photo" && item.approved)
         );
@@ -167,6 +170,110 @@ export default function EditMemorialPage() {
     }
   }
 
+  async function handleCoverImageUpload(
+    e: React.ChangeEvent<HTMLInputElement>,
+    slot: "top" | "bottom" = "top"
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCoverUploading(true);
+    setError(null);
+    try {
+      const ext = fileExtension(file.name);
+      const contentType =
+        (file.type || "").split(";")[0].trim() || "image/jpeg";
+      const { mediaId, fileKey, uploadUrl } = await api.media.presign(id, {
+        mediaType: "photo",
+        contentType,
+        fileSize: file.size,
+        fileExtension: ext,
+      });
+      const put = await fetch(uploadUrl, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": contentType },
+      });
+      if (!put.ok) throw new Error("Upload to storage failed");
+      const saved = await api.media.confirm(id, {
+        mediaId,
+        fileKey,
+        mediaType: "photo",
+        contentType,
+        fileSize: file.size,
+        fileExtension: ext,
+        caption: slot === "top" ? "Book cover (top)" : "Book cover (bottom)",
+        privacyLevel: "public",
+      });
+      const finalMediaId = saved.mediaId || mediaId;
+      await api.media.approve(id, finalMediaId, true);
+      const media = await api.media.list(id).catch(() => [] as MediaItem[]);
+      setGalleryPhotos(
+        media.filter((item) => item.mediaType === "photo" && item.approved)
+      );
+      setBookCoverMode("media");
+      if (slot === "top") {
+        setBookCoverMediaId(finalMediaId);
+      } else {
+        setBookCoverBottomMediaId(finalMediaId);
+      }
+      // Persist immediately so View as book shows it even before clicking Save.
+      await api.memorials
+        .update(id, {
+          bookCoverMode: "media",
+          ...(slot === "top"
+            ? { bookCoverMediaId: finalMediaId }
+            : { bookCoverBottomMediaId: finalMediaId }),
+        })
+        .catch(() => undefined);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not upload cover image"
+      );
+    } finally {
+      setCoverUploading(false);
+      e.target.value = "";
+    }
+  }
+
+  async function handleClearOrDeleteCover(
+    slot: "top" | "bottom",
+    deleteFile: boolean
+  ) {
+    const targetId =
+      slot === "top" ? bookCoverMediaId : bookCoverBottomMediaId;
+    if (!targetId) return;
+    if (
+      deleteFile &&
+      !window.confirm("Delete this cover photo from the memorial?")
+    ) {
+      return;
+    }
+    setError(null);
+    try {
+      if (slot === "top") setBookCoverMediaId("");
+      else setBookCoverBottomMediaId("");
+      if (deleteFile) {
+        await api.media.remove(id, targetId);
+        setGalleryPhotos((prev) => prev.filter((p) => p.mediaId !== targetId));
+        if (slot === "top" && bookCoverBottomMediaId === targetId) {
+          setBookCoverBottomMediaId("");
+        }
+        if (slot === "bottom" && bookCoverMediaId === targetId) {
+          setBookCoverMediaId("");
+        }
+      }
+      await api.memorials.update(id, {
+        ...(slot === "top"
+          ? { bookCoverMediaId: "" }
+          : { bookCoverBottomMediaId: "" }),
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not remove cover image"
+      );
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
@@ -199,9 +306,9 @@ export default function EditMemorialPage() {
         portraitBackdrop,
         bookCoverMode,
         bookCoverMediaId:
-          bookCoverMode === "media" && bookCoverMediaId
-            ? bookCoverMediaId
-            : undefined,
+          bookCoverMode === "media" ? bookCoverMediaId || "" : "",
+        bookCoverBottomMediaId:
+          bookCoverMode === "media" ? bookCoverBottomMediaId || "" : "",
       };
       const updated = await api.memorials.update(id, payload);
 
@@ -485,23 +592,54 @@ export default function EditMemorialPage() {
 
             <div className="space-y-3 border-t border-stone-100 pt-4">
               <p className="text-sm font-medium text-stone-700">
-                Book cover image
+                Book cover image (Page 1)
               </p>
               <p className="text-xs text-stone-500">
-                Shown on Page 1 of the book (e.g. a God&apos;s image or custom
-                cover uploaded in Media). The memorial person&apos;s cover page
-                appears on Page 3, and the Family Tree is placed at the end.
+                Upload a cover image for Page 1 of View as book (e.g. a
+                God&apos;s picture). The memorial person&apos;s photo with lamps
+                and garlands stays on the memorial page and appears on Page 3 of
+                the book.
               </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-2 text-sm font-medium text-maroon-800 hover:bg-maroon-100">
+                  <span>
+                    {coverUploading
+                      ? "Uploading…"
+                      : "Upload top cover image"}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    disabled={coverUploading}
+                    onChange={(e) => void handleCoverImageUpload(e, "top")}
+                    className="sr-only"
+                  />
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">
+                  <span>
+                    {coverUploading
+                      ? "Uploading…"
+                      : "Upload bottom cover image"}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    disabled={coverUploading}
+                    onChange={(e) => void handleCoverImageUpload(e, "bottom")}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
               <div className="space-y-2">
                 {(
                   [
                     {
-                      value: "profile" as const,
-                      label: "Use memorial profile photo",
+                      value: "media" as const,
+                      label: "Use uploaded / gallery cover image",
                     },
                     {
-                      value: "media" as const,
-                      label: "Choose a photo from Media gallery",
+                      value: "profile" as const,
+                      label: "Use memorial profile photo",
                     },
                     { value: "none" as const, label: "No cover image" },
                   ] as const
@@ -520,49 +658,173 @@ export default function EditMemorialPage() {
                   </label>
                 ))}
               </div>
-              {bookCoverMode === "media" && (
-                <div className="space-y-2">
-                  {galleryPhotos.length === 0 ? (
-                    <p className="text-xs text-amber-700">
-                      No approved gallery photos yet. Upload and approve photos
-                      in the Media tab first.
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                      {galleryPhotos.map((photo) => {
-                        const selected = bookCoverMediaId === photo.mediaId;
-                        return (
-                          <button
-                            key={photo.mediaId}
-                            type="button"
-                            onClick={() => setBookCoverMediaId(photo.mediaId)}
-                            className={`overflow-hidden rounded-lg border-2 ${
-                              selected
-                                ? "border-maroon-600 ring-2 ring-maroon-200"
-                                : "border-stone-200 hover:border-maroon-300"
-                            }`}
-                          >
-                            {photo.fileUrl ? (
-                              <Image
-                                src={photo.fileUrl}
-                                alt={photo.caption || "Gallery photo"}
-                                width={120}
-                                height={120}
-                                className="aspect-square w-full object-cover"
-                                unoptimized
-                              />
-                            ) : (
-                              <div className="flex aspect-square items-center justify-center bg-stone-100 text-xs text-stone-400">
-                                No preview
-                              </div>
-                            )}
-                          </button>
-                        );
-                      })}
+              {bookCoverMode === "media" && (() => {
+                const topPhoto = galleryPhotos.find(
+                  (p) => p.mediaId === bookCoverMediaId
+                );
+                const bottomPhoto = galleryPhotos.find(
+                  (p) => p.mediaId === bookCoverBottomMediaId
+                );
+                return (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {/* Top half slot */}
+                    <div className="space-y-2 rounded-lg border border-stone-200 bg-stone-50/60 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-medium text-stone-700">
+                          Top half cover image
+                        </p>
+                        {bookCoverMediaId && (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleClearOrDeleteCover("top", false)
+                              }
+                              className="text-xs text-stone-500 underline hover:text-stone-700"
+                            >
+                              Clear
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleClearOrDeleteCover("top", true)
+                              }
+                              className="text-xs text-red-600 underline hover:text-red-700"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      {topPhoto?.fileUrl ? (
+                        <Image
+                          src={topPhoto.fileUrl}
+                          alt="Top cover preview"
+                          width={240}
+                          height={160}
+                          className="h-32 w-full rounded-md border border-stone-200 bg-white object-contain"
+                          unoptimized
+                        />
+                      ) : (
+                        <p className="flex h-32 items-center justify-center rounded-md border border-dashed border-stone-300 bg-white text-xs text-stone-400">
+                          No top image selected
+                        </p>
+                      )}
+                      {galleryPhotos.length > 0 && (
+                        <details className="text-xs">
+                          <summary className="cursor-pointer text-maroon-700 hover:underline">
+                            Choose from gallery ({galleryPhotos.length})
+                          </summary>
+                          <div className="mt-2 grid grid-cols-3 gap-1.5">
+                            {galleryPhotos.map((photo) => (
+                              <button
+                                key={`top-${photo.mediaId}`}
+                                type="button"
+                                onClick={() => setBookCoverMediaId(photo.mediaId)}
+                                className={`overflow-hidden rounded border-2 ${
+                                  bookCoverMediaId === photo.mediaId
+                                    ? "border-maroon-600"
+                                    : "border-stone-200 hover:border-maroon-300"
+                                }`}
+                              >
+                                {photo.fileUrl ? (
+                                  <Image
+                                    src={photo.fileUrl}
+                                    alt={photo.caption || "Gallery photo"}
+                                    width={80}
+                                    height={80}
+                                    className="aspect-square w-full object-cover"
+                                    unoptimized
+                                  />
+                                ) : null}
+                              </button>
+                            ))}
+                          </div>
+                        </details>
+                      )}
                     </div>
-                  )}
-                </div>
-              )}
+
+                    {/* Bottom half slot */}
+                    <div className="space-y-2 rounded-lg border border-stone-200 bg-stone-50/60 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-medium text-stone-700">
+                          Bottom half cover image
+                        </p>
+                        {bookCoverBottomMediaId && (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleClearOrDeleteCover("bottom", false)
+                              }
+                              className="text-xs text-stone-500 underline hover:text-stone-700"
+                            >
+                              Clear
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleClearOrDeleteCover("bottom", true)
+                              }
+                              className="text-xs text-red-600 underline hover:text-red-700"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      {bottomPhoto?.fileUrl ? (
+                        <Image
+                          src={bottomPhoto.fileUrl}
+                          alt="Bottom cover preview"
+                          width={240}
+                          height={160}
+                          className="h-32 w-full rounded-md border border-stone-200 bg-white object-contain"
+                          unoptimized
+                        />
+                      ) : (
+                        <p className="flex h-32 items-center justify-center rounded-md border border-dashed border-stone-300 bg-white text-xs text-stone-400">
+                          No bottom image selected
+                        </p>
+                      )}
+                      {galleryPhotos.length > 0 && (
+                        <details className="text-xs">
+                          <summary className="cursor-pointer text-maroon-700 hover:underline">
+                            Choose from gallery ({galleryPhotos.length})
+                          </summary>
+                          <div className="mt-2 grid grid-cols-3 gap-1.5">
+                            {galleryPhotos.map((photo) => (
+                              <button
+                                key={`bottom-${photo.mediaId}`}
+                                type="button"
+                                onClick={() =>
+                                  setBookCoverBottomMediaId(photo.mediaId)
+                                }
+                                className={`overflow-hidden rounded border-2 ${
+                                  bookCoverBottomMediaId === photo.mediaId
+                                    ? "border-maroon-600"
+                                    : "border-stone-200 hover:border-maroon-300"
+                                }`}
+                              >
+                                {photo.fileUrl ? (
+                                  <Image
+                                    src={photo.fileUrl}
+                                    alt={photo.caption || "Gallery photo"}
+                                    width={80}
+                                    height={80}
+                                    className="aspect-square w-full object-cover"
+                                    unoptimized
+                                  />
+                                ) : null}
+                              </button>
+                            ))}
+                          </div>
+                        </details>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 

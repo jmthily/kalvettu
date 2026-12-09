@@ -17,7 +17,7 @@ const tabs: { key: TabKey; label: string; path: (id: string) => string }[] = [
   { key: "tributes", label: "Tributes", path: (id) => `/dashboard/memorials/${id}/tributes` },
   { key: "care", label: "Care", path: (id) => `/dashboard/memorials/${id}/care` },
   { key: "photos", label: "Media", path: (id) => `/dashboard/memorials/${id}/photos` },
-  { key: "print", label: "Print", path: (id) => `/dashboard/memorials/${id}/print` },
+  { key: "print", label: "Kalvettu", path: (id) => `/dashboard/memorials/${id}/print` },
   { key: "history", label: "History", path: (id) => `/dashboard/memorials/${id}/history` },
 ];
 

@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { fileExtension, sha256Hex } from "@/lib/file-hash";
+import { isBookCoverPhoto } from "@/lib/book-cover";
 import type { MediaItem, Memorial } from "@/lib/types";
 
 type UploadKind = "photo" | "video" | "audio";
@@ -35,7 +36,15 @@ export default function MemorialPhotosPage() {
         api.media.list(id),
       ]);
       setMemorial(m);
-      setItems(media.filter((x) => x.mediaType === "photo" || x.mediaType === "video" || x.mediaType === "audio"));
+      setItems(
+        media.filter(
+          (x) =>
+            (x.mediaType === "photo" ||
+              x.mediaType === "video" ||
+              x.mediaType === "audio") &&
+            !isBookCoverPhoto(x, m)
+        )
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load media");
     }

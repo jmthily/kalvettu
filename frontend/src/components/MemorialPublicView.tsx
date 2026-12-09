@@ -24,11 +24,13 @@ import type {
 } from "@/lib/types";
 import { EventPhotoGallery } from "@/components/EventPhotoGallery";
 import { MemorialPortraitGestures } from "@/components/MemorialPortraitGestures";
+import { PORTRAIT_LAMP_SRC } from "@/lib/portrait-cover";
 import {
   normalizeSectionOrder,
   type MemorialSectionKey,
 } from "@/lib/memorial-sections";
 import { orderBookTributes } from "@/lib/book-tributes";
+import { isBookCoverPhoto } from "@/lib/book-cover";
 import {
   CARE_GESTURE_META,
   CARE_STAT_ORDER,
@@ -168,7 +170,12 @@ function MemorialContent({
     });
   }, [memorial.memorialId]);
 
-  const photos = media.filter((m) => m.mediaType === "photo" && m.approved);
+  const allApprovedPhotos = media.filter(
+    (m) => m.mediaType === "photo" && m.approved
+  );
+  const photos = allApprovedPhotos.filter(
+    (m) => !isBookCoverPhoto(m, memorial)
+  );
   const videos = media.filter((m) => m.mediaType === "video" && m.approved);
   const audios = media.filter((m) => m.mediaType === "audio" && m.approved);
 
@@ -258,6 +265,7 @@ function MemorialContent({
             memorial={memorial}
             family={family}
             photos={photos}
+            coverPhotos={allApprovedPhotos}
             videos={videos}
             audios={audios}
             tributes={tributes}
@@ -746,6 +754,7 @@ function BookMemorial({
   memorial,
   family,
   photos,
+  coverPhotos,
   videos,
   audios,
   tributes,
@@ -758,6 +767,7 @@ function BookMemorial({
   memorial: Memorial;
   family: FamilyMember[];
   photos: MediaItem[];
+  coverPhotos: MediaItem[];
   videos: MediaItem[];
   audios: MediaItem[];
   tributes: Tribute[];
@@ -789,51 +799,173 @@ function BookMemorial({
     const coverMode = memorial.bookCoverMode ?? "profile";
     const coverFromGallery =
       coverMode === "media" && memorial.bookCoverMediaId
-        ? photos.find((p) => p.mediaId === memorial.bookCoverMediaId)?.fileUrl
+        ? coverPhotos.find((p) => p.mediaId === memorial.bookCoverMediaId)
+            ?.fileUrl
+        : null;
+    const coverBottomImageUrl =
+      coverMode === "media" && memorial.bookCoverBottomMediaId
+        ? coverPhotos.find((p) => p.mediaId === memorial.bookCoverBottomMediaId)
+            ?.fileUrl ?? null
         : null;
     const coverImageUrl =
       coverMode === "none"
         ? null
         : coverMode === "media"
-          ? coverFromGallery || memorial.profilePhotoUrl || null
+          ? coverFromGallery || null
           : memorial.profilePhotoUrl || null;
+
+    const honorific =
+      memorial.gender === "male"
+        ? "Late Mr."
+        : memorial.gender === "female"
+          ? "Late Mrs."
+          : "Late";
+    const passingYear = memorial.dateOfPassing
+      ? String(new Date(memorial.dateOfPassing).getFullYear())
+      : "";
+    const tamilDisplayName = memorial.tamilName?.trim() || memorial.fullName;
 
     const frontCoverPage: BookPage = {
       id: "cover",
       title: "Cover",
       render: () => (
-        <div className="kalvettu-cover space-y-4 text-center">
-          <p className="text-sm uppercase tracking-[0.2em] text-stone-500">
-            In loving memory
-          </p>
-          <p className="font-serif text-base text-maroon-700" lang="ta">
-            நினைவு மலர்
-          </p>
-          {coverImageUrl && (
-            <div className="mx-auto max-w-xs overflow-hidden rounded-xl border-2 border-gold-200 bg-cream-50/60 p-1.5 shadow-sm">
-              {/* native img so Print/PDF always includes the cover image */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+        <div className="kalvettu-cover flex h-full min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-cream-50 text-center">
+          {/* Top 2/3 of the page: first cover image against its own matched sky shade */}
+          <div className="relative flex flex-[4] min-h-0 items-end justify-center overflow-hidden bg-gradient-to-b from-sky-300 via-sky-200 to-sky-100 px-3 pt-4 sm:px-5">
+            {coverImageUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={coverImageUrl}
+                alt=""
+                aria-hidden
+                className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover object-top blur-2xl saturate-110"
+              />
+            )}
+            {coverImageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={coverImageUrl}
                 alt={memorial.fullName}
-                className="mx-auto max-h-64 w-auto rounded-lg object-contain"
+                className="relative z-10 h-full w-full object-contain object-bottom drop-shadow-sm"
               />
+            ) : (
+              <p className="relative z-10 self-center text-xs text-sky-900/70">
+                Upload a top cover image in Memorial Edit
+              </p>
+            )}
+          </div>
+
+          {/* Bottom 1/3 of the page: matched sand shade from top image's bottom edge */}
+          <div className="relative flex flex-[2] min-h-0 flex-col justify-between gap-1.5 overflow-hidden bg-[#efe1c6] px-3 pb-3 pt-1.5 sm:px-5">
+            {coverImageUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={coverImageUrl}
+                alt=""
+                aria-hidden
+                className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover object-bottom blur-2xl opacity-75"
+              />
+            )}
+            <div
+              className="pointer-events-none absolute inset-0 bg-[#f6ebd4]/55"
+              aria-hidden
+            />
+            {/* Upper 1/2 of bottom 1/3: bottom cover image flanked by 2 tall brass lamps */}
+            <div className="relative z-10 flex h-1/2 min-h-0 items-center justify-center gap-3 overflow-hidden sm:gap-5">
+              {coverBottomImageUrl ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={PORTRAIT_LAMP_SRC}
+                    alt=""
+                    aria-hidden
+                    className="h-full max-h-20 w-auto shrink-0 object-contain drop-shadow sm:max-h-24"
+                  />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={coverBottomImageUrl}
+                    alt=""
+                    className="h-full max-h-20 w-auto max-w-[12rem] rounded object-contain shadow-sm sm:max-h-24 sm:max-w-[15rem]"
+                  />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={PORTRAIT_LAMP_SRC}
+                    alt=""
+                    aria-hidden
+                    className="h-full max-h-20 w-auto shrink-0 object-contain drop-shadow sm:max-h-24"
+                  />
+                </>
+              ) : null}
             </div>
-          )}
-          <h2 className="font-serif text-3xl text-maroon-800">
-            {memorial.fullName}
-          </h2>
-          {memorial.tamilName && (
-            <p className="text-lg text-stone-700" lang="ta">
-              {memorial.tamilName}
+
+            {/* Lower 1/2 of bottom 1/3: Tamil & English cover typography (tight spacing) */}
+            <div className="relative z-10 flex h-1/2 min-h-0 flex-col items-center justify-center leading-none">
+              <p
+                className="font-serif text-xs font-semibold leading-tight text-maroon-900 sm:text-sm"
+                lang="ta"
+              >
+                அமரர் {tamilDisplayName} அவர்கள்
+              </p>
+              <p
+                className="font-serif text-[11px] leading-tight text-stone-700 sm:text-xs"
+                lang="ta"
+              >
+                சிவபதம் அடைந்தமை குறித்த
+              </p>
+              <h2
+                className="font-serif text-lg font-bold leading-tight tracking-wide text-maroon-800 sm:text-2xl"
+                lang="ta"
+              >
+                நினைவு மலர்
+              </h2>
+
+              <div className="mt-0.5 leading-tight text-stone-700">
+                <p className="text-[9px] uppercase tracking-[0.18em] text-stone-500">
+                  In loving memory of
+                </p>
+                <p className="font-serif text-xs font-semibold leading-tight text-maroon-900 sm:text-sm">
+                  {honorific} {memorial.fullName}
+                </p>
+                {passingYear && (
+                  <p className="text-[11px] font-medium leading-tight tracking-widest text-stone-600">
+                    {passingYear}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      ),
+    };
+
+    const samarpanamPage: BookPage = {
+      id: "samarpanam",
+      title: "சமர்ப்பணம்",
+      render: () => (
+        <div className="mx-auto max-w-lg space-y-5 py-2 text-center">
+          <div className="inline-block rounded-full border border-maroon-200 bg-maroon-50/70 px-6 py-1.5">
+            <p
+              className="font-serif text-lg font-semibold text-maroon-800"
+              lang="ta"
+            >
+              சமர்ப்பணம்
             </p>
-          )}
-          <p className="text-stone-600">
-            {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
-          </p>
-          {memorial.village && (
-            <p className="text-sm text-stone-500">{memorial.village}</p>
-          )}
+          </div>
+          <div className="space-y-4 whitespace-pre-wrap text-left leading-relaxed text-stone-700">
+            {memorial.bookSamarpanam?.trim() ? (
+              <p lang="ta">{memorial.bookSamarpanam}</p>
+            ) : (
+              <p className="text-center italic text-stone-600">
+                Dedicated in loving memory of {memorial.fullName}.
+              </p>
+            )}
+          </div>
+          <div className="pt-4 text-right text-sm text-stone-600">
+            <p lang="ta">இவ்வண்ணம்,</p>
+            <p className="font-medium text-maroon-800" lang="ta">
+              குடும்பத்தினர்
+            </p>
+          </div>
         </div>
       ),
     };
@@ -842,78 +974,119 @@ function BookMemorial({
       id: "memorial-cover",
       title: "Memorial Cover",
       render: () => (
-        <div className="kalvettu-cover space-y-4 text-center">
-          <p className="text-sm uppercase tracking-[0.2em] text-stone-500">
+        <div className="kalvettu-cover flex h-full flex-col items-center justify-center gap-2 py-2 text-center">
+          <p className="text-xs uppercase tracking-[0.2em] text-stone-500">
             In loving memory
           </p>
           {memorial.profilePhotoUrl && (
-            <div className="mx-auto h-48 w-48 overflow-hidden rounded-full border-4 border-gold-200 shadow-sm sm:h-56 sm:w-56">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={memorial.profilePhotoUrl}
-                alt={memorial.fullName}
-                width={224}
-                height={224}
-                className="h-full w-full object-cover"
-              />
+            <div className="flex w-full shrink-0 items-center justify-center overflow-visible py-1">
+              <div className="origin-center scale-[0.75] sm:scale-[0.85]">
+                <MemorialPortraitGestures
+                  photoUrl={memorial.profilePhotoUrl}
+                  name={memorial.fullName}
+                  care={[]}
+                  size="sm"
+                  shape={memorial.portraitShape}
+                  frameStyle={memorial.portraitFrameStyle}
+                  garland={true}
+                  garlandStyle={
+                    memorial.portraitGarlandStyle &&
+                    memorial.portraitGarlandStyle !== "none"
+                      ? memorial.portraitGarlandStyle
+                      : "thick"
+                  }
+                  gesturePlacement="around"
+                  richDecor={memorial.portraitRichDecor}
+                />
+              </div>
             </div>
           )}
-          <h2 className="font-serif text-3xl text-maroon-800">
-            {memorial.fullName}
-          </h2>
-          {memorial.tamilName && (
-            <p className="text-lg text-stone-700" lang="ta">
-              {memorial.tamilName}
+          <div className="space-y-1">
+            <h2 className="font-serif text-2xl text-maroon-800 sm:text-3xl">
+              {memorial.fullName}
+            </h2>
+            {memorial.tamilName && (
+              <p className="text-base text-stone-700 sm:text-lg" lang="ta">
+                {memorial.tamilName}
+              </p>
+            )}
+            <p className="text-sm text-stone-600">
+              {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
             </p>
-          )}
-          <p className="text-stone-600">
-            {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
-          </p>
-          {memorial.village && (
-            <p className="text-sm text-stone-500">{memorial.village}</p>
-          )}
+            {memorial.village && (
+              <p className="text-xs text-stone-500 sm:text-sm">
+                {memorial.village}
+              </p>
+            )}
+          </div>
         </div>
       ),
     };
 
-    const result: BookPage[] = [frontCoverPage];
+    // Page 1: Cover, Page 2: சமர்ப்பணம், Page 3: Memorial person with garlands.
+    const result: BookPage[] = [frontCoverPage, samarpanamPage, innerCoverPage];
+
+    if (memorial.bookPanchapuranam?.trim()) {
+      const text = memorial.bookPanchapuranam;
+      result.push({
+        id: "panchapuranam",
+        title: "பஞ்சபுராணம்",
+        render: () => (
+          <div
+            className="mx-auto max-w-lg whitespace-pre-wrap text-center font-serif leading-loose text-stone-800"
+            lang="ta"
+          >
+            {text}
+          </div>
+        ),
+      });
+    }
+
+    if (memorial.bookSivapuranam?.trim()) {
+      const text = memorial.bookSivapuranam;
+      result.push({
+        id: "sivapuranam",
+        title: "சிவபுராணம்",
+        render: () => (
+          <div
+            className="mx-auto max-w-lg whitespace-pre-wrap text-center font-serif leading-loose text-stone-800"
+            lang="ta"
+          >
+            {text}
+          </div>
+        ),
+      });
+    }
+
+    if (memorial.biography?.trim() || memorial.lifeHistory?.trim()) {
+      result.push({
+        id: "bio",
+        title: "Biography",
+        render: () => (
+          <div className="space-y-4">
+            {memorial.biography?.trim() && (
+              <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
+                {memorial.biography}
+              </p>
+            )}
+            {memorial.lifeHistory?.trim() && (
+              <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
+                {memorial.lifeHistory}
+              </p>
+            )}
+          </div>
+        ),
+      });
+    }
 
     for (const sectionKey of sectionOrder) {
-      if (sectionKey === "family") continue;
-
-      if (sectionKey === "bio" && (memorial.biography || memorial.lifeHistory)) {
-        result.push({
-          id: "bio",
-          title: "Biography",
-          render: () => (
-            <div className="space-y-6">
-              {memorial.biography && (
-                <p className="leading-relaxed text-stone-700">
-                  {memorial.biography}
-                </p>
-              )}
-              {memorial.lifeHistory && (
-                <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
-                  {memorial.lifeHistory}
-                </p>
-              )}
-            </div>
-          ),
-        });
-      }
-
-      if (sectionKey === "family" && family.length > 0) {
-        result.push({
-          id: "family",
-          title: "Family",
-          render: () => (
-            <FamilyTreeView
-              memorial={memorial}
-              members={family}
-              showPrintControls={false}
-            />
-          ),
-        });
+      if (
+        sectionKey === "bio" ||
+        sectionKey === "family" ||
+        sectionKey === "care" ||
+        sectionKey === "share"
+      ) {
+        continue;
       }
 
       if (sectionKey === "media" && hasMedia) {
@@ -1052,11 +1225,23 @@ function BookMemorial({
       }
     }
 
-    // Place Memorial Cover as the 3rd page (index 2).
-    const coverInsertAt = Math.min(2, result.length);
-    result.splice(coverInsertAt, 0, innerCoverPage);
+    if (memorial.bookMudivurai?.trim()) {
+      const text = memorial.bookMudivurai;
+      result.push({
+        id: "mudivurai",
+        title: "முடிவுரை",
+        render: () => (
+          <div
+            className="mx-auto max-w-lg whitespace-pre-wrap leading-relaxed text-stone-700"
+            lang="ta"
+          >
+            {text}
+          </div>
+        ),
+      });
+    }
 
-    // Family tree is always the last page of the book.
+    // Family tree near the end of the book.
     if (family.length > 0) {
       result.push({
         id: "family",
@@ -1067,6 +1252,39 @@ function BookMemorial({
             members={family}
             showPrintControls={false}
           />
+        ),
+      });
+    }
+
+    // Back cover: நன்றி நவிலல் / Acknowledgements.
+    if (memorial.bookNanriNavilal?.trim()) {
+      const text = memorial.bookNanriNavilal;
+      result.push({
+        id: "back-cover",
+        title: "நன்றி நவிலல் · Acknowledgements",
+        render: () => (
+          <div className="kalvettu-cover flex h-full flex-col items-center justify-center space-y-5 px-3 py-4 text-center">
+            <div className="space-y-1">
+              <p
+                className="font-serif text-xl font-bold text-maroon-800 sm:text-2xl"
+                lang="ta"
+              >
+                நன்றி நவிலல்
+              </p>
+              <p className="text-xs uppercase tracking-[0.2em] text-stone-500">
+                Acknowledgements
+              </p>
+            </div>
+            <div className="max-w-md whitespace-pre-wrap text-sm leading-relaxed text-stone-700 sm:text-base">
+              {text}
+            </div>
+            <div className="pt-2 text-sm text-stone-600">
+              <p className="font-medium text-maroon-800" lang="ta">
+                குடும்பத்தினர்
+              </p>
+              <p className="text-xs text-stone-500">With gratitude, The Family</p>
+            </div>
+          </div>
         ),
       });
     }
@@ -1084,9 +1302,11 @@ function BookMemorial({
     memorial.bookTributeIds,
     memorial.bookCoverMode,
     memorial.bookCoverMediaId,
+    memorial.bookCoverBottomMediaId,
     memorial.profilePhotoUrl,
     memorial,
     onCareCreated,
+    coverPhotos,
     photos,
     slug,
     tributes,
@@ -1179,13 +1399,29 @@ function BookMemorial({
     if (clamped === page) return;
     setTurnDir(clamped > page ? "next" : "prev");
     setPage(clamped);
-    const scroller = bookScrollRef.current;
-    const panel = scroller?.querySelector<HTMLElement>(
-      `[data-book-page="${clamped}"]`
-    );
-    panel?.scrollIntoView({ behavior: "smooth", block: "start" });
-    window.setTimeout(() => setTurnDir(null), 480);
+    window.setTimeout(() => setTurnDir(null), 520);
   }
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
+        return;
+      }
+      if (e.key === "ArrowRight") {
+        stopReading();
+        goToBookPage(page + 1);
+      } else if (e.key === "ArrowLeft") {
+        stopReading();
+        goToBookPage(page - 1);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   function stopReading() {
     abortReadRef.current = true;
@@ -1493,43 +1729,39 @@ function BookMemorial({
 
       <div
         ref={bookScrollRef}
-        className="book-scroll no-print"
+        className="book-scroll book-stage no-print"
         aria-label="Memorial book pages"
       >
-        {pages.map((p, index) => (
+        {current && (
           <article
-            key={p.id}
-            data-book-page={index}
-            ref={index === page ? articleRef : undefined}
+            key={current.id}
+            data-book-page={page}
+            ref={articleRef}
             className={`book-scroll__page${
-              p.id === "cover" || p.id === "memorial-cover"
+              current.id === "cover" || current.id === "memorial-cover"
                 ? " book-scroll__page--cover"
                 : ""
-            }${p.id.startsWith("tribute-") ? " book-scroll__page--tribute" : ""}`}
+            }${current.id.startsWith("tribute-") ? " book-scroll__page--tribute" : ""}`}
           >
             <div
               className={`book-scroll__sheet kalvettu-sheet${
-                index === page && turnDir === "next"
-                  ? " kalvettu-sheet--turn-next"
-                  : ""
-              }${
-                index === page && turnDir === "prev"
-                  ? " kalvettu-sheet--turn-prev"
-                  : ""
-              }`}
+                turnDir === "next" ? " kalvettu-sheet--turn-next" : ""
+              }${turnDir === "prev" ? " kalvettu-sheet--turn-prev" : ""}`}
             >
+              <div className="book-scroll__body">
+                {current.id !== "cover" && current.id !== "memorial-cover" && (
+                  <h2 className="mb-4 text-center font-serif text-xl text-maroon-800 sm:mb-5 sm:text-2xl">
+                    {current.title}
+                  </h2>
+                )}
+                {current.render()}
+              </div>
               <p className="book-scroll__folio">
-                {String(index + 1).padStart(2, "0")}
+                {String(page + 1).padStart(2, "0")}
               </p>
-              {p.id !== "cover" && p.id !== "memorial-cover" && (
-                <h2 className="mb-4 font-serif text-xl text-maroon-800 sm:mb-6 sm:text-2xl">
-                  {p.title}
-                </h2>
-              )}
-              {p.render()}
             </div>
           </article>
-        ))}
+        )}
       </div>
 
       <div className="no-print mt-4 flex flex-col gap-2 sm:flex-row sm:justify-between">
