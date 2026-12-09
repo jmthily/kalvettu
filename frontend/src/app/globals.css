@@ -1475,6 +1475,7 @@ html {
 
 .memorial-altar__frame {
   position: relative;
+  z-index: 1;
   box-sizing: border-box;
   width: 100%;
   aspect-ratio: 5 / 6;
@@ -1500,62 +1501,67 @@ html {
   background: rgb(69 10 10);
 }
 
+/* Garland draped around the OUTSIDE of the gold frame (not over the face) */
 .memorial-altar__garland {
   position: absolute;
-  inset: -6% -4% -8%;
-  z-index: 2;
-  width: auto;
-  height: auto;
-  pointer-events: none;
-  filter: drop-shadow(0 4px 8px rgb(0 0 0 / 0.25));
-}
-
-/* Photo-real mala: keep U perfectly centred on the frame */
-.memorial-altar__garland--rich {
-  inset: auto;
+  z-index: 3;
   left: 50%;
-  top: -8%;
-  bottom: -10%;
-  width: 108%;
-  height: auto;
-  max-height: 118%;
-  transform: translateX(-50%);
+  top: 50%;
+  width: 124%;
+  height: 124%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.35));
   object-fit: contain;
-  object-position: center top;
+  object-position: center center;
 }
 
+.memorial-altar__garland--rich {
+  width: 128%;
+  height: 128%;
+  /* Slightly larger than the frame so the mala sits on the outer rim */
+}
+
+.memorial-portrait__photo-shell .memorial-altar__garland {
+  width: 118%;
+  height: 118%;
+}
+
+/* Lamps always ~3/4 of frame height.
+   Frame is 5:6, so height ≈ 1.2 × width; 0.75 × 1.2 = 0.9 × display size. */
 .memorial-altar__lamp {
   flex: none;
-  width: clamp(1.65rem, 5.5vw, 2.75rem);
-  height: clamp(7.5rem, 28vw, 12.5rem);
+  width: auto;
+  max-width: clamp(2.5rem, 10vw, 4.5rem);
+  height: calc(var(--portrait-display-size) * 0.9);
+  max-height: calc(var(--portrait-display-size) * 0.9);
   align-self: flex-end;
-  margin-bottom: 0.35rem;
+  margin-bottom: 0;
+  object-fit: contain;
+  object-position: bottom center;
   filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.35));
 }
 
-/* ~3/4 of framed photo height (frame is 5:6 → height ≈ 1.2× width) */
 .memorial-altar__lamp--rich {
-  width: auto;
   max-width: clamp(2.75rem, 11vw, 4.75rem);
-  height: calc(var(--portrait-display-size) * 0.9);
-  max-height: calc(var(--portrait-display-size) * 0.9);
-  object-fit: contain;
-  object-position: bottom center;
-  align-self: flex-end;
-  margin-bottom: 0;
 }
 
 .memorial-altar__lamp--right.memorial-altar__lamp--rich {
   transform: scaleX(-1);
 }
 
-.memorial-portrait--rich-decor.memorial-portrait--square {
+.memorial-portrait--square {
   width: min(calc(var(--portrait-display-size) + 12rem), 100%);
 }
 
-.memorial-portrait--rich-decor.memorial-portrait--square .memorial-altar__stage {
+.memorial-portrait--square .memorial-altar__stage {
   align-items: flex-end;
   gap: clamp(0.2rem, 1.2vw, 0.75rem);
+}
+
+.memorial-portrait--square .memorial-altar__frame-wrap {
+  /* Room for the outside-draped garland */
+  padding: 0.35rem;
 }
 
 /* Gesture tip sits under the photo — never over the face */

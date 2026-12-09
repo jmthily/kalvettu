@@ -136,8 +136,8 @@ function TamilFormInput({
 
 /**
  * Password field with Show/Hide.
- * Remounts the input when toggling (key) so Safari/Chrome actually reveal text
- * instead of keeping password masking after type changes.
+ * Syncs autofilled DOM value into state before toggling so Reveal does not
+ * blank the field; flips type without remounting so the typed value stays.
  */
 function PasswordFormInput({
   label,
@@ -152,14 +152,33 @@ function PasswordFormInput({
   ...rest
 }: FormInputProps) {
   const inputId = id || label.toLowerCase().replace(/\s+/g, "-");
+  const inputRef = useRef<HTMLInputElement>(null);
   const [visible, setVisible] = useState(false);
   const controlled = valueProp !== undefined;
   const [inner, setInner] = useState(() => String(defaultValue ?? ""));
   const value = controlled ? String(valueProp ?? "") : inner;
 
+  function commitValue(next: string, el: HTMLInputElement) {
+    if (!controlled) setInner(next);
+    if (onChange) {
+      const synthetic = {
+        target: el,
+        currentTarget: el,
+      } as unknown as React.ChangeEvent<HTMLInputElement>;
+      onChange(synthetic);
+    }
+  }
+
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    if (!controlled) setInner(e.target.value);
-    onChange?.(e);
+    commitValue(e.target.value, e.target);
+  }
+
+  function toggleVisible() {
+    const el = inputRef.current;
+    if (el && el.value !== value) {
+      commitValue(el.value, el);
+    }
+    setVisible((v) => !v);
   }
 
   return (
@@ -169,20 +188,21 @@ function PasswordFormInput({
       </label>
       <div className="relative">
         <input
-          key={visible ? "password-visible" : "password-hidden"}
+          ref={inputRef}
           id={inputId}
           name={name}
           {...rest}
           type={visible ? "text" : "password"}
           value={value}
           onChange={handleChange}
-          autoComplete={autoComplete ?? (visible ? "off" : "current-password")}
+          onInput={(e) => commitValue(e.currentTarget.value, e.currentTarget)}
+          autoComplete={autoComplete ?? "current-password"}
           spellCheck={visible ? false : undefined}
           className={inputClassName(cn("pr-20", className))}
         />
         <button
           type="button"
-          onClick={() => setVisible((v) => !v)}
+          onClick={toggleVisible}
           className="absolute inset-y-0 right-2 z-10 my-auto h-8 rounded px-2 text-xs font-medium text-maroon-700 hover:bg-maroon-50 hover:text-maroon-800"
           aria-pressed={visible}
           aria-label={visible ? "Hide password" : "Show password"}

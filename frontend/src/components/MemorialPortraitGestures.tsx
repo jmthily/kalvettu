@@ -416,10 +416,13 @@ export function MemorialPortraitGestures({
 
         <div className="memorial-altar__frame-wrap">
           {isSquare ? (
-            <div className="memorial-altar__frame">
-              <div className="memorial-altar__photo">{photo}</div>
+            <>
+              <div className="memorial-altar__frame">
+                <div className="memorial-altar__photo">{photo}</div>
+              </div>
+              {/* Garland sits outside the gold frame (sibling), draped around it */}
               {showGarland && <PortraitGarland rich={useRichDecor} />}
-            </div>
+            </>
           ) : (
             <>
               {!useTray && (
