@@ -158,9 +158,16 @@ html {
   }
 
   .book-print-page {
+    break-before: page;
+    page-break-before: always;
     break-after: page;
     page-break-after: always;
-    padding: 0.5in 0;
+    padding: 0.45in 0;
+  }
+
+  .book-print-page:first-child {
+    break-before: auto;
+    page-break-before: auto;
   }
 
   .book-print-page:last-child {
@@ -387,9 +394,9 @@ html {
   z-index: -1;
 }
 
-/* Book view: single-leaf physical page stage — exact frame height, 3D turn */
+/* Book view: single-leaf physical A5 page stage — exact A5 (148×210) portrait proportions, 3D turn */
 .book-scroll {
-  height: min(76vh, 42rem);
+  height: min(82vh, 46rem);
   overflow: hidden;
   border-radius: 1rem;
   border: 1px solid rgb(214 211 209);
@@ -418,9 +425,10 @@ html {
   position: relative;
   display: flex;
   flex-direction: column;
-  width: 100%;
-  max-width: 34rem;
+  aspect-ratio: 148 / 210;
   height: 100%;
+  width: auto;
+  max-width: 100%;
   border-radius: 0.25rem 0.75rem 0.75rem 0.25rem;
   border: 1px solid rgb(214 211 209);
   background: linear-gradient(105deg, rgb(255 255 255) 0%, rgb(255 252 247) 55%, rgb(250 247 240) 100%);
@@ -449,6 +457,10 @@ html {
 .book-scroll__page--cover .book-scroll__body {
   overflow: hidden;
   justify-content: center;
+}
+
+.book-scroll__page--tribute .book-scroll__body {
+  overflow: hidden;
 }
 
 .book-scroll__folio {

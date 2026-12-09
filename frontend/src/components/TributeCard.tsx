@@ -12,7 +12,17 @@ function storageKey(tributeId: string): string {
   return `kalvettu:tribute-react:${tributeId}`;
 }
 
-export function TributeCard({ tribute }: { tribute: Tribute }) {
+export function TributeCard({
+  tribute,
+  bookPart,
+  contentOverride,
+}: {
+  tribute: Tribute;
+  /** Present when rendered inside the A5 book view (1-page or 2-page tribute leaf). */
+  bookPart?: { part: 1 | 2; totalParts: 1 | 2 };
+  /** Sliced message HTML/text for multi-page book rendering. */
+  contentOverride?: string;
+}) {
   const [likes, setLikes] = useState(tribute.likesCount ?? 0);
   const [prayers, setPrayers] = useState(tribute.prayersCount ?? 0);
   const [reacted, setReacted] = useState<{ like?: boolean; prayer?: boolean }>(
@@ -65,70 +75,91 @@ export function TributeCard({ tribute }: { tribute: Tribute }) {
     }
   }
 
+  const isContinuation = bookPart?.part === 2;
+  const hasNextPart = bookPart?.part === 1 && bookPart.totalParts === 2;
+  const displayContent = contentOverride ?? tribute.message;
+
   return (
     <div
       data-speak-block
-      className="min-w-0 overflow-hidden rounded-xl border border-stone-200 bg-cream-50 p-3 shadow-sm sm:p-5"
+      className="min-w-0 overflow-hidden rounded-xl border border-stone-200 bg-cream-50 p-3 shadow-sm sm:p-4"
     >
-      <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-2">
-        <div className="min-w-0 flex-1">
-          {tribute.name && (
-            <p className="break-words font-medium text-maroon-800">
-              Tribute from {tribute.name}
-            </p>
-          )}
-          {tribute.relationship && (
-            <p className="break-words text-sm text-stone-500">
-              {tribute.relationship}
-            </p>
-          )}
-          {tribute.location && (
-            <p className="break-words text-sm text-stone-500">
-              📍 {tribute.location}
-            </p>
-          )}
+      {isContinuation ? (
+        <div className="mb-2 flex items-center justify-between gap-2 border-b border-stone-200/70 pb-1.5 text-xs text-stone-500">
+          <span className="truncate font-medium text-maroon-800">
+            {tribute.name ? `Continued · ${tribute.name}` : "Continued"}
+          </span>
+          <span className="shrink-0 text-[11px] text-stone-400">Page 2 of 2</span>
         </div>
-        <time className="shrink-0 text-xs text-stone-400">
-          {formatDate(tribute.createdAt)}
-        </time>
-      </div>
+      ) : (
+        <div className="mb-2.5 flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-2">
+          <div className="min-w-0 flex-1">
+            {tribute.name && (
+              <p className="break-words font-medium text-maroon-800">
+                Tribute from {tribute.name}
+              </p>
+            )}
+            {tribute.relationship && (
+              <p className="break-words text-xs text-stone-500 sm:text-sm">
+                {tribute.relationship}
+              </p>
+            )}
+            {tribute.location && (
+              <p className="break-words text-xs text-stone-500 sm:text-sm">
+                📍 {tribute.location}
+              </p>
+            )}
+          </div>
+          <time className="shrink-0 text-xs text-stone-400">
+            {formatDate(tribute.createdAt)}
+          </time>
+        </div>
+      )}
       <div className="min-w-0">
-        <TributeContent content={tribute.message} />
+        <TributeContent content={displayContent} />
       </div>
-      <div className="no-print mt-4 flex flex-wrap items-center gap-2 border-t border-stone-200/80 pt-3">
-        <button
-          type="button"
-          disabled={Boolean(reacted.like) || busy !== null}
-          onClick={() => void handleReact("like")}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-            reacted.like
-              ? "border-rose-300 bg-rose-50 text-rose-800"
-              : "border-stone-200 bg-white text-stone-700 hover:border-rose-200 hover:bg-rose-50/60"
-          }`}
-          aria-label="Like this tribute"
-        >
-          <span aria-hidden>❤️</span>
-          <span>Like</span>
-          {likes > 0 && <span className="tabular-nums text-stone-500">{likes}</span>}
-        </button>
-        <button
-          type="button"
-          disabled={Boolean(reacted.prayer) || busy !== null}
-          onClick={() => void handleReact("prayer")}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-            reacted.prayer
-              ? "border-amber-300 bg-amber-50 text-amber-900"
-              : "border-stone-200 bg-white text-stone-700 hover:border-amber-200 hover:bg-amber-50/60"
-          }`}
-          aria-label="Offer a prayer for this tribute"
-        >
-          <span aria-hidden>🙏</span>
-          <span>Prayer</span>
-          {prayers > 0 && (
-            <span className="tabular-nums text-stone-500">{prayers}</span>
-          )}
-        </button>
-      </div>
+      {hasNextPart ? (
+        <p className="mt-3 text-right text-[11px] italic text-stone-400">
+          Continued on next page →
+        </p>
+      ) : (
+        <div className="no-print mt-3 flex flex-wrap items-center gap-2 border-t border-stone-200/80 pt-2.5">
+          <button
+            type="button"
+            disabled={Boolean(reacted.like) || busy !== null}
+            onClick={() => void handleReact("like")}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+              reacted.like
+                ? "border-rose-300 bg-rose-50 text-rose-800"
+                : "border-stone-200 bg-white text-stone-700 hover:border-rose-200 hover:bg-rose-50/60"
+            }`}
+            aria-label="Like this tribute"
+          >
+            <span aria-hidden>❤️</span>
+            <span>Like</span>
+            {likes > 0 && (
+              <span className="tabular-nums text-stone-500">{likes}</span>
+            )}
+          </button>
+          <button
+            type="button"
+            disabled={Boolean(reacted.prayer) || busy !== null}
+            onClick={() => void handleReact("prayer")}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+              reacted.prayer
+                ? "border-amber-300 bg-amber-50 text-amber-900"
+                : "border-stone-200 bg-white text-stone-700 hover:border-amber-200 hover:bg-amber-50/60"
+            }`}
+            aria-label="Offer a prayer for this tribute"
+          >
+            <span aria-hidden>🙏</span>
+            <span>Prayer</span>
+            {prayers > 0 && (
+              <span className="tabular-nums text-stone-500">{prayers}</span>
+            )}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

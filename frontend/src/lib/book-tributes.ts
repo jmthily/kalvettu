@@ -1,4 +1,137 @@
 import type { Tribute } from "@/lib/types";
+import { isHtmlContent, splitTributeAv, stripHtml } from "@/lib/tribute-html";
+
+export interface BookTributePagePart {
+  part: 1 | 2;
+  totalParts: 1 | 2;
+  /** Content slice for this A5 page. */
+  content: string;
+}
+
+const ONE_PAGE_WEIGHT = 900;
+
+function splitBalancedUnits(units: string[]): [string, string] | null {
+  if (units.length < 2) return null;
+  const total = units.reduce((sum, u) => sum + u.length, 0);
+  const target = total / 2;
+  let acc = 0;
+  let bestIdx = 1;
+  let bestDiff = Infinity;
+  for (let i = 1; i < units.length; i++) {
+    acc += units[i - 1].length;
+    const diff = Math.abs(acc - target);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestIdx = i;
+    }
+  }
+  const first = units.slice(0, bestIdx).join("");
+  const second = units.slice(bestIdx).join("");
+  if (!first.trim() || !second.trim()) return null;
+  return [first.trim(), second.trim()];
+}
+
+function splitPlainTextInTwo(text: string): [string, string] | null {
+  // 1. Prefer paragraph boundaries
+  const paras = text.split(/(\n\s*\n)/).reduce<string[]>((out, chunk, i) => {
+    if (i % 2 === 0) out.push(chunk);
+    else if (out.length) out[out.length - 1] += chunk;
+    return out;
+  }, []);
+  const byPara = splitBalancedUnits(paras);
+  if (byPara) return byPara;
+
+  // 2. Fallback to line boundaries
+  const lines = text.split(/(?<=\n)/);
+  const byLine = splitBalancedUnits(lines);
+  if (byLine) return byLine;
+
+  // 3. Fallback to sentence boundaries
+  const sentences = text.split(/(?<=[.!?।])\s+/).map((s) => `${s} `);
+  const bySentence = splitBalancedUnits(sentences);
+  if (bySentence) return bySentence;
+
+  // 4. Last resort: word boundary near midpoint
+  const mid = Math.floor(text.length / 2);
+  const spaceAfter = text.indexOf(" ", mid);
+  const splitAt = spaceAfter !== -1 ? spaceAfter : mid;
+  const a = text.slice(0, splitAt).trim();
+  const b = text.slice(splitAt).trim();
+  return a && b ? [a, b] : null;
+}
+
+function splitHtmlTextInTwo(html: string): [string, string] | null {
+  // Split at closing block tags while preserving tags intact.
+  const blocks = html
+    .split(/(?<=<\/(?:p|div|li|blockquote|h[1-6])>|<br\s*\/?>)/i)
+    .filter((b) => b.trim().length > 0);
+  if (blocks.length >= 2) {
+    const balanced = splitBalancedUnits(blocks);
+    if (balanced) return balanced;
+  }
+  // If it's a single large block of HTML, fall back to splitting plain text cleanly.
+  const plain = stripHtml(html);
+  return splitPlainTextInTwo(plain);
+}
+
+/**
+ * Paginate a single tribute into 1 or 2 full A5 book pages so every tribute
+ * always starts at the top of a fresh page and never spills halfway onto another.
+ */
+export function splitTributeForBook(tribute: Tribute): BookTributePagePart[] {
+  const raw = tribute.message ?? "";
+  if (!raw.trim()) {
+    return [{ part: 1, totalParts: 1, content: raw }];
+  }
+
+  if (!isHtmlContent(raw)) {
+    const lineBreaks = (raw.match(/\n/g) ?? []).length;
+    const weight = raw.length + lineBreaks * 45;
+    if (weight <= ONE_PAGE_WEIGHT) {
+      return [{ part: 1, totalParts: 1, content: raw }];
+    }
+    const halves = splitPlainTextInTwo(raw);
+    if (!halves) return [{ part: 1, totalParts: 1, content: raw }];
+    return [
+      { part: 1, totalParts: 2, content: halves[0] },
+      { part: 2, totalParts: 2, content: halves[1] },
+    ];
+  }
+
+  const { textHtml, avHtml } = splitTributeAv(raw);
+  const plain = stripHtml(textHtml);
+  const imgCount = (textHtml.match(/<img\b/gi) ?? []).length;
+  const blockCount = (textHtml.match(/<\/(?:p|div|li|br)\b/gi) ?? []).length;
+  const weight =
+    plain.length + blockCount * 45 + imgCount * 320 + avHtml.length * 260;
+
+  if (weight <= ONE_PAGE_WEIGHT) {
+    return [{ part: 1, totalParts: 1, content: raw }];
+  }
+
+  const avSuffix = avHtml.join("");
+  // If text is modest and media pushes it over 1 page, put text on page 1 and media on page 2.
+  if (plain.length < 480 && avHtml.length > 0 && textHtml.trim()) {
+    return [
+      { part: 1, totalParts: 2, content: textHtml },
+      { part: 2, totalParts: 2, content: avSuffix },
+    ];
+  }
+
+  const halves = splitHtmlTextInTwo(textHtml);
+  if (!halves) {
+    return [{ part: 1, totalParts: 1, content: raw }];
+  }
+
+  return [
+    { part: 1, totalParts: 2, content: halves[0] },
+    {
+      part: 2,
+      totalParts: 2,
+      content: avSuffix ? `${halves[1]}${avSuffix}` : halves[1],
+    },
+  ];
+}
 
 /** Order approved tributes for the online / print Kalvettu book. */
 export function orderBookTributes(

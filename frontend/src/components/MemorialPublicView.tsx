@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -29,7 +36,7 @@ import {
   normalizeSectionOrder,
   type MemorialSectionKey,
 } from "@/lib/memorial-sections";
-import { orderBookTributes } from "@/lib/book-tributes";
+import { orderBookTributes, splitTributeForBook } from "@/lib/book-tributes";
 import { isBookCoverPhoto } from "@/lib/book-cover";
 import {
   CARE_GESTURE_META,
@@ -750,6 +757,168 @@ function playMediaElement(el: HTMLMediaElement): Promise<void> {
   });
 }
 
+function AutoFitBookText({
+  text,
+  lang,
+}: {
+  text: string;
+  lang?: string;
+}) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const [fontSize, setFontSize] = useState(14);
+  const [lineHeight, setLineHeight] = useState(1.5);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const p = textRef.current;
+    if (!box || !p) return;
+
+    const fit = () => {
+      const availH = box.clientHeight;
+      if (availH <= 0) return;
+
+      // Start at comfortable size and step down until everything fits with no scroll.
+      let size = 14.5;
+      let lh = 1.5;
+      p.style.fontSize = `${size}px`;
+      p.style.lineHeight = String(lh);
+
+      while (p.scrollHeight > availH && size > 8) {
+        size = Math.round((size - 0.5) * 10) / 10;
+        lh = size <= 11 ? 1.32 : size <= 12.5 ? 1.4 : 1.48;
+        p.style.fontSize = `${size}px`;
+        p.style.lineHeight = String(lh);
+      }
+
+      setFontSize(size);
+      setLineHeight(lh);
+    };
+
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [text]);
+
+  return (
+    <div
+      ref={boxRef}
+      className="flex h-full w-full items-center justify-center overflow-hidden px-1"
+    >
+      <p
+        ref={textRef}
+        lang={lang}
+        style={{ fontSize: `${fontSize}px`, lineHeight }}
+        className="w-full max-w-md whitespace-pre-wrap text-left text-stone-700"
+      >
+        {text}
+      </p>
+    </div>
+  );
+}
+
+function AutoFitScaleBox({ children }: { children: ReactNode }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const inner = innerRef.current;
+    if (!box || !inner) return;
+
+    const fit = () => {
+      const availW = box.clientWidth;
+      const availH = box.clientHeight;
+      const natW = inner.scrollWidth || inner.offsetWidth;
+      const natH = inner.scrollHeight || inner.offsetHeight;
+      if (!availW || !availH || !natW || !natH) return;
+      // Leave a small 4% safety margin so ornate frame / garland edges never clip.
+      const next = Math.min((availW * 0.96) / natW, (availH * 0.96) / natH, 1.35);
+      setScale(Math.max(0.35, Math.round(next * 1000) / 1000));
+    };
+
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    ro.observe(inner);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={boxRef}
+      className="flex h-full w-full items-center justify-center overflow-hidden"
+    >
+      <div
+        ref={innerRef}
+        style={{ transform: `scale(${scale})` }}
+        className="origin-center shrink-0 p-5"
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function AutoFitTributeLeaf({ children }: { children: ReactNode }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [fontSize, setFontSize] = useState(14);
+  const [overflows, setOverflows] = useState(false);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const inner = contentRef.current;
+    if (!box || !inner) return;
+
+    const fit = () => {
+      const availH = box.clientHeight;
+      if (availH <= 0) return;
+
+      let size = 14;
+      inner.style.fontSize = `${size}px`;
+      inner.style.lineHeight = "1.5";
+
+      while (inner.scrollHeight > availH && size > 9.5) {
+        size = Math.round((size - 0.5) * 10) / 10;
+        inner.style.fontSize = `${size}px`;
+        inner.style.lineHeight = size <= 11 ? "1.35" : "1.45";
+      }
+
+      setFontSize(size);
+      setOverflows(inner.scrollHeight > availH + 4);
+    };
+
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    ro.observe(inner);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={boxRef}
+      className={`kalvettu-tribute-leaf flex h-full w-full flex-col justify-start ${
+        overflows ? "overflow-y-auto" : "overflow-hidden"
+      }`}
+    >
+      <div
+        ref={contentRef}
+        style={{
+          fontSize: `${fontSize}px`,
+          lineHeight: fontSize <= 11 ? 1.35 : 1.45,
+        }}
+        className="w-full"
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function BookMemorial({
   memorial,
   family,
@@ -941,27 +1110,22 @@ function BookMemorial({
     const samarpanamPage: BookPage = {
       id: "samarpanam",
       title: "சமர்ப்பணம்",
-      render: () => (
-        <div className="mx-auto max-w-lg space-y-5 py-2 text-center">
-          <div className="space-y-4 whitespace-pre-wrap text-left leading-relaxed text-stone-700">
-            {memorial.bookSamarpanam?.trim() ? (
-              <p lang="ta">{memorial.bookSamarpanam}</p>
-            ) : (
-              <>
-                <p className="text-center italic text-stone-600">
-                  Dedicated in loving memory of {memorial.fullName}.
-                </p>
-                <div className="pt-4 text-right text-sm text-stone-600">
-                  <p lang="ta">இவ்வண்ணம்,</p>
-                  <p className="font-medium text-maroon-800" lang="ta">
-                    குடும்பத்தினர்
-                  </p>
-                </div>
-              </>
-            )}
+      render: () =>
+        memorial.bookSamarpanam?.trim() ? (
+          <AutoFitBookText text={memorial.bookSamarpanam} lang="ta" />
+        ) : (
+          <div className="mx-auto flex h-full max-w-md flex-col justify-center px-1 text-center">
+            <p className="text-center italic text-stone-600">
+              Dedicated in loving memory of {memorial.fullName}.
+            </p>
+            <div className="pt-4 text-right text-xs text-stone-600">
+              <p lang="ta">இவ்வண்ணம்,</p>
+              <p className="font-medium text-maroon-800" lang="ta">
+                குடும்பத்தினர்
+              </p>
+            </div>
           </div>
-        </div>
-      ),
+        ),
     };
 
     const innerCoverPage: BookPage = {
@@ -969,10 +1133,10 @@ function BookMemorial({
       title: "Memorial Cover",
       render: () => (
         <div className="kalvettu-cover flex h-full flex-col items-center justify-between gap-2 py-1 text-center">
-          {/* Top 3/4 of the page: full-size framed portrait with garlands */}
+          {/* Top 3/4 of the page: auto-fitted framed portrait with garlands (never cut off) */}
           {memorial.profilePhotoUrl && (
-            <div className="flex w-full flex-[3] min-h-0 items-center justify-center overflow-visible">
-              <div className="origin-center scale-[0.9] sm:scale-100">
+            <div className="w-full flex-[3] min-h-0">
+              <AutoFitScaleBox>
                 <MemorialPortraitGestures
                   photoUrl={memorial.profilePhotoUrl}
                   name={memorial.fullName}
@@ -990,7 +1154,7 @@ function BookMemorial({
                   gesturePlacement="around"
                   richDecor={memorial.portraitRichDecor}
                 />
-              </div>
+              </AutoFitScaleBox>
             </div>
           )}
           {/* Bottom 1/4 of the page: name, dates, village */}
@@ -1160,19 +1324,34 @@ function BookMemorial({
       }
 
       if (sectionKey === "tributes" && bookTributes.length > 0) {
-        // One tribute per leaf — mirrors a printed Kalvettu / Ninaivu Malar.
+        // Each tribute starts cleanly on its own A5 page (1 full page, or 2 full pages if long).
         bookTributes.forEach((t, tributeIndex) => {
-          result.push({
-            id: `tribute-${t.tributeId}`,
-            title:
-              bookTributes.length === 1
-                ? "Tribute"
-                : `Tribute ${tributeIndex + 1}`,
-            render: () => (
-              <div className="kalvettu-tribute-leaf">
-                <TributeCard tribute={t} />
-              </div>
-            ),
+          const parts = splitTributeForBook(t);
+          const baseTitle =
+            bookTributes.length === 1
+              ? "Tribute"
+              : `Tribute ${tributeIndex + 1}`;
+          parts.forEach((partSlice) => {
+            result.push({
+              id:
+                partSlice.totalParts === 1
+                  ? `tribute-${t.tributeId}`
+                  : `tribute-${t.tributeId}-p${partSlice.part}`,
+              title:
+                partSlice.part === 2 ? `${baseTitle} (cont.)` : baseTitle,
+              render: () => (
+                <AutoFitTributeLeaf>
+                  <TributeCard
+                    tribute={t}
+                    bookPart={{
+                      part: partSlice.part,
+                      totalParts: partSlice.totalParts,
+                    }}
+                    contentOverride={partSlice.content}
+                  />
+                </AutoFitTributeLeaf>
+              ),
+            });
           });
         });
       }
@@ -1691,7 +1870,10 @@ function BookMemorial({
             data-book-page={page}
             ref={articleRef}
             className={`book-scroll__page${
-              current.id === "cover" || current.id === "memorial-cover"
+              current.id === "cover" ||
+              current.id === "samarpanam" ||
+              current.id === "memorial-cover" ||
+              current.id === "back-cover"
                 ? " book-scroll__page--cover"
                 : ""
             }${current.id.startsWith("tribute-") ? " book-scroll__page--tribute" : ""}`}
