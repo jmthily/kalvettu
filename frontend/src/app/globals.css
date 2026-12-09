@@ -1410,6 +1410,7 @@ html {
   flex: none;
   width: var(--portrait-display-size);
   max-width: min(var(--portrait-display-size), calc(100% - 4.5rem));
+  overflow: visible;
 }
 
 .memorial-portrait__photo-shell {
@@ -1479,6 +1480,7 @@ html {
   aspect-ratio: 5 / 6;
   padding: clamp(0.35rem, 1.2vw, 0.55rem);
   border-radius: 0.35rem;
+  overflow: visible;
   background:
     linear-gradient(145deg, #f6e27a 0%, #d4a843 28%, #8a6a1f 55%, #f0d56a 78%, #b8860b 100%);
   box-shadow:
@@ -1508,15 +1510,18 @@ html {
   filter: drop-shadow(0 4px 8px rgb(0 0 0 / 0.25));
 }
 
+/* Photo-real mala: keep U perfectly centred on the frame */
 .memorial-altar__garland--rich {
-  inset: -10% -8% -12%;
+  inset: auto;
+  left: 50%;
+  top: -8%;
+  bottom: -10%;
+  width: 108%;
+  height: auto;
+  max-height: 118%;
+  transform: translateX(-50%);
   object-fit: contain;
-  width: 116%;
-  height: 120%;
-  left: -8%;
-  top: -10%;
-  right: auto;
-  bottom: auto;
+  object-position: center top;
 }
 
 .memorial-altar__lamp {
@@ -1528,15 +1533,51 @@ html {
   filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.35));
 }
 
+/* ~3/4 of framed photo height (frame is 5:6 → height ≈ 1.2× width) */
 .memorial-altar__lamp--rich {
-  width: clamp(2.35rem, 8vw, 3.75rem);
-  height: clamp(10.5rem, 40vw, 17rem);
+  width: auto;
+  max-width: clamp(2.75rem, 11vw, 4.75rem);
+  height: calc(var(--portrait-display-size) * 0.9);
+  max-height: calc(var(--portrait-display-size) * 0.9);
   object-fit: contain;
   object-position: bottom center;
+  align-self: flex-end;
+  margin-bottom: 0;
+}
+
+.memorial-altar__lamp--right.memorial-altar__lamp--rich {
+  transform: scaleX(-1);
 }
 
 .memorial-portrait--rich-decor.memorial-portrait--square {
-  width: min(calc(var(--portrait-display-size) + 10rem), 100%);
+  width: min(calc(var(--portrait-display-size) + 12rem), 100%);
+}
+
+.memorial-portrait--rich-decor.memorial-portrait--square .memorial-altar__stage {
+  align-items: flex-end;
+  gap: clamp(0.2rem, 1.2vw, 0.75rem);
+}
+
+/* Gesture tip sits under the photo — never over the face */
+.memorial-gesture-tip--below {
+  position: relative;
+  left: auto;
+  top: auto;
+  z-index: 8;
+  margin: 0.65rem auto 0;
+  transform: none;
+  animation: memorial-gesture-tip-fade-below 0.35s ease;
+}
+
+@keyframes memorial-gesture-tip-fade-below {
+  from {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .memorial-altar__flame {

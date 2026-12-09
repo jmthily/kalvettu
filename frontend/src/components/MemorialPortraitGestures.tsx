@@ -367,11 +367,6 @@ export function MemorialPortraitGestures({
       ? rotationOrder[rotateIndex % rotationOrder.length]
       : null;
   const highlightKind = current?.gesture ?? null;
-  const tipAnchor =
-    !useTray && current
-      ? ringIcons.find((icon) => icon.kind === current.gesture) ?? null
-      : null;
-
   const photo = photoUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -472,34 +467,12 @@ export function MemorialPortraitGestures({
               );
             })}
 
-          {!useTray && current && tipAnchor && (
-            <GestureTip
-              current={current}
-              rotateIndex={rotateIndex}
-              total={rotationOrder.length}
-              className="memorial-gesture-tip memorial-gesture-tip--rotate"
-              style={{
-                left: `calc(50% + ${tipAnchor.x}%)`,
-                top: `calc(50% + ${tipAnchor.y}%)`,
-              }}
-            />
-          )}
-
           {!useTray && allEntries.length > 0 && (
-            <>
-              <p className="sr-only">
-                {allEntries.length} care gesture
-                {allEntries.length === 1 ? "" : "s"}. Hover or focus the portrait
-                to rotate through each remembrance.
-              </p>
-              <button
-                type="button"
-                className="memorial-portrait__hover-hit"
-                aria-label={`View ${allEntries.length} care gestures in rotation`}
-                onFocus={() => setHovering(true)}
-                onBlur={() => setHovering(false)}
-              />
-            </>
+            <p className="sr-only">
+              {allEntries.length} care gesture
+              {allEntries.length === 1 ? "" : "s"}. Hover or focus near the
+              portrait to rotate through each remembrance.
+            </p>
           )}
 
           {!useTray && burst && (
@@ -515,6 +488,16 @@ export function MemorialPortraitGestures({
 
         {isSquare && <KuthuVilakku side="right" rich={useRichDecor} />}
       </div>
+
+      {/* Tip below the photo — never overlaid on the face */}
+      {!useTray && current && (
+        <GestureTip
+          current={current}
+          rotateIndex={rotateIndex}
+          total={rotationOrder.length}
+          className="memorial-gesture-tip memorial-gesture-tip--below"
+        />
+      )}
 
       {useTray && (
         <div className="memorial-altar__tray" {...hoverHandlers}>

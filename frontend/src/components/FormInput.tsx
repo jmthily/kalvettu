@@ -134,14 +134,33 @@ function TamilFormInput({
   );
 }
 
+/**
+ * Password field with Show/Hide.
+ * Remounts the input when toggling (key) so Safari/Chrome actually reveal text
+ * instead of keeping password masking after type changes.
+ */
 function PasswordFormInput({
   label,
   className,
   id,
+  name,
+  defaultValue,
+  value: valueProp,
+  onChange,
+  autoComplete,
+  type: _ignoredType,
   ...rest
-}: Omit<FormInputProps, "type">) {
+}: FormInputProps) {
   const inputId = id || label.toLowerCase().replace(/\s+/g, "-");
   const [visible, setVisible] = useState(false);
+  const controlled = valueProp !== undefined;
+  const [inner, setInner] = useState(() => String(defaultValue ?? ""));
+  const value = controlled ? String(valueProp ?? "") : inner;
+
+  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
+    if (!controlled) setInner(e.target.value);
+    onChange?.(e);
+  }
 
   return (
     <div className="space-y-1.5">
@@ -150,15 +169,21 @@ function PasswordFormInput({
       </label>
       <div className="relative">
         <input
+          key={visible ? "password-visible" : "password-hidden"}
           id={inputId}
-          type={visible ? "text" : "password"}
-          className={inputClassName(cn("pr-20", className))}
+          name={name}
           {...rest}
+          type={visible ? "text" : "password"}
+          value={value}
+          onChange={handleChange}
+          autoComplete={autoComplete ?? (visible ? "off" : "current-password")}
+          spellCheck={visible ? false : undefined}
+          className={inputClassName(cn("pr-20", className))}
         />
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
-          className="absolute inset-y-0 right-2 my-auto h-8 rounded px-2 text-xs font-medium text-maroon-700 hover:bg-maroon-50 hover:text-maroon-800"
+          className="absolute inset-y-0 right-2 z-10 my-auto h-8 rounded px-2 text-xs font-medium text-maroon-700 hover:bg-maroon-50 hover:text-maroon-800"
           aria-pressed={visible}
           aria-label={visible ? "Hide password" : "Show password"}
         >
@@ -173,7 +198,15 @@ export function FormInput(props: FormInputProps) {
   const { label, className, id, type, ...rest } = props;
   // Tamil typing only makes sense for free-text fields.
   if (type === "password") {
-    return <PasswordFormInput label={label} className={className} id={id} {...rest} />;
+    return (
+      <PasswordFormInput
+        label={label}
+        className={className}
+        id={id}
+        type="password"
+        {...rest}
+      />
+    );
   }
   if (type !== undefined && type !== "text") {
     const inputId = id || label.toLowerCase().replace(/\s+/g, "-");
