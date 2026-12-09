@@ -1655,6 +1655,16 @@ function CarePanel({
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [gestureSort, setGestureSort] = useState<"desc" | "asc">("desc");
+  const gestureRowRef = useRef<HTMLUListElement>(null);
+
+  function scrollGestures(direction: -1 | 1) {
+    const el = gestureRowRef.current;
+    if (!el) return;
+    el.scrollBy({
+      left: direction * Math.max(el.clientWidth * 0.9, 260),
+      behavior: "smooth",
+    });
+  }
 
   function toggleGesture(kind: CareGestureKind) {
     setSelected((prev) =>
@@ -1792,22 +1802,49 @@ function CarePanel({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <h4 className="font-serif text-lg text-maroon-800 sm:text-xl">
             Recent gestures
+            {sortedGestures.length > 0 && (
+              <span className="ml-2 font-sans text-xs font-normal text-stone-500">
+                ({sortedGestures.length})
+              </span>
+            )}
           </h4>
           {sortedGestures.length > 0 && (
-            <label className="flex items-center gap-2 text-sm text-stone-600">
-              <span className="shrink-0">Sort</span>
-              <select
-                value={gestureSort}
-                onChange={(e) =>
-                  setGestureSort(e.target.value === "asc" ? "asc" : "desc")
-                }
-                className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm text-stone-700"
-                aria-label="Sort gestures by time"
-              >
-                <option value="desc">Newest first</option>
-                <option value="asc">Oldest first</option>
-              </select>
-            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 text-sm text-stone-600">
+                <span className="shrink-0">Sort</span>
+                <select
+                  value={gestureSort}
+                  onChange={(e) =>
+                    setGestureSort(e.target.value === "asc" ? "asc" : "desc")
+                  }
+                  className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm text-stone-700"
+                  aria-label="Sort gestures by time"
+                >
+                  <option value="desc">Newest first</option>
+                  <option value="asc">Oldest first</option>
+                </select>
+              </label>
+              {sortedGestures.length > 3 && (
+                <div className="no-print flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => scrollGestures(-1)}
+                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm text-stone-700 hover:bg-stone-50"
+                    aria-label="Scroll to previous gestures"
+                  >
+                    ←
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollGestures(1)}
+                    className="rounded-lg border border-maroon-300 bg-maroon-50 px-2.5 py-1.5 text-sm font-medium text-maroon-800 hover:bg-maroon-100"
+                    aria-label="Scroll to next gestures"
+                  >
+                    →
+                  </button>
+                </div>
+              )}
+            </div>
           )}
         </div>
         {sortedGestures.length === 0 ? (
@@ -1815,11 +1852,14 @@ function CarePanel({
             No gestures yet. Be the first to leave one.
           </p>
         ) : (
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <ul
+            ref={gestureRowRef}
+            className="mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2"
+          >
             {sortedGestures.map((entry) => (
               <li
                 key={entry.careId}
-                className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"
+                className="w-[82%] shrink-0 snap-start rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:w-[calc((100%-0.75rem)/2)] lg:w-[calc((100%-1.5rem)/3)]"
               >
                 <p className="break-words text-base font-medium text-maroon-800">
                   {CARE_GESTURE_META[entry.gesture]?.emoji ?? "💛"}{" "}
