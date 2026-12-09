@@ -798,79 +798,89 @@ function BookMemorial({
           ? coverFromGallery || memorial.profilePhotoUrl || null
           : memorial.profilePhotoUrl || null;
 
-    const result: BookPage[] = [
-      {
-        id: "cover",
-        title: "Cover",
-        render: () => (
-          <div className="kalvettu-cover space-y-4 text-center">
-            <p className="text-sm uppercase tracking-[0.2em] text-stone-500">
-              In loving memory
-            </p>
-            <p className="font-serif text-base text-maroon-700" lang="ta">
-              நினைவு மலர்
-            </p>
-            {coverImageUrl && (
-              <div className="mx-auto h-48 w-48 overflow-hidden rounded-full border-4 border-gold-200 shadow-sm sm:h-56 sm:w-56">
-                {/* native img so Print/PDF always includes the memorial photo */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={coverImageUrl}
-                  alt={memorial.fullName}
-                  width={224}
-                  height={224}
-                  className="h-full w-full object-cover"
-                />
-              </div>
-            )}
-            <h2 className="font-serif text-3xl text-maroon-800">
-              {memorial.fullName}
-            </h2>
-            {memorial.tamilName && (
-              <p className="text-lg text-stone-700" lang="ta">
-                {memorial.tamilName}
-              </p>
-            )}
-            <p className="text-stone-600">
-              {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
-            </p>
-            {memorial.village && (
-              <p className="text-sm text-stone-500">{memorial.village}</p>
-            )}
-          </div>
-        ),
-      },
-    ];
-
-    if (memorial.profilePhotoUrl) {
-      const portraitUrl = memorial.profilePhotoUrl;
-      result.push({
-        id: "portrait",
-        title: "Portrait",
-        render: () => (
-          <div className="flex flex-col items-center gap-4 text-center">
-            <div className="mx-auto w-full max-w-md overflow-hidden rounded-2xl border border-stone-200 bg-stone-50 shadow-sm">
+    const frontCoverPage: BookPage = {
+      id: "cover",
+      title: "Cover",
+      render: () => (
+        <div className="kalvettu-cover space-y-4 text-center">
+          <p className="text-sm uppercase tracking-[0.2em] text-stone-500">
+            In loving memory
+          </p>
+          <p className="font-serif text-base text-maroon-700" lang="ta">
+            நினைவு மலர்
+          </p>
+          {coverImageUrl && (
+            <div className="mx-auto max-w-xs overflow-hidden rounded-xl border-2 border-gold-200 bg-cream-50/60 p-1.5 shadow-sm">
+              {/* native img so Print/PDF always includes the cover image */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={portraitUrl}
+                src={coverImageUrl}
                 alt={memorial.fullName}
-                width={640}
-                height={800}
-                className="h-auto w-full object-contain"
+                className="mx-auto max-h-64 w-auto rounded-lg object-contain"
               />
             </div>
-            <p className="font-serif text-xl text-maroon-800">
-              {memorial.fullName}
+          )}
+          <h2 className="font-serif text-3xl text-maroon-800">
+            {memorial.fullName}
+          </h2>
+          {memorial.tamilName && (
+            <p className="text-lg text-stone-700" lang="ta">
+              {memorial.tamilName}
             </p>
-            {memorial.tamilName && (
-              <p className="text-stone-600">{memorial.tamilName}</p>
-            )}
-          </div>
-        ),
-      });
-    }
+          )}
+          <p className="text-stone-600">
+            {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
+          </p>
+          {memorial.village && (
+            <p className="text-sm text-stone-500">{memorial.village}</p>
+          )}
+        </div>
+      ),
+    };
+
+    const innerCoverPage: BookPage = {
+      id: "memorial-cover",
+      title: "Memorial Cover",
+      render: () => (
+        <div className="kalvettu-cover space-y-4 text-center">
+          <p className="text-sm uppercase tracking-[0.2em] text-stone-500">
+            In loving memory
+          </p>
+          {memorial.profilePhotoUrl && (
+            <div className="mx-auto h-48 w-48 overflow-hidden rounded-full border-4 border-gold-200 shadow-sm sm:h-56 sm:w-56">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={memorial.profilePhotoUrl}
+                alt={memorial.fullName}
+                width={224}
+                height={224}
+                className="h-full w-full object-cover"
+              />
+            </div>
+          )}
+          <h2 className="font-serif text-3xl text-maroon-800">
+            {memorial.fullName}
+          </h2>
+          {memorial.tamilName && (
+            <p className="text-lg text-stone-700" lang="ta">
+              {memorial.tamilName}
+            </p>
+          )}
+          <p className="text-stone-600">
+            {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
+          </p>
+          {memorial.village && (
+            <p className="text-sm text-stone-500">{memorial.village}</p>
+          )}
+        </div>
+      ),
+    };
+
+    const result: BookPage[] = [frontCoverPage];
 
     for (const sectionKey of sectionOrder) {
+      if (sectionKey === "family") continue;
+
       if (sectionKey === "bio" && (memorial.biography || memorial.lifeHistory)) {
         result.push({
           id: "bio",
@@ -1040,6 +1050,25 @@ function BookMemorial({
           ),
         });
       }
+    }
+
+    // Place Memorial Cover as the 3rd page (index 2).
+    const coverInsertAt = Math.min(2, result.length);
+    result.splice(coverInsertAt, 0, innerCoverPage);
+
+    // Family tree is always the last page of the book.
+    if (family.length > 0) {
+      result.push({
+        id: "family",
+        title: "Family",
+        render: () => (
+          <FamilyTreeView
+            memorial={memorial}
+            members={family}
+            showPrintControls={false}
+          />
+        ),
+      });
     }
 
     return result;
@@ -1473,7 +1502,9 @@ function BookMemorial({
             data-book-page={index}
             ref={index === page ? articleRef : undefined}
             className={`book-scroll__page${
-              p.id === "cover" ? " book-scroll__page--cover" : ""
+              p.id === "cover" || p.id === "memorial-cover"
+                ? " book-scroll__page--cover"
+                : ""
             }${p.id.startsWith("tribute-") ? " book-scroll__page--tribute" : ""}`}
           >
             <div
@@ -1490,7 +1521,7 @@ function BookMemorial({
               <p className="book-scroll__folio">
                 {String(index + 1).padStart(2, "0")}
               </p>
-              {p.id !== "cover" && (
+              {p.id !== "cover" && p.id !== "memorial-cover" && (
                 <h2 className="mb-4 font-serif text-xl text-maroon-800 sm:mb-6 sm:text-2xl">
                   {p.title}
                 </h2>
@@ -1549,7 +1580,9 @@ function BookMemorial({
             key={p.id}
             className={`book-print-page${p.id === "family" ? " book-print-page--family" : ""}`}
           >
-            {!familyOnlyPrint && p.id !== "cover" && (
+            {!familyOnlyPrint &&
+              p.id !== "cover" &&
+              p.id !== "memorial-cover" && (
               <h2 className="mb-4 font-serif text-2xl text-maroon-800">
                 {p.title}
               </h2>

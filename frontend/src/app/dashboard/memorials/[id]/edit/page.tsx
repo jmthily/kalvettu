@@ -488,9 +488,9 @@ export default function EditMemorialPage() {
                 Book cover image
               </p>
               <p className="text-xs text-stone-500">
-                Shown on the book cover page. A separate Portrait page with the
-                memorial profile photo is added automatically when a profile
-                photo exists.
+                Shown on Page 1 of the book (e.g. a God&apos;s image or custom
+                cover uploaded in Media). The memorial person&apos;s cover page
+                appears on Page 3, and the Family Tree is placed at the end.
               </p>
               <div className="space-y-2">
                 {(
