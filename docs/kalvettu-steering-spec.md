@@ -73,8 +73,12 @@ Fields on memorial / profile (when present):
 | `bookSectionOrder` | Ordered list of section keys for book pages (e.g. `bio`, `family`, `media`, `events`, `tributes`, `care`, `share`) |
 | `bookPhotoMode` | `all` \| `selected` |
 | `bookSelectedPhotoIds` | Media IDs used when mode is `selected` |
+| `bookTributeMode` | `all` \| `selected` — which tributes appear in the online / print Kalvettu |
+| `bookTributeIds` | Ordered tribute IDs when mode is `selected` (each tribute is its own book page) |
 
 Cover page always comes first. Empty sections are skipped.
+
+**Admin Print tab** (`/dashboard/memorials/:id/print`): design tribute inclusion/order, save to the memorial, then open book view (`?view=book`) or print options (`?view=book&print=1`). Online book page-turn should match the printable leaf layout.
 
 ---
 

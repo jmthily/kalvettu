@@ -388,11 +388,74 @@ html {
 
 .book-scroll__folio {
   margin: 0 0 0.75rem;
-  text-align: right;
+  text-align: center;
   font-size: 0.7rem;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: rgb(168 162 158);
+}
+
+/* Physical Kalvettu leaf: ornate frame + page-turn motion */
+.kalvettu-sheet {
+  border: 1px solid rgb(120 53 15 / 0.35);
+  box-shadow:
+    0 12px 32px rgb(28 25 23 / 0.1),
+    inset 0 0 0 6px rgb(255 252 247),
+    inset 0 0 0 7px rgb(180 83 9 / 0.28),
+    inset 4px 0 0 rgb(212 168 67 / 0.4);
+  transform-origin: left center;
+  backface-visibility: hidden;
+}
+
+.book-scroll__page--cover .kalvettu-sheet {
+  background:
+    linear-gradient(180deg, rgb(255 252 247), rgb(250 245 235)),
+    repeating-linear-gradient(
+      90deg,
+      rgb(127 29 29 / 0.08) 0 10px,
+      rgb(22 101 52 / 0.08) 10px 20px
+    );
+}
+
+.kalvettu-sheet--turn-next {
+  animation: kalvettu-turn-next 0.45s ease-out;
+}
+
+.kalvettu-sheet--turn-prev {
+  animation: kalvettu-turn-prev 0.45s ease-out;
+}
+
+@keyframes kalvettu-turn-next {
+  from {
+    transform: perspective(1200px) rotateY(-18deg);
+    opacity: 0.72;
+  }
+  to {
+    transform: perspective(1200px) rotateY(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes kalvettu-turn-prev {
+  from {
+    transform: perspective(1200px) rotateY(18deg);
+    opacity: 0.72;
+  }
+  to {
+    transform: perspective(1200px) rotateY(0deg);
+    opacity: 1;
+  }
+}
+
+.kalvettu-tribute-leaf {
+  min-height: 12rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kalvettu-sheet--turn-next,
+  .kalvettu-sheet--turn-prev {
+    animation: none;
+  }
 }
 
 .family-tree-tier + .family-tree-tier {

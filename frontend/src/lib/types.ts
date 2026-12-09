@@ -20,6 +20,9 @@ export interface Memorial {
   bookSectionOrder?: string[] | null;
   bookPhotoMode?: "all" | "selected" | null;
   bookSelectedPhotoIds?: string[] | null;
+  /** Print / online book tributes: all approved, or selected ordered IDs. */
+  bookTributeMode?: "all" | "selected" | null;
+  bookTributeIds?: string[] | null;
   /** Book cover image source. */
   bookCoverMode?: "profile" | "media" | "none" | null;
   /** Gallery mediaId when bookCoverMode is "media". */

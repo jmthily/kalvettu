@@ -28,6 +28,7 @@ import {
   normalizeSectionOrder,
   type MemorialSectionKey,
 } from "@/lib/memorial-sections";
+import { orderBookTributes } from "@/lib/book-tributes";
 import {
   CARE_GESTURE_META,
   CARE_STAT_ORDER,
@@ -47,9 +48,12 @@ type BookPage = {
 export default function MemorialPublicView({
   slug,
   initialView = "classic",
+  openPrintOptions = false,
 }: {
   slug: string;
   initialView?: MemorialViewMode;
+  /** Open Print / Save as PDF panel when landing in book view (admin Print tab). */
+  openPrintOptions?: boolean;
 }) {
   const [memorial, setMemorial] = useState<Memorial | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -93,17 +97,26 @@ export default function MemorialPublicView({
     );
   }
 
-  return <MemorialContent memorial={memorial} slug={slug} initialView={initialView} />;
+  return (
+    <MemorialContent
+      memorial={memorial}
+      slug={slug}
+      initialView={initialView}
+      openPrintOptions={openPrintOptions}
+    />
+  );
 }
 
 function MemorialContent({
   memorial,
   slug,
   initialView,
+  openPrintOptions,
 }: {
   memorial: Memorial;
   slug: string;
   initialView: MemorialViewMode;
+  openPrintOptions: boolean;
 }) {
   const [family, setFamily] = useState<FamilyMember[]>([]);
   const [tributes, setTributes] = useState<Tribute[]>([]);
@@ -251,6 +264,7 @@ function MemorialContent({
             care={care}
             events={events}
             slug={slug}
+            openPrintOptions={openPrintOptions}
             onCareCreated={(entry) => {
               setCare((prev) => [entry, ...prev]);
               setBurstGesture(entry.gesture);
@@ -738,6 +752,7 @@ function BookMemorial({
   care,
   events,
   slug,
+  openPrintOptions = false,
   onCareCreated,
 }: {
   memorial: Memorial;
@@ -749,6 +764,7 @@ function BookMemorial({
   care: CareGesture[];
   events: MemorialEvent[];
   slug: string;
+  openPrintOptions?: boolean;
   onCareCreated: (entry: CareGesture) => void;
 }) {
   const pages = useMemo<BookPage[]>(() => {
@@ -760,6 +776,12 @@ function BookMemorial({
       photoMode === "selected"
         ? photos.filter((p) => selectedPhotoIds.includes(p.mediaId))
         : photos;
+
+    const bookTributes = orderBookTributes(
+      tributes,
+      memorial.bookTributeMode,
+      memorial.bookTributeIds
+    );
 
     const hasMedia =
       bookPhotos.length > 0 || videos.length > 0 || audios.length > 0;
@@ -781,9 +803,12 @@ function BookMemorial({
         id: "cover",
         title: "Cover",
         render: () => (
-          <div className="space-y-4 text-center">
-            <p className="text-sm uppercase tracking-widest text-stone-500">
+          <div className="kalvettu-cover space-y-4 text-center">
+            <p className="text-sm uppercase tracking-[0.2em] text-stone-500">
               In loving memory
+            </p>
+            <p className="font-serif text-base text-maroon-700" lang="ta">
+              நினைவு மலர்
             </p>
             {coverImageUrl && (
               <div className="mx-auto h-48 w-48 overflow-hidden rounded-full border-4 border-gold-200 shadow-sm sm:h-56 sm:w-56">
@@ -802,7 +827,9 @@ function BookMemorial({
               {memorial.fullName}
             </h2>
             {memorial.tamilName && (
-              <p className="text-lg text-stone-700">{memorial.tamilName}</p>
+              <p className="text-lg text-stone-700" lang="ta">
+                {memorial.tamilName}
+              </p>
             )}
             <p className="text-stone-600">
               {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
@@ -947,17 +974,21 @@ function BookMemorial({
         });
       }
 
-      if (sectionKey === "tributes" && tributes.length > 0) {
-        result.push({
-          id: "tributes",
-          title: "Tributes & Memories",
-          render: () => (
-            <div className="space-y-4">
-              {tributes.map((t) => (
-                <TributeCard key={t.tributeId} tribute={t} />
-              ))}
-            </div>
-          ),
+      if (sectionKey === "tributes" && bookTributes.length > 0) {
+        // One tribute per leaf — mirrors a printed Kalvettu / Ninaivu Malar.
+        bookTributes.forEach((t, tributeIndex) => {
+          result.push({
+            id: `tribute-${t.tributeId}`,
+            title:
+              bookTributes.length === 1
+                ? "Tribute"
+                : `Tribute ${tributeIndex + 1}`,
+            render: () => (
+              <div className="kalvettu-tribute-leaf">
+                <TributeCard tribute={t} />
+              </div>
+            ),
+          });
         });
       }
 
@@ -1014,6 +1045,8 @@ function BookMemorial({
     memorial.bookPhotoMode,
     memorial.bookSectionOrder,
     memorial.bookSelectedPhotoIds,
+    memorial.bookTributeMode,
+    memorial.bookTributeIds,
     memorial.bookCoverMode,
     memorial.bookCoverMediaId,
     memorial.profilePhotoUrl,
@@ -1026,8 +1059,9 @@ function BookMemorial({
   ]);
 
   const [page, setPage] = useState(0);
+  const [turnDir, setTurnDir] = useState<"next" | "prev" | null>(null);
   const [reading, setReading] = useState(false);
-  const [showPrintOptions, setShowPrintOptions] = useState(false);
+  const [showPrintOptions, setShowPrintOptions] = useState(openPrintOptions);
   const [printSectionIds, setPrintSectionIds] = useState<string[]>([]);
   /** When true, print job is family-tree-only (landscape-friendly). */
   const [familyOnlyPrint, setFamilyOnlyPrint] = useState(false);
@@ -1107,12 +1141,15 @@ function BookMemorial({
 
   function goToBookPage(next: number) {
     const clamped = Math.max(0, Math.min(pages.length - 1, next));
+    if (clamped === page) return;
+    setTurnDir(clamped > page ? "next" : "prev");
     setPage(clamped);
     const scroller = bookScrollRef.current;
     const panel = scroller?.querySelector<HTMLElement>(
       `[data-book-page="${clamped}"]`
     );
     panel?.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.setTimeout(() => setTurnDir(null), 480);
   }
 
   function stopReading() {
@@ -1431,11 +1468,21 @@ function BookMemorial({
             ref={index === page ? articleRef : undefined}
             className={`book-scroll__page${
               p.id === "cover" ? " book-scroll__page--cover" : ""
-            }`}
+            }${p.id.startsWith("tribute-") ? " book-scroll__page--tribute" : ""}`}
           >
-            <div className="book-scroll__sheet">
+            <div
+              className={`book-scroll__sheet kalvettu-sheet${
+                index === page && turnDir === "next"
+                  ? " kalvettu-sheet--turn-next"
+                  : ""
+              }${
+                index === page && turnDir === "prev"
+                  ? " kalvettu-sheet--turn-prev"
+                  : ""
+              }`}
+            >
               <p className="book-scroll__folio">
-                {index + 1} / {pages.length}
+                {String(index + 1).padStart(2, "0")}
               </p>
               {p.id !== "cover" && (
                 <h2 className="mb-4 font-serif text-xl text-maroon-800 sm:mb-6 sm:text-2xl">
@@ -1458,7 +1505,7 @@ function BookMemorial({
           disabled={page === 0}
           className="w-full rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700 disabled:opacity-40 sm:w-auto"
         >
-          ← Previous page
+          ← Turn page
         </button>
         <button
           type="button"
@@ -1469,7 +1516,7 @@ function BookMemorial({
           disabled={page === pages.length - 1}
           className="w-full rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white disabled:opacity-40 sm:w-auto"
         >
-          Next page →
+          Turn page →
         </button>
       </div>
 

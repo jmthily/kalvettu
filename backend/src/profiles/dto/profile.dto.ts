@@ -97,6 +97,15 @@ export class UpdateProfileDto {
   bookSelectedPhotoIds?: string[];
 
   @IsOptional()
+  @IsEnum(['all', 'selected'])
+  bookTributeMode?: 'all' | 'selected';
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  bookTributeIds?: string[];
+
+  @IsOptional()
   @IsIn(['profile', 'media', 'none'])
   bookCoverMode?: 'profile' | 'media' | 'none';
 

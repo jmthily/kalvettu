@@ -59,6 +59,9 @@ export interface ProfileRecord {
   bookSectionOrder?: string[];
   bookPhotoMode?: 'all' | 'selected';
   bookSelectedPhotoIds?: string[];
+  /** Print / online book tributes: all approved, or selected ordered IDs. */
+  bookTributeMode?: 'all' | 'selected';
+  bookTributeIds?: string[];
   /** Book cover: profile photo, a gallery media item, or none. */
   bookCoverMode?: 'profile' | 'media' | 'none';
   bookCoverMediaId?: string;

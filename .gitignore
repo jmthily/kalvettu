@@ -26,3 +26,6 @@ backend/.env
 # Debug logs
 npm-debug.log*
 yarn-debug.log*
+
+# Local tooling
+.venv-pdf/

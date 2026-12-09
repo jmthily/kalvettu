@@ -5,9 +5,15 @@ export default async function MemorialPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; print?: string }>;
 }) {
   const { slug } = await params;
   const qp = await searchParams;
-  return <MemorialPublicView slug={slug} initialView={qp.view === "book" ? "book" : "classic"} />;
+  return (
+    <MemorialPublicView
+      slug={slug}
+      initialView={qp.view === "book" ? "book" : "classic"}
+      openPrintOptions={qp.print === "1"}
+    />
+  );
 }

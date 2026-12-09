@@ -72,6 +72,16 @@ export class UpdateMemorialDto {
   @IsString({ each: true })
   bookSelectedPhotoIds?: string[];
 
+  /** Print / online book tributes: include all approved, or a selected ordered list. */
+  @IsOptional()
+  @IsEnum(['all', 'selected'])
+  bookTributeMode?: 'all' | 'selected';
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  bookTributeIds?: string[];
+
   @IsOptional()
   @IsIn(['profile', 'media', 'none'])
   bookCoverMode?: 'profile' | 'media' | 'none';
