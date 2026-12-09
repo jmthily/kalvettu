@@ -196,6 +196,19 @@ export const api = {
         {},
         false
       ),
+    react: (
+      memorialId: string,
+      tributeId: string,
+      kind: "like" | "prayer"
+    ) =>
+      apiFetch<{ likesCount: number; prayersCount: number }>(
+        `/memorials/${memorialId}/tributes/${tributeId}/react`,
+        {
+          method: "POST",
+          body: JSON.stringify({ kind }),
+        },
+        false
+      ),
     list: (memorialId: string) =>
       apiFetch<Tribute[]>(`/memorials/${memorialId}/tributes`),
     create: (

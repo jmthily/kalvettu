@@ -176,6 +176,8 @@ export interface StoryRecord {
   privacyLevel: PrivacyLevel;
   approved: boolean;
   sortOrder?: number;
+  likesCount?: number;
+  prayersCount?: number;
   createdAt: string;
 }
 

@@ -135,6 +135,27 @@ export class StoriesService {
     return story;
   }
 
+  async reactToTribute(
+    profileId: string,
+    storyId: string,
+    kind: 'like' | 'prayer',
+  ): Promise<{ likesCount: number; prayersCount: number }> {
+    const story = await this.findOne(profileId, storyId);
+    if (!story || story.storyType !== 'tribute' || !story.approved) {
+      throw new NotFoundException('Tribute not found');
+    }
+    if (kind === 'like') {
+      story.likesCount = (story.likesCount ?? 0) + 1;
+    } else {
+      story.prayersCount = (story.prayersCount ?? 0) + 1;
+    }
+    await this.db.put(this.table(), story);
+    return {
+      likesCount: story.likesCount ?? 0,
+      prayersCount: story.prayersCount ?? 0,
+    };
+  }
+
   async delete(profileId: string, storyId: string): Promise<void> {
     await this.db.delete(this.table(), { profileId, storyId });
   }

@@ -110,6 +110,8 @@ export interface Tribute {
   message: string;
   approved: boolean;
   sortOrder?: number | null;
+  likesCount?: number;
+  prayersCount?: number;
   createdAt: string;
 }
 

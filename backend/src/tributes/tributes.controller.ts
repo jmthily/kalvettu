@@ -25,6 +25,7 @@ import { resolveS3Content, normalizeTributeHtmlForStorage } from '../common/cont
 import { newId } from '../common/utils';
 import {
   CreateTributeDto,
+  ReactTributeDto,
   ReorderTributesDto,
   TributeActionDto,
   UpdateTributeDto,
@@ -98,6 +99,16 @@ export class MemorialTributesController {
   async listPublic(@Param('memorialId') memorialId: string) {
     const tributes = await this.stories.listTributes(memorialId, true);
     return Promise.all(tributes.map((t) => this.toTributeResolved(t)));
+  }
+
+  /** Public reaction (like / prayer) on an approved tribute. */
+  @Post(':tributeId/react')
+  async react(
+    @Param('memorialId') memorialId: string,
+    @Param('tributeId') tributeId: string,
+    @Body() dto: ReactTributeDto,
+  ) {
+    return this.stories.reactToTribute(memorialId, tributeId, dto.kind);
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)

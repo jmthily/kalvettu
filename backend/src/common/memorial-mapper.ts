@@ -70,6 +70,8 @@ export interface TributeDto {
   message: string;
   approved: boolean;
   sortOrder?: number;
+  likesCount: number;
+  prayersCount: number;
   createdAt: string;
 }
 
@@ -207,6 +209,8 @@ export function toTribute(s: StoryRecord): TributeDto {
     message: s.content,
     approved: s.approved,
     sortOrder: s.sortOrder,
+    likesCount: s.likesCount ?? 0,
+    prayersCount: s.prayersCount ?? 0,
     createdAt: s.createdAt,
   };
 }

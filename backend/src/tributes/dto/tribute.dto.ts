@@ -1,4 +1,4 @@
-import { IsArray, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsIn, IsOptional, IsString } from 'class-validator';
 
 export class CreateTributeDto {
   @IsString()
@@ -34,4 +34,9 @@ export class UpdateTributeDto {
   @IsOptional() @IsString() location?: string;
 
   @IsOptional() @IsString() message?: string;
+}
+
+export class ReactTributeDto {
+  @IsIn(['like', 'prayer'])
+  kind!: 'like' | 'prayer';
 }
