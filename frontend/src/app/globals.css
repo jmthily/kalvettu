@@ -2168,14 +2168,15 @@ html {
   left: calc(var(--tray-side-gutter) + 8%);
   right: calc(var(--tray-side-gutter) + 8%);
   bottom: var(--tray-floor);
-  z-index: 5;
+  z-index: 6;
   display: flex;
   flex-wrap: nowrap;
   align-items: flex-end;
   justify-content: center;
-  gap: 0.15rem 0.35rem;
+  gap: 0.2rem 0.45rem;
   overflow: visible;
   pointer-events: none;
+  isolation: isolate;
 }
 
 .memorial-altar__tray-empty {
@@ -2345,56 +2346,34 @@ header[data-portrait-backdrop="black"] .memorial-altar__tray-empty {
   transform-origin: center center;
 }
 
-/* Back-left cluster */
+/* Far back-left — clear of centre offerings */
 .memorial-altar__bloom-img--a {
-  left: calc(var(--tray-side-gutter) + 6%);
-  bottom: calc(var(--tray-floor) + 1.05rem);
-  width: clamp(1.7rem, 5vw, 2.45rem);
-  transform: rotate(-28deg) scale(0.95);
-}
-
-/* Mid-left, slightly forward */
-.memorial-altar__bloom-img--b {
-  left: calc(var(--tray-side-gutter) + 16%);
-  bottom: calc(var(--tray-floor) + 0.35rem);
-  width: clamp(1.45rem, 4.2vw, 2.05rem);
-  transform: rotate(18deg) scale(0.88);
-  opacity: 0.92;
-}
-
-/* Back-right leaves */
-.memorial-altar__bloom-img--c {
-  right: calc(var(--tray-side-gutter) + 7%);
-  bottom: calc(var(--tray-floor) + 1.15rem);
-  width: clamp(1.6rem, 4.8vw, 2.3rem);
-  transform: rotate(32deg) scale(0.9);
-}
-
-/* Front-right bloom */
-.memorial-altar__bloom-img--d {
-  right: calc(var(--tray-side-gutter) + 15%);
-  bottom: calc(var(--tray-floor) + 0.2rem);
-  width: clamp(1.5rem, 4.4vw, 2.15rem);
-  transform: rotate(-14deg) scale(0.86);
-}
-
-/* Small garland piece near back centre */
-.memorial-altar__bloom-img--e {
-  left: 48%;
-  bottom: calc(var(--tray-floor) + 1.35rem);
-  width: clamp(1.25rem, 3.8vw, 1.85rem);
-  transform: translateX(-50%) rotate(8deg) scale(0.8);
-  opacity: 0.88;
-}
-
-/* Overlapping flower tucked under left offerings */
-.memorial-altar__bloom-img--f {
-  left: calc(var(--tray-side-gutter) + 28%);
-  bottom: calc(var(--tray-floor) + 0.55rem);
-  width: clamp(1.35rem, 4vw, 1.95rem);
-  transform: rotate(42deg) scale(0.78);
-  opacity: 0.9;
+  left: calc(var(--tray-side-gutter) + 2%);
+  bottom: calc(var(--tray-floor) + 1.2rem);
+  width: clamp(1.35rem, 3.8vw, 1.9rem);
+  transform: rotate(-32deg) scale(0.88);
   z-index: 1;
+  opacity: 0.85;
+}
+
+/* Far back-right leaves */
+.memorial-altar__bloom-img--c {
+  right: calc(var(--tray-side-gutter) + 2%);
+  bottom: calc(var(--tray-floor) + 1.25rem);
+  width: clamp(1.3rem, 3.6vw, 1.85rem);
+  transform: rotate(28deg) scale(0.85);
+  z-index: 1;
+  opacity: 0.85;
+}
+
+/* Far front-right garland scrap */
+.memorial-altar__bloom-img--d {
+  right: calc(var(--tray-side-gutter) + 4%);
+  bottom: calc(var(--tray-floor) + 0.15rem);
+  width: clamp(1.2rem, 3.4vw, 1.7rem);
+  transform: rotate(-18deg) scale(0.8);
+  z-index: 1;
+  opacity: 0.8;
 }
 
 .memorial-altar__bloom--a {
@@ -2650,8 +2629,21 @@ header[data-portrait-backdrop="black"] .memorial-altar__tray-empty {
   animation-duration: 3.6s, 0.9s;
 }
 
+/* Tray flowers stay low so they don't cover upright candle/lamp */
+.memorial-gesture--tray.memorial-gesture--flowers,
+.memorial-gesture--tray.memorial-gesture--garland,
+.memorial-gesture--tray.memorial-gesture--leaves {
+  z-index: 2;
+}
+
+.memorial-gesture--tray.memorial-gesture--flowers {
+  width: clamp(1.85rem, 5vmin, 2.45rem);
+  height: clamp(1.85rem, 5vmin, 2.45rem);
+}
+
 /* Tray candle — taller offering with a soft flame halo (no float) */
 .memorial-gesture--tray.memorial-gesture--candle {
+  z-index: 8;
   width: clamp(2.35rem, 6.4vmin, 3.15rem);
   height: clamp(2.85rem, 7.6vmin, 3.75rem);
   background: transparent;
@@ -2660,6 +2652,10 @@ header[data-portrait-backdrop="black"] .memorial-altar__tray-empty {
     drop-shadow(0 2px 3px rgb(0 0 0 / 0.4));
   animation: memorial-candle-glow 1.8s ease-in-out infinite !important;
   transform: none !important;
+}
+
+.memorial-gesture--tray.memorial-gesture--lamp {
+  z-index: 7;
 }
 
 .memorial-gesture--tray.memorial-gesture--candle .memorial-gesture__photo {

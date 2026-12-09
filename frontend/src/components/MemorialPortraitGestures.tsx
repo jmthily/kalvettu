@@ -8,7 +8,11 @@ import {
   type FocusEvent,
 } from "react";
 import type { CareGesture, CareGestureKind } from "@/lib/types";
-import { CARE_GESTURE_META, CARE_STAT_ORDER } from "@/lib/care-gestures";
+import {
+  CARE_GESTURE_META,
+  CARE_STAT_ORDER,
+  TRAY_GESTURE_ORDER,
+} from "@/lib/care-gestures";
 import {
   normalizePortraitFrameStyle,
   normalizePortraitGarlandStyle,
@@ -62,14 +66,17 @@ function shuffleGestures(entries: CareGesture[]): CareGesture[] {
   return out;
 }
 
-function uniqueKinds(entries: CareGesture[]): CareGestureKind[] {
+function uniqueKinds(
+  entries: CareGesture[],
+  order: CareGestureKind[] = CARE_STAT_ORDER
+): CareGestureKind[] {
   const counts = Object.fromEntries(
     CARE_STAT_ORDER.map((k) => [k, 0])
   ) as Record<CareGestureKind, number>;
   for (const entry of entries) {
     if (entry.gesture in counts) counts[entry.gesture] += 1;
   }
-  return CARE_STAT_ORDER.filter((k) => counts[k] > 0);
+  return order.filter((k) => counts[k] > 0);
 }
 
 function placeUniqueKinds(entries: CareGesture[]): RingIcon[] {
@@ -216,19 +223,12 @@ function TrayDecor() {
           <span className="memorial-altar__smoke-wisp memorial-altar__smoke-wisp--c" />
         </span>
       </div>
-      {/* Loose flowers lying on the tray bed (behind offerings) */}
+      {/* Edge-only décor — keep the plate centre clear for real offerings */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={PORTRAIT_GESTURE_ICON_SRC.flowers}
         alt=""
         className="memorial-altar__bloom-img memorial-altar__bloom-img--a"
-        draggable={false}
-      />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={PORTRAIT_GESTURE_ICON_SRC.flowers}
-        alt=""
-        className="memorial-altar__bloom-img memorial-altar__bloom-img--b"
         draggable={false}
       />
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -243,20 +243,6 @@ function TrayDecor() {
         src={PORTRAIT_GESTURE_ICON_SRC.garland}
         alt=""
         className="memorial-altar__bloom-img memorial-altar__bloom-img--d"
-        draggable={false}
-      />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={PORTRAIT_GESTURE_ICON_SRC.incense}
-        alt=""
-        className="memorial-altar__bloom-img memorial-altar__bloom-img--e"
-        draggable={false}
-      />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={PORTRAIT_GESTURE_ICON_SRC.flowers}
-        alt=""
-        className="memorial-altar__bloom-img memorial-altar__bloom-img--f"
         draggable={false}
       />
     </div>
@@ -360,7 +346,10 @@ export function MemorialPortraitGestures({
     () => placeUniqueKinds(allEntries),
     [allEntries]
   );
-  const trayKinds = useMemo(() => uniqueKinds(allEntries), [allEntries]);
+  const trayKinds = useMemo(
+    () => uniqueKinds(allEntries, TRAY_GESTURE_ORDER),
+    [allEntries]
+  );
 
   useEffect(() => {
     if (!burstGesture || !burstNonce) return;

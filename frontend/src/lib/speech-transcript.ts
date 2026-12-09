@@ -10,10 +10,19 @@ export const TRIBUTE_SPEECH_LANGS: {
   { value: "si-LK", label: "Sinhala" },
 ];
 
+/** Errors where restarting recognition will not help. */
+const FATAL_SPEECH_ERRORS = new Set([
+  "not-allowed",
+  "service-not-allowed",
+  "language-not-supported",
+  "network",
+]);
+
 type SpeechRecognitionLike = {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
+  maxAlternatives?: number;
   start: () => void;
   stop: () => void;
   abort: () => void;
@@ -42,7 +51,26 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
 }
 
 export function speechRecognitionSupported(): boolean {
+  if (typeof window === "undefined") return false;
+  if (!window.isSecureContext) return false;
   return getSpeechRecognitionCtor() !== null;
+}
+
+function messageForSpeechError(code: string): string {
+  switch (code) {
+    case "not-allowed":
+      return "Microphone permission is needed for live transcription. Allow the mic, or type the words below.";
+    case "service-not-allowed":
+      return "Live transcription is blocked in this browser (speech service not allowed). Use Google Chrome on HTTPS, or type the memory below — your recording still attaches.";
+    case "network":
+      return "Live transcription needs a network connection to the browser speech service. Check your connection, or type below.";
+    case "language-not-supported":
+      return "This browser cannot transcribe the selected language. Try English, or type below.";
+    case "audio-capture":
+      return "Could not capture audio for transcription. Close other apps using the mic, or type below.";
+    default:
+      return `Live transcription paused (${code || "error"}). You can keep recording and type the words below.`;
+  }
 }
 
 /**
@@ -65,12 +93,23 @@ export function startSpeechTranscript(
     return () => undefined;
   }
 
+  if (typeof window !== "undefined" && !window.isSecureContext) {
+    handlers.onError?.(
+      "Live transcription needs HTTPS (or localhost). Type the memory below."
+    );
+    return () => undefined;
+  }
+
   const recognition = new Ctor();
   recognition.lang = lang;
   recognition.continuous = true;
   recognition.interimResults = true;
+  if (typeof recognition.maxAlternatives === "number") {
+    recognition.maxAlternatives = 1;
+  }
 
   let stopped = false;
+  let fatal = false;
 
   recognition.onresult = (event) => {
     let interim = "";
@@ -88,35 +127,35 @@ export function startSpeechTranscript(
   recognition.onerror = (event) => {
     const code = event.error ?? "";
     if (code === "aborted" || code === "no-speech") return;
-    if (code === "not-allowed") {
-      handlers.onError?.(
-        "Microphone permission is needed for transcription."
-      );
-      return;
+    if (FATAL_SPEECH_ERRORS.has(code)) {
+      fatal = true;
+      stopped = true;
     }
-    handlers.onError?.(`Transcription paused (${code || "error"}).`);
+    handlers.onError?.(messageForSpeechError(code));
   };
 
   recognition.onend = () => {
     // Keep listening until we explicitly stop (browsers end sessions periodically).
-    if (!stopped) {
-      try {
-        recognition.start();
-      } catch {
-        /* already started */
-      }
+    // Never restart after a fatal error — that loops "service-not-allowed".
+    if (stopped || fatal) return;
+    try {
+      recognition.start();
+    } catch {
+      /* already started */
     }
   };
 
   try {
     recognition.start();
   } catch {
-    handlers.onError?.("Could not start transcription.");
+    handlers.onError?.("Could not start transcription. Type the memory below.");
   }
 
   return () => {
     stopped = true;
     recognition.onend = null;
+    recognition.onerror = null;
+    recognition.onresult = null;
     try {
       recognition.stop();
     } catch {

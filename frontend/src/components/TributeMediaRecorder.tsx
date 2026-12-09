@@ -125,6 +125,9 @@ export function TributeMediaRecorder({
   const [wantTranscript, setWantTranscript] = useState(enableTranscript);
   const [transcriptDraft, setTranscriptDraft] = useState("");
   const [interimTranscript, setInterimTranscript] = useState("");
+  /** Live STT status — separate from recording/upload errors. */
+  const [transcriptNotice, setTranscriptNotice] = useState<string | null>(null);
+  const [transcriptLive, setTranscriptLive] = useState(false);
   /** Detect after mount — SSR has no window.SpeechRecognition. */
   const [sttSupported, setSttSupported] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -183,6 +186,7 @@ export function TributeMediaRecorder({
     stopTranscriptRef.current?.();
     stopTranscriptRef.current = null;
     setInterimTranscript("");
+    setTranscriptLive(false);
   }
 
   function startTranscript() {
@@ -191,6 +195,8 @@ export function TributeMediaRecorder({
     // Keep any text the user already typed; append live speech after it.
     transcriptRef.current = transcriptDraft.trim();
     setInterimTranscript("");
+    setTranscriptNotice(null);
+    setTranscriptLive(true);
     stopTranscriptRef.current = startSpeechTranscript(speechLang, {
       onFinal: (text) => {
         const next = `${transcriptRef.current} ${text}`.replace(/\s+/g, " ").trim();
@@ -198,24 +204,24 @@ export function TributeMediaRecorder({
         setTranscriptDraft(next);
       },
       onInterim: setInterimTranscript,
-      onError: (message) => setError(message),
+      onError: (message) => {
+        setTranscriptLive(false);
+        setTranscriptNotice(message);
+      },
     });
   }
 
   async function startRecording() {
     setError(null);
+    setTranscriptNotice(null);
     clearPreview();
     if (typeof MediaRecorder === "undefined") {
       setError("This browser cannot record audio/video. Try Chrome or Safari 14.3+.");
       return;
     }
     try {
-      // Start speech recognition before MediaRecorder so both can share the mic
-      // session more reliably (Chrome often fails if STT starts second).
-      if (canTranscribe) {
-        startTranscript();
-      }
-
+      // Grant mic first — Web Speech often returns service-not-allowed if it
+      // starts before the page has an active media permission.
       const stream = await navigator.mediaDevices.getUserMedia(
         mode === "audio"
           ? { audio: true }
@@ -282,6 +288,11 @@ export function TributeMediaRecorder({
         recorder.start(250);
       }
       setRecording(true);
+
+      // Start STT after the recorder is running (mic already granted).
+      if (canTranscribe) {
+        window.setTimeout(() => startTranscript(), 120);
+      }
     } catch (err) {
       stopTranscript();
       setError(
@@ -516,8 +527,18 @@ export function TributeMediaRecorder({
                 {!sttSupported && (
                   <p className="mt-1 text-xs text-amber-800">
                     This browser cannot auto-transcribe. Type what you said in
-                    the box below, or open this page in Chrome for live
-                    transcription.
+                    the box below, or open this page in Google Chrome (HTTPS)
+                    for live transcription.
+                  </p>
+                )}
+                {transcriptNotice && (
+                  <p className="mt-1 text-xs text-amber-800" role="status">
+                    {transcriptNotice}
+                  </p>
+                )}
+                {recording && transcriptLive && !transcriptNotice && (
+                  <p className="mt-1 text-xs text-emerald-800" role="status">
+                    Listening for speech…
                   </p>
                 )}
               </div>
@@ -526,7 +547,7 @@ export function TributeMediaRecorder({
                   htmlFor="tribute-transcript"
                   className="block text-xs font-medium text-stone-600"
                 >
-                  {recording
+                  {recording && transcriptLive
                     ? "Transcript (live)"
                     : "Transcript (edit before attach)"}
                 </label>
@@ -534,21 +555,22 @@ export function TributeMediaRecorder({
                   id="tribute-transcript"
                   rows={3}
                   value={
-                    recording && interimTranscript
+                    recording && transcriptLive && interimTranscript
                       ? `${transcriptDraft}${
                           transcriptDraft ? " " : ""
                         }${interimTranscript}`
                       : transcriptDraft
                   }
                   onChange={(e) => {
-                    if (recording) return;
+                    // Allow typing when live STT is unavailable or failed.
+                    if (recording && transcriptLive) return;
                     setTranscriptDraft(e.target.value);
                     transcriptRef.current = e.target.value;
                   }}
-                  readOnly={recording}
+                  readOnly={recording && transcriptLive}
                   placeholder={
                     sttSupported
-                      ? "Text appears here as you speak…"
+                      ? "Text appears here as you speak — or type if live STT is unavailable…"
                       : "Type the words you spoke…"
                   }
                   className="mt-1 w-full rounded-lg border border-stone-300 bg-cream-50 px-3 py-2 text-sm text-stone-800 placeholder:text-stone-400"

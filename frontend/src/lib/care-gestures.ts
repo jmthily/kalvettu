@@ -11,6 +11,20 @@ export const CARE_STAT_ORDER: CareGestureKind[] = [
   "leaves",
 ];
 
+/**
+ * Tray offering order: flowers/leaves at the sides, candle + lamp in the
+ * middle so the candle is not covered by large flower icons.
+ */
+export const TRAY_GESTURE_ORDER: CareGestureKind[] = [
+  "leaves",
+  "flowers",
+  "garland",
+  "candle",
+  "lamp",
+  "incense",
+  "prayer",
+];
+
 export const CARE_GESTURE_META: Record<
   CareGestureKind,
   { actionLabel: string; statLabel: string; emoji: string }
