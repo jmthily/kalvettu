@@ -968,18 +968,16 @@ function BookMemorial({
       id: "memorial-cover",
       title: "Memorial Cover",
       render: () => (
-        <div className="kalvettu-cover flex h-full flex-col items-center justify-center gap-2 py-2 text-center">
-          <p className="text-xs uppercase tracking-[0.2em] text-stone-500">
-            In loving memory
-          </p>
+        <div className="kalvettu-cover flex h-full flex-col items-center justify-between gap-2 py-1 text-center">
+          {/* Top 3/4 of the page: full-size framed portrait with garlands */}
           {memorial.profilePhotoUrl && (
-            <div className="flex w-full shrink-0 items-center justify-center overflow-visible py-1">
-              <div className="origin-center scale-[0.75] sm:scale-[0.85]">
+            <div className="flex w-full flex-[3] min-h-0 items-center justify-center overflow-visible">
+              <div className="origin-center scale-[0.9] sm:scale-100">
                 <MemorialPortraitGestures
                   photoUrl={memorial.profilePhotoUrl}
                   name={memorial.fullName}
                   care={[]}
-                  size="sm"
+                  size="lg"
                   shape={memorial.portraitShape}
                   frameStyle={memorial.portraitFrameStyle}
                   garland={true}
@@ -995,20 +993,24 @@ function BookMemorial({
               </div>
             </div>
           )}
-          <div className="space-y-1">
-            <h2 className="font-serif text-2xl text-maroon-800 sm:text-3xl">
+          {/* Bottom 1/4 of the page: name, dates, village */}
+          <div className="flex flex-[1] shrink-0 flex-col items-center justify-center space-y-0.5">
+            <p className="text-[10px] uppercase tracking-[0.2em] text-stone-500">
+              In loving memory
+            </p>
+            <h2 className="font-serif text-xl text-maroon-800 sm:text-2xl">
               {memorial.fullName}
             </h2>
             {memorial.tamilName && (
-              <p className="text-base text-stone-700 sm:text-lg" lang="ta">
+              <p className="text-sm text-stone-700 sm:text-base" lang="ta">
                 {memorial.tamilName}
               </p>
             )}
-            <p className="text-sm text-stone-600">
+            <p className="text-xs text-stone-600 sm:text-sm">
               {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
             </p>
             {memorial.village && (
-              <p className="text-xs text-stone-500 sm:text-sm">
+              <p className="text-xs text-stone-500">
                 {memorial.village}
               </p>
             )}
@@ -1172,49 +1174,6 @@ function BookMemorial({
               </div>
             ),
           });
-        });
-      }
-
-      if (sectionKey === "care") {
-        result.push({
-          id: "care",
-          title: "Care & Remembrance",
-          render: () => (
-            <CarePanel
-              memorialId={memorial.memorialId}
-              care={care}
-              onCreated={onCareCreated}
-              compact
-            />
-          ),
-        });
-      }
-
-      if (sectionKey === "share") {
-        result.push({
-          id: "share",
-          title: "Share Memory",
-          render: () => (
-            <div className="rounded-xl border border-maroon-200 bg-maroon-50 p-4 text-center sm:p-6">
-              <p className="text-sm text-stone-700">
-                Add a written or spoken memory for this memorial page.
-              </p>
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-3 no-print">
-                <Link
-                  href={`/memorial/${slug}/contribute`}
-                  className="inline-block rounded-lg bg-maroon-700 px-5 py-2 text-sm text-white hover:bg-maroon-800"
-                >
-                  Write a tribute
-                </Link>
-                <Link
-                  href={`/memorial/${slug}/contribute?voice=1`}
-                  className="inline-block rounded-lg border border-maroon-300 bg-white px-5 py-2 text-sm text-maroon-800 hover:bg-maroon-50"
-                >
-                  Voice a new memory
-                </Link>
-              </div>
-            </div>
-          ),
         });
       }
     }
