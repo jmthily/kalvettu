@@ -2684,6 +2684,28 @@ header[data-portrait-backdrop="black"] .memorial-altar__tray-empty {
   animation: memorial-candle-glow-hot 0.95s ease-in-out infinite !important;
 }
 
+/* Tray leaves — wider, low pile on the plate */
+.memorial-gesture--tray.memorial-gesture--leaves {
+  width: clamp(2.55rem, 7vmin, 3.4rem);
+  height: clamp(2.1rem, 5.8vmin, 2.85rem);
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35));
+  animation: none !important;
+  transform: none !important;
+}
+
+.memorial-gesture--tray.memorial-gesture--leaves .memorial-gesture__photo {
+  object-position: bottom center;
+}
+
+.memorial-gesture--tray.memorial-gesture--leaves.memorial-gesture--active {
+  filter: drop-shadow(0 0 8px rgb(134 188 120 / 0.55))
+    drop-shadow(0 2px 3px rgb(0 0 0 / 0.35))
+    brightness(1.06);
+  box-shadow: none;
+}
+
 .memorial-gesture--tray:hover .memorial-gesture__icon,
 .memorial-gesture--tray:hover .memorial-gesture__photo {
   transform: none !important;
