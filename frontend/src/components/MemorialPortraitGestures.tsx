@@ -226,7 +226,7 @@ function TrayDecor() {
       />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={PORTRAIT_GESTURE_ICON_SRC.candle}
+        src={PORTRAIT_GESTURE_ICON_SRC.flowers}
         alt=""
         className="memorial-altar__bloom-img memorial-altar__bloom-img--b"
         draggable={false}
