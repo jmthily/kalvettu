@@ -338,29 +338,6 @@ html {
     gap: 0.35rem 0.5rem !important;
   }
 
-  /* Compact tiles for standalone A4/A3 landscape print */
-  body.print-family-standalone.print-family-landscape .family-tree-node--lg {
-    min-width: 3.75rem !important;
-    max-width: 4.5rem !important;
-    padding: 0.2rem 0.25rem !important;
-  }
-
-  body.print-family-standalone.print-family-landscape .family-tree-node--md,
-  body.print-family-standalone.print-family-landscape .family-tree-node--sm {
-    min-width: 3.25rem !important;
-    max-width: 4rem !important;
-    padding: 0.15rem 0.2rem !important;
-  }
-
-  body.print-family-standalone .family-tree-node__name {
-    font-size: 0.7rem !important;
-    line-height: 1.15 !important;
-  }
-
-  body.print-family-standalone .family-tree-node__label {
-    font-size: 0.55rem !important;
-  }
-
   .book-print-only .family-tree-node--lg {
     min-width: 5.5rem !important;
     max-width: 6.5rem !important;

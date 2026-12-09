@@ -913,9 +913,9 @@ function DescentPedigree({
         ? anchors.right.getBoundingClientRect()
         : leftRect;
 
-      const left = (leftRect.left + leftRect.width / 2 - rootRect.left) / scale;
+      const left = (leftRect.left + leftRect.width / 2 - joinRect.left) / scale;
       const right =
-        (rightRect.left + rightRect.width / 2 - rootRect.left) / scale;
+        (rightRect.left + rightRect.width / 2 - joinRect.left) / scale;
 
       // Reach from each person's bottom up/down to the crossbar (0.85rem).
       const rem = parseFloat(
@@ -931,14 +931,12 @@ function DescentPedigree({
         mid: (left + right) / 2,
         leftTop,
         rightTop,
-        leftHeight: Math.max(crossbarY - leftTop, crossbarY),
-        rightHeight: Math.max(crossbarY - rightTop, crossbarY),
+        leftHeight: Math.max(crossbarY - leftTop, 0),
+        rightHeight: Math.max(crossbarY - rightTop, 0),
       });
     };
 
-    const ro = new ResizeObserver(() => {
-      ro.disconnect();
-      measure();
+    const observeAll = (ro: ResizeObserver) => {
       ro.observe(root);
       const anchors = resolveDescentAnchors(root, anchorMode);
       if (anchors) {
@@ -946,18 +944,21 @@ function DescentPedigree({
         if (anchors.right) ro.observe(anchors.right);
       }
       const tree = root.closest(".family-tree-inner");
-      if (tree instanceof HTMLElement) ro.observe(tree);
+      if (tree instanceof HTMLElement) {
+        ro.observe(tree);
+        const lineages = tree.querySelector<HTMLElement>(".family-tree-lineages");
+        if (lineages) ro.observe(lineages);
+      }
+    };
+
+    const ro = new ResizeObserver(() => {
+      ro.disconnect();
+      measure();
+      observeAll(ro);
     });
 
     measure();
-    ro.observe(root);
-    const anchors = resolveDescentAnchors(root, anchorMode);
-    if (anchors) {
-      ro.observe(anchors.left);
-      if (anchors.right) ro.observe(anchors.right);
-    }
-    const tree = root.closest(".family-tree-inner");
-    if (tree instanceof HTMLElement) ro.observe(tree);
+    observeAll(ro);
     window.addEventListener("resize", measure);
 
     return () => {
@@ -1283,17 +1284,22 @@ export function FamilyTreeView({
     window.setTimeout(() => {
       clearInnerScale(inner, stage);
       void inner.offsetWidth;
-      const naturalW = Math.max(inner.scrollWidth, inner.offsetWidth, 1);
-      const naturalH = Math.max(inner.scrollHeight, inner.offsetHeight, 1);
-      const scale = fitScale(naturalW, naturalH, box.width, box.height);
-      inner.dataset.treeScale = String(scale);
-      inner.style.transformOrigin = "top left";
-      inner.style.transform = `scale(${scale})`;
-      if (stage) {
-        stage.style.width = `${Math.ceil(naturalW * scale)}px`;
-        stage.style.height = `${Math.ceil(naturalH * scale)}px`;
-      }
-      window.setTimeout(() => window.print(), 60);
+      // Sync all connector lines (memorial-partner crossbar + rails) to the
+      // unscaled print-measure layout before applying transform:scale().
+      window.dispatchEvent(new Event("resize"));
+      window.requestAnimationFrame(() => {
+        const naturalW = Math.max(inner.scrollWidth, inner.offsetWidth, 1);
+        const naturalH = Math.max(inner.scrollHeight, inner.offsetHeight, 1);
+        const scale = fitScale(naturalW, naturalH, box.width, box.height);
+        inner.dataset.treeScale = String(scale);
+        inner.style.transformOrigin = "top left";
+        inner.style.transform = `scale(${scale})`;
+        if (stage) {
+          stage.style.width = `${Math.ceil(naturalW * scale)}px`;
+          stage.style.height = `${Math.ceil(naturalH * scale)}px`;
+        }
+        window.setTimeout(() => window.print(), 60);
+      });
     }, 50);
   }, [clearInnerScale, orientation, paper, previewZoom]);
 
