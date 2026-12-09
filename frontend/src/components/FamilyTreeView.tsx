@@ -506,6 +506,114 @@ function useEqualSiblingFrames(fingerprint: string) {
   return ref;
 }
 
+function SiblingMiniNode({
+  person,
+  isSpouse = false,
+  interactive,
+  selected,
+  onTileClick,
+}: {
+  person: TreePerson;
+  isSpouse?: boolean;
+  interactive?: boolean;
+  selected?: boolean;
+  onTileClick?: (personId: string) => void;
+}) {
+  const baseClass = `ft-mini-card ${
+    isSpouse ? "ft-mini-card--spouse" : "ft-mini-card--blood"
+  } ${selected ? "ft-mini-card--selected" : ""} ${
+    interactive ? "ft-mini-card--interactive" : ""
+  }`;
+
+  const inner = (
+    <>
+      <span className="ft-mini-card__name">{person.fullName}</span>
+      {person.relationshipLabel && (
+        <span className="ft-mini-card__rel">{person.relationshipLabel}</span>
+      )}
+    </>
+  );
+
+  if (interactive && onTileClick) {
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onTileClick(person.id);
+        }}
+        className={baseClass}
+        title={`Click to edit or add partner / children for ${person.fullName}`}
+      >
+        {inner}
+      </button>
+    );
+  }
+
+  return <div className={baseClass}>{inner}</div>;
+}
+
+function SiblingMiniTreeBranch({
+  node,
+  interactive,
+  selectedId,
+  onTileClick,
+}: {
+  node: SubtreeNode;
+  interactive?: boolean;
+  selectedId?: string | null;
+  onTileClick?: (personId: string) => void;
+}) {
+  const hasKids = node.children.length > 0;
+
+  return (
+    <li className="ft-mini-tree__item">
+      <div className="ft-mini-tree__node-wrap">
+        <div className="ft-mini-tree__couple">
+          <SiblingMiniNode
+            person={node.person}
+            interactive={interactive}
+            selected={selectedId === node.person.id}
+            onTileClick={onTileClick}
+          />
+          {node.spouse && (
+            <>
+              <span className="ft-mini-tree__couple-link" aria-hidden />
+              <SiblingMiniNode
+                person={node.spouse}
+                isSpouse
+                interactive={interactive}
+                selected={selectedId === node.spouse.id}
+                onTileClick={onTileClick}
+              />
+            </>
+          )}
+        </div>
+        {hasKids && (
+          <>
+            <span className="ft-mini-tree__stem-down" aria-hidden />
+            <ul
+              className={`ft-mini-tree__children ${
+                node.children.length === 1 ? "ft-mini-tree__children--single" : ""
+              }`}
+            >
+              {node.children.map((child) => (
+                <SiblingMiniTreeBranch
+                  key={child.person.id}
+                  node={child}
+                  interactive={interactive}
+                  selectedId={selectedId}
+                  onTileClick={onTileClick}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </li>
+  );
+}
+
 function SiblingHoverCard({
   node,
   interactive,
@@ -519,6 +627,32 @@ function SiblingHoverCard({
 }) {
   const hasDescendants = node.children.length > 0;
   const hasPartner = Boolean(node.spouse);
+  const [popoverZoom, setPopoverZoom] = useState(1);
+  const treeInnerRef = useRef<HTMLDivElement>(null);
+  const [treeSize, setTreeSize] = useState<{ w: number; h: number }>({
+    w: 0,
+    h: 0,
+  });
+
+  useLayoutEffect(() => {
+    const el = treeInnerRef.current;
+    if (!el || !hasDescendants) return;
+    const measure = () => {
+      const w = el.scrollWidth || el.offsetWidth;
+      const h = el.scrollHeight || el.offsetHeight;
+      if (w > 0 && h > 0) setTreeSize({ w, h });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [hasDescendants, node]);
+
+  const coupleTitle = node.spouse
+    ? `${node.person.fullName} & ${node.spouse.fullName}`
+    : node.person.fullName;
+
+  const zoomPct = Math.round(popoverZoom * 100);
 
   return (
     <div
@@ -526,7 +660,7 @@ function SiblingHoverCard({
         hasDescendants ? "family-tree-sibling-hover--has-kids" : ""
       }`}
     >
-      {/* Sibling with partner stacked vertically; kids/descendants only on hover */}
+      {/* Sibling with partner stacked vertically; kids/descendants tree on hover */}
       <div className="family-tree-sibling-stack flex flex-col items-center">
         <PersonNode
           person={node.person}
@@ -549,47 +683,116 @@ function SiblingHoverCard({
         )}
       </div>
       {hasDescendants && (
-        <div className="family-tree-sibling-popover" role="tooltip">
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-gold-700">
-            Family of {node.person.fullName}
-          </p>
-          <div className="family-tree-sibling-popover__kids">
-            {node.children.map((child) => (
+        <div
+          className="family-tree-sibling-popover"
+          role="dialog"
+          aria-label={`Family tree of ${coupleTitle}`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Vertical connector rising from the popover card to meet the sibling/partner box */}
+          <span className="family-tree-sibling-popover__origin-stem" aria-hidden />
+
+          <div className="family-tree-sibling-popover__card">
+            <div className="family-tree-sibling-popover__header">
+              <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-gold-700">
+                Family of {coupleTitle}
+              </p>
               <div
-                key={child.person.id}
-                className="family-tree-sibling-popover__kid"
+                className="flex shrink-0 items-center gap-1"
+                aria-label="Zoom sibling family tree"
               >
-                <span className="font-medium text-maroon-800">
-                  {child.person.fullName}
-                </span>
-                <span className="block text-stone-500">
-                  {child.person.relationshipLabel}
-                </span>
-                {child.spouse && (
-                  <span className="block text-stone-500">
-                    & {child.spouse.fullName}
-                  </span>
-                )}
-                {child.children.length > 0 && (
-                  <div className="family-tree-sibling-popover__grandkids">
-                    {child.children.map((gc) => (
-                      <span key={gc.person.id} className="text-stone-500">
-                        {gc.person.fullName}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPopoverZoom((z) =>
+                      Math.max(0.5, Math.round((z - 0.15) * 100) / 100)
+                    )
+                  }
+                  disabled={popoverZoom <= 0.5}
+                  className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-[11px] font-medium leading-none text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+                  title="Zoom out"
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPopoverZoom(1)}
+                  className="min-w-[2.6rem] rounded border border-stone-200 bg-stone-50 px-1 py-0.5 text-center text-[10px] tabular-nums text-stone-600 hover:bg-stone-100"
+                  title="Reset zoom to 100%"
+                >
+                  {zoomPct}%
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPopoverZoom((z) =>
+                      Math.min(1.6, Math.round((z + 0.15) * 100) / 100)
+                    )
+                  }
+                  disabled={popoverZoom >= 1.6}
+                  className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-[11px] font-medium leading-none text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+                  title="Zoom in"
+                >
+                  +
+                </button>
               </div>
-            ))}
+            </div>
+
+            {/* Scalable pedigree tree viewport */}
+            <div className="family-tree-sibling-popover__viewport">
+              <div
+                className="mx-auto"
+                style={
+                  treeSize.w > 0
+                    ? {
+                        width: Math.ceil(treeSize.w * popoverZoom),
+                        height: Math.ceil(treeSize.h * popoverZoom),
+                      }
+                    : undefined
+                }
+              >
+                <div
+                  ref={treeInnerRef}
+                  className="ft-mini-tree"
+                  style={{
+                    transform: `scale(${popoverZoom})`,
+                    transformOrigin: "top left",
+                  }}
+                >
+                  {/* Vertical line descending from origin into the children horizontal rail */}
+                  <div className="ft-mini-tree__root-stem" aria-hidden />
+                  <ul
+                    className={`ft-mini-tree__children ${
+                      node.children.length === 1
+                        ? "ft-mini-tree__children--single"
+                        : ""
+                    }`}
+                  >
+                    {node.children.map((child) => (
+                      <SiblingMiniTreeBranch
+                        key={child.person.id}
+                        node={child}
+                        interactive={interactive}
+                        selectedId={selectedId}
+                        onTileClick={onTileClick}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <p className="mt-2 text-center text-[10px] text-stone-400">
+              {interactive
+                ? "Click any person to edit or add partner / children"
+                : "Hover to view · use − / + to zoom"}
+            </p>
           </div>
-          <p className="mt-2 text-[10px] text-stone-400">
-            Hover to view · not shown in main tree
-          </p>
         </div>
       )}
       {hasDescendants && (
         <p className="mt-1 text-center text-[10px] text-stone-400">
-          Hover for children
+          {interactive ? "Hover to view / edit family" : "Hover for family"}
         </p>
       )}
     </div>

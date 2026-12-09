@@ -37,6 +37,15 @@ import {
   type MemorialSectionKey,
 } from "@/lib/memorial-sections";
 import { orderBookTributes, splitTributeForBook } from "@/lib/book-tributes";
+import {
+  THOTHIRAM_SECTIONS,
+  buildDefaultBackCover,
+  isSectionVisible,
+  type KalvettuSectionId,
+  type SectionPageStyle,
+} from "@/lib/kalvettu-book-config";
+import { KalvettuCoverCanvas } from "@/components/KalvettuCoverDesigner";
+import { KalvettuSectionPageView } from "@/components/KalvettuSectionDesigner";
 import { isBookCoverPhoto } from "@/lib/book-cover";
 import {
   CARE_GESTURE_META,
@@ -994,10 +1003,25 @@ function BookMemorial({
       : "";
     const tamilDisplayName = memorial.tamilName?.trim() || memorial.fullName;
 
+    const bookCfg = memorial.bookConfig ?? {};
+    const customFrontCover = bookCfg.frontCover?.useCustom
+      ? bookCfg.frontCover
+      : null;
+
     const frontCoverPage: BookPage = {
       id: "cover",
       title: "Cover",
-      render: () => (
+      render: () =>
+        customFrontCover ? (
+          <div className="flex h-full w-full items-center justify-center">
+            <KalvettuCoverCanvas
+              design={customFrontCover}
+              coverTopUrl={coverImageUrl}
+              coverBottomUrl={coverBottomImageUrl}
+              media={coverPhotos}
+            />
+          </div>
+        ) : (
         <div className="kalvettu-cover flex h-full min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-cream-50 text-center">
           {/* Top 2/3 of the page: first cover image against its own matched sky shade */}
           <div className="relative flex flex-[4] min-h-0 items-end justify-center overflow-hidden bg-gradient-to-b from-sky-300 via-sky-200 to-sky-100 px-3 pt-4 sm:px-5">
@@ -1107,11 +1131,38 @@ function BookMemorial({
       ),
     };
 
+    const styleOfSection = (secId: KalvettuSectionId): SectionPageStyle | undefined =>
+      bookCfg.sectionStyles?.[secId];
+
+    const hasCustomStyle = (s?: SectionPageStyle): boolean =>
+      Boolean(
+        s &&
+          (s.customCanvas?.useCustom ||
+            s.imageRef ||
+            s.fontSize ||
+            s.color ||
+            s.bold ||
+            s.italic ||
+            s.align)
+      );
+
+    const samarpanamStyle = styleOfSection("samarpanam");
     const samarpanamPage: BookPage = {
       id: "samarpanam",
       title: "சமர்ப்பணம்",
       render: () =>
-        memorial.bookSamarpanam?.trim() ? (
+        hasCustomStyle(samarpanamStyle) ? (
+          <KalvettuSectionPageView
+            heading="சமர்ப்பணம்"
+            text={memorial.bookSamarpanam ?? ""}
+            style={samarpanamStyle}
+            lang="ta"
+            coverTopUrl={coverImageUrl}
+            coverBottomUrl={coverBottomImageUrl}
+            media={coverPhotos}
+            showHeading={false}
+          />
+        ) : memorial.bookSamarpanam?.trim() ? (
           <AutoFitBookText text={memorial.bookSamarpanam} lang="ta" />
         ) : (
           <div className="mx-auto flex h-full max-w-md flex-col justify-center px-1 text-center">
@@ -1128,114 +1179,229 @@ function BookMemorial({
         ),
     };
 
+    const innerCfg = bookCfg.innerCover ?? {};
+    const innerShape = innerCfg.shape ?? memorial.portraitShape;
+    const innerFrameStyle = innerCfg.frameStyle ?? memorial.portraitFrameStyle;
+    const innerGarlandStyle =
+      innerCfg.garlandStyle ??
+      (memorial.portraitGarlandStyle &&
+      memorial.portraitGarlandStyle !== "none"
+        ? memorial.portraitGarlandStyle
+        : "thick");
+    const showInnerLamps = innerCfg.showSideLamps ?? true;
+    const leftBirthLabel = innerCfg.leftLabel ?? "மண்ணில்";
+    const leftBirthDate =
+      innerCfg.leftDate ??
+      (memorial.dateOfBirth ? formatDate(memorial.dateOfBirth) : "");
+    const rightPassLabel = innerCfg.rightLabel ?? "விண்ணில்";
+    const rightPassDate =
+      innerCfg.rightDate ??
+      (memorial.dateOfPassing ? formatDate(memorial.dateOfPassing) : "");
+    const thithiVenba = innerCfg.thithiVenba?.trim() ?? "";
+
     const innerCoverPage: BookPage = {
       id: "memorial-cover",
       title: "Memorial Cover",
       render: () => (
-        <div className="kalvettu-cover flex h-full flex-col items-center justify-between gap-2 py-1 text-center">
-          {/* Top 3/4 of the page: auto-fitted framed portrait with garlands (never cut off) */}
+        <div className="kalvettu-cover flex h-full flex-col items-center justify-between gap-1.5 py-1 text-center">
+          {/* Portrait with garlands & optional side brass lamps */}
           {memorial.profilePhotoUrl && (
             <div className="w-full flex-[3] min-h-0">
               <AutoFitScaleBox>
-                <MemorialPortraitGestures
-                  photoUrl={memorial.profilePhotoUrl}
-                  name={memorial.fullName}
-                  care={[]}
-                  size="lg"
-                  shape={memorial.portraitShape}
-                  frameStyle={memorial.portraitFrameStyle}
-                  garland={true}
-                  garlandStyle={
-                    memorial.portraitGarlandStyle &&
-                    memorial.portraitGarlandStyle !== "none"
-                      ? memorial.portraitGarlandStyle
-                      : "thick"
-                  }
-                  gesturePlacement="around"
-                  richDecor={memorial.portraitRichDecor}
-                />
+                <div className="flex items-center justify-center gap-3">
+                  {showInnerLamps && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={PORTRAIT_LAMP_SRC}
+                      alt=""
+                      aria-hidden
+                      className="h-44 w-auto shrink-0 object-contain drop-shadow sm:h-52"
+                    />
+                  )}
+                  <MemorialPortraitGestures
+                    photoUrl={memorial.profilePhotoUrl}
+                    name={memorial.fullName}
+                    care={[]}
+                    size="lg"
+                    shape={innerShape}
+                    frameStyle={innerFrameStyle}
+                    garland={innerGarlandStyle !== "none"}
+                    garlandStyle={innerGarlandStyle}
+                    gesturePlacement="around"
+                    richDecor={memorial.portraitRichDecor}
+                  />
+                  {showInnerLamps && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={PORTRAIT_LAMP_SRC}
+                      alt=""
+                      aria-hidden
+                      className="h-44 w-auto shrink-0 object-contain drop-shadow sm:h-52"
+                    />
+                  )}
+                </div>
               </AutoFitScaleBox>
             </div>
           )}
-          {/* Bottom 1/4 of the page: name, dates, village */}
-          <div className="flex flex-[1] shrink-0 flex-col items-center justify-center space-y-0.5">
-            <p className="text-[10px] uppercase tracking-[0.2em] text-stone-500">
-              In loving memory
-            </p>
-            <h2 className="font-serif text-xl text-maroon-800 sm:text-2xl">
+
+          {/* Left (மண்ணில் / தாயின் மடியில்) & Right (விண்ணில் / இறைவன் மடியில்) */}
+          {(leftBirthDate || rightPassDate) && (
+            <div className="grid w-full max-w-sm shrink-0 grid-cols-2 gap-2 border-y border-gold-300/70 py-1 text-center">
+              <div>
+                <p
+                  className="font-serif text-xs font-semibold text-maroon-800"
+                  lang="ta"
+                >
+                  {leftBirthLabel}
+                </p>
+                {leftBirthDate && (
+                  <p className="text-[11px] font-medium text-stone-700">
+                    {leftBirthDate}
+                  </p>
+                )}
+              </div>
+              <div className="border-l border-gold-300/60">
+                <p
+                  className="font-serif text-xs font-semibold text-maroon-800"
+                  lang="ta"
+                >
+                  {rightPassLabel}
+                </p>
+                {rightPassDate && (
+                  <p className="text-[11px] font-medium text-stone-700">
+                    {rightPassDate}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Name & optional திதி வெண்பா */}
+          <div className="flex shrink-0 flex-col items-center justify-center space-y-0.5">
+            <h2 className="font-serif text-lg font-semibold text-maroon-800 sm:text-xl">
               {memorial.fullName}
             </h2>
             {memorial.tamilName && (
-              <p className="text-sm text-stone-700 sm:text-base" lang="ta">
+              <p className="text-xs text-stone-700 sm:text-sm" lang="ta">
                 {memorial.tamilName}
               </p>
             )}
-            <p className="text-xs text-stone-600 sm:text-sm">
-              {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
-            </p>
-            {memorial.village && (
-              <p className="text-xs text-stone-500">
-                {memorial.village}
+            {thithiVenba ? (
+              <p
+                className="mt-1 max-w-sm whitespace-pre-wrap font-serif text-[11px] leading-snug text-stone-700 sm:text-xs"
+                lang="ta"
+              >
+                {thithiVenba}
               </p>
+            ) : (
+              memorial.village && (
+                <p className="text-xs text-stone-500">{memorial.village}</p>
+              )
             )}
           </div>
         </div>
       ),
     };
 
-    // Page 1: Cover, Page 2: சமர்ப்பணம், Page 3: Memorial person with garlands.
-    const result: BookPage[] = [frontCoverPage, samarpanamPage, innerCoverPage];
+    // Page 1: Cover, Page 2: சமர்ப்பணம், Page 3: Memorial person with garlands & திதி வெண்பா.
+    const result: BookPage[] = [];
+    if (isSectionVisible(bookCfg, "frontCover")) result.push(frontCoverPage);
+    if (isSectionVisible(bookCfg, "samarpanam")) result.push(samarpanamPage);
+    if (isSectionVisible(bookCfg, "innerCover")) result.push(innerCoverPage);
 
-    if (memorial.bookPanchapuranam?.trim()) {
-      const text = memorial.bookPanchapuranam;
+    // 4. தோத்திரப் பாடல்கள் (4.1 - 4.6) with optional deity/uploaded images & formatting
+    const thothiramCfg = bookCfg.thothiram ?? {};
+    for (const sec of THOTHIRAM_SECTIONS) {
+      const secId = `thothiram.${sec.key}` as KalvettuSectionId;
+      if (!isSectionVisible(bookCfg, secId)) continue;
+      const saved = thothiramCfg[sec.key];
+      let text = saved?.text?.trim() ?? "";
+      if (!text && sec.key === "panchapuranam" && memorial.bookPanchapuranam?.trim()) {
+        text = memorial.bookPanchapuranam.trim();
+      }
+      if (
+        !text &&
+        sec.key === "thiruvasagamSivapuranam" &&
+        memorial.bookSivapuranam?.trim()
+      ) {
+        text = memorial.bookSivapuranam.trim();
+      }
+      const mergedStyle: SectionPageStyle = {
+        ...(saved?.formatting ?? {}),
+        ...(styleOfSection(secId) ?? {}),
+        imageRef:
+          styleOfSection(secId)?.imageRef ??
+          saved?.formatting?.imageRef ??
+          saved?.deityImage,
+        imagePosition:
+          styleOfSection(secId)?.imagePosition ??
+          saved?.formatting?.imagePosition ??
+          saved?.imagePosition ??
+          "top",
+      };
+      if (
+        !text &&
+        !mergedStyle.imageRef &&
+        !mergedStyle.customCanvas?.useCustom
+      ) {
+        continue;
+      }
+
       result.push({
-        id: "panchapuranam",
-        title: "பஞ்சபுராணம்",
+        id: `thothiram-${sec.key}`,
+        title: sec.tamilTitle,
         render: () => (
-          <div
-            className="mx-auto max-w-lg whitespace-pre-wrap text-center font-serif leading-loose text-stone-800"
+          <KalvettuSectionPageView
+            heading={sec.tamilTitle}
+            text={text}
+            style={{ align: "center", ...mergedStyle }}
             lang="ta"
-          >
-            {text}
-          </div>
+            coverTopUrl={coverImageUrl}
+            coverBottomUrl={coverBottomImageUrl}
+            media={coverPhotos}
+            showHeading={false}
+          />
         ),
       });
     }
 
-    if (memorial.bookSivapuranam?.trim()) {
-      const text = memorial.bookSivapuranam;
-      result.push({
-        id: "sivapuranam",
-        title: "சிவபுராணம்",
-        render: () => (
-          <div
-            className="mx-auto max-w-lg whitespace-pre-wrap text-center font-serif leading-loose text-stone-800"
-            lang="ta"
-          >
-            {text}
-          </div>
-        ),
-      });
-    }
-
-    if (memorial.biography?.trim() || memorial.lifeHistory?.trim()) {
+    const bioText = [memorial.biography?.trim(), memorial.lifeHistory?.trim()]
+      .filter(Boolean)
+      .join("\n\n");
+    const bioStyle = styleOfSection("biography");
+    if (
+      isSectionVisible(bookCfg, "biography") &&
+      (bioText || bioStyle?.imageRef || bioStyle?.customCanvas?.useCustom)
+    ) {
       result.push({
         id: "bio",
         title: "Biography",
-        render: () => (
-          <div className="space-y-4">
-            {memorial.biography?.trim() && (
-              <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
-                {memorial.biography}
-              </p>
-            )}
-            {memorial.lifeHistory?.trim() && (
-              <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
-                {memorial.lifeHistory}
-              </p>
-            )}
-          </div>
-        ),
+        render: () =>
+          hasCustomStyle(bioStyle) ? (
+            <KalvettuSectionPageView
+              heading="Biography"
+              text={bioText}
+              style={bioStyle}
+              lang="en"
+              coverTopUrl={coverImageUrl}
+              coverBottomUrl={coverBottomImageUrl}
+              media={coverPhotos}
+              showHeading={false}
+            />
+          ) : (
+            <div className="space-y-4">
+              {memorial.biography?.trim() && (
+                <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
+                  {memorial.biography}
+                </p>
+              )}
+              {memorial.lifeHistory?.trim() && (
+                <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
+                  {memorial.lifeHistory}
+                </p>
+              )}
+            </div>
+          ),
       });
     }
 
@@ -1249,7 +1415,11 @@ function BookMemorial({
         continue;
       }
 
-      if (sectionKey === "media" && hasMedia) {
+      if (
+        sectionKey === "media" &&
+        isSectionVisible(bookCfg, "photos") &&
+        hasMedia
+      ) {
         result.push({
           id: "media",
           title: "Media",
@@ -1323,7 +1493,11 @@ function BookMemorial({
         });
       }
 
-      if (sectionKey === "tributes" && bookTributes.length > 0) {
+      if (
+        sectionKey === "tributes" &&
+        isSectionVisible(bookCfg, "tributes") &&
+        bookTributes.length > 0
+      ) {
         // Each tribute starts cleanly on its own A5 page (1 full page, or 2 full pages if long).
         bookTributes.forEach((t, tributeIndex) => {
           const parts = splitTributeForBook(t);
@@ -1357,27 +1531,121 @@ function BookMemorial({
       }
     }
 
-    if (memorial.bookMudivurai?.trim()) {
-      const text = memorial.bookMudivurai;
+    // 7.1 நன்றி நவிலல் (Tamil)
+    const nanriTamil =
+      bookCfg.nanriNavilalTamil?.trim() || memorial.bookNanriNavilal?.trim() || "";
+    const nanriStyle = styleOfSection("nanriNavilalTamil");
+    if (
+      isSectionVisible(bookCfg, "nanriNavilalTamil") &&
+      (nanriTamil || nanriStyle?.imageRef || nanriStyle?.customCanvas?.useCustom)
+    ) {
       result.push({
-        id: "mudivurai",
-        title: "முடிவுரை",
+        id: "nanri-navilal-ta",
+        title: "நன்றி நவிலல்",
+        render: () =>
+          hasCustomStyle(nanriStyle) ? (
+            <KalvettuSectionPageView
+              heading="நன்றி நவிலல்"
+              text={nanriTamil}
+              style={nanriStyle}
+              lang="ta"
+              coverTopUrl={coverImageUrl}
+              coverBottomUrl={coverBottomImageUrl}
+              media={coverPhotos}
+              showHeading={false}
+            />
+          ) : (
+            <AutoFitBookText text={nanriTamil} lang="ta" />
+          ),
+      });
+    }
+
+    // 7.2 Acknowledgements (English)
+    const ackEnglish = bookCfg.acknowledgementsEnglish?.trim() || "";
+    const ackStyle = styleOfSection("acknowledgementsEnglish");
+    if (
+      isSectionVisible(bookCfg, "acknowledgementsEnglish") &&
+      (ackEnglish || ackStyle?.imageRef || ackStyle?.customCanvas?.useCustom)
+    ) {
+      result.push({
+        id: "acknowledgements-en",
+        title: "Acknowledgements",
+        render: () =>
+          hasCustomStyle(ackStyle) ? (
+            <KalvettuSectionPageView
+              heading="Acknowledgements"
+              text={ackEnglish}
+              style={ackStyle}
+              lang="en"
+              coverTopUrl={coverImageUrl}
+              coverBottomUrl={coverBottomImageUrl}
+              media={coverPhotos}
+              showHeading={false}
+            />
+          ) : (
+            <AutoFitBookText text={ackEnglish} lang="en" />
+          ),
+      });
+    }
+
+    // 8. ஊர்ச்சிறப்பு (Oorchirappu)
+    const oorchirappuText = bookCfg.oorchirappu?.trim() || "";
+    const oorchirappuStyle = styleOfSection("oorchirappu");
+    if (
+      isSectionVisible(bookCfg, "oorchirappu") &&
+      (oorchirappuText ||
+        oorchirappuStyle?.imageRef ||
+        oorchirappuStyle?.customCanvas?.useCustom)
+    ) {
+      result.push({
+        id: "oorchirappu",
+        title: "ஊர்ச்சிறப்பு",
         render: () => (
-          <div
-            className="mx-auto max-w-lg whitespace-pre-wrap leading-relaxed text-stone-700"
+          <KalvettuSectionPageView
+            heading="ஊர்ச்சிறப்பு"
+            text={oorchirappuText}
+            style={oorchirappuStyle}
             lang="ta"
-          >
-            {text}
-          </div>
+            coverTopUrl={coverImageUrl}
+            coverBottomUrl={coverBottomImageUrl}
+            media={coverPhotos}
+            showHeading={false}
+          />
         ),
       });
     }
 
-    // Family tree near the end of the book.
-    if (family.length > 0) {
+    const mudivuraiText = memorial.bookMudivurai?.trim() || "";
+    const mudivuraiStyle = styleOfSection("mudivurai");
+    if (
+      isSectionVisible(bookCfg, "mudivurai") &&
+      (mudivuraiText ||
+        mudivuraiStyle?.imageRef ||
+        mudivuraiStyle?.customCanvas?.useCustom)
+    ) {
+      result.push({
+        id: "mudivurai",
+        title: "முடிவுரை",
+        render: () => (
+          <KalvettuSectionPageView
+            heading="முடிவுரை"
+            text={mudivuraiText}
+            style={mudivuraiStyle}
+            lang="ta"
+            coverTopUrl={coverImageUrl}
+            coverBottomUrl={coverBottomImageUrl}
+            media={coverPhotos}
+            showHeading={false}
+          />
+        ),
+      });
+    }
+
+    // 9. வம்சாவளி / Family Tree
+    if (isSectionVisible(bookCfg, "family") && family.length > 0) {
       result.push({
         id: "family",
-        title: "Family",
+        title: "வம்சாவளி · Family Tree",
         render: () => (
           <FamilyTreeView
             memorial={memorial}
@@ -1388,34 +1656,20 @@ function BookMemorial({
       });
     }
 
-    // Back cover: நன்றி நவிலல் / Acknowledgements.
-    if (memorial.bookNanriNavilal?.trim()) {
-      const text = memorial.bookNanriNavilal;
+    // 10. Back Cover — கீதாசாரம் (Keethasaram)
+    if (isSectionVisible(bookCfg, "backCover")) {
+      const backCoverDesign = bookCfg.backCover ?? buildDefaultBackCover();
       result.push({
         id: "back-cover",
-        title: "நன்றி நவிலல் · Acknowledgements",
+        title: "கீதாசாரம்",
         render: () => (
-          <div className="kalvettu-cover flex h-full flex-col items-center justify-center space-y-5 px-3 py-4 text-center">
-            <div className="space-y-1">
-              <p
-                className="font-serif text-xl font-bold text-maroon-800 sm:text-2xl"
-                lang="ta"
-              >
-                நன்றி நவிலல்
-              </p>
-              <p className="text-xs uppercase tracking-[0.2em] text-stone-500">
-                Acknowledgements
-              </p>
-            </div>
-            <div className="max-w-md whitespace-pre-wrap text-sm leading-relaxed text-stone-700 sm:text-base">
-              {text}
-            </div>
-            <div className="pt-2 text-sm text-stone-600">
-              <p className="font-medium text-maroon-800" lang="ta">
-                குடும்பத்தினர்
-              </p>
-              <p className="text-xs text-stone-500">With gratitude, The Family</p>
-            </div>
+          <div className="flex h-full w-full items-center justify-center">
+            <KalvettuCoverCanvas
+              design={backCoverDesign}
+              coverTopUrl={coverImageUrl}
+              coverBottomUrl={coverBottomImageUrl}
+              media={coverPhotos}
+            />
           </div>
         ),
       });
@@ -1873,6 +2127,8 @@ function BookMemorial({
               current.id === "cover" ||
               current.id === "samarpanam" ||
               current.id === "memorial-cover" ||
+              current.id === "nanri-navilal-ta" ||
+              current.id === "acknowledgements-en" ||
               current.id === "back-cover"
                 ? " book-scroll__page--cover"
                 : ""

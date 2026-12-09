@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+  <defs>
+    <radialGradient id="halo" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#f9ebc2"/>
+      <stop offset="70%" stop-color="#dfb55a" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#dfb55a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f0cb72"/>
+      <stop offset="50%" stop-color="#c38e2d"/>
+      <stop offset="100%" stop-color="#7c4f10"/>
+    </linearGradient>
+  </defs>
+  <circle cx="120" cy="110" r="98" fill="url(#halo)"/>
+  <!-- Peacock Feathers Arch -->
+  <path d="M58 148 C48 92, 78 52, 120 48 C162 52, 192 92, 182 148" stroke="#1f6f5b" stroke-width="4" stroke-dasharray="6 6" fill="none"/>
+  <circle cx="72" cy="86" r="8" fill="#1f6f5b" opacity="0.85"/><circle cx="72" cy="86" r="3.5" fill="#e6be67"/>
+  <circle cx="168" cy="86" r="8" fill="#1f6f5b" opacity="0.85"/><circle cx="168" cy="86" r="3.5" fill="#e6be67"/>
+  <circle cx="58" cy="120" r="8" fill="#1f6f5b" opacity="0.85"/><circle cx="58" cy="120" r="3.5" fill="#e6be67"/>
+  <circle cx="182" cy="120" r="8" fill="#1f6f5b" opacity="0.85"/><circle cx="182" cy="120" r="3.5" fill="#e6be67"/>
+  <!-- Sacred Vel (Spear) -->
+  <path d="M120 34 C138 66, 144 90, 120 120 C96 90, 102 66, 120 34 Z" fill="url(#gold)" stroke="#6b1d2f" stroke-width="2.2"/>
+  <!-- Vibhuti on Vel -->
+  <line x1="110" y1="74" x2="130" y2="74" stroke="#fff9eb" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="108" y1="81" x2="132" y2="81" stroke="#fff9eb" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="110" y1="88" x2="130" y2="88" stroke="#fff9eb" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="120" cy="81" r="3" fill="#d92d20"/>
+  <!-- Shaft & Lotus Base -->
+  <rect x="116" y="118" width="8" height="62" rx="3" fill="url(#gold)"/>
+  <path d="M84 182 Q120 166 156 182 Q120 194 84 182 Z" fill="#8b2235"/>
+  <text x="120" y="216" text-anchor="middle" font-family="serif" font-size="16" font-weight="700" fill="#6b1d2f">µÆ±Í±¿µÇ²Í ®Á°Á•©Á•Í•Á …°Ë•°¾</text>
+</svg>

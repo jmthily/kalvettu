@@ -4,6 +4,7 @@ import {
   IsEnum,
   IsIn,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
 } from 'class-validator';
@@ -136,6 +137,10 @@ export class UpdateProfileDto {
   @IsOptional()
   @IsString()
   bookNanriNavilal?: string;
+
+  @IsOptional()
+  @IsObject()
+  bookConfig?: Record<string, unknown>;
 
   @IsOptional()
   @IsIn(['sm', 'md', 'lg', 'xl'])

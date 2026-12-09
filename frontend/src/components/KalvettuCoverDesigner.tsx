@@ -1,0 +1,718 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import {
+  DEITY_ART_GALLERY,
+  type BookCoverDesign,
+  type CoverElement,
+} from "@/lib/kalvettu-book-config";
+import type { MediaItem } from "@/lib/types";
+
+const LAMP_IMAGE_SRC = "/memorial/kuthu-vilakku.svg";
+
+export function resolveCoverImageSrc(
+  imageRef: string | undefined,
+  opts: {
+    coverTopUrl?: string | null;
+    coverBottomUrl?: string | null;
+    media?: MediaItem[];
+  }
+): string | null {
+  if (!imageRef) return null;
+  if (imageRef === "cover-top") return opts.coverTopUrl ?? null;
+  if (imageRef === "cover-bottom") return opts.coverBottomUrl ?? null;
+  if (imageRef === "lamp") return LAMP_IMAGE_SRC;
+  if (imageRef.startsWith("media:")) {
+    const id = imageRef.slice("media:".length);
+    return opts.media?.find((m) => m.mediaId === id)?.fileUrl ?? null;
+  }
+  return imageRef;
+}
+
+/**
+ * Pixel-faithful A5 cover renderer used in both the live Book View / Print
+ * and the interactive Admin Cover Designer.
+ */
+export function KalvettuCoverCanvas({
+  design,
+  coverTopUrl,
+  coverBottomUrl,
+  media,
+  selectedId,
+  interactive = false,
+  onSelect,
+  onMoveElement,
+}: {
+  design: BookCoverDesign;
+  coverTopUrl?: string | null;
+  coverBottomUrl?: string | null;
+  media?: MediaItem[];
+  selectedId?: string | null;
+  interactive?: boolean;
+  onSelect?: (id: string | null) => void;
+  onMoveElement?: (id: string, x: number, y: number) => void;
+}) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  const dragRef = useRef<{
+    id: string;
+    startClientX: number;
+    startClientY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const update = () => {
+      if (el.clientWidth > 0) setScale(el.clientWidth / 360);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const bgTop = design.bgColor ?? "#f7eedb";
+  const bgBottom = design.bgGradientTo ?? bgTop;
+  const borderColor = design.borderColor ?? "#c9a24b";
+
+  return (
+    <div
+      ref={stageRef}
+      onClick={() => interactive && onSelect?.(null)}
+      onPointerMove={(e) => {
+        if (!interactive || !dragRef.current || !stageRef.current || !onMoveElement) {
+          return;
+        }
+        const rect = stageRef.current.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const dxPct = ((e.clientX - dragRef.current.startClientX) / rect.width) * 100;
+        const dyPct = ((e.clientY - dragRef.current.startClientY) / rect.height) * 100;
+        const nextX = Math.max(0, Math.min(95, Math.round((dragRef.current.origX + dxPct) * 10) / 10));
+        const nextY = Math.max(0, Math.min(95, Math.round((dragRef.current.origY + dyPct) * 10) / 10));
+        onMoveElement(dragRef.current.id, nextX, nextY);
+      }}
+      onPointerUp={() => {
+        dragRef.current = null;
+      }}
+      style={{
+        background: `linear-gradient(180deg, ${bgTop} 0%, ${bgBottom} 100%)`,
+        borderColor,
+      }}
+      className="relative aspect-[148/210] w-full overflow-hidden rounded-lg border-2 select-none"
+    >
+      {/* Subtle inner decorative border */}
+      <div
+        className="pointer-events-none absolute inset-2 rounded border opacity-55"
+        style={{ borderColor }}
+        aria-hidden
+      />
+
+      {design.elements.map((el) => {
+        const isSelected = interactive && selectedId === el.id;
+        const commonStyle: React.CSSProperties = {
+          position: "absolute",
+          left: `${el.x}%`,
+          top: `${el.y}%`,
+          width: `${el.w}%`,
+          ...(el.kind === "image" && el.h ? { height: `${el.h}%` } : {}),
+        };
+
+        const handlePointerDown = (e: React.PointerEvent) => {
+          if (!interactive) return;
+          e.stopPropagation();
+          onSelect?.(el.id);
+          dragRef.current = {
+            id: el.id,
+            startClientX: e.clientX,
+            startClientY: e.clientY,
+            origX: el.x,
+            origY: el.y,
+          };
+          (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+        };
+
+        if (el.kind === "image") {
+          const src = resolveCoverImageSrc(el.imageRef, {
+            coverTopUrl,
+            coverBottomUrl,
+            media,
+          });
+          return (
+            <div
+              key={el.id}
+              style={commonStyle}
+              onClick={(e) => {
+                if (!interactive) return;
+                e.stopPropagation();
+                onSelect?.(el.id);
+              }}
+              onPointerDown={handlePointerDown}
+              className={`flex items-center justify-center ${
+                interactive ? "cursor-grab active:cursor-grabbing" : ""
+              } ${
+                isSelected
+                  ? "ring-2 ring-maroon-600 ring-offset-1"
+                  : interactive
+                    ? "hover:ring-1 hover:ring-maroon-400/70"
+                    : ""
+              }`}
+            >
+              {src ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={src}
+                  alt=""
+                  draggable={false}
+                  className={`h-full w-full ${
+                    el.fit === "cover" ? "object-cover" : "object-contain"
+                  } ${el.rounded ? "rounded" : ""}`}
+                />
+              ) : interactive ? (
+                <div className="flex h-full w-full items-center justify-center rounded border border-dashed border-stone-400 bg-white/50 p-1 text-center text-[10px] text-stone-500">
+                  No image
+                </div>
+              ) : null}
+            </div>
+          );
+        }
+
+        const scaledFont = Math.max(6, (el.fontSize ?? 13) * scale);
+        return (
+          <div
+            key={el.id}
+            style={{
+              ...commonStyle,
+              fontSize: `${scaledFont}px`,
+              lineHeight: 1.35,
+              color: el.color ?? "#44403c",
+              fontWeight: el.bold ? 700 : 400,
+              fontStyle: el.italic ? "italic" : "normal",
+              textAlign: el.align ?? "center",
+            }}
+            lang={el.lang}
+            onClick={(e) => {
+              if (!interactive) return;
+              e.stopPropagation();
+              onSelect?.(el.id);
+            }}
+            onPointerDown={handlePointerDown}
+            className={`whitespace-pre-wrap break-words px-0.5 ${
+              el.font === "sans" ? "font-sans" : "font-serif"
+            } ${interactive ? "cursor-grab active:cursor-grabbing" : ""} ${
+              isSelected
+                ? "rounded bg-white/40 ring-2 ring-maroon-600"
+                : interactive
+                  ? "rounded hover:ring-1 hover:ring-maroon-400/70"
+                  : ""
+            }`}
+          >
+            {el.text || (interactive ? "Double-click inspector to type…" : "")}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Interactive Admin Cover Designer (used for both Front Cover and Back Cover / Keethasaram).
+ */
+export function KalvettuCoverDesigner({
+  title,
+  subtitle,
+  design,
+  defaultDesign,
+  coverTopUrl,
+  coverBottomUrl,
+  media,
+  visible,
+  onToggleVisible,
+  onChange,
+}: {
+  title: string;
+  subtitle: string;
+  design: BookCoverDesign;
+  defaultDesign: BookCoverDesign;
+  coverTopUrl?: string | null;
+  coverBottomUrl?: string | null;
+  media: MediaItem[];
+  /** Optional "Display in Kalvettu" toggle shown in the card header. */
+  visible?: boolean;
+  onToggleVisible?: (next: boolean) => void;
+  onChange: (next: BookCoverDesign) => void;
+}) {
+  const [selectedId, setSelectedId] = useState<string | null>(
+    design.elements[0]?.id ?? null
+  );
+  const [expanded, setExpanded] = useState(design.useCustom);
+
+  const selected = design.elements.find((e) => e.id === selectedId) ?? null;
+
+  function updateElement(id: string, patch: Partial<CoverElement>) {
+    onChange({
+      ...design,
+      useCustom: true,
+      elements: design.elements.map((el) =>
+        el.id === id ? { ...el, ...patch } : el
+      ),
+    });
+  }
+
+  function removeElement(id: string) {
+    onChange({
+      ...design,
+      useCustom: true,
+      elements: design.elements.filter((el) => el.id !== id),
+    });
+    if (selectedId === id) setSelectedId(null);
+  }
+
+  function addTextElement() {
+    const id = `txt-${Date.now()}`;
+    const el: CoverElement = {
+      id,
+      kind: "text",
+      x: 10,
+      y: 45,
+      w: 80,
+      text: "New text / புதிய உரை",
+      fontSize: 14,
+      color: "#6b1d2f",
+      bold: false,
+      align: "center",
+      font: "serif",
+    };
+    onChange({
+      ...design,
+      useCustom: true,
+      elements: [...design.elements, el],
+    });
+    setSelectedId(id);
+    setExpanded(true);
+  }
+
+  function addImageElement(imageRef: string) {
+    const id = `img-${Date.now()}`;
+    const el: CoverElement = {
+      id,
+      kind: "image",
+      x: 25,
+      y: 25,
+      w: 50,
+      h: 25,
+      imageRef,
+      fit: "contain",
+      rounded: true,
+    };
+    onChange({
+      ...design,
+      useCustom: true,
+      elements: [...design.elements, el],
+    });
+    setSelectedId(id);
+    setExpanded(true);
+  }
+
+  return (
+    <section
+      className={`rounded-xl border p-4 transition ${
+        visible === false
+          ? "border-stone-200/80 bg-stone-50/80 opacity-80"
+          : "border-stone-200 bg-white"
+      }`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {onToggleVisible && (
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-300 bg-cream-50 px-2.5 py-0.5 text-[11px] font-medium text-stone-700 hover:border-maroon-400">
+                <input
+                  type="checkbox"
+                  checked={visible ?? true}
+                  onChange={(e) => onToggleVisible(e.target.checked)}
+                  className="accent-maroon-700"
+                />
+                Display in Kalvettu
+              </label>
+            )}
+            <h2 className="font-medium text-maroon-900">{title}</h2>
+          </div>
+          <p className="mt-0.5 text-xs text-stone-500">{subtitle}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (!design.useCustom) {
+                onChange({ ...defaultDesign, useCustom: true });
+              }
+              setExpanded((v) => !v);
+            }}
+            className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
+          >
+            {expanded
+              ? "Hide designer"
+              : design.useCustom
+                ? "Edit custom design"
+                : "Customize design"}
+          </button>
+          {design.useCustom && (
+            <button
+              type="button"
+              onClick={() => {
+                if (!window.confirm("Reset this cover back to the default layout?")) {
+                  return;
+                }
+                onChange({ ...defaultDesign, useCustom: false });
+                setSelectedId(null);
+              }}
+              className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs text-stone-600 hover:bg-stone-50"
+            >
+              Reset default
+            </button>
+          )}
+        </div>
+      </div>
+
+      {!expanded && (
+        <p className="mt-2 text-xs text-stone-500">
+          {design.useCustom
+            ? `Custom A5 design active (${design.elements.length} elements). Click "Edit custom design" to move or resize images and text.`
+            : "Using default automatic A5 layout. Click \"Customize design\" to drag images, resize words, or edit text freely."}
+        </p>
+      )}
+
+      {expanded && (
+        <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,260px)_1fr]">
+          {/* Left: Live draggable A5 canvas */}
+          <div className="space-y-2">
+            <p className="text-[11px] font-medium text-stone-500">
+              Live A5 Canvas — drag any image or text to reposition
+            </p>
+            <div className="mx-auto max-w-[260px]">
+              <KalvettuCoverCanvas
+                design={design}
+                coverTopUrl={coverTopUrl}
+                coverBottomUrl={coverBottomUrl}
+                media={media}
+                selectedId={selectedId}
+                interactive
+                onSelect={setSelectedId}
+                onMoveElement={(id, x, y) => updateElement(id, { x, y })}
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={addTextElement}
+                className="rounded-lg border border-maroon-300 bg-maroon-50 px-2.5 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
+              >
+                + Add text
+              </button>
+              <button
+                type="button"
+                onClick={() => addImageElement("lamp")}
+                className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs text-stone-700 hover:bg-stone-50"
+              >
+                + Add lamp
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  addImageElement(
+                    media[0]
+                      ? `media:${media[0].mediaId}`
+                      : DEITY_ART_GALLERY[0].src
+                  )
+                }
+                className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs text-stone-700 hover:bg-stone-50"
+              >
+                + Add image
+              </button>
+            </div>
+          </div>
+
+          {/* Right: Background & selected element inspector */}
+          <div className="space-y-3 text-xs">
+            {/* Page background & border */}
+            <div className="rounded-lg border border-stone-200 bg-cream-50/50 p-3">
+              <p className="mb-2 font-medium text-stone-700">Page colors</p>
+              <div className="grid grid-cols-3 gap-2">
+                <label className="flex flex-col gap-1">
+                  <span className="text-[11px] text-stone-500">Top shade</span>
+                  <input
+                    type="color"
+                    value={design.bgColor ?? "#f7eedb"}
+                    onChange={(e) =>
+                      onChange({
+                        ...design,
+                        useCustom: true,
+                        bgColor: e.target.value,
+                      })
+                    }
+                    className="h-7 w-full cursor-pointer rounded border border-stone-300"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-[11px] text-stone-500">Bottom shade</span>
+                  <input
+                    type="color"
+                    value={design.bgGradientTo ?? design.bgColor ?? "#efe1c6"}
+                    onChange={(e) =>
+                      onChange({
+                        ...design,
+                        useCustom: true,
+                        bgGradientTo: e.target.value,
+                      })
+                    }
+                    className="h-7 w-full cursor-pointer rounded border border-stone-300"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-[11px] text-stone-500">Border</span>
+                  <input
+                    type="color"
+                    value={design.borderColor ?? "#c9a24b"}
+                    onChange={(e) =>
+                      onChange({
+                        ...design,
+                        useCustom: true,
+                        borderColor: e.target.value,
+                      })
+                    }
+                    className="h-7 w-full cursor-pointer rounded border border-stone-300"
+                  />
+                </label>
+              </div>
+            </div>
+
+            {/* Selected element editor */}
+            {selected ? (
+              <div className="space-y-2.5 rounded-lg border border-maroon-200 bg-white p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-medium text-maroon-900">
+                    {selected.kind === "text" ? "Selected Text" : "Selected Image"}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => removeElement(selected.id)}
+                    className="rounded border border-red-200 px-2 py-0.5 text-[11px] text-red-700 hover:bg-red-50"
+                  >
+                    Remove
+                  </button>
+                </div>
+
+                {selected.kind === "text" ? (
+                  <>
+                    <textarea
+                      rows={3}
+                      value={selected.text ?? ""}
+                      onChange={(e) =>
+                        updateElement(selected.id, { text: e.target.value })
+                      }
+                      className="w-full rounded border border-stone-300 px-2 py-1.5 text-xs text-stone-800"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[11px] text-stone-500">
+                          Font size ({selected.fontSize ?? 13}px)
+                        </span>
+                        <input
+                          type="range"
+                          min={7}
+                          max={36}
+                          step={0.5}
+                          value={selected.fontSize ?? 13}
+                          onChange={(e) =>
+                            updateElement(selected.id, {
+                              fontSize: Number(e.target.value),
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[11px] text-stone-500">Color</span>
+                        <input
+                          type="color"
+                          value={selected.color ?? "#5b1524"}
+                          onChange={(e) =>
+                            updateElement(selected.id, { color: e.target.value })
+                          }
+                          className="h-7 w-full cursor-pointer rounded border border-stone-300"
+                        />
+                      </label>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateElement(selected.id, { bold: !selected.bold })
+                        }
+                        className={`rounded border px-2 py-0.5 font-bold ${
+                          selected.bold
+                            ? "border-maroon-600 bg-maroon-50 text-maroon-900"
+                            : "border-stone-300 text-stone-600"
+                        }`}
+                      >
+                        B
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateElement(selected.id, { italic: !selected.italic })
+                        }
+                        className={`rounded border px-2 py-0.5 italic ${
+                          selected.italic
+                            ? "border-maroon-600 bg-maroon-50 text-maroon-900"
+                            : "border-stone-300 text-stone-600"
+                        }`}
+                      >
+                        I
+                      </button>
+                      {(["left", "center", "right"] as const).map((a) => (
+                        <button
+                          key={a}
+                          type="button"
+                          onClick={() => updateElement(selected.id, { align: a })}
+                          className={`rounded border px-2 py-0.5 capitalize ${
+                            (selected.align ?? "center") === a
+                              ? "border-maroon-600 bg-maroon-50 text-maroon-900"
+                              : "border-stone-300 text-stone-600"
+                          }`}
+                        >
+                          {a}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[11px] text-stone-500">Image source</span>
+                      <select
+                        value={selected.imageRef ?? ""}
+                        onChange={(e) =>
+                          updateElement(selected.id, { imageRef: e.target.value })
+                        }
+                        className="rounded border border-stone-300 bg-white px-2 py-1 text-xs"
+                      >
+                        <option value="cover-top">Uploaded Top Cover Image</option>
+                        <option value="cover-bottom">
+                          Uploaded Bottom Cover Image
+                        </option>
+                        <option value="lamp">Brass Kuthu Vilakku Lamp</option>
+                        <optgroup label="Devotional Art">
+                          {DEITY_ART_GALLERY.map((d) => (
+                            <option key={d.id} value={d.src}>
+                              {d.tamilLabel} — {d.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                        {media.length > 0 && (
+                          <optgroup label="Uploaded Memorial Photos">
+                            {media.map((m, idx) => (
+                              <option key={m.mediaId} value={`media:${m.mediaId}`}>
+                                {m.caption?.trim() || `Photo ${idx + 1}`}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                      </select>
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[11px] text-stone-500">
+                          Height ({Math.round(selected.h ?? 25)}%)
+                        </span>
+                        <input
+                          type="range"
+                          min={6}
+                          max={90}
+                          value={selected.h ?? 25}
+                          onChange={(e) =>
+                            updateElement(selected.id, {
+                              h: Number(e.target.value),
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[11px] text-stone-500">Fit</span>
+                        <select
+                          value={selected.fit ?? "contain"}
+                          onChange={(e) =>
+                            updateElement(selected.id, {
+                              fit: e.target.value as "contain" | "cover",
+                            })
+                          }
+                          className="rounded border border-stone-300 bg-white px-2 py-1 text-xs"
+                        >
+                          <option value="contain">Fit whole image</option>
+                          <option value="cover">Fill box</option>
+                        </select>
+                      </label>
+                    </div>
+                  </>
+                )}
+
+                {/* Position & width sliders (shared) */}
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  <label className="flex flex-col gap-0.5">
+                    <span className="text-[10px] text-stone-500">
+                      X ({Math.round(selected.x)}%)
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={95}
+                      value={selected.x}
+                      onChange={(e) =>
+                        updateElement(selected.id, { x: Number(e.target.value) })
+                      }
+                    />
+                  </label>
+                  <label className="flex flex-col gap-0.5">
+                    <span className="text-[10px] text-stone-500">
+                      Y ({Math.round(selected.y)}%)
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={95}
+                      value={selected.y}
+                      onChange={(e) =>
+                        updateElement(selected.id, { y: Number(e.target.value) })
+                      }
+                    />
+                  </label>
+                  <label className="flex flex-col gap-0.5">
+                    <span className="text-[10px] text-stone-500">
+                      Width ({Math.round(selected.w)}%)
+                    </span>
+                    <input
+                      type="range"
+                      min={8}
+                      max={100}
+                      value={selected.w}
+                      onChange={(e) =>
+                        updateElement(selected.id, { w: Number(e.target.value) })
+                      }
+                    />
+                  </label>
+                </div>
+              </div>
+            ) : (
+              <p className="rounded-lg border border-dashed border-stone-300 p-3 text-stone-500">
+                Click any text or image on the A5 canvas to edit its wording, font
+                size, color, or size. Drag it on the canvas to reposition.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

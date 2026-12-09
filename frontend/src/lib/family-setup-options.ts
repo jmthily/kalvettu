@@ -333,6 +333,9 @@ function descendantGenerationOf(
   member: FamilyMember,
   members: FamilyMember[]
 ): { generation: number; line: "memorial" | "sibling" } {
+  if (member.relationshipGroup === "sibling") {
+    return { generation: 0, line: "sibling" };
+  }
   let generation = 1;
   let current: FamilyMember | undefined = member;
   const seen = new Set<string>();

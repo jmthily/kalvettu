@@ -71,6 +71,7 @@ export interface ProfileRecord {
   bookSivapuranam?: string;
   bookMudivurai?: string;
   bookNanriNavilal?: string;
+  bookConfig?: Record<string, unknown>;
   /** Public memorial portrait size preset: sm | md | lg | xl. */
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
   /** Circle (classic) or square framed cover. */

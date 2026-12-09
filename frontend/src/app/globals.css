@@ -162,7 +162,20 @@ html {
     page-break-before: always;
     break-after: page;
     page-break-after: always;
-    padding: 0.45in 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    max-width: 148mm;
+    max-height: 204mm;
+    margin: 0 auto;
+    padding: 0.35in 0.25in;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  .book-print-page--family {
+    max-width: none;
+    max-height: none;
+    overflow: visible;
   }
 
   .book-print-page:first-child {
@@ -794,48 +807,219 @@ html {
   position: relative;
 }
 
+.family-tree-sibling-hover:hover,
+.family-tree-sibling-hover:focus-within {
+  z-index: 50;
+}
+
+/* Outer popover wrapper includes a top hover bridge so moving the cursor from
+   the sibling/partner card down into the mini-tree never drops :hover. */
 .family-tree-sibling-popover {
   display: none;
   position: absolute;
-  z-index: 30;
+  z-index: 45;
   left: 50%;
-  top: calc(100% - 0.25rem);
+  top: 100%;
   transform: translateX(-50%);
-  min-width: 12rem;
-  max-width: min(36rem, 90vw);
-  padding: 0.75rem 0.875rem;
-  border-radius: 0.75rem;
-  border: 1px solid #e7e5e4;
+  padding-top: 0.75rem;
+  pointer-events: auto;
+}
+
+.family-tree-sibling-popover__origin-stem {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2px;
+  height: 0.85rem;
+  transform: translateX(-50%);
+  background: #c9a24b;
+}
+
+.family-tree-sibling-popover__card {
+  min-width: 17rem;
+  max-width: min(46rem, 92vw);
+  padding: 0.65rem 0.85rem 0.6rem;
+  border-radius: 0.85rem;
+  border: 1px solid #d6c5a0;
   background: #fffefb;
-  box-shadow: 0 10px 28px rgba(68, 28, 28, 0.12);
+  box-shadow: 0 14px 36px rgba(68, 28, 28, 0.16);
   font-size: 0.75rem;
-  line-height: 1.35;
+  line-height: 1.3;
   color: #44403c;
-  text-align: left;
-  pointer-events: none;
-}
-
-.family-tree-sibling-popover__kids {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem 1rem;
-}
-
-.family-tree-sibling-popover__kid {
-  min-width: 5.5rem;
-  max-width: 8rem;
   text-align: center;
 }
 
-.family-tree-sibling-popover__grandkids {
+.family-tree-sibling-popover__header {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid #efe7d6;
+}
+
+.family-tree-sibling-popover__viewport {
+  max-height: min(55vh, 24rem);
+  overflow: auto;
+  padding: 0.25rem 0.25rem 0.35rem;
+}
+
+/* Pedigree mini-tree inside sibling hover popover */
+.ft-mini-tree {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+}
+
+.ft-mini-tree__root-stem {
+  width: 2px;
+  height: 1rem;
+  background: #c9a24b;
+}
+
+.ft-mini-tree__stem-down {
+  display: block;
+  width: 2px;
+  height: 0.85rem;
+  margin: 0 auto;
+  background: #c9a24b;
+}
+
+.ft-mini-tree__children {
+  display: flex;
+  flex-direction: row;
   justify-content: center;
-  gap: 0.25rem 0.5rem;
-  margin-top: 0.35rem;
-  font-size: 0.65rem;
+  align-items: flex-start;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ft-mini-tree__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.85rem 0.45rem 0;
+}
+
+/* Horizontal rail across sibling children + vertical drop into each child */
+.ft-mini-tree__item::before,
+.ft-mini-tree__item::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 0.85rem;
+  border-top: 2px solid #c9a24b;
+}
+
+.ft-mini-tree__item::before {
+  left: 0;
+  border-right: 1px solid #c9a24b;
+}
+
+.ft-mini-tree__item::after {
+  right: 0;
+  border-left: 1px solid #c9a24b;
+}
+
+.ft-mini-tree__item:first-child::before {
+  border-top: none;
+}
+
+.ft-mini-tree__item:last-child::after {
+  border-top: none;
+}
+
+/* Single child: pure vertical stem, no horizontal rail */
+.ft-mini-tree__children--single > .ft-mini-tree__item::before {
+  border-top: none;
+}
+
+.ft-mini-tree__children--single > .ft-mini-tree__item::after {
+  border-top: none;
+}
+
+.ft-mini-tree__node-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ft-mini-tree__couple {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ft-mini-tree__couple-link {
+  width: 0.7rem;
+  height: 2px;
+  background: #c9a24b;
+  flex-shrink: 0;
+}
+
+.ft-mini-card {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 5.5rem;
+  max-width: 9rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.5rem;
+  border: 1px solid #d6d3d1;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.06);
+  text-align: center;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.ft-mini-card--blood {
+  border-color: #d6b68a;
+  background: #fdf9f2;
+}
+
+.ft-mini-card--spouse {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+.ft-mini-card--interactive {
+  cursor: pointer;
+}
+
+.ft-mini-card--interactive:hover {
+  border-color: #7c2d12;
+  background: #fef2f2;
+  box-shadow: 0 2px 6px rgba(124, 45, 18, 0.14);
+}
+
+.ft-mini-card--selected {
+  border-color: #7c2d12;
+  box-shadow: 0 0 0 2px rgba(124, 45, 18, 0.25);
+}
+
+.ft-mini-card__name {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #6b1d2f;
+  line-height: 1.2;
+  word-break: break-word;
+}
+
+.ft-mini-card--spouse .ft-mini-card__name {
+  color: #334155;
+  font-weight: 500;
+}
+
+.ft-mini-card__rel {
+  margin-top: 0.1rem;
+  font-size: 0.62rem;
+  color: #78716c;
+  line-height: 1.15;
 }
 
 .family-tree-sibling-hover:hover .family-tree-sibling-popover,

@@ -46,6 +46,7 @@ export function memorialToUpdateProfile(dto: UpdateMemorialDto): UpdateProfileDt
     bookSivapuranam: dto.bookSivapuranam,
     bookMudivurai: dto.bookMudivurai,
     bookNanriNavilal: dto.bookNanriNavilal,
+    bookConfig: dto.bookConfig,
     portraitSize: dto.portraitSize,
     portraitShape: dto.portraitShape,
     portraitFrameStyle: dto.portraitFrameStyle,

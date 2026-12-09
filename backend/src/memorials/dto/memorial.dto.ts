@@ -4,6 +4,7 @@ import {
   IsEnum,
   IsIn,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
 } from 'class-validator';
@@ -114,6 +115,11 @@ export class UpdateMemorialDto {
   @IsOptional()
   @IsString()
   bookNanriNavilal?: string;
+
+  /** Structured Kalvettu book design & chapters config (covers, thithi venba, thothirappadalkal, oorchirappu, etc.). */
+  @IsOptional()
+  @IsObject()
+  bookConfig?: Record<string, unknown>;
 
   @IsOptional()
   @IsIn(['sm', 'md', 'lg', 'xl'])

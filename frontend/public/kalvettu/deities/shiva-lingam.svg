@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+  <defs>
+    <radialGradient id="halo" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#faecc4"/>
+      <stop offset="70%" stop-color="#e2b963" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#e2b963" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e6be67"/>
+      <stop offset="100%" stop-color="#8b5a14"/>
+    </linearGradient>
+    <linearGradient id="stone" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#5a1826"/>
+      <stop offset="100%" stop-color="#2e0d14"/>
+    </linearGradient>
+  </defs>
+  <circle cx="120" cy="112" r="102" fill="url(#halo)"/>
+  <!-- Crescent Moon -->
+  <path d="M150 48 A16 16 0 1 1 132 66 A12 12 0 1 0 150 48 Z" fill="url(#gold)"/>
+  <!-- Shivalingam -->
+  <path d="M90 144 V82 C90 54, 150 54, 150 82 V144 Z" fill="url(#stone)" stroke="url(#gold)" stroke-width="2.5"/>
+  <!-- Three Vibhuti Lines & Bindu -->
+  <line x1="100" y1="86" x2="140" y2="86" stroke="#fff9eb" stroke-width="3" stroke-linecap="round"/>
+  <line x1="98" y1="95" x2="142" y2="95" stroke="#fff9eb" stroke-width="3" stroke-linecap="round"/>
+  <line x1="100" y1="104" x2="140" y2="104" stroke="#fff9eb" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="120" cy="95" r="4.2" fill="#e03a2f"/>
+  <!-- Avudaiyar Base -->
+  <path d="M62 146 H178 C186 146 190 154 182 160 L158 170 H82 L58 160 C50 154 54 146 62 146 Z" fill="url(#stone)" stroke="url(#gold)" stroke-width="2.5"/>
+  <rect x="76" y="170" width="88" height="14" rx="4" fill="url(#gold)"/>
+  <!-- Trishul accents -->
+  <text x="120" y="216" text-anchor="middle" font-family="serif" font-size="16" font-weight="700" fill="#6b1d2f">¤¿°ÁšÍš¿±Í±®Íª²®Í · “®Í ¨®š¿µ¾¯</text>
+</svg>

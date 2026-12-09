@@ -12,6 +12,23 @@ import { isBookCoverPhoto } from "@/lib/book-cover";
 import { fileExtension } from "@/lib/file-hash";
 import { formatDate } from "@/lib/utils";
 import type { MediaItem, Memorial, Tribute } from "@/lib/types";
+import {
+  LEFT_BIRTH_LABEL_OPTIONS,
+  RIGHT_PASSING_LABEL_OPTIONS,
+  THOTHIRAM_SECTIONS,
+  buildDefaultBackCover,
+  buildDefaultFrontCover,
+  type BookCoverDesign,
+  type InnerCoverConfig,
+  type KalvettuBookConfig,
+  type KalvettuSectionId,
+  type SectionPageStyle,
+  type ThothiramKey,
+  type ThothiramSectionData,
+} from "@/lib/kalvettu-book-config";
+import { KalvettuCoverDesigner } from "@/components/KalvettuCoverDesigner";
+import { KalvettuSectionEditor } from "@/components/KalvettuSectionDesigner";
+import { MemorialPortraitGestures } from "@/components/MemorialPortraitGestures";
 
 type TributeMode = "all" | "selected";
 type PhotoMode = "all" | "selected";
@@ -20,88 +37,42 @@ function sortApproved(tributes: Tribute[]): Tribute[] {
   return orderBookTributes(tributes, "all", null);
 }
 
-function KalvettuTextSection({
-  title,
-  subtitle,
-  placeholder,
-  value,
-  onChange,
-  onClear,
-  rows = 5,
-}: {
-  title: string;
-  subtitle: string;
-  placeholder: string;
-  value: string;
-  onChange: (next: string) => void;
-  onClear: () => void;
-  rows?: number;
-}) {
-  const [editing, setEditing] = useState(Boolean(value.trim()));
-  const hasContent = Boolean(value.trim());
-
-  useEffect(() => {
-    if (value.trim()) setEditing(true);
-  }, [value]);
-
-  return (
-    <section className="rounded-xl border border-stone-200 bg-white p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="font-medium text-maroon-900">{title}</h2>
-          <p className="text-xs text-stone-500">{subtitle}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {!editing && (
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
-            >
-              + Add
-            </button>
-          )}
-          {hasContent && (
-            <button
-              type="button"
-              onClick={() => {
-                if (!window.confirm(`Clear ${title} from this Kalvettu?`)) return;
-                onClear();
-                setEditing(false);
-              }}
-              className="rounded-lg border border-red-200 px-2.5 py-1 text-xs text-red-700 hover:bg-red-50"
-            >
-              Delete
-            </button>
-          )}
-        </div>
-      </div>
-      {editing && (
-        <textarea
-          rows={rows}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          className="mt-3 w-full rounded-lg border border-stone-300 bg-cream-50/40 px-3 py-2 text-sm leading-relaxed text-stone-800 placeholder:text-stone-400 focus:border-maroon-500 focus:outline-none"
-        />
-      )}
-    </section>
-  );
-}
-
 export default function MemorialKalvettuPage() {
   const { id } = useParams<{ id: string }>();
   const [memorial, setMemorial] = useState<Memorial | null>(null);
   const [approved, setApproved] = useState<Tribute[]>([]);
   const [photos, setPhotos] = useState<MediaItem[]>([]);
+  const [allMedia, setAllMedia] = useState<MediaItem[]>([]);
 
-  // Book chapters
+  // Book chapters & structured config
   const [samarpanam, setSamarpanam] = useState("");
-  const [panchapuranam, setPanchapuranam] = useState("");
-  const [sivapuranam, setSivapuranam] = useState("");
   const [biography, setBiography] = useState("");
   const [mudivurai, setMudivurai] = useState("");
-  const [nanriNavilal, setNanriNavilal] = useState("");
+  const [frontCover, setFrontCover] = useState<BookCoverDesign | null>(null);
+  const [backCover, setBackCover] = useState<BookCoverDesign>(() =>
+    buildDefaultBackCover()
+  );
+  const [innerCover, setInnerCover] = useState<InnerCoverConfig>({
+    shape: "oval",
+    frameStyle: "ornate",
+    garlandStyle: "thick",
+    showSideLamps: true,
+    leftLabel: "மண்ணில்",
+    rightLabel: "விண்ணில்",
+    thithiVenba: "",
+  });
+  const [thothiram, setThothiram] = useState<
+    Partial<Record<ThothiramKey, ThothiramSectionData>>
+  >({});
+  const [visibility, setVisibility] = useState<
+    Partial<Record<KalvettuSectionId, boolean>>
+  >({});
+  const [sectionStyles, setSectionStyles] = useState<
+    Partial<Record<KalvettuSectionId, SectionPageStyle>>
+  >({});
+  const [nanriNavilalTamil, setNanriNavilalTamil] = useState("");
+  const [acknowledgementsEnglish, setAcknowledgementsEnglish] = useState("");
+  const [oorchirappu, setOorchirappu] = useState("");
 
   // Book tributes
   const [tributeMode, setTributeMode] = useState<TributeMode>("all");
@@ -136,13 +107,74 @@ export default function MemorialKalvettuPage() {
         setMemorial(m);
         setApproved(sortedTributes);
         setPhotos(approvedPhotos);
+        setAllMedia(media);
 
+        const cfg: KalvettuBookConfig = m.bookConfig ?? {};
+        setVisibility(cfg.visibility ?? {});
+        setSectionStyles(cfg.sectionStyles ?? {});
         setSamarpanam(m.bookSamarpanam ?? "");
-        setPanchapuranam(m.bookPanchapuranam ?? "");
-        setSivapuranam(m.bookSivapuranam ?? "");
         setBiography(m.biography ?? m.lifeHistory ?? "");
         setMudivurai(m.bookMudivurai ?? "");
-        setNanriNavilal(m.bookNanriNavilal ?? "");
+
+        setFrontCover(cfg.frontCover ?? buildDefaultFrontCover(m));
+        setBackCover(cfg.backCover ?? buildDefaultBackCover());
+
+        const birthDisplay = m.dateOfBirth ? formatDate(m.dateOfBirth) : "";
+        const passDisplay = m.dateOfPassing ? formatDate(m.dateOfPassing) : "";
+        setInnerCover({
+          shape:
+            cfg.innerCover?.shape ??
+            (m.portraitShape === "square"
+              ? "square"
+              : m.portraitShape === "circle"
+                ? "circle"
+                : "oval"),
+          frameStyle:
+            cfg.innerCover?.frameStyle ??
+            (m.portraitFrameStyle === "medium" ||
+            m.portraitFrameStyle === "plain"
+              ? m.portraitFrameStyle
+              : "ornate"),
+          garlandStyle:
+            cfg.innerCover?.garlandStyle ??
+            (m.portraitGarlandStyle && m.portraitGarlandStyle !== "none"
+              ? (m.portraitGarlandStyle as "thin" | "thick" | "classic")
+              : "thick"),
+          showSideLamps: cfg.innerCover?.showSideLamps ?? true,
+          leftLabel: cfg.innerCover?.leftLabel ?? "மண்ணில்",
+          leftDate: cfg.innerCover?.leftDate ?? birthDisplay,
+          rightLabel: cfg.innerCover?.rightLabel ?? "விண்ணில்",
+          rightDate: cfg.innerCover?.rightDate ?? passDisplay,
+          thithiVenba: cfg.innerCover?.thithiVenba ?? "",
+        });
+
+        const nextThothiram: Partial<Record<ThothiramKey, ThothiramSectionData>> =
+          { ...(cfg.thothiram ?? {}) };
+        if (!nextThothiram.panchapuranam?.text && m.bookPanchapuranam?.trim()) {
+          nextThothiram.panchapuranam = {
+            text: m.bookPanchapuranam,
+            deityImage: nextThothiram.panchapuranam?.deityImage,
+            imagePosition: nextThothiram.panchapuranam?.imagePosition ?? "top",
+          };
+        }
+        if (
+          !nextThothiram.thiruvasagamSivapuranam?.text &&
+          m.bookSivapuranam?.trim()
+        ) {
+          nextThothiram.thiruvasagamSivapuranam = {
+            text: m.bookSivapuranam,
+            deityImage: nextThothiram.thiruvasagamSivapuranam?.deityImage,
+            imagePosition:
+              nextThothiram.thiruvasagamSivapuranam?.imagePosition ?? "top",
+          };
+        }
+        setThothiram(nextThothiram);
+
+        setNanriNavilalTamil(
+          cfg.nanriNavilalTamil ?? m.bookNanriNavilal ?? ""
+        );
+        setAcknowledgementsEnglish(cfg.acknowledgementsEnglish ?? "");
+        setOorchirappu(cfg.oorchirappu ?? "");
 
         const nextTributeMode: TributeMode =
           m.bookTributeMode === "selected" ? "selected" : "all";
@@ -290,13 +322,28 @@ export default function MemorialKalvettuPage() {
     setError(null);
     setMessage(null);
     try {
+      const nextBookConfig: KalvettuBookConfig = {
+        visibility,
+        sectionStyles,
+        frontCover: frontCover ?? undefined,
+        backCover,
+        innerCover,
+        thothiram,
+        nanriNavilalTamil,
+        acknowledgementsEnglish,
+        oorchirappu,
+      };
+      const panchapuranamText = thothiram.panchapuranam?.text ?? "";
+      const sivapuranamText = thothiram.thiruvasagamSivapuranam?.text ?? "";
+
       const payload = {
         bookSamarpanam: samarpanam,
-        bookPanchapuranam: panchapuranam,
-        bookSivapuranam: sivapuranam,
+        bookPanchapuranam: panchapuranamText,
+        bookSivapuranam: sivapuranamText,
         biography: biography,
         bookMudivurai: mudivurai,
-        bookNanriNavilal: nanriNavilal,
+        bookNanriNavilal: nanriNavilalTamil,
+        bookConfig: nextBookConfig as unknown as Record<string, unknown>,
         bookTributeMode: tributeMode,
         bookTributeIds: selectedTributeIds,
         bookPhotoMode: photoMode,
@@ -307,14 +354,11 @@ export default function MemorialKalvettuPage() {
 
       const chaptersSaved =
         (!samarpanam.trim() || updated.bookSamarpanam === samarpanam) &&
-        (!panchapuranam.trim() || updated.bookPanchapuranam === panchapuranam) &&
-        (!sivapuranam.trim() || updated.bookSivapuranam === sivapuranam) &&
-        (!mudivurai.trim() || updated.bookMudivurai === mudivurai) &&
-        (!nanriNavilal.trim() || updated.bookNanriNavilal === nanriNavilal);
+        Boolean(updated.bookConfig);
 
       if (!chaptersSaved) {
         setError(
-          "Kalvettu chapter fields did not save on the server. Redeploy the Kalvettu API (App Runner) so the new book chapter fields are accepted, then save again."
+          "Kalvettu book design & chapter fields did not save on the server. Restart the local API (or redeploy App Runner) so the new bookConfig field is accepted, then save again."
         );
         setSaving(false);
         return;
@@ -339,8 +383,52 @@ export default function MemorialKalvettuPage() {
     .map((tid) => approved.find((t) => t.tributeId === tid))
     .filter((t): t is Tribute => Boolean(t));
 
+  const coverTopUrl =
+    allMedia.find((m) => m.mediaId === memorial?.bookCoverMediaId)?.fileUrl ??
+    memorial?.profilePhotoUrl ??
+    null;
+  const coverBottomUrl =
+    allMedia.find((m) => m.mediaId === memorial?.bookCoverBottomMediaId)
+      ?.fileUrl ?? null;
+
+  function isVis(secId: KalvettuSectionId): boolean {
+    const v = visibility[secId];
+    return v === undefined ? true : Boolean(v);
+  }
+
+  function setVis(secId: KalvettuSectionId, next: boolean) {
+    setVisibility((prev) => ({ ...prev, [secId]: next }));
+    markDirty();
+  }
+
+  function styleOf(secId: KalvettuSectionId): SectionPageStyle {
+    return sectionStyles[secId] ?? {};
+  }
+
+  function setStyleOf(secId: KalvettuSectionId, next: SectionPageStyle) {
+    setSectionStyles((prev) => ({ ...prev, [secId]: next }));
+    markDirty();
+  }
+
+  function updateThothiram(
+    key: ThothiramKey,
+    patch: Partial<ThothiramSectionData>
+  ) {
+    setThothiram((prev) => ({
+      ...prev,
+      [key]: {
+        text: prev[key]?.text ?? "",
+        deityImage: prev[key]?.deityImage,
+        imagePosition: prev[key]?.imagePosition ?? "top",
+        formatting: prev[key]?.formatting,
+        ...patch,
+      },
+    }));
+    markDirty();
+  }
+
   return (
-    <div className="mx-auto max-w-2xl p-4 sm:p-6">
+    <div className="mx-auto max-w-3xl p-4 sm:p-6">
       <Link
         href="/dashboard/memorials"
         className="text-sm text-maroon-700 underline"
@@ -351,8 +439,8 @@ export default function MemorialKalvettuPage() {
       <MemorialAdminTabs memorialId={id} active="print" />
 
       <SectionTitle
-        title="Kalvettu Book"
-        subtitle="Add, edit, or delete sections of the remembrance book (சமர்ப்பணம், பஞ்சபுராணம், சிவபுராணம், Biography, tributes, photos, முடிவுரை)."
+        title="Kalvettu Book Designer"
+        subtitle="Design front & back covers (drag images, resize text), customize the portrait & திதி வெண்பா, add தோத்திரப் பாடல்கள் with deity images, tributes, photos, நன்றி நவிலல், ஊர்ச்சிறப்பு, and வம்சாவளி."
       />
 
       {error && (
@@ -394,78 +482,497 @@ export default function MemorialKalvettuPage() {
       )}
 
       <div className="space-y-4">
-        <KalvettuTextSection
-          title="சமர்ப்பணம் (Samarpanam)"
-          subtitle="Page 2 — family dedication."
+        {/* 1. Front Cover Page Designer */}
+        {memorial && frontCover && (
+          <KalvettuCoverDesigner
+            title="1. Front Cover Page Design (முன் அட்டை)"
+            subtitle="Default 2-image layout or click Customize design to drag images, resize words, and edit Tamil/English text."
+            design={frontCover}
+            defaultDesign={buildDefaultFrontCover(memorial)}
+            coverTopUrl={coverTopUrl}
+            coverBottomUrl={coverBottomUrl}
+            media={allMedia}
+            visible={isVis("frontCover")}
+            onToggleVisible={(v) => setVis("frontCover", v)}
+            onChange={(next) => {
+              setFrontCover(next);
+              markDirty();
+            }}
+          />
+        )}
+
+        {/* 2. Samarpanam — full formatting, image positioning, live A5 preview & freeform canvas */}
+        <KalvettuSectionEditor
+          title="2. சமர்ப்பணம் (Samarpanam)"
+          pageHeading="சமர்ப்பணம்"
+          subtitle="Page 2 — family dedication. Format font size, bold, color, add/position images, or switch to Freeform A5 Canvas."
           placeholder="Write or paste the சமர்ப்பணம் dedication…"
           value={samarpanam}
-          onChange={(v) => {
+          style={styleOf("samarpanam")}
+          visible={isVis("samarpanam")}
+          lang="ta"
+          coverTopUrl={coverTopUrl}
+          coverBottomUrl={coverBottomUrl}
+          media={allMedia}
+          rows={6}
+          onToggleVisible={(v) => setVis("samarpanam", v)}
+          onChangeText={(v) => {
             setSamarpanam(v);
             markDirty();
           }}
+          onChangeStyle={(next) => setStyleOf("samarpanam", next)}
           onClear={() => {
             setSamarpanam("");
+            setStyleOf("samarpanam", {});
             markDirty();
           }}
-          rows={5}
         />
 
-        <KalvettuTextSection
-          title="பஞ்சபுராணம் (Panchapuranam)"
-          subtitle="Appears after Page 3 (Memorial Cover)."
-          placeholder="Paste தேவாரம், திருவாசகம், திருவிசைப்பா, திருப்பல்லாண்டு, பெரியபுராணம் verses…"
-          value={panchapuranam}
-          onChange={(v) => {
-            setPanchapuranam(v);
-            markDirty();
-          }}
-          onClear={() => {
-            setPanchapuranam("");
-            markDirty();
-          }}
-          rows={6}
-        />
+        {/* 3. Memorial Profile Photo with திதி வெண்பா + Live A5 Preview */}
+        <section
+          className={`space-y-3 rounded-xl border p-4 transition ${
+            isVis("innerCover")
+              ? "border-stone-200 bg-white"
+              : "border-stone-200/80 bg-stone-50/80 opacity-80"
+          }`}
+        >
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-300 bg-cream-50 px-2.5 py-0.5 text-[11px] font-medium text-stone-700 hover:border-maroon-400">
+              <input
+                type="checkbox"
+                checked={isVis("innerCover")}
+                onChange={(e) => setVis("innerCover", e.target.checked)}
+                className="accent-maroon-700"
+              />
+              Display in Kalvettu
+            </label>
+            <h2 className="font-medium text-maroon-900">
+              3. Memorial Profile Photo &amp; திதி வெண்பா (Page 3)
+            </h2>
+          </div>
+          <p className="text-xs text-stone-500">
+            Customize photo frame (circle / oval / square), flower garland, side
+            brass lamps, left/right birth &amp; passing labels, and திதி வெண்பா.
+          </p>
 
-        <KalvettuTextSection
-          title="சிவபுராணம் (Sivapuranam)"
-          subtitle="Appears after பஞ்சபுராணம்."
-          placeholder="Paste சிவபுராணம் verses…"
-          value={sivapuranam}
-          onChange={(v) => {
-            setSivapuranam(v);
-            markDirty();
-          }}
-          onClear={() => {
-            setSivapuranam("");
-            markDirty();
-          }}
-          rows={6}
-        />
+          <div className="grid gap-4 md:grid-cols-[1fr_240px]">
+            <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-stone-700">Photo shape</span>
+                  <select
+                    value={innerCover.shape ?? "oval"}
+                    onChange={(e) => {
+                      setInnerCover((p) => ({
+                        ...p,
+                        shape: e.target.value as InnerCoverConfig["shape"],
+                      }));
+                      markDirty();
+                    }}
+                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
+                  >
+                    <option value="circle">Circle (வட்டம்)</option>
+                    <option value="oval">Oval (நீள்வட்டம்)</option>
+                    <option value="square">Square (சதுரம்)</option>
+                  </select>
+                </label>
 
-        <KalvettuTextSection
-          title="Biography"
-          subtitle="Life story included in the book and memorial page."
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-stone-700">Frame style</span>
+                  <select
+                    value={innerCover.frameStyle ?? "ornate"}
+                    onChange={(e) => {
+                      setInnerCover((p) => ({
+                        ...p,
+                        frameStyle: e.target
+                          .value as InnerCoverConfig["frameStyle"],
+                      }));
+                      markDirty();
+                    }}
+                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
+                  >
+                    <option value="ornate">Ornate Gold</option>
+                    <option value="medium">Classic</option>
+                    <option value="plain">Minimal</option>
+                  </select>
+                </label>
+
+                <label className="flex flex-col gap-1 text-xs">
+                  <span className="font-medium text-stone-700">
+                    Flower garland
+                  </span>
+                  <select
+                    value={innerCover.garlandStyle ?? "thick"}
+                    onChange={(e) => {
+                      setInnerCover((p) => ({
+                        ...p,
+                        garlandStyle: e.target
+                          .value as InnerCoverConfig["garlandStyle"],
+                      }));
+                      markDirty();
+                    }}
+                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
+                  >
+                    <option value="thick">Thick Garland</option>
+                    <option value="classic">Classic Garland</option>
+                    <option value="thin">Thin Garland</option>
+                    <option value="none">No Garland</option>
+                  </select>
+                </label>
+
+                <label className="flex items-center gap-2 self-end rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-700">
+                  <input
+                    type="checkbox"
+                    checked={innerCover.showSideLamps ?? true}
+                    onChange={(e) => {
+                      setInnerCover((p) => ({
+                        ...p,
+                        showSideLamps: e.target.checked,
+                      }));
+                      markDirty();
+                    }}
+                  />
+                  Long lamps on sides
+                </label>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2 rounded-lg border border-stone-200 bg-cream-50/50 p-3">
+                  <p className="text-xs font-medium text-maroon-900">
+                    Left label (Birth)
+                  </p>
+                  <select
+                    value={
+                      LEFT_BIRTH_LABEL_OPTIONS.some(
+                        (o) => o.value === innerCover.leftLabel
+                      )
+                        ? innerCover.leftLabel
+                        : "__custom__"
+                    }
+                    onChange={(e) => {
+                      if (e.target.value !== "__custom__") {
+                        setInnerCover((p) => ({
+                          ...p,
+                          leftLabel: e.target.value,
+                        }));
+                        markDirty();
+                      }
+                    }}
+                    className="w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    {LEFT_BIRTH_LABEL_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                    <option value="__custom__">Custom label…</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={innerCover.leftLabel ?? ""}
+                    onChange={(e) => {
+                      setInnerCover((p) => ({
+                        ...p,
+                        leftLabel: e.target.value,
+                      }));
+                      markDirty();
+                    }}
+                    placeholder="மண்ணில் / தாயின் மடியில்"
+                    className="w-full rounded border border-stone-300 bg-white px-2.5 py-1 text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={innerCover.leftDate ?? ""}
+                    onChange={(e) => {
+                      setInnerCover((p) => ({
+                        ...p,
+                        leftDate: e.target.value,
+                      }));
+                      markDirty();
+                    }}
+                    placeholder="Birth date (e.g. 12.04.1942)"
+                    className="w-full rounded border border-stone-300 bg-white px-2.5 py-1 text-xs"
+                  />
+                </div>
+
+                <div className="space-y-2 rounded-lg border border-stone-200 bg-cream-50/50 p-3">
+                  <p className="text-xs font-medium text-maroon-900">
+                    Right label (Passing)
+                  </p>
+                  <select
+                    value={
+                      RIGHT_PASSING_LABEL_OPTIONS.some(
+                        (o) => o.value === innerCover.rightLabel
+                      )
+                        ? innerCover.rightLabel
+                        : "__custom__"
+                    }
+                    onChange={(e) => {
+                      if (e.target.value !== "__custom__") {
+                        setInnerCover((p) => ({
+                          ...p,
+                          rightLabel: e.target.value,
+                        }));
+                        markDirty();
+                      }
+                    }}
+                    className="w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    {RIGHT_PASSING_LABEL_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                    <option value="__custom__">Custom label…</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={innerCover.rightLabel ?? ""}
+                    onChange={(e) => {
+                      setInnerCover((p) => ({
+                        ...p,
+                        rightLabel: e.target.value,
+                      }));
+                      markDirty();
+                    }}
+                    placeholder="விண்ணில் / இறைவன் மடியில்"
+                    className="w-full rounded border border-stone-300 bg-white px-2.5 py-1 text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={innerCover.rightDate ?? ""}
+                    onChange={(e) => {
+                      setInnerCover((p) => ({
+                        ...p,
+                        rightDate: e.target.value,
+                      }));
+                      markDirty();
+                    }}
+                    placeholder="Passing date (e.g. 08.11.2025)"
+                    className="w-full rounded border border-stone-300 bg-white px-2.5 py-1 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-stone-700">
+                  திதி வெண்பா (Thithi Venba)
+                </label>
+                <textarea
+                  rows={4}
+                  value={innerCover.thithiVenba ?? ""}
+                  onChange={(e) => {
+                    setInnerCover((p) => ({
+                      ...p,
+                      thithiVenba: e.target.value,
+                    }));
+                    markDirty();
+                  }}
+                  placeholder="Write or paste the திதி வெண்பா verse to appear beneath the framed portrait…"
+                  className="w-full rounded-lg border border-stone-300 bg-cream-50/40 px-3 py-2 text-sm leading-relaxed text-stone-800 placeholder:text-stone-400 focus:border-maroon-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Live A5 preview of Page 3 */}
+            <div className="space-y-1">
+              <p className="text-center text-[11px] font-medium text-stone-500">
+                Live A5 Page 3 Preview
+              </p>
+              <div className="mx-auto flex aspect-[148/210] max-w-[240px] flex-col items-center justify-between overflow-hidden rounded-lg border border-stone-300 bg-gradient-to-b from-[#fffdf8] to-[#faf5ea] p-2.5 text-center shadow-sm">
+                <div className="flex w-full flex-[3] min-h-0 items-center justify-center overflow-hidden">
+                  {memorial?.profilePhotoUrl ? (
+                    <div className="flex origin-center scale-[0.42] items-center justify-center gap-3">
+                      {(innerCover.showSideLamps ?? true) && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src="/memorial/kuthu-vilakku.svg"
+                          alt=""
+                          className="h-44 w-auto shrink-0 object-contain"
+                        />
+                      )}
+                      <MemorialPortraitGestures
+                        photoUrl={memorial.profilePhotoUrl}
+                        name={memorial.fullName}
+                        care={[]}
+                        size="lg"
+                        shape={innerCover.shape ?? "oval"}
+                        frameStyle={innerCover.frameStyle ?? "ornate"}
+                        garland={(innerCover.garlandStyle ?? "thick") !== "none"}
+                        garlandStyle={innerCover.garlandStyle ?? "thick"}
+                        gesturePlacement="around"
+                        richDecor={memorial.portraitRichDecor}
+                      />
+                      {(innerCover.showSideLamps ?? true) && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src="/memorial/kuthu-vilakku.svg"
+                          alt=""
+                          className="h-44 w-auto shrink-0 object-contain"
+                        />
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-[10px] text-stone-400">
+                      No profile photo
+                    </span>
+                  )}
+                </div>
+
+                {(innerCover.leftDate || innerCover.rightDate) && (
+                  <div className="grid w-full shrink-0 grid-cols-2 gap-1 border-y border-gold-300/70 py-1 text-[9px]">
+                    <div>
+                      <p className="font-serif font-semibold text-maroon-800" lang="ta">
+                        {innerCover.leftLabel || "மண்ணில்"}
+                      </p>
+                      <p className="text-stone-700">{innerCover.leftDate}</p>
+                    </div>
+                    <div className="border-l border-gold-300/60">
+                      <p className="font-serif font-semibold text-maroon-800" lang="ta">
+                        {innerCover.rightLabel || "விண்ணில்"}
+                      </p>
+                      <p className="text-stone-700">{innerCover.rightDate}</p>
+                    </div>
+                  </div>
+                )}
+
+                <div className="shrink-0 space-y-0.5 pt-1">
+                  <p className="font-serif text-[11px] font-semibold text-maroon-800">
+                    {memorial?.fullName}
+                  </p>
+                  {innerCover.thithiVenba?.trim() && (
+                    <p
+                      className="line-clamp-4 whitespace-pre-wrap font-serif text-[8px] leading-tight text-stone-700"
+                      lang="ta"
+                    >
+                      {innerCover.thithiVenba}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. தோத்திரப் பாடல்கள் (4.1 - 4.6) — each with live A5 preview, formatting, deity/uploaded image & Display toggle */}
+        <div className="space-y-3 rounded-xl border border-gold-300/70 bg-cream-50/40 p-3">
+          <div className="px-1">
+            <h2 className="font-medium text-maroon-900">
+              4. தோத்திரப் பாடல்கள் (Thothirappadalkal)
+            </h2>
+            <p className="text-xs text-stone-500">
+              Choose which hymns to display, format text, insert deity or
+              uploaded images, and preview every A5 page live.
+            </p>
+          </div>
+
+          {THOTHIRAM_SECTIONS.map((sec) => {
+            const secId = `thothiram.${sec.key}` as KalvettuSectionId;
+            const data = thothiram[sec.key];
+            const mergedStyle: SectionPageStyle = {
+              ...(data?.formatting ?? {}),
+              ...(styleOf(secId) ?? {}),
+              imageRef:
+                styleOf(secId).imageRef ??
+                data?.formatting?.imageRef ??
+                data?.deityImage,
+              imagePosition:
+                styleOf(secId).imagePosition ??
+                data?.formatting?.imagePosition ??
+                data?.imagePosition ??
+                "top",
+            };
+            return (
+              <KalvettuSectionEditor
+                key={sec.key}
+                title={`${sec.code} ${sec.title}`}
+                pageHeading={sec.tamilTitle}
+                subtitle={sec.subtitle}
+                placeholder={sec.placeholder}
+                value={data?.text ?? ""}
+                style={mergedStyle}
+                visible={isVis(secId)}
+                lang="ta"
+                coverTopUrl={coverTopUrl}
+                coverBottomUrl={coverBottomUrl}
+                media={allMedia}
+                rows={5}
+                onToggleVisible={(v) => setVis(secId, v)}
+                onChangeText={(v) => updateThothiram(sec.key, { text: v })}
+                onChangeStyle={(nextStyle) => {
+                  setStyleOf(secId, nextStyle);
+                  updateThothiram(sec.key, {
+                    deityImage: nextStyle.imageRef,
+                    imagePosition: nextStyle.imagePosition,
+                    formatting: nextStyle,
+                  });
+                }}
+                onClear={() => {
+                  setThothiram((prev) => {
+                    const next = { ...prev };
+                    delete next[sec.key];
+                    return next;
+                  });
+                  setStyleOf(secId, {});
+                  markDirty();
+                }}
+              />
+            );
+          })}
+        </div>
+
+        {/* 5. Biography & Memories / Tributes */}
+        <KalvettuSectionEditor
+          title="5. Biography / Life Story"
+          pageHeading="Biography"
+          subtitle="Life story — appears before Memories & Tributes."
           placeholder="Write the biography…"
           value={biography}
-          onChange={(v) => {
+          style={styleOf("biography")}
+          visible={isVis("biography")}
+          lang="en"
+          coverTopUrl={coverTopUrl}
+          coverBottomUrl={coverBottomUrl}
+          media={allMedia}
+          rows={6}
+          onToggleVisible={(v) => setVis("biography", v)}
+          onChangeText={(v) => {
             setBiography(v);
             markDirty();
           }}
+          onChangeStyle={(next) => setStyleOf("biography", next)}
           onClear={() => {
             setBiography("");
+            setStyleOf("biography", {});
             markDirty();
           }}
-          rows={6}
         />
 
         {/* Tributes section */}
-        <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-4">
-          <h2 className="font-medium text-maroon-900">
-            Tributes in this Kalvettu
-          </h2>
+        <section
+          className={`space-y-3 rounded-xl border p-4 transition ${
+            isVis("tributes")
+              ? "border-stone-200 bg-white"
+              : "border-stone-200/80 bg-stone-50/80 opacity-80"
+          }`}
+        >
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-300 bg-cream-50 px-2.5 py-0.5 text-[11px] font-medium text-stone-700 hover:border-maroon-400">
+              <input
+                type="checkbox"
+                checked={isVis("tributes")}
+                onChange={(e) => setVis("tributes", e.target.checked)}
+                className="accent-maroon-700"
+              />
+              Display in Kalvettu
+            </label>
+            <h2 className="font-medium text-maroon-900">
+              5. Memories &amp; Tributes in this Kalvettu
+            </h2>
+          </div>
           <p className="text-xs text-stone-500">
-            Each included tribute becomes its own page in the book, in the order
-            below.
+            Each included tribute starts cleanly on its own page (1 or 2 full A5
+            pages), in the order below.
           </p>
 
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -602,9 +1109,28 @@ export default function MemorialKalvettuPage() {
           )}
         </section>
 
-        {/* Photos to upload / include */}
-        <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-4">
-          <h2 className="font-medium text-maroon-900">Photos for Kalvettu</h2>
+        {/* 6. Photos to upload / include */}
+        <section
+          className={`space-y-3 rounded-xl border p-4 transition ${
+            isVis("photos")
+              ? "border-stone-200 bg-white"
+              : "border-stone-200/80 bg-stone-50/80 opacity-80"
+          }`}
+        >
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-300 bg-cream-50 px-2.5 py-0.5 text-[11px] font-medium text-stone-700 hover:border-maroon-400">
+              <input
+                type="checkbox"
+                checked={isVis("photos")}
+                onChange={(e) => setVis("photos", e.target.checked)}
+                className="accent-maroon-700"
+              />
+              Display in Kalvettu
+            </label>
+            <h2 className="font-medium text-maroon-900">
+              6. Photos for Kalvettu
+            </h2>
+          </div>
           <p className="text-xs text-stone-500">
             Upload new photos directly for the book, choose which photos appear,
             or delete unwanted ones.
@@ -717,36 +1243,162 @@ export default function MemorialKalvettuPage() {
           )}
         </section>
 
-        <KalvettuTextSection
-          title="முடிவுரை (Mudivurai)"
-          subtitle="Closing note — appears before the Family Tree."
+        {/* 7. Gratitude: 7.1 Tamil & 7.2 English */}
+        <KalvettuSectionEditor
+          title="7.1 நன்றி நவிலல் (Tamil)"
+          pageHeading="நன்றி நவிலல்"
+          subtitle="Family gratitude note in Tamil."
+          placeholder="எமது குடும்பத்தின் துயரத்தில் பங்குகொண்ட அனைவருக்கும் மனமார்ந்த நன்றி…"
+          value={nanriNavilalTamil}
+          style={styleOf("nanriNavilalTamil")}
+          visible={isVis("nanriNavilalTamil")}
+          lang="ta"
+          coverTopUrl={coverTopUrl}
+          coverBottomUrl={coverBottomUrl}
+          media={allMedia}
+          rows={5}
+          onToggleVisible={(v) => setVis("nanriNavilalTamil", v)}
+          onChangeText={(v) => {
+            setNanriNavilalTamil(v);
+            markDirty();
+          }}
+          onChangeStyle={(next) => setStyleOf("nanriNavilalTamil", next)}
+          onClear={() => {
+            setNanriNavilalTamil("");
+            setStyleOf("nanriNavilalTamil", {});
+            markDirty();
+          }}
+        />
+
+        <KalvettuSectionEditor
+          title="7.2 Acknowledgements (English)"
+          pageHeading="Acknowledgements"
+          subtitle="Family gratitude note in English."
+          placeholder="We sincerely thank all family, relatives, and friends who stood with us…"
+          value={acknowledgementsEnglish}
+          style={styleOf("acknowledgementsEnglish")}
+          visible={isVis("acknowledgementsEnglish")}
+          lang="en"
+          coverTopUrl={coverTopUrl}
+          coverBottomUrl={coverBottomUrl}
+          media={allMedia}
+          rows={5}
+          onToggleVisible={(v) => setVis("acknowledgementsEnglish", v)}
+          onChangeText={(v) => {
+            setAcknowledgementsEnglish(v);
+            markDirty();
+          }}
+          onChangeStyle={(next) => setStyleOf("acknowledgementsEnglish", next)}
+          onClear={() => {
+            setAcknowledgementsEnglish("");
+            setStyleOf("acknowledgementsEnglish", {});
+            markDirty();
+          }}
+        />
+
+        {/* 8. Oorchirappu */}
+        <KalvettuSectionEditor
+          title="8. ஊர்ச்சிறப்பு (Oorchirappu)"
+          pageHeading="ஊர்ச்சிறப்பு"
+          subtitle="Heritage, village / hometown story, and community roots."
+          placeholder="Write about the ancestral village / ஊர்ச்சிறப்பு…"
+          value={oorchirappu}
+          style={styleOf("oorchirappu")}
+          visible={isVis("oorchirappu")}
+          lang="ta"
+          coverTopUrl={coverTopUrl}
+          coverBottomUrl={coverBottomUrl}
+          media={allMedia}
+          rows={5}
+          onToggleVisible={(v) => setVis("oorchirappu", v)}
+          onChangeText={(v) => {
+            setOorchirappu(v);
+            markDirty();
+          }}
+          onChangeStyle={(next) => setStyleOf("oorchirappu", next)}
+          onClear={() => {
+            setOorchirappu("");
+            setStyleOf("oorchirappu", {});
+            markDirty();
+          }}
+        />
+
+        {/* Optional Mudivurai + 9. Vamsavali / Family Tree */}
+        <KalvettuSectionEditor
+          title="முடிவுரை (Mudivurai — optional)"
+          pageHeading="முடிவுரை"
+          subtitle="Closing note before the Family Tree."
           placeholder="Write or paste the முடிவுரை closing note…"
           value={mudivurai}
-          onChange={(v) => {
+          style={styleOf("mudivurai")}
+          visible={isVis("mudivurai")}
+          lang="ta"
+          coverTopUrl={coverTopUrl}
+          coverBottomUrl={coverBottomUrl}
+          media={allMedia}
+          rows={4}
+          onToggleVisible={(v) => setVis("mudivurai", v)}
+          onChangeText={(v) => {
             setMudivurai(v);
             markDirty();
           }}
+          onChangeStyle={(next) => setStyleOf("mudivurai", next)}
           onClear={() => {
             setMudivurai("");
+            setStyleOf("mudivurai", {});
             markDirty();
           }}
-          rows={5}
         />
 
-        <KalvettuTextSection
-          title="நன்றி நவிலல் / Acknowledgements (Back cover)"
-          subtitle="Last page / back cover of the Kalvettu book."
-          placeholder="Write நன்றி நவிலல் (Tamil) or Acknowledgements (English)…"
-          value={nanriNavilal}
-          onChange={(v) => {
-            setNanriNavilal(v);
+        <section
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-4 transition ${
+            isVis("family")
+              ? "border-stone-200 bg-white"
+              : "border-stone-200/80 bg-stone-50/80 opacity-80"
+          }`}
+        >
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-300 bg-cream-50 px-2.5 py-0.5 text-[11px] font-medium text-stone-700 hover:border-maroon-400">
+                <input
+                  type="checkbox"
+                  checked={isVis("family")}
+                  onChange={(e) => setVis("family", e.target.checked)}
+                  className="accent-maroon-700"
+                />
+                Display in Kalvettu
+              </label>
+              <h2 className="font-medium text-maroon-900">
+                9. வம்சாவளி / Family Tree
+              </h2>
+            </div>
+            <p className="mt-0.5 text-xs text-stone-500">
+              Automatically included from the Family Tree tab.
+            </p>
+          </div>
+          <Link
+            href={`/dashboard/memorials/${id}/family`}
+            className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
+          >
+            Edit Family Tree →
+          </Link>
+        </section>
+
+        {/* 10. Back Cover Page — கீதாசாரம் (Keethasaram) */}
+        <KalvettuCoverDesigner
+          title="10. Back Cover Page — கீதாசாரம் (Keethasaram)"
+          subtitle="Last page / back cover of the Kalvettu book. Pre-filled with கீதாசாரம் — drag, resize, or edit any text and image."
+          design={backCover}
+          defaultDesign={buildDefaultBackCover()}
+          coverTopUrl={coverTopUrl}
+          coverBottomUrl={coverBottomUrl}
+          media={allMedia}
+          visible={isVis("backCover")}
+          onToggleVisible={(v) => setVis("backCover", v)}
+          onChange={(next) => {
+            setBackCover(next);
             markDirty();
           }}
-          onClear={() => {
-            setNanriNavilal("");
-            markDirty();
-          }}
-          rows={5}
         />
       </div>
 

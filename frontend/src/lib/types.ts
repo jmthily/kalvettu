@@ -1,3 +1,5 @@
+import type { KalvettuBookConfig } from "@/lib/kalvettu-book-config";
+
 export interface Memorial {
   memorialId: string;
   slug: string;
@@ -36,6 +38,8 @@ export interface Memorial {
   bookMudivurai?: string | null;
   /** Last page / back cover: நன்றி நவிலல் / Acknowledgements. */
   bookNanriNavilal?: string | null;
+  /** Structured Kalvettu book design & chapters config (front/back cover designer, thithi venba, thothirappadalkal, oorchirappu). */
+  bookConfig?: KalvettuBookConfig | null;
   /** Public memorial portrait diameter: sm | md | lg | xl (half A3). */
   portraitSize?: "sm" | "md" | "lg" | "xl" | null;
   /** Circle (classic) or square framed cover. */

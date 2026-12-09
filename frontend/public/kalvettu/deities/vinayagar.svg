@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+  <defs>
+    <radialGradient id="halo" cx="50%" cy="48%" r="48%">
+      <stop offset="0%" stop-color="#f8e5b0"/>
+      <stop offset="65%" stop-color="#e5be6a" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#e5be6a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e6be67"/>
+      <stop offset="50%" stop-color="#b98427"/>
+      <stop offset="100%" stop-color="#8b5a14"/>
+    </linearGradient>
+    <linearGradient id="maroon" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8b2235"/>
+      <stop offset="100%" stop-color="#5a1220"/>
+    </linearGradient>
+  </defs>
+  <circle cx="120" cy="115" r="102" fill="url(#halo)"/>
+  <circle cx="120" cy="115" r="88" stroke="url(#gold)" stroke-width="2" stroke-dasharray="4 4"/>
+  <!-- Sacred Pillaiyar Suzhi & Vinayagar Crown -->
+  <path d="M104 52 C110 34, 130 34, 136 52 Z" fill="url(#gold)"/>
+  <circle cx="120" cy="36" r="5" fill="#8b2235"/>
+  <!-- Stylized Ganesha Head & Ears -->
+  <ellipse cx="76" cy="96" rx="22" ry="28" fill="url(#maroon)" stroke="url(#gold)" stroke-width="2.5"/>
+  <ellipse cx="164" cy="96" rx="22" ry="28" fill="url(#maroon)" stroke="url(#gold)" stroke-width="2.5"/>
+  <circle cx="120" cy="92" r="34" fill="url(#maroon)" stroke="url(#gold)" stroke-width="3"/>
+  <!-- Vibhuti (Three Sacred Lines) & Tilak -->
+  <line x1="106" y1="74" x2="134" y2="74" stroke="#fdf6e3" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="104" y1="80" x2="136" y2="80" stroke="#fdf6e3" stroke-width="2.4" stroke-linecap="round"/>
+  <line x1="108" y1="86" x2="132" y2="86" stroke="#fdf6e3" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="120" cy="80" r="3.2" fill="#e03a2f"/>
+  <!-- Curved Trunk -->
+  <path d="M120 96 C120 120, 118 142, 134 148 C144 152, 152 142, 146 134 C142 129, 136 132, 137 138" stroke="url(#gold)" stroke-width="11" stroke-linecap="round" fill="none"/>
+  <path d="M120 96 C120 120, 118 142, 134 148 C144 152, 152 142, 146 134" stroke="#8b2235" stroke-width="6" stroke-linecap="round" fill="none"/>
+  <!-- Lotus Pedestal -->
+  <path d="M74 176 Q120 156 166 176 Q120 192 74 176 Z" fill="url(#gold)"/>
+  <path d="M88 180 Q120 164 152 180 Q120 194 88 180 Z" fill="#8b2235" opacity="0.85"/>
+  <!-- Tamil Label -->
+  <text x="120" y="216" text-anchor="middle" font-family="serif" font-size="16" font-weight="700" fill="#6b1d2f">“®Í ¸Í°À µ¿¨¾¯•°Í ¤Á£È</text>
+</svg>

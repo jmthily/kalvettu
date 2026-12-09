@@ -1,0 +1,538 @@
+import type { Memorial } from "@/lib/types";
+
+export type CoverElementKind = "text" | "image";
+
+export interface CoverElement {
+  id: string;
+  kind: CoverElementKind;
+  /** Position in % of A5 canvas (0..100). */
+  x: number;
+  y: number;
+  /** Width in % of A5 canvas (5..100). */
+  w: number;
+  /** Optional height in % of A5 canvas (for images). */
+  h?: number;
+  // Text properties
+  text?: string;
+  fontSize?: number; // px at 360px base canvas width
+  color?: string;
+  bold?: boolean;
+  italic?: boolean;
+  align?: "left" | "center" | "right";
+  font?: "serif" | "sans";
+  lang?: "ta" | "en";
+  // Image properties
+  /** Either a static `/kalvettu/...` path, a `media:<mediaId>` reference, or `cover-top` / `cover-bottom` / `lamp`. */
+  imageRef?: string;
+  fit?: "contain" | "cover";
+  rounded?: boolean;
+}
+
+export interface BookCoverDesign {
+  /** When false, renders the standard automatic Kalvettu layout. */
+  useCustom: boolean;
+  bgColor?: string;
+  bgGradientTo?: string;
+  borderColor?: string;
+  elements: CoverElement[];
+}
+
+export interface InnerCoverConfig {
+  shape?: "circle" | "oval" | "square";
+  frameStyle?: "ornate" | "medium" | "plain";
+  garlandStyle?: "none" | "thin" | "thick" | "classic";
+  showSideLamps?: boolean;
+  leftLabel?: string;
+  leftDate?: string;
+  rightLabel?: string;
+  rightDate?: string;
+  thithiVenba?: string;
+}
+
+export interface ThothiramSectionData {
+  text: string;
+  /** Static `/kalvettu/deities/...` path or `media:<mediaId>`. */
+  deityImage?: string;
+  imagePosition?: "top" | "middle" | "bottom";
+  /** Optional rich formatting & freeform canvas override. */
+  formatting?: SectionPageStyle;
+}
+
+export interface SectionPageStyle {
+  fontSize?: number; // px at 360px base canvas width (default 13)
+  color?: string;
+  bold?: boolean;
+  italic?: boolean;
+  align?: "left" | "center" | "right";
+  imageRef?: string;
+  imagePosition?: "top" | "middle" | "bottom";
+  imageHeightPct?: number; // 10..55 (% of A5 height)
+  /** When `useCustom` is true, renders full draggable A5 canvas instead of simple flow layout. */
+  customCanvas?: BookCoverDesign;
+}
+
+export type KalvettuSectionId =
+  | "frontCover"
+  | "samarpanam"
+  | "innerCover"
+  | "thothiram.vinayagarThuthi"
+  | "thothiram.panchapuranam"
+  | "thothiram.vinayagarAgaval"
+  | "thothiram.thiruvasagamSivapuranam"
+  | "thothiram.thirumurugatruppadai"
+  | "thothiram.sakalakalavalliMalai"
+  | "biography"
+  | "tributes"
+  | "photos"
+  | "nanriNavilalTamil"
+  | "acknowledgementsEnglish"
+  | "oorchirappu"
+  | "mudivurai"
+  | "family"
+  | "backCover";
+
+export type ThothiramKey =
+  | "vinayagarThuthi"
+  | "panchapuranam"
+  | "vinayagarAgaval"
+  | "thiruvasagamSivapuranam"
+  | "thirumurugatruppadai"
+  | "sakalakalavalliMalai";
+
+export interface KalvettuBookConfig {
+  /** Per-section display checklist (defaults to true when omitted). */
+  visibility?: Partial<Record<KalvettuSectionId, boolean>>;
+  /** Per-section formatting, image & optional freeform A5 canvas. */
+  sectionStyles?: Partial<Record<KalvettuSectionId, SectionPageStyle>>;
+  frontCover?: BookCoverDesign;
+  backCover?: BookCoverDesign;
+  innerCover?: InnerCoverConfig;
+  thothiram?: Partial<Record<ThothiramKey, ThothiramSectionData>>;
+  nanriNavilalTamil?: string;
+  acknowledgementsEnglish?: string;
+  oorchirappu?: string;
+}
+
+export function isSectionVisible(
+  cfg: KalvettuBookConfig | null | undefined,
+  id: KalvettuSectionId
+): boolean {
+  const val = cfg?.visibility?.[id];
+  return val === undefined ? true : Boolean(val);
+}
+
+/** Convert a simple formatted text + image section into a draggable A5 canvas design. */
+export function buildSectionDefaultCanvas(opts: {
+  heading: string;
+  text: string;
+  style?: SectionPageStyle;
+  lang?: "ta" | "en";
+}): BookCoverDesign {
+  const elements: CoverElement[] = [
+    {
+      id: "sec-heading",
+      kind: "text",
+      x: 8,
+      y: 5,
+      w: 84,
+      text: opts.heading,
+      fontSize: 16,
+      color: "#6b1d2f",
+      bold: true,
+      align: "center",
+      font: "serif",
+      lang: opts.lang,
+    },
+  ];
+  const imgRef = opts.style?.imageRef;
+  const imgPos = opts.style?.imagePosition ?? "top";
+  const imgH = opts.style?.imageHeightPct ?? 22;
+
+  if (imgRef && imgPos === "top") {
+    elements.push({
+      id: "sec-image",
+      kind: "image",
+      x: 25,
+      y: 13,
+      w: 50,
+      h: imgH,
+      imageRef: imgRef,
+      fit: "contain",
+      rounded: true,
+    });
+  }
+
+  elements.push({
+    id: "sec-body",
+    kind: "text",
+    x: 8,
+    y: imgRef && imgPos === "top" ? 15 + imgH : 14,
+    w: 84,
+    text: opts.text,
+    fontSize: opts.style?.fontSize ?? 12.5,
+    color: opts.style?.color ?? "#44403c",
+    bold: Boolean(opts.style?.bold),
+    italic: Boolean(opts.style?.italic),
+    align: opts.style?.align ?? "left",
+    font: "serif",
+    lang: opts.lang,
+  });
+
+  if (imgRef && imgPos !== "top") {
+    elements.push({
+      id: "sec-image",
+      kind: "image",
+      x: 25,
+      y: Math.max(55, 92 - imgH),
+      w: 50,
+      h: imgH,
+      imageRef: imgRef,
+      fit: "contain",
+      rounded: true,
+    });
+  }
+
+  return {
+    useCustom: true,
+    bgColor: "#fffdf8",
+    bgGradientTo: "#faf5ea",
+    borderColor: "#d6c5a0",
+    elements,
+  };
+}
+
+export interface DeityArtOption {
+  id: string;
+  label: string;
+  tamilLabel: string;
+  src: string;
+}
+
+export const DEITY_ART_GALLERY: DeityArtOption[] = [
+  {
+    id: "vinayagar",
+    label: "Lord Vinayagar (Ganesha)",
+    tamilLabel: "விநாயகர்",
+    src: "/kalvettu/deities/vinayagar.svg",
+  },
+  {
+    id: "shiva-lingam",
+    label: "Lord Shiva (Shivalingam)",
+    tamilLabel: "சிவலிங்கம்",
+    src: "/kalvettu/deities/shiva-lingam.svg",
+  },
+  {
+    id: "murugan-vel",
+    label: "Lord Murugan (Vel & Peacock)",
+    tamilLabel: "முருகன் வேல்",
+    src: "/kalvettu/deities/murugan-vel.svg",
+  },
+  {
+    id: "saraswathi-veena",
+    label: "Goddess Saraswathi (Veena & Lotus)",
+    tamilLabel: "சரஸ்வதி வீணை",
+    src: "/kalvettu/deities/saraswathi-veena.svg",
+  },
+  {
+    id: "om-vilakku",
+    label: "Om & Kuthu Vilakku",
+    tamilLabel: "ஓம் & குத்துவிளக்கு",
+    src: "/kalvettu/deities/om-vilakku.svg",
+  },
+  {
+    id: "keethasaram-chariot",
+    label: "Keethasaram (Sacred Chakra & Lotus)",
+    tamilLabel: "கீதாசாரம்",
+    src: "/kalvettu/deities/keethasaram-chariot.svg",
+  },
+];
+
+export const THOTHIRAM_SECTIONS: {
+  key: ThothiramKey;
+  code: string;
+  title: string;
+  tamilTitle: string;
+  subtitle: string;
+  defaultDeity: string;
+  placeholder: string;
+}[] = [
+  {
+    key: "vinayagarThuthi",
+    code: "4.1",
+    title: "விநாயகர் துதி (Vinayagar Thuthi)",
+    tamilTitle: "விநாயகர் துதி",
+    subtitle: "Opening Ganesha invocation — insert Vinayagar image if desired.",
+    defaultDeity: "/kalvettu/deities/vinayagar.svg",
+    placeholder: "வாக்குண்டாம் நல்ல மனமுண்டாம் மாமலராள் நோக்குண்டாம்…",
+  },
+  {
+    key: "panchapuranam",
+    code: "4.2",
+    title: "பஞ்சபுராணம் (Panchapuranam)",
+    tamilTitle: "பஞ்சபுராணம்",
+    subtitle: "தேவாரம், திருவாசகம், திருவிசைப்பா, திருப்பல்லாண்டு, பெரியபுராணம்.",
+    defaultDeity: "/kalvettu/deities/shiva-lingam.svg",
+    placeholder: "Paste பஞ்சபுராணம் verses…",
+  },
+  {
+    key: "vinayagarAgaval",
+    code: "4.3",
+    title: "விநாயகர் அகவல் (Vinayagar Agaval)",
+    tamilTitle: "விநாயகர் அகவல்",
+    subtitle: "Avvaiyar's Vinayagar Agaval.",
+    defaultDeity: "/kalvettu/deities/vinayagar.svg",
+    placeholder: "சீதக் களபச் செந்தாமரைப் பூம்பாதச் சிலம்பு…",
+  },
+  {
+    key: "thiruvasagamSivapuranam",
+    code: "4.4",
+    title: "திருவாசகம் & சிவபுராணம் (Thiruvasagam + Sivapuranam)",
+    tamilTitle: "திருவாசகம் · சிவபுராணம்",
+    subtitle: "நமச்சிவாய வாஅழ்க நாதன் தாள் வாழ்க…",
+    defaultDeity: "/kalvettu/deities/shiva-lingam.svg",
+    placeholder: "Paste திருவாசகம் / சிவபுராணம் verses…",
+  },
+  {
+    key: "thirumurugatruppadai",
+    code: "4.5",
+    title: "திருமுருகாற்றுப்படை (Thirumurugatruppadai)",
+    tamilTitle: "திருமுருகாற்றுப்படை",
+    subtitle: "Nakkirar's sacred hymn to Lord Murugan.",
+    defaultDeity: "/kalvettu/deities/murugan-vel.svg",
+    placeholder: "உலகம் உவப்ப வலன்ஏர்பு திரிதரு…",
+  },
+  {
+    key: "sakalakalavalliMalai",
+    code: "4.6",
+    title: "சகலகலாவல்லி மாலை (Sakalakalavalli Malai)",
+    tamilTitle: "சகலகலாவல்லி மாலை",
+    subtitle: "Kumaraguruparar's hymn to Goddess Saraswathi.",
+    defaultDeity: "/kalvettu/deities/saraswathi-veena.svg",
+    placeholder: "வெண்தாமரைக் கன்றி நின்பதம் தாங்க என் வெள்ளையுள்ளத்…",
+  },
+];
+
+export const LEFT_BIRTH_LABEL_OPTIONS = [
+  { value: "மண்ணில்", label: "மண்ணில் (Mannil)" },
+  { value: "தாயின் மடியில்", label: "தாயின் மடியில் (Thayin Madiyil)" },
+  { value: "பிறப்பு", label: "பிறப்பு (Birth)" },
+];
+
+export const RIGHT_PASSING_LABEL_OPTIONS = [
+  { value: "விண்ணில்", label: "விண்ணில் (Vinnil)" },
+  { value: "இறைவன் மடியில்", label: "இறைவன் மடியில் (Iraivan Madiyil)" },
+  { value: "இறைவனடி சேர்ந்தார்", label: "இறைவனடி சேர்ந்தார் (Iraivanadi Sernthar)" },
+  { value: "மறைவு", label: "மறைவு (Passing)" },
+];
+
+export const DEFAULT_KEETHASARAM_TEXT = `எது நடந்ததோ, அது நன்றாகவே நடந்தது.
+எது நடக்கிறதோ, அது நன்றாகவே நடக்கிறது.
+எது நடக்க இருக்கிறதோ, அதுவும் நன்றாகவே நடக்கும்.
+
+உன்னுடையதை எதை இழந்தாய், எதற்காக அழுகிறாய்?
+எதை நீ கொண்டு வந்தாய், அதை நீ இழப்பதற்கு?
+எதை நீ படைத்தாய், அது வீணாவதற்கு?
+
+எதை நீ எடுத்துக் கொண்டாயோ, அது இங்கிருந்தே எடுக்கப்பட்டது.
+எதைக் கொடுத்தாயோ, அது இங்கேயே கொடுக்கப்பட்டது.
+இன்று உன்னுடையதாய் இருப்பது, நாளை மற்றொருவருடையதாகும்;
+மற்றொரு நாள் அது வேறு ஒருவருடையதாகும்.
+
+மாற்றம் என்பது உலகின் நியதி.
+
+— ஸ்ரீமத் பகவத் கீதை (கீதாசாரம்)`;
+
+export function buildDefaultFrontCover(memorial: Memorial): BookCoverDesign {
+  const tamilDisplayName = memorial.tamilName?.trim() || memorial.fullName;
+  const passingYear = memorial.dateOfPassing
+    ? String(new Date(memorial.dateOfPassing).getFullYear())
+    : "";
+  const honorific =
+    memorial.gender === "female"
+      ? "Late Mrs."
+      : memorial.gender === "male"
+        ? "Late Mr."
+        : "Late";
+
+  const elements: CoverElement[] = [
+    {
+      id: "front-top-img",
+      kind: "image",
+      x: 5,
+      y: 3,
+      w: 90,
+      h: 48,
+      imageRef: "cover-top",
+      fit: "contain",
+      rounded: true,
+    },
+    {
+      id: "front-lamp-left",
+      kind: "image",
+      x: 10,
+      y: 53,
+      w: 14,
+      h: 16,
+      imageRef: "lamp",
+      fit: "contain",
+    },
+    {
+      id: "front-bottom-img",
+      kind: "image",
+      x: 27,
+      y: 53,
+      w: 46,
+      h: 16,
+      imageRef: "cover-bottom",
+      fit: "contain",
+      rounded: true,
+    },
+    {
+      id: "front-lamp-right",
+      kind: "image",
+      x: 76,
+      y: 53,
+      w: 14,
+      h: 16,
+      imageRef: "lamp",
+      fit: "contain",
+    },
+    {
+      id: "front-ta-name",
+      kind: "text",
+      x: 5,
+      y: 72,
+      w: 90,
+      text: `அமரர் ${tamilDisplayName} அவர்கள்`,
+      fontSize: 13,
+      color: "#5b1524",
+      bold: true,
+      align: "center",
+      font: "serif",
+      lang: "ta",
+    },
+    {
+      id: "front-ta-sub",
+      kind: "text",
+      x: 5,
+      y: 77,
+      w: 90,
+      text: "சிவபதம் அடைந்தமை குறித்த",
+      fontSize: 11,
+      color: "#44403c",
+      align: "center",
+      font: "serif",
+      lang: "ta",
+    },
+    {
+      id: "front-ta-title",
+      kind: "text",
+      x: 5,
+      y: 81,
+      w: 90,
+      text: "நினைவு மலர்",
+      fontSize: 20,
+      color: "#6b1d2f",
+      bold: true,
+      align: "center",
+      font: "serif",
+      lang: "ta",
+    },
+    {
+      id: "front-en-label",
+      kind: "text",
+      x: 5,
+      y: 88,
+      w: 90,
+      text: "IN LOVING MEMORY OF",
+      fontSize: 8.5,
+      color: "#78716c",
+      align: "center",
+      font: "sans",
+      lang: "en",
+    },
+    {
+      id: "front-en-name",
+      kind: "text",
+      x: 5,
+      y: 91,
+      w: 90,
+      text: `${honorific} ${memorial.fullName}${passingYear ? ` · ${passingYear}` : ""}`,
+      fontSize: 12,
+      color: "#5b1524",
+      bold: true,
+      align: "center",
+      font: "serif",
+      lang: "en",
+    },
+  ];
+
+  return {
+    useCustom: false,
+    bgColor: "#f7eedb",
+    bgGradientTo: "#efe1c6",
+    borderColor: "#c9a24b",
+    elements,
+  };
+}
+
+export function buildDefaultBackCover(): BookCoverDesign {
+  return {
+    useCustom: false,
+    bgColor: "#faf4e6",
+    bgGradientTo: "#efe2c6",
+    borderColor: "#c9a24b",
+    elements: [
+      {
+        id: "back-deity-art",
+        kind: "image",
+        x: 35,
+        y: 5,
+        w: 30,
+        h: 15,
+        imageRef: "/kalvettu/deities/keethasaram-chariot.svg",
+        fit: "contain",
+      },
+      {
+        id: "back-title-ta",
+        kind: "text",
+        x: 8,
+        y: 22,
+        w: 84,
+        text: "கீதாசாரம்",
+        fontSize: 20,
+        color: "#6b1d2f",
+        bold: true,
+        align: "center",
+        font: "serif",
+        lang: "ta",
+      },
+      {
+        id: "back-title-en",
+        kind: "text",
+        x: 8,
+        y: 28,
+        w: 84,
+        text: "ESSENCE OF THE BHAGAVAD GITA",
+        fontSize: 8.5,
+        color: "#856426",
+        align: "center",
+        font: "sans",
+        lang: "en",
+      },
+      {
+        id: "back-body",
+        kind: "text",
+        x: 8,
+        y: 33,
+        w: 84,
+        text: DEFAULT_KEETHASARAM_TEXT,
+        fontSize: 11,
+        color: "#3f3832",
+        align: "center",
+        font: "serif",
+        lang: "ta",
+      },
+    ],
+  };
+}

@@ -37,6 +37,7 @@ export interface MemorialDto {
   bookSivapuranam?: string;
   bookMudivurai?: string;
   bookNanriNavilal?: string;
+  bookConfig?: Record<string, unknown>;
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
   portraitShape?: 'circle' | 'square';
   portraitFrameStyle?: 'ornate' | 'medium' | 'plain';
@@ -178,6 +179,7 @@ export function toMemorial(p: ProfileRecord): MemorialDto {
     bookSivapuranam: p.bookSivapuranam,
     bookMudivurai: p.bookMudivurai,
     bookNanriNavilal: p.bookNanriNavilal,
+    bookConfig: p.bookConfig,
     portraitSize: p.portraitSize,
     portraitShape: p.portraitShape,
     portraitFrameStyle: p.portraitFrameStyle,
