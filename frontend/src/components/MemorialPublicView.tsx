@@ -855,8 +855,8 @@ function BookMemorial({
             )}
           </div>
 
-          {/* Bottom 1/3 of the page: matched sand shade from top image's bottom edge */}
-          <div className="relative flex flex-[2] min-h-0 flex-col justify-between gap-1.5 overflow-hidden bg-[#efe1c6] px-3 pb-3 pt-1.5 sm:px-5">
+          {/* Bottom section of the page: matched sand shade from top image's bottom edge */}
+          <div className="relative flex flex-[2.2] min-h-0 flex-col items-center justify-between gap-2 overflow-hidden bg-[#efe1c6] px-3 pb-3 pt-2 sm:px-5">
             {coverImageUrl && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -870,8 +870,8 @@ function BookMemorial({
               className="pointer-events-none absolute inset-0 bg-[#f6ebd4]/55"
               aria-hidden
             />
-            {/* Upper 1/2 of bottom 1/3: bottom cover image flanked by 2 tall brass lamps */}
-            <div className="relative z-10 flex h-1/2 min-h-0 items-center justify-center gap-3 overflow-hidden sm:gap-5">
+            {/* Upper area: bottom cover image flanked by 2 tall brass lamps (shrinks to fit, never overlapped) */}
+            <div className="relative z-10 flex w-full flex-1 min-h-0 items-center justify-center gap-3 overflow-hidden sm:gap-5">
               {coverBottomImageUrl ? (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -898,8 +898,8 @@ function BookMemorial({
               ) : null}
             </div>
 
-            {/* Lower 1/2 of bottom 1/3: Tamil & English cover typography (tight spacing) */}
-            <div className="relative z-10 flex h-1/2 min-h-0 flex-col items-center justify-center leading-none">
+            {/* Lower area: Tamil & English cover typography (auto height, never overflows upward) */}
+            <div className="relative z-10 flex shrink-0 flex-col items-center justify-center leading-none">
               <p
                 className="font-serif text-xs font-semibold leading-tight text-maroon-900 sm:text-sm"
                 lang="ta"
@@ -943,28 +943,22 @@ function BookMemorial({
       title: "சமர்ப்பணம்",
       render: () => (
         <div className="mx-auto max-w-lg space-y-5 py-2 text-center">
-          <div className="inline-block rounded-full border border-maroon-200 bg-maroon-50/70 px-6 py-1.5">
-            <p
-              className="font-serif text-lg font-semibold text-maroon-800"
-              lang="ta"
-            >
-              சமர்ப்பணம்
-            </p>
-          </div>
           <div className="space-y-4 whitespace-pre-wrap text-left leading-relaxed text-stone-700">
             {memorial.bookSamarpanam?.trim() ? (
               <p lang="ta">{memorial.bookSamarpanam}</p>
             ) : (
-              <p className="text-center italic text-stone-600">
-                Dedicated in loving memory of {memorial.fullName}.
-              </p>
+              <>
+                <p className="text-center italic text-stone-600">
+                  Dedicated in loving memory of {memorial.fullName}.
+                </p>
+                <div className="pt-4 text-right text-sm text-stone-600">
+                  <p lang="ta">இவ்வண்ணம்,</p>
+                  <p className="font-medium text-maroon-800" lang="ta">
+                    குடும்பத்தினர்
+                  </p>
+                </div>
+              </>
             )}
-          </div>
-          <div className="pt-4 text-right text-sm text-stone-600">
-            <p lang="ta">இவ்வண்ணம்,</p>
-            <p className="font-medium text-maroon-800" lang="ta">
-              குடும்பத்தினர்
-            </p>
           </div>
         </div>
       ),
