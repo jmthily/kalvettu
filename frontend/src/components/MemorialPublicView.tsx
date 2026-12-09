@@ -896,7 +896,13 @@ function BookMemorial({
         result.push({
           id: "family",
           title: "Family",
-          render: () => <FamilyTreeView memorial={memorial} members={family} />,
+          render: () => (
+            <FamilyTreeView
+              memorial={memorial}
+              members={family}
+              showPrintControls={false}
+            />
+          ),
         });
       }
 
@@ -1598,8 +1604,6 @@ function RememberedWithLoveStats({ care }: { care: CareGesture[] }) {
   );
 }
 
-const CARE_GESTURE_PAGE_SIZE = 5;
-
 function CarePanel({
   memorialId,
   care,
@@ -1618,7 +1622,6 @@ function CarePanel({
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [gestureSort, setGestureSort] = useState<"desc" | "asc">("desc");
-  const [gesturePage, setGesturePage] = useState(0);
 
   function toggleGesture(kind: CareGestureKind) {
     setSelected((prev) =>
@@ -1673,20 +1676,6 @@ function CarePanel({
       return gestureSort === "desc" ? bTime - aTime : aTime - bTime;
     });
   }, [care, gestureSort]);
-
-  const gesturePageCount = Math.max(
-    1,
-    Math.ceil(sortedGestures.length / CARE_GESTURE_PAGE_SIZE)
-  );
-  const safeGesturePage = Math.min(gesturePage, gesturePageCount - 1);
-  const pagedGestures = sortedGestures.slice(
-    safeGesturePage * CARE_GESTURE_PAGE_SIZE,
-    safeGesturePage * CARE_GESTURE_PAGE_SIZE + CARE_GESTURE_PAGE_SIZE
-  );
-
-  useEffect(() => {
-    setGesturePage(0);
-  }, [gestureSort, care.length]);
 
   return (
     <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
@@ -1793,90 +1782,29 @@ function CarePanel({
             No gestures yet. Be the first to leave one.
           </p>
         ) : (
-          <>
-            <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {pagedGestures.map((entry) => (
-                <li
-                  key={entry.careId}
-                  className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"
-                >
-                  <p className="break-words text-base font-medium text-maroon-800">
-                    {CARE_GESTURE_META[entry.gesture]?.emoji ?? "💛"}{" "}
-                    {CARE_GESTURE_META[entry.gesture]?.actionLabel ??
-                      entry.gesture}
-                  </p>
-                  <p className="mt-1 text-sm text-stone-500">
-                    {entry.name?.trim() || "Anonymous"} •{" "}
-                    {formatDate(entry.createdAt)}
-                  </p>
-                  {entry.note && (
-                    <p className="mt-2 break-words text-sm leading-relaxed text-stone-700">
-                      {entry.note}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-            {sortedGestures.length > CARE_GESTURE_PAGE_SIZE && (
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-maroon-100 pt-4">
-                <p className="text-sm text-stone-500">
-                  {safeGesturePage * CARE_GESTURE_PAGE_SIZE + 1}–
-                  {Math.min(
-                    (safeGesturePage + 1) * CARE_GESTURE_PAGE_SIZE,
-                    sortedGestures.length
-                  )}{" "}
-                  of {sortedGestures.length} gestures
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {sortedGestures.map((entry) => (
+              <li
+                key={entry.careId}
+                className="rounded-xl border border-stone-200 bg-white p-4 shadow-sm"
+              >
+                <p className="break-words text-base font-medium text-maroon-800">
+                  {CARE_GESTURE_META[entry.gesture]?.emoji ?? "💛"}{" "}
+                  {CARE_GESTURE_META[entry.gesture]?.actionLabel ??
+                    entry.gesture}
                 </p>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setGesturePage(0)}
-                    disabled={safeGesturePage === 0}
-                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm text-stone-700 disabled:opacity-40"
-                    aria-label="First page"
-                  >
-                    {"<<"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setGesturePage((p) => Math.max(0, p - 1))
-                    }
-                    disabled={safeGesturePage === 0}
-                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm text-stone-700 disabled:opacity-40"
-                    aria-label="Previous page"
-                  >
-                    {"<"}
-                  </button>
-                  <span className="px-1.5 text-sm text-stone-500">
-                    {safeGesturePage + 1}/{gesturePageCount}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setGesturePage((p) =>
-                        Math.min(gesturePageCount - 1, p + 1)
-                      )
-                    }
-                    disabled={safeGesturePage >= gesturePageCount - 1}
-                    className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1.5 text-sm font-medium text-maroon-800 disabled:opacity-40"
-                    aria-label="Next page — view more gestures"
-                  >
-                    {">"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGesturePage(gesturePageCount - 1)}
-                    disabled={safeGesturePage >= gesturePageCount - 1}
-                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm text-stone-700 disabled:opacity-40"
-                    aria-label="Last page — view all remaining gestures"
-                  >
-                    {">>"}
-                  </button>
-                </div>
-              </div>
-            )}
-          </>
+                <p className="mt-1 text-sm text-stone-500">
+                  {entry.name?.trim() || "Anonymous"} •{" "}
+                  {formatDate(entry.createdAt)}
+                </p>
+                {entry.note && (
+                  <p className="mt-2 break-words text-sm leading-relaxed text-stone-700">
+                    {entry.note}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </div>

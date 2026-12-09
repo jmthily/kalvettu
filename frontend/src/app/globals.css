@@ -182,6 +182,71 @@ html {
     padding: 0.35in 0.25in;
   }
 
+  /* Standalone whole-tree print from FamilyTreeView:
+     hide everything outside the tree host with display:none so the rest of the
+     memorial page does not generate blank trailing pages. */
+  body.print-family-standalone :not(.family-tree-print-host):not(.family-tree-print-host *):not(:has(.family-tree-print-host)) {
+    display: none !important;
+  }
+
+  body.print-family-standalone,
+  body.print-family-standalone :has(.family-tree-print-host) {
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+
+  body.print-family-standalone .family-tree-print-host {
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  body.print-family-standalone .family-tree-print-host .no-print {
+    display: none !important;
+  }
+
+  body.print-family-standalone .family-tree {
+    overflow: visible !important;
+    border: none !important;
+    background: transparent !important;
+    padding: 0.1rem 0 !important;
+    max-width: none !important;
+    width: max-content !important;
+    border-radius: 0 !important;
+  }
+
+  body.print-family-standalone .family-tree-inner {
+    transform-origin: top left;
+    width: max-content !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+
+  body.print-family-standalone .family-tree-sibling-popover,
+  body.print-family-standalone .family-tree-node__hint {
+    display: none !important;
+  }
+
+  body.print-family-standalone .family-tree-pedigree__rail,
+  body.print-family-standalone .family-tree-pedigree__stem,
+  body.print-family-standalone .family-tree-descent__crossbar,
+  body.print-family-standalone .family-tree-descent__stem,
+  body.print-family-standalone .family-tree-descent__leg,
+  body.print-family-standalone .family-tree-h-link,
+  body.print-family-standalone .family-tree-v-stem {
+    background: #b8860b !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   @page {
     margin: 0.5in;
   }
@@ -271,6 +336,29 @@ html {
   body.print-family-landscape .book-print-only .family-tree-pedigree__kids,
   body.print-family-landscape .book-print-only .family-tree-descent__kids {
     gap: 0.35rem 0.5rem !important;
+  }
+
+  /* Compact tiles for standalone A4/A3 landscape print */
+  body.print-family-standalone.print-family-landscape .family-tree-node--lg {
+    min-width: 3.75rem !important;
+    max-width: 4.5rem !important;
+    padding: 0.2rem 0.25rem !important;
+  }
+
+  body.print-family-standalone.print-family-landscape .family-tree-node--md,
+  body.print-family-standalone.print-family-landscape .family-tree-node--sm {
+    min-width: 3.25rem !important;
+    max-width: 4rem !important;
+    padding: 0.15rem 0.2rem !important;
+  }
+
+  body.print-family-standalone .family-tree-node__name {
+    font-size: 0.7rem !important;
+    line-height: 1.15 !important;
+  }
+
+  body.print-family-standalone .family-tree-node__label {
+    font-size: 0.55rem !important;
   }
 
   .book-print-only .family-tree-node--lg {
@@ -472,11 +560,19 @@ html {
   max-width: 100%;
 }
 
+.family-tree--print-measure {
+  overflow: visible !important;
+  max-width: none !important;
+  width: max-content !important;
+}
+
 .family-tree-inner {
   width: max-content;
   min-width: 100%;
   margin-inline: auto;
 }
+
+/* Title block always visible; slightly stronger on print */
 
 .family-tree-h-link {
   width: 2rem;

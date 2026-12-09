@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useLayoutEffect,
   useRef,
   useState,
@@ -17,6 +18,14 @@ import {
   type TreePerson,
   type ParentPair,
 } from "@/lib/family-tree-builder";
+import {
+  FAMILY_TREE_PAGE_CONTENT_PX,
+  FAMILY_TREE_PAPER_OPTIONS,
+  familyTreePageCss,
+  fitScale,
+  type FamilyTreeOrientation,
+  type FamilyTreePaper,
+} from "@/lib/family-tree-print";
 import { formatLifeDates } from "@/lib/utils";
 
 type NodeVariant =
@@ -272,6 +281,27 @@ function PedigreeChild({ children }: { children: ReactNode }) {
  * Kids row with a horizontal rail measured from the first child's centre
  * to the last child's centre (percentage insets miss wide end columns).
  */
+/** Active visual scale factor (transform or zoom) on `.family-tree-inner`. */
+function getInnerScale(el: HTMLElement): number {
+  const inner = el.closest(".family-tree-inner") as HTMLElement | null;
+  if (!inner) return 1;
+  const dataScale = Number(inner.dataset.treeScale);
+  if (Number.isFinite(dataScale) && dataScale > 0 && dataScale < 1) {
+    return dataScale;
+  }
+  const zoomVal = Number(inner.style.zoom);
+  if (Number.isFinite(zoomVal) && zoomVal > 0 && zoomVal < 1) {
+    return zoomVal;
+  }
+  if (inner.offsetWidth > 0) {
+    const ratio = inner.getBoundingClientRect().width / inner.offsetWidth;
+    if (Number.isFinite(ratio) && ratio > 0.05 && Math.abs(ratio - 1) > 0.01) {
+      return ratio;
+    }
+  }
+  return 1;
+}
+
 function PedigreeKidsRow({
   childCount,
   className,
@@ -308,9 +338,13 @@ function PedigreeKidsRow({
       );
     };
 
-    const anchorCenter = (kid: HTMLElement, rootRect: DOMRect) => {
+    const anchorCenter = (
+      kid: HTMLElement,
+      rootRect: DOMRect,
+      scale: number
+    ) => {
       const rect = bloodChild(kid).getBoundingClientRect();
-      return rect.left + rect.width / 2 - rootRect.left;
+      return (rect.left + rect.width / 2 - rootRect.left) / scale;
     };
 
     const measure = () => {
@@ -325,15 +359,7 @@ function PedigreeKidsRow({
       // Print prep hides this node (display:none) → width 0. Keep the last
       // good rail so the PDF does not lose horizontal connectors.
       if (rootRect.width < 8) return;
-      // After print zoom, getBoundingClientRect is scaled but CSS left is not —
-      // refuse to overwrite a good unzoomed rail.
-      const zoomedInner = root.closest(
-        ".family-tree-inner"
-      ) as HTMLElement | null;
-      const zoomVal = zoomedInner?.style.zoom;
-      if (zoomVal && zoomVal !== "" && Number(zoomVal) > 0 && Number(zoomVal) < 1) {
-        return;
-      }
+      const scale = getInnerScale(root);
 
       // Drop stems sit over each blood child (spouse sits beside, no drop).
       kids.forEach((kid) => {
@@ -341,12 +367,12 @@ function PedigreeKidsRow({
         const kidRect = kid.getBoundingClientRect();
         const bloodRect = blood.getBoundingClientRect();
         const dropX =
-          bloodRect.left + bloodRect.width / 2 - kidRect.left;
+          (bloodRect.left + bloodRect.width / 2 - kidRect.left) / scale;
         kid.style.setProperty("--ft-drop-x", `${dropX}px`);
       });
 
-      const left = anchorCenter(kids[0], rootRect);
-      const right = anchorCenter(kids[kids.length - 1], rootRect);
+      const left = anchorCenter(kids[0], rootRect, scale);
+      const right = anchorCenter(kids[kids.length - 1], rootRect, scale);
       const width = Math.max(0, right - left);
       if (width < 1) return;
       setRail({ left, width });
@@ -404,6 +430,8 @@ function useEqualSiblingFrames(fingerprint: string) {
     };
 
     const measure = () => {
+      // Keep the 100% equalized frame sizes when the tree is zoomed out.
+      if (getInnerScale(root) < 0.99) return;
       clearEqualized();
       void root.offsetWidth;
 
@@ -877,6 +905,7 @@ function DescentPedigree({
       const rootRect = root.getBoundingClientRect();
       // Keep last geometry when print DOM is temporarily display:none.
       if (rootRect.width < 8) return;
+      const scale = getInnerScale(root);
 
       const joinRect = join.getBoundingClientRect();
       const leftRect = anchors.left.getBoundingClientRect();
@@ -884,16 +913,17 @@ function DescentPedigree({
         ? anchors.right.getBoundingClientRect()
         : leftRect;
 
-      const left = leftRect.left + leftRect.width / 2 - rootRect.left;
-      const right = rightRect.left + rightRect.width / 2 - rootRect.left;
+      const left = (leftRect.left + leftRect.width / 2 - rootRect.left) / scale;
+      const right =
+        (rightRect.left + rightRect.width / 2 - rootRect.left) / scale;
 
       // Reach from each person's bottom up/down to the crossbar (0.85rem).
       const rem = parseFloat(
         getComputedStyle(document.documentElement).fontSize || "16"
       );
       const crossbarY = 0.85 * rem;
-      const leftTop = leftRect.bottom - joinRect.top;
-      const rightTop = rightRect.bottom - joinRect.top;
+      const leftTop = (leftRect.bottom - joinRect.top) / scale;
+      const rightTop = (rightRect.bottom - joinRect.top) / scale;
 
       setGeom({
         left,
@@ -1129,15 +1159,143 @@ export function FamilyTreeView({
   interactive,
   selectedId,
   onTileClick,
+  showPrintControls = true,
 }: {
   memorial: Memorial;
   members: FamilyMember[];
   interactive?: boolean;
   selectedId?: string | null;
   onTileClick?: (personId: string) => void;
+  /** Show zoom-out + Print / Save as PDF for the whole tree (default on). */
+  showPrintControls?: boolean;
 }) {
   const layout = buildFamilyTreeLayout(memorial, members);
   const hasContent = treeHasContent(layout);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [previewZoom, setPreviewZoom] = useState(1);
+  const [naturalSize, setNaturalSize] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
+  const [paper, setPaper] = useState<FamilyTreePaper>("A4");
+  const [orientation, setOrientation] =
+    useState<FamilyTreeOrientation>("landscape");
+  const [printOpen, setPrintOpen] = useState(false);
+  const [printing, setPrinting] = useState(false);
+
+  // Track unscaled tree dimensions so transform:scale() wraps tightly.
+  useLayoutEffect(() => {
+    const inner = innerRef.current;
+    if (!inner) return;
+    const sync = () => {
+      const width = Math.max(inner.scrollWidth, inner.offsetWidth);
+      const height = Math.max(inner.scrollHeight, inner.offsetHeight);
+      if (width > 0 && height > 0) {
+        setNaturalSize((prev) =>
+          prev && prev.width === width && prev.height === height
+            ? prev
+            : { width, height }
+        );
+      }
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(inner);
+    return () => ro.disconnect();
+  }, [memorial, members]);
+
+  const clearInnerScale = useCallback(
+    (inner: HTMLElement, stage: HTMLElement | null) => {
+      inner.style.zoom = "";
+      inner.style.transform = "";
+      inner.style.transformOrigin = "";
+      inner.style.width = "";
+      delete inner.dataset.treeScale;
+      if (stage) {
+        stage.style.width = "";
+        stage.style.height = "";
+      }
+    },
+    []
+  );
+
+  const fitPreviewToScroller = useCallback(() => {
+    const scroller = scrollerRef.current;
+    const inner = innerRef.current;
+    if (!scroller || !inner) return;
+    const naturalW = Math.max(inner.scrollWidth, inner.offsetWidth, 1);
+    const naturalH = Math.max(inner.scrollHeight, inner.offsetHeight, 1);
+    const pad = 24;
+    const maxW = Math.max(scroller.clientWidth - pad, 120);
+    const maxH = Math.max(
+      Math.min(window.innerHeight * 0.7, 640) - pad,
+      160
+    );
+    const next = fitScale(naturalW, naturalH, maxW, maxH);
+    setPreviewZoom(Math.max(0.1, Math.min(1, Number(next.toFixed(3)))));
+  }, []);
+
+  const runPrint = useCallback(() => {
+    const inner = innerRef.current;
+    const stage = stageRef.current;
+    const scroller = scrollerRef.current;
+    if (!inner || !scroller) return;
+
+    setPrinting(true);
+    const prevZoom = previewZoom;
+    setPreviewZoom(1);
+    clearInnerScale(inner, stage);
+    scroller.classList.add("family-tree--print-measure");
+
+    const pageStyleId = "kalvettu-family-tree-page";
+    document.getElementById(pageStyleId)?.remove();
+    const style = document.createElement("style");
+    style.id = pageStyleId;
+    style.textContent = familyTreePageCss(paper, orientation);
+    document.head.appendChild(style);
+    document.body.classList.add("print-family-standalone");
+    document.body.classList.toggle(
+      "print-family-landscape",
+      orientation === "landscape"
+    );
+    document.body.dataset.familyPrintPaper = paper;
+
+    const box = FAMILY_TREE_PAGE_CONTENT_PX[paper][orientation];
+
+    const cleanup = () => {
+      clearInnerScale(inner, stage);
+      scroller.classList.remove("family-tree--print-measure");
+      document.body.classList.remove(
+        "print-family-standalone",
+        "print-family-landscape"
+      );
+      delete document.body.dataset.familyPrintPaper;
+      document.getElementById(pageStyleId)?.remove();
+      setPreviewZoom(prevZoom);
+      setPrinting(false);
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+
+    // Wait a tick so React drops preview scale before measuring.
+    window.setTimeout(() => {
+      clearInnerScale(inner, stage);
+      void inner.offsetWidth;
+      const naturalW = Math.max(inner.scrollWidth, inner.offsetWidth, 1);
+      const naturalH = Math.max(inner.scrollHeight, inner.offsetHeight, 1);
+      const scale = fitScale(naturalW, naturalH, box.width, box.height);
+      inner.dataset.treeScale = String(scale);
+      inner.style.transformOrigin = "top left";
+      inner.style.transform = `scale(${scale})`;
+      if (stage) {
+        stage.style.width = `${Math.ceil(naturalW * scale)}px`;
+        stage.style.height = `${Math.ceil(naturalH * scale)}px`;
+      }
+      window.setTimeout(() => window.print(), 60);
+    }, 50);
+  }, [clearInnerScale, orientation, paper, previewZoom]);
 
   if (!hasContent && !interactive) {
     return (
@@ -1147,63 +1305,205 @@ export function FamilyTreeView({
     );
   }
 
+  const zoomPercent = Math.round(previewZoom * 100);
+
   return (
-    <div className="family-tree max-w-full overflow-x-auto overscroll-x-contain rounded-none border-y border-stone-200 bg-cream-50/50 px-3 py-6 sm:rounded-xl sm:border sm:px-4 sm:py-8">
-      <p className="mb-3 text-center text-xs text-stone-400 sm:hidden">
-        Swipe sideways to see more of the tree
-      </p>
-      {interactive && (
-        <p className="mb-4 text-center text-sm text-stone-600">
-          Click a person to <strong>edit birth order</strong> or add their{" "}
-          <strong>partner</strong>, <strong>child</strong>, or{" "}
-          <strong>sibling</strong>. Sibling children appear on hover.
-        </p>
+    <div className="family-tree-print-host">
+      {showPrintControls && hasContent && (
+        <div className="no-print mb-3 flex flex-col gap-2 rounded-xl border border-stone-200 bg-white p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium uppercase tracking-wide text-stone-500">
+              Whole tree
+            </span>
+            <button
+              type="button"
+              onClick={fitPreviewToScroller}
+              className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 hover:bg-stone-50"
+            >
+              Zoom to fit
+            </button>
+            <label className="flex items-center gap-2 text-sm text-stone-600">
+              <span className="tabular-nums text-xs text-stone-500">
+                {zoomPercent}%
+              </span>
+              <input
+                type="range"
+                min={10}
+                max={100}
+                step={5}
+                value={zoomPercent}
+                onChange={(e) =>
+                  setPreviewZoom(Number(e.target.value) / 100)
+                }
+                className="w-28 accent-maroon-700"
+                aria-label="Zoom family tree"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => setPreviewZoom(1)}
+              disabled={previewZoom === 1}
+              className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+            >
+              100%
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPrintOpen((o) => !o)}
+            className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1.5 text-sm text-maroon-800 hover:bg-maroon-100"
+          >
+            {printOpen ? "Hide print options" : "Print / Save as PDF"}
+          </button>
+        </div>
       )}
 
-      {memorial.dateOfBirth && (
-        <p className="mb-6 text-center text-sm text-stone-500">
-          {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
-        </p>
+      {showPrintControls && printOpen && hasContent && (
+        <div className="no-print mb-3 rounded-xl border border-maroon-200 bg-maroon-50/40 p-3 sm:p-4">
+          <p className="text-sm font-medium text-maroon-800">
+            Print the whole family tree
+          </p>
+          <p className="mt-1 text-xs text-stone-500">
+            The tree is scaled to fit one page. Choose paper size, then Print —
+            pick “Save as PDF” in the browser dialog if you want a file.
+          </p>
+          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+            <label className="block text-sm text-stone-700">
+              <span className="mb-1 block text-xs font-medium text-stone-500">
+                Paper
+              </span>
+              <select
+                value={paper}
+                onChange={(e) => setPaper(e.target.value as FamilyTreePaper)}
+                className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+              >
+                {FAMILY_TREE_PAPER_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm text-stone-700">
+              <span className="mb-1 block text-xs font-medium text-stone-500">
+                Orientation
+              </span>
+              <select
+                value={orientation}
+                onChange={(e) =>
+                  setOrientation(e.target.value as FamilyTreeOrientation)
+                }
+                className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+              >
+                <option value="landscape">Landscape (recommended)</option>
+                <option value="portrait">Portrait</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              disabled={printing}
+              onClick={runPrint}
+              className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
+            >
+              {printing ? "Preparing…" : `Print ${paper} ${orientation}`}
+            </button>
+          </div>
+        </div>
       )}
 
-      <div className="family-tree-inner">
-        <CoupleLineages
-          deceased={layout.deceased}
-          memorialOrder={layout.memorialSiblingOrder}
-          memorialSiblings={layout.memorialSiblings}
-          memorialParents={layout.deceasedParents}
-          spouse={layout.spouse}
-          partnerOrder={layout.partnerSiblingOrder}
-          partnerSiblings={layout.partnerSiblings}
-          partnerParents={layout.partnerParents}
-          interactive={interactive}
-          selectedId={selectedId}
-          onTileClick={onTileClick}
-        />
+      <div
+        ref={scrollerRef}
+        className="family-tree max-w-full overflow-x-auto overscroll-x-contain rounded-none border-y border-stone-200 bg-cream-50/50 px-3 py-6 sm:rounded-xl sm:border sm:px-4 sm:py-8"
+      >
+        <p className="mb-3 text-center text-xs text-stone-400 sm:hidden no-print">
+          Swipe sideways to see more of the tree
+        </p>
+        {interactive && (
+          <p className="mb-4 text-center text-sm text-stone-600 no-print">
+            Click a person to <strong>edit birth order</strong> or add their{" "}
+            <strong>partner</strong>, <strong>child</strong>, or{" "}
+            <strong>sibling</strong>. Sibling children appear on hover.
+          </p>
+        )}
 
-        {/* Children hang under the memorial couple with pedigree connectors */}
-        <DescendantsTier
-          childNodes={layout.children}
-          hasCouple={Boolean(layout.spouse)}
-          interactive={interactive}
-          selectedId={selectedId}
-          onTileClick={onTileClick}
-        />
-
-        {layout.others.length > 0 && (
-          <div className="family-tree-tier mt-6 border-t border-stone-200 pt-6">
-            <p className="mb-3 text-center text-xs font-medium uppercase tracking-wider text-stone-400">
-              Other relatives
+        <div className="family-tree-print-header mb-4 text-center">
+          <p className="text-xs uppercase tracking-widest text-stone-500">
+            Family tree
+          </p>
+          <p className="font-serif text-lg text-maroon-800 sm:text-xl">
+            {memorial.fullName}
+          </p>
+          {memorial.dateOfBirth && (
+            <p className="mt-1 text-sm text-stone-500">
+              {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
             </p>
-            <TreeRow
-              people={layout.others}
-              linked
+          )}
+        </div>
+
+        <div
+          ref={stageRef}
+          className="family-tree-zoom-stage mx-auto"
+          style={
+            previewZoom < 1 && naturalSize
+              ? {
+                  width: Math.ceil(naturalSize.width * previewZoom),
+                  height: Math.ceil(naturalSize.height * previewZoom),
+                }
+              : undefined
+          }
+        >
+          <div
+            ref={innerRef}
+            className="family-tree-inner"
+            data-tree-scale={previewZoom < 1 ? String(previewZoom) : undefined}
+            style={
+              previewZoom < 1
+                ? ({
+                    transform: `scale(${previewZoom})`,
+                    transformOrigin: "top left",
+                  } as CSSProperties)
+                : undefined
+            }
+          >
+            <CoupleLineages
+              deceased={layout.deceased}
+              memorialOrder={layout.memorialSiblingOrder}
+              memorialSiblings={layout.memorialSiblings}
+              memorialParents={layout.deceasedParents}
+              spouse={layout.spouse}
+              partnerOrder={layout.partnerSiblingOrder}
+              partnerSiblings={layout.partnerSiblings}
+              partnerParents={layout.partnerParents}
               interactive={interactive}
               selectedId={selectedId}
               onTileClick={onTileClick}
             />
+
+            {/* Children hang under the memorial couple with pedigree connectors */}
+            <DescendantsTier
+              childNodes={layout.children}
+              hasCouple={Boolean(layout.spouse)}
+              interactive={interactive}
+              selectedId={selectedId}
+              onTileClick={onTileClick}
+            />
+
+            {layout.others.length > 0 && (
+              <div className="family-tree-tier mt-6 border-t border-stone-200 pt-6">
+                <p className="mb-3 text-center text-xs font-medium uppercase tracking-wider text-stone-400">
+                  Other relatives
+                </p>
+                <TreeRow
+                  people={layout.others}
+                  linked
+                  interactive={interactive}
+                  selectedId={selectedId}
+                  onTileClick={onTileClick}
+                />
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
     </div>
   );
