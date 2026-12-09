@@ -22,19 +22,21 @@ import {
 } from "@/lib/portrait-size";
 import {
   DEFAULT_PORTRAIT_BACKDROP,
-  DEFAULT_PORTRAIT_GARLAND,
+  DEFAULT_PORTRAIT_GARLAND_STYLE,
   DEFAULT_PORTRAIT_GESTURE_PLACEMENT,
   DEFAULT_PORTRAIT_RICH_DECOR,
   DEFAULT_PORTRAIT_SHAPE,
   normalizePortraitBackdrop,
-  normalizePortraitGarland,
+  normalizePortraitGarlandStyle,
   normalizePortraitGesturePlacement,
   normalizePortraitRichDecor,
   normalizePortraitShape,
   PORTRAIT_BACKDROP_OPTIONS,
+  PORTRAIT_GARLAND_STYLE_OPTIONS,
   PORTRAIT_GESTURE_OPTIONS,
   PORTRAIT_SHAPE_OPTIONS,
   type PortraitBackdrop,
+  type PortraitGarlandStyle,
   type PortraitGesturePlacement,
   type PortraitShape,
 } from "@/lib/portrait-cover";
@@ -66,9 +68,8 @@ export default function EditMemorialPage() {
     useState<PortraitSize>(DEFAULT_PORTRAIT_SIZE);
   const [portraitShape, setPortraitShape] =
     useState<PortraitShape>(DEFAULT_PORTRAIT_SHAPE);
-  const [portraitGarland, setPortraitGarland] = useState(
-    DEFAULT_PORTRAIT_GARLAND
-  );
+  const [portraitGarlandStyle, setPortraitGarlandStyle] =
+    useState<PortraitGarlandStyle>(DEFAULT_PORTRAIT_GARLAND_STYLE);
   const [portraitGesturePlacement, setPortraitGesturePlacement] =
     useState<PortraitGesturePlacement>(DEFAULT_PORTRAIT_GESTURE_PLACEMENT);
   const [portraitRichDecor, setPortraitRichDecor] = useState(
@@ -91,7 +92,12 @@ export default function EditMemorialPage() {
         setSectionOrder(normalizeSectionOrder(m.bookSectionOrder));
         setPortraitSize(normalizePortraitSize(m.portraitSize));
         setPortraitShape(normalizePortraitShape(m.portraitShape));
-        setPortraitGarland(normalizePortraitGarland(m.portraitGarland));
+        setPortraitGarlandStyle(
+          normalizePortraitGarlandStyle(
+            m.portraitGarlandStyle,
+            m.portraitGarland
+          )
+        );
         setPortraitGesturePlacement(
           normalizePortraitGesturePlacement(m.portraitGesturePlacement)
         );
@@ -176,7 +182,8 @@ export default function EditMemorialPage() {
         bookSectionOrder: sectionOrder,
         portraitSize,
         portraitShape,
-        portraitGarland,
+        portraitGarland: portraitGarlandStyle !== "none",
+        portraitGarlandStyle,
         portraitGesturePlacement,
         portraitRichDecor,
         portraitBackdrop,
@@ -193,7 +200,10 @@ export default function EditMemorialPage() {
       const shapeSaved =
         normalizePortraitShape(updated.portraitShape) === portraitShape;
       const garlandSaved =
-        normalizePortraitGarland(updated.portraitGarland) === portraitGarland;
+        normalizePortraitGarlandStyle(
+          updated.portraitGarlandStyle,
+          updated.portraitGarland
+        ) === portraitGarlandStyle;
       const backdropSaved =
         normalizePortraitBackdrop(updated.portraitBackdrop) ===
         portraitBackdrop;
@@ -337,20 +347,31 @@ export default function EditMemorialPage() {
                 ))}
               </fieldset>
 
-              <label className="flex cursor-pointer items-start gap-2 text-sm text-stone-700">
-                <input
-                  type="checkbox"
-                  className="mt-1"
-                  checked={portraitGarland}
-                  onChange={(e) => setPortraitGarland(e.target.checked)}
-                />
-                <span>
-                  <span className="font-medium">Flower garland</span>
-                  <span className="mt-0.5 block text-xs text-stone-500">
-                    Drape a colourful garland over the memorial photo
-                  </span>
-                </span>
-              </label>
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium text-stone-700">
+                  Flower garland
+                </legend>
+                {PORTRAIT_GARLAND_STYLE_OPTIONS.map((opt) => (
+                  <label
+                    key={opt.value}
+                    className="flex cursor-pointer items-start gap-2 text-sm text-stone-700"
+                  >
+                    <input
+                      type="radio"
+                      name="portrait_garland_style"
+                      className="mt-1"
+                      checked={portraitGarlandStyle === opt.value}
+                      onChange={() => setPortraitGarlandStyle(opt.value)}
+                    />
+                    <span>
+                      <span className="font-medium">{opt.label}</span>
+                      <span className="mt-0.5 block text-xs text-stone-500">
+                        {opt.hint}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
 
               <label className="flex cursor-pointer items-start gap-2 text-sm text-stone-700">
                 <input

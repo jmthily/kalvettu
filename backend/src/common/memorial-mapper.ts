@@ -32,6 +32,7 @@ export interface MemorialDto {
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
   portraitShape?: 'circle' | 'square';
   portraitGarland?: boolean;
+  portraitGarlandStyle?: 'none' | 'thin' | 'thick' | 'exact';
   portraitGesturePlacement?: 'around' | 'tray';
   portraitRichDecor?: boolean;
   portraitBackdrop?: 'maroon' | 'black';
@@ -161,6 +162,7 @@ export function toMemorial(p: ProfileRecord): MemorialDto {
     portraitSize: p.portraitSize,
     portraitShape: p.portraitShape,
     portraitGarland: p.portraitGarland,
+    portraitGarlandStyle: p.portraitGarlandStyle,
     portraitGesturePlacement: p.portraitGesturePlacement,
     portraitRichDecor: p.portraitRichDecor,
     portraitBackdrop: p.portraitBackdrop,

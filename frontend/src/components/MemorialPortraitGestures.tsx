@@ -10,12 +10,16 @@ import {
 import type { CareGesture, CareGestureKind } from "@/lib/types";
 import { CARE_GESTURE_META, CARE_STAT_ORDER } from "@/lib/care-gestures";
 import {
-  normalizePortraitGarland,
+  normalizePortraitGarlandStyle,
   normalizePortraitGesturePlacement,
   normalizePortraitRichDecor,
   normalizePortraitShape,
-  PORTRAIT_GARLAND_SRC,
+  portraitGarlandSrc,
+  PORTRAIT_GESTURE_ICON_SRC,
+  PORTRAIT_INCENSE_HOLDER_SRC,
   PORTRAIT_LAMP_SRC,
+  PORTRAIT_PANNEER_SEMBU_SRC,
+  type PortraitGarlandStyle,
   type PortraitGesturePlacement,
   type PortraitShape,
 } from "@/lib/portrait-cover";
@@ -81,6 +85,34 @@ function placeUniqueKinds(entries: CareGesture[]): RingIcon[] {
   });
 }
 
+function GestureVisual({ kind }: { kind: CareGestureKind }) {
+  const src = PORTRAIT_GESTURE_ICON_SRC[kind];
+  const emoji = CARE_GESTURE_META[kind]?.emoji ?? "💛";
+  if (src) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={src}
+        alt=""
+        className="memorial-gesture__photo"
+        draggable={false}
+        aria-hidden
+      />
+    );
+  }
+  return <span className="memorial-gesture__icon">{emoji}</span>;
+}
+
+function LampFlame() {
+  return (
+    <span className="memorial-altar__fire" aria-hidden>
+      <span className="memorial-altar__fire-outer" />
+      <span className="memorial-altar__fire-mid" />
+      <span className="memorial-altar__fire-core" />
+    </span>
+  );
+}
+
 function KuthuVilakku({
   side,
   rich,
@@ -88,158 +120,143 @@ function KuthuVilakku({
   side: "left" | "right";
   rich: boolean;
 }) {
-  if (rich) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={PORTRAIT_LAMP_SRC}
-        alt=""
-        className={`memorial-altar__lamp memorial-altar__lamp--${side} memorial-altar__lamp--rich`}
-        aria-hidden
-        draggable={false}
-      />
-    );
-  }
-
   return (
-    <svg
-      className={`memorial-altar__lamp memorial-altar__lamp--${side}`}
-      viewBox="0 0 48 220"
-      aria-hidden
-      focusable="false"
+    <div
+      className={`memorial-altar__lamp-wrap memorial-altar__lamp-wrap--${side}${
+        rich ? " memorial-altar__lamp-wrap--rich" : ""
+      }`}
     >
-      <ellipse
-        className="memorial-altar__flame"
-        cx="24"
-        cy="18"
-        rx="7"
-        ry="12"
-        fill="#fbbf24"
-      />
-      <ellipse cx="24" cy="20" rx="3.5" ry="7" fill="#fef3c7" opacity="0.9" />
-      <path
-        d="M12 32 C12 28 36 28 36 32 L34 40 C34 44 14 44 14 40 Z"
-        fill="#b45309"
-      />
-      <ellipse cx="24" cy="32" rx="12" ry="4" fill="#f59e0b" />
-      <rect x="20" y="40" width="8" height="130" rx="2" fill="#d97706" />
-      <ellipse cx="24" cy="55" rx="11" ry="3.5" fill="#b45309" />
-      <ellipse cx="24" cy="80" rx="10" ry="3" fill="#b45309" />
-      <ellipse cx="24" cy="110" rx="11" ry="3.5" fill="#b45309" />
-      <ellipse cx="24" cy="140" rx="10" ry="3" fill="#b45309" />
-      <path
-        d="M8 170 C8 162 40 162 40 170 L38 188 C38 198 10 198 10 188 Z"
-        fill="#92400e"
-      />
-      <ellipse cx="24" cy="170" rx="16" ry="5" fill="#d97706" />
-      <ellipse cx="24" cy="188" rx="18" ry="6" fill="#78350f" />
-      <ellipse cx="24" cy="192" rx="20" ry="4" fill="#b45309" />
-    </svg>
+      <div className="memorial-altar__lamp-body">
+        {rich ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={PORTRAIT_LAMP_SRC}
+            alt=""
+            className={`memorial-altar__lamp memorial-altar__lamp--${side} memorial-altar__lamp--rich`}
+            aria-hidden
+            draggable={false}
+          />
+        ) : (
+          <svg
+            className={`memorial-altar__lamp memorial-altar__lamp--${side}`}
+            viewBox="0 0 48 220"
+            aria-hidden
+            focusable="false"
+          >
+            {/* Flame is the CSS overlay on the lamp body */}
+            <path
+              d="M12 32 C12 28 36 28 36 32 L34 40 C34 44 14 44 14 40 Z"
+              fill="#b45309"
+            />
+            <ellipse cx="24" cy="32" rx="12" ry="4" fill="#f59e0b" />
+            <rect x="20" y="40" width="8" height="130" rx="2" fill="#d97706" />
+            <ellipse cx="24" cy="55" rx="11" ry="3.5" fill="#b45309" />
+            <ellipse cx="24" cy="80" rx="10" ry="3" fill="#b45309" />
+            <ellipse cx="24" cy="110" rx="11" ry="3.5" fill="#b45309" />
+            <ellipse cx="24" cy="140" rx="10" ry="3" fill="#b45309" />
+            <path
+              d="M8 170 C8 162 40 162 40 170 L38 188 C38 198 10 198 10 188 Z"
+              fill="#92400e"
+            />
+            <ellipse cx="24" cy="170" rx="16" ry="5" fill="#d97706" />
+            <ellipse cx="24" cy="188" rx="18" ry="6" fill="#78350f" />
+            <ellipse cx="24" cy="192" rx="20" ry="4" fill="#b45309" />
+          </svg>
+        )}
+        <LampFlame />
+      </div>
+    </div>
   );
 }
 
-function PortraitGarland({ rich }: { rich: boolean }) {
-  if (rich) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={PORTRAIT_GARLAND_SRC}
-        alt=""
-        className="memorial-altar__garland memorial-altar__garland--rich"
-        aria-hidden
-        draggable={false}
-      />
-    );
-  }
-
+function PortraitGarland({
+  style,
+}: {
+  style: Exclude<PortraitGarlandStyle, "none">;
+}) {
+  const src = portraitGarlandSrc(style);
+  if (!src) return null;
   return (
-    <svg
-      className="memorial-altar__garland"
-      viewBox="0 0 320 360"
-      preserveAspectRatio="none"
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt=""
+      className={`memorial-altar__garland memorial-altar__garland--rich memorial-altar__garland--${style}`}
       aria-hidden
-      focusable="false"
-    >
-      <path
-        d="M28 48 C40 20 80 8 160 8 C240 8 280 20 292 48 C300 120 280 220 248 300 C230 340 200 350 160 352 C120 350 90 340 72 300 C40 220 20 120 28 48 Z"
-        fill="none"
-        stroke="#166534"
-        strokeWidth="10"
-        strokeLinecap="round"
-        opacity="0.55"
-      />
-      <path
-        d="M34 52 C48 28 90 16 160 16 C230 16 272 28 286 52 C292 118 274 214 244 288 C228 324 200 336 160 338 C120 336 92 324 76 288 C46 214 28 118 34 52 Z"
-        fill="none"
-        stroke="#15803d"
-        strokeWidth="5"
-        strokeLinecap="round"
-        opacity="0.7"
-      />
-      {[
-        [48, 56, "#f43f5e", "#fecdd3"],
-        [72, 36, "#fb923c", "#ffedd5"],
-        [110, 22, "#fbbf24", "#fef3c7"],
-        [160, 16, "#f43f5e", "#fecdd3"],
-        [210, 22, "#fb923c", "#ffedd5"],
-        [248, 36, "#fbbf24", "#fef3c7"],
-        [272, 56, "#f43f5e", "#fecdd3"],
-        [286, 100, "#fb923c", "#ffedd5"],
-        [278, 160, "#fbbf24", "#fef3c7"],
-        [258, 230, "#f43f5e", "#fecdd3"],
-        [230, 290, "#fb923c", "#ffedd5"],
-        [190, 330, "#fbbf24", "#fef3c7"],
-        [160, 340, "#f43f5e", "#fecdd3"],
-        [130, 330, "#fb923c", "#ffedd5"],
-        [90, 290, "#fbbf24", "#fef3c7"],
-        [62, 230, "#f43f5e", "#fecdd3"],
-        [42, 160, "#fb923c", "#ffedd5"],
-        [34, 100, "#fbbf24", "#fef3c7"],
-      ].map(([cx, cy, petal, center], i) => (
-        <g key={i} transform={`translate(${cx} ${cy})`}>
-          <circle r="9" fill={String(petal)} opacity="0.95" />
-          <circle r="3.5" fill={String(center)} />
-        </g>
-      ))}
-      {[
-        [90, 48],
-        [130, 28],
-        [190, 28],
-        [230, 48],
-        [268, 130],
-        [250, 260],
-        [160, 318],
-        [70, 260],
-        [52, 130],
-      ].map(([cx, cy], i) => (
-        <circle
-          key={`w-${i}`}
-          cx={cx}
-          cy={cy}
-          r="4"
-          fill="#fff7ed"
-          opacity="0.95"
-        />
-      ))}
-    </svg>
+      draggable={false}
+    />
   );
 }
 
 function TrayDecor() {
   return (
     <div className="memorial-altar__tray-decor" aria-hidden>
-      <span className="memorial-altar__bloom memorial-altar__bloom--a">🌸</span>
-      <span className="memorial-altar__bloom memorial-altar__bloom--b">🏵️</span>
-      <span className="memorial-altar__bloom memorial-altar__bloom--c">🌼</span>
-      <span className="memorial-altar__bloom memorial-altar__bloom--d">🌺</span>
-      <span className="memorial-altar__mini-lamp memorial-altar__mini-lamp--l">
-        🪔
-      </span>
-      <span className="memorial-altar__mini-lamp memorial-altar__mini-lamp--r">
-        🪔
-      </span>
-      <span className="memorial-altar__bloom memorial-altar__bloom--e">🌿</span>
-      <span className="memorial-altar__bloom memorial-altar__bloom--f">🍃</span>
+      {/* Panneer sembu — outside tray, left, same floor level */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={PORTRAIT_PANNEER_SEMBU_SRC}
+        alt=""
+        className="memorial-altar__tray-vessel memorial-altar__tray-vessel--panneer"
+        draggable={false}
+      />
+      {/* Incense holder — outside tray, right, with rising smoke */}
+      <div className="memorial-altar__tray-vessel memorial-altar__tray-vessel--incense">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={PORTRAIT_INCENSE_HOLDER_SRC}
+          alt=""
+          className="memorial-altar__tray-vessel-img"
+          draggable={false}
+        />
+        <span className="memorial-altar__incense-smoke" aria-hidden>
+          <span className="memorial-altar__smoke-wisp memorial-altar__smoke-wisp--a" />
+          <span className="memorial-altar__smoke-wisp memorial-altar__smoke-wisp--b" />
+          <span className="memorial-altar__smoke-wisp memorial-altar__smoke-wisp--c" />
+        </span>
+      </div>
+      {/* Loose flowers lying on the tray bed (behind offerings) */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={PORTRAIT_GESTURE_ICON_SRC.flowers}
+        alt=""
+        className="memorial-altar__bloom-img memorial-altar__bloom-img--a"
+        draggable={false}
+      />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={PORTRAIT_GESTURE_ICON_SRC.candle}
+        alt=""
+        className="memorial-altar__bloom-img memorial-altar__bloom-img--b"
+        draggable={false}
+      />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={PORTRAIT_GESTURE_ICON_SRC.leaves}
+        alt=""
+        className="memorial-altar__bloom-img memorial-altar__bloom-img--c"
+        draggable={false}
+      />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={PORTRAIT_GESTURE_ICON_SRC.garland}
+        alt=""
+        className="memorial-altar__bloom-img memorial-altar__bloom-img--d"
+        draggable={false}
+      />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={PORTRAIT_GESTURE_ICON_SRC.incense}
+        alt=""
+        className="memorial-altar__bloom-img memorial-altar__bloom-img--e"
+        draggable={false}
+      />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={PORTRAIT_GESTURE_ICON_SRC.flowers}
+        alt=""
+        className="memorial-altar__bloom-img memorial-altar__bloom-img--f"
+        draggable={false}
+      />
     </div>
   );
 }
@@ -300,6 +317,7 @@ export function MemorialPortraitGestures({
   size,
   shape,
   garland,
+  garlandStyle,
   gesturePlacement,
   richDecor,
 }: {
@@ -311,6 +329,7 @@ export function MemorialPortraitGestures({
   size?: PortraitSize | string | null;
   shape?: PortraitShape | string | null;
   garland?: boolean | string | null;
+  garlandStyle?: PortraitGarlandStyle | string | null;
   gesturePlacement?: PortraitGesturePlacement | string | null;
   richDecor?: boolean | string | null;
 }) {
@@ -323,7 +342,8 @@ export function MemorialPortraitGestures({
   const cm = portraitSizeCm(preset);
   const ratio = cm / 21;
   const coverShape = normalizePortraitShape(shape);
-  const showGarland = normalizePortraitGarland(garland);
+  const style = normalizePortraitGarlandStyle(garlandStyle, garland);
+  const showGarland = style !== "none";
   const placement = normalizePortraitGesturePlacement(gesturePlacement);
   const useRichDecor = normalizePortraitRichDecor(richDecor);
   const isSquare = coverShape === "square";
@@ -396,12 +416,13 @@ export function MemorialPortraitGestures({
   return (
     <div
       id="memorial-portrait"
-      className={`memorial-portrait memorial-altar relative mx-auto memorial-portrait--${coverShape} memorial-portrait--gestures-${placement}${
+      className={`memorial-portrait memorial-altar relative mx-auto memorial-portrait--${coverShape} memorial-portrait--gestures-${placement} memorial-portrait--garland-${style}${
         useRichDecor ? " memorial-portrait--rich-decor" : ""
       }`}
       data-portrait-size={preset}
       data-portrait-shape={coverShape}
       data-portrait-gestures={placement}
+      data-portrait-garland={style}
       data-portrait-rich={useRichDecor ? "true" : "false"}
       style={
         {
@@ -420,8 +441,8 @@ export function MemorialPortraitGestures({
               <div className="memorial-altar__frame">
                 <div className="memorial-altar__photo">{photo}</div>
               </div>
-              {/* Garland sits outside the gold frame (sibling), draped around it */}
-              {showGarland && <PortraitGarland rich={useRichDecor} />}
+              {/* Garland sits outside the gold frame (sibling), draped on the rim */}
+              {showGarland && <PortraitGarland style={style} />}
             </>
           ) : (
             <>
@@ -441,20 +462,19 @@ export function MemorialPortraitGestures({
                 <div className="memorial-portrait__photo overflow-hidden rounded-full border-[3px] border-gold-300 bg-maroon-900 shadow-lg">
                   {photo}
                 </div>
-                {showGarland && <PortraitGarland rich={useRichDecor} />}
+                {showGarland && <PortraitGarland style={style} />}
               </div>
             </>
           )}
 
           {!useTray &&
             ringIcons.map(({ kind, x, y, delay }) => {
-              const emoji = CARE_GESTURE_META[kind]?.emoji ?? "💛";
               const label = CARE_GESTURE_META[kind]?.actionLabel ?? kind;
               const isLit = highlightKind === kind;
               return (
                 <span
                   key={kind}
-                  className={`memorial-gesture memorial-gesture--ring memorial-gesture--${kind}${
+                  className={`memorial-gesture memorial-gesture--ring memorial-gesture--photo memorial-gesture--${kind}${
                     isLit ? " memorial-gesture--active" : ""
                   }`}
                   style={{
@@ -465,7 +485,7 @@ export function MemorialPortraitGestures({
                   title={label}
                   aria-hidden
                 >
-                  <span className="memorial-gesture__icon">{emoji}</span>
+                  <GestureVisual kind={kind} />
                 </span>
               );
             })}
@@ -504,34 +524,44 @@ export function MemorialPortraitGestures({
 
       {useTray && (
         <div className="memorial-altar__tray" {...hoverHandlers}>
-          <TrayDecor />
-          <div className="memorial-altar__tray-plate">
-            {trayKinds.length > 0 ? (
-              <div className="memorial-altar__tray-gestures">
-                {trayKinds.map((kind, i) => {
-                  const emoji = CARE_GESTURE_META[kind]?.emoji ?? "💛";
-                  const label = CARE_GESTURE_META[kind]?.actionLabel ?? kind;
-                  const isLit = highlightKind === kind;
-                  return (
-                    <span
-                      key={kind}
-                      className={`memorial-gesture memorial-gesture--tray memorial-gesture--${kind}${
-                        isLit ? " memorial-gesture--active" : ""
-                      }`}
-                      style={{ animationDelay: `${(i % 6) * 0.35}s` }}
-                      title={label}
-                      aria-hidden
-                    >
-                      <span className="memorial-gesture__icon">{emoji}</span>
-                    </span>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="memorial-altar__tray-empty">
-                Offerings appear here when visitors leave a gesture
-              </p>
-            )}
+          <div className="memorial-altar__tray-shell">
+            <div className="memorial-altar__tray-plate" aria-hidden>
+              <span className="memorial-altar__tray-handle memorial-altar__tray-handle--left" />
+              <span className="memorial-altar__tray-handle memorial-altar__tray-handle--right" />
+              <span className="memorial-altar__tray-shine" />
+              <span className="memorial-altar__tray-inner" />
+            </div>
+            {/* Décor + offerings share one floor so feet sit on the plate */}
+            <div className="memorial-altar__tray-floor">
+              <TrayDecor />
+              {trayKinds.length > 0 ? (
+                <div className="memorial-altar__tray-gestures">
+                  {trayKinds.map((kind, i) => {
+                    const label =
+                      CARE_GESTURE_META[kind]?.actionLabel ?? kind;
+                    const isLit = highlightKind === kind;
+                    return (
+                      <span
+                        key={kind}
+                        className={`memorial-gesture memorial-gesture--tray memorial-gesture--photo memorial-gesture--${kind}${
+                          isLit ? " memorial-gesture--active" : ""
+                        }`}
+                        style={{ animationDelay: `${(i % 6) * 0.35}s` }}
+                        title={label}
+                        aria-hidden
+                      >
+                        <GestureVisual kind={kind} />
+                      </span>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="memorial-altar__tray-empty">
+                  Offerings appear here when visitors leave a gesture
+                </p>
+              )}
+            </div>
+            <span className="memorial-altar__tray-front-lip" aria-hidden />
           </div>
 
           {current && (

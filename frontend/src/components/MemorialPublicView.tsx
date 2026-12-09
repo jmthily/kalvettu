@@ -184,6 +184,7 @@ function MemorialContent({
             size={memorial.portraitSize}
             shape={memorial.portraitShape}
             garland={memorial.portraitGarland}
+            garlandStyle={memorial.portraitGarlandStyle}
             gesturePlacement={memorial.portraitGesturePlacement}
             richDecor={memorial.portraitRichDecor}
           />

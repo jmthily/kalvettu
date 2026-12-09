@@ -136,8 +136,7 @@ function TamilFormInput({
 
 /**
  * Password field with Show/Hide.
- * Syncs autofilled DOM value into state before toggling so Reveal does not
- * blank the field; flips type without remounting so the typed value stays.
+ * Uncontrolled value so browser autofill is not wiped by React state.
  */
 function PasswordFormInput({
   label,
@@ -155,30 +154,12 @@ function PasswordFormInput({
   const inputRef = useRef<HTMLInputElement>(null);
   const [visible, setVisible] = useState(false);
   const controlled = valueProp !== undefined;
-  const [inner, setInner] = useState(() => String(defaultValue ?? ""));
-  const value = controlled ? String(valueProp ?? "") : inner;
-
-  function commitValue(next: string, el: HTMLInputElement) {
-    if (!controlled) setInner(next);
-    if (onChange) {
-      const synthetic = {
-        target: el,
-        currentTarget: el,
-      } as unknown as React.ChangeEvent<HTMLInputElement>;
-      onChange(synthetic);
-    }
-  }
-
-  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    commitValue(e.target.value, e.target);
-  }
 
   function toggleVisible() {
+    const next = !visible;
+    setVisible(next);
     const el = inputRef.current;
-    if (el && el.value !== value) {
-      commitValue(el.value, el);
-    }
-    setVisible((v) => !v);
+    if (el) el.type = next ? "text" : "password";
   }
 
   return (
@@ -193,11 +174,12 @@ function PasswordFormInput({
           name={name}
           {...rest}
           type={visible ? "text" : "password"}
-          value={value}
-          onChange={handleChange}
-          onInput={(e) => commitValue(e.currentTarget.value, e.currentTarget)}
+          {...(controlled
+            ? { value: valueProp, onChange }
+            : { defaultValue, onChange })}
           autoComplete={autoComplete ?? "current-password"}
           spellCheck={visible ? false : undefined}
+          suppressHydrationWarning
           className={inputClassName(cn("pr-20", className))}
         />
         <button

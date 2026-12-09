@@ -66,8 +66,10 @@ export interface ProfileRecord {
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
   /** Circle (classic) or square framed cover. */
   portraitShape?: 'circle' | 'square';
-  /** Drape a flower garland over the portrait. */
+  /** Drape a flower garland over the portrait (legacy; prefer portraitGarlandStyle). */
   portraitGarland?: boolean;
+  /** none | thin (rim U) | thick (fuller mala). Legacy "exact" maps to thin. */
+  portraitGarlandStyle?: 'none' | 'thin' | 'thick' | 'exact';
   /** Care gestures around the photo, or on the offering tray below. */
   portraitGesturePlacement?: 'around' | 'tray';
   /** Photo-real garland + taller brass lamp images instead of SVG décor. */

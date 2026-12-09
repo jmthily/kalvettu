@@ -118,6 +118,10 @@ export class UpdateProfileDto {
   portraitGarland?: boolean;
 
   @IsOptional()
+  @IsIn(['none', 'thin', 'thick', 'exact'])
+  portraitGarlandStyle?: 'none' | 'thin' | 'thick' | 'exact';
+
+  @IsOptional()
   @IsIn(['around', 'tray'])
   portraitGesturePlacement?: 'around' | 'tray';
 

@@ -41,6 +41,7 @@ export function memorialToUpdateProfile(dto: UpdateMemorialDto): UpdateProfileDt
     portraitSize: dto.portraitSize,
     portraitShape: dto.portraitShape,
     portraitGarland: dto.portraitGarland,
+    portraitGarlandStyle: dto.portraitGarlandStyle,
     portraitGesturePlacement: dto.portraitGesturePlacement,
     portraitRichDecor: dto.portraitRichDecor,
     portraitBackdrop: dto.portraitBackdrop,
