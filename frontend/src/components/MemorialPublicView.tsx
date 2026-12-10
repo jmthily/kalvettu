@@ -41,6 +41,8 @@ import {
   THOTHIRAM_SECTIONS,
   buildDefaultBackCover,
   isSectionVisible,
+  resolveKalvettuFontFamily,
+  type CustomBookPagePlacement,
   type KalvettuSectionId,
   type SectionPageStyle,
 } from "@/lib/kalvettu-book-config";
@@ -1139,6 +1141,7 @@ function BookMemorial({
         s &&
           (s.customCanvas?.useCustom ||
             s.imageRef ||
+            s.fontFamily ||
             s.fontSize ||
             s.color ||
             s.bold ||
@@ -1203,7 +1206,14 @@ function BookMemorial({
       id: "memorial-cover",
       title: "Memorial Cover",
       render: () => (
-        <div className="kalvettu-cover flex h-full flex-col items-center justify-between gap-1.5 py-1 text-center">
+        <div
+          className="kalvettu-cover flex h-full flex-col items-center justify-between gap-1.5 py-1 text-center"
+          style={
+            innerCfg.fontFamily
+              ? { fontFamily: resolveKalvettuFontFamily(innerCfg.fontFamily) }
+              : undefined
+          }
+        >
           {/* Portrait with garlands & optional side brass lamps */}
           {memorial.profilePhotoUrl && (
             <div className="w-full flex-[3] min-h-0">
@@ -1303,10 +1313,40 @@ function BookMemorial({
       ),
     };
 
+    const pushCustomPages = (placement: CustomBookPagePlacement) => {
+      const list = (bookCfg.customPages ?? []).filter(
+        (cp) =>
+          cp.visible !== false &&
+          cp.placement === placement &&
+          (cp.text.trim() ||
+            cp.style?.imageRef ||
+            cp.style?.customCanvas?.useCustom)
+      );
+      for (const cp of list) {
+        result.push({
+          id: `custom-${cp.id}`,
+          title: cp.title || "Custom Page",
+          render: () => (
+            <KalvettuSectionPageView
+              heading={cp.title || "Custom Page"}
+              text={cp.text}
+              style={cp.style}
+              lang="ta"
+              coverTopUrl={coverImageUrl}
+              coverBottomUrl={coverBottomImageUrl}
+              media={coverPhotos}
+              showHeading={false}
+            />
+          ),
+        });
+      }
+    };
+
     // Page 1: Cover, Page 2: சமர்ப்பணம், Page 3: Memorial person with garlands & திதி வெண்பா.
     const result: BookPage[] = [];
     if (isSectionVisible(bookCfg, "frontCover")) result.push(frontCoverPage);
     if (isSectionVisible(bookCfg, "samarpanam")) result.push(samarpanamPage);
+    pushCustomPages("after-samarpanam");
     if (isSectionVisible(bookCfg, "innerCover")) result.push(innerCoverPage);
 
     // 4. தோத்திரப் பாடல்கள் (4.1 - 4.6) with optional deity/uploaded images & formatting
@@ -1657,6 +1697,12 @@ function BookMemorial({
     }
 
     // 10. Back Cover — கீதாசாரம் (Keethasaram)
+    pushCustomPages("after-thothiram");
+    pushCustomPages("after-biography");
+    pushCustomPages("after-tributes");
+    pushCustomPages("after-photos");
+    pushCustomPages("after-oorchirappu");
+    pushCustomPages("before-back-cover");
     if (isSectionVisible(bookCfg, "backCover")) {
       const backCoverDesign = bookCfg.backCover ?? buildDefaultBackCover();
       result.push({

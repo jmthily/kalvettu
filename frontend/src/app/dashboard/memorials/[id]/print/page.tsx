@@ -13,14 +13,20 @@ import { fileExtension } from "@/lib/file-hash";
 import { formatDate } from "@/lib/utils";
 import type { MediaItem, Memorial, Tribute } from "@/lib/types";
 import {
+  CUSTOM_PAGE_PLACEMENT_OPTIONS,
+  KALVETTU_FONT_OPTIONS,
   LEFT_BIRTH_LABEL_OPTIONS,
   RIGHT_PASSING_LABEL_OPTIONS,
   THOTHIRAM_SECTIONS,
   buildDefaultBackCover,
   buildDefaultFrontCover,
+  resolveKalvettuFontFamily,
   type BookCoverDesign,
+  type CustomBookPage,
+  type CustomBookPagePlacement,
   type InnerCoverConfig,
   type KalvettuBookConfig,
+  type KalvettuFontKey,
   type KalvettuSectionId,
   type SectionPageStyle,
   type ThothiramKey,
@@ -73,6 +79,7 @@ export default function MemorialKalvettuPage() {
   const [nanriNavilalTamil, setNanriNavilalTamil] = useState("");
   const [acknowledgementsEnglish, setAcknowledgementsEnglish] = useState("");
   const [oorchirappu, setOorchirappu] = useState("");
+  const [customPages, setCustomPages] = useState<CustomBookPage[]>([]);
 
   // Book tributes
   const [tributeMode, setTributeMode] = useState<TributeMode>("all");
@@ -146,6 +153,7 @@ export default function MemorialKalvettuPage() {
           rightLabel: cfg.innerCover?.rightLabel ?? "விண்ணில்",
           rightDate: cfg.innerCover?.rightDate ?? passDisplay,
           thithiVenba: cfg.innerCover?.thithiVenba ?? "",
+          fontFamily: cfg.innerCover?.fontFamily ?? "serif",
         });
 
         const nextThothiram: Partial<Record<ThothiramKey, ThothiramSectionData>> =
@@ -175,6 +183,7 @@ export default function MemorialKalvettuPage() {
         );
         setAcknowledgementsEnglish(cfg.acknowledgementsEnglish ?? "");
         setOorchirappu(cfg.oorchirappu ?? "");
+        setCustomPages(cfg.customPages ?? []);
 
         const nextTributeMode: TributeMode =
           m.bookTributeMode === "selected" ? "selected" : "all";
@@ -248,6 +257,54 @@ export default function MemorialKalvettuPage() {
         ? prev.filter((x) => x !== mediaId)
         : [...prev, mediaId]
     );
+  }
+
+  async function uploadKalvettuImage(file: File): Promise<string | null> {
+    setError(null);
+    setMessage(null);
+    try {
+      const ext = fileExtension(file.name);
+      const contentType =
+        (file.type || "").split(";")[0].trim() || "image/jpeg";
+      const { mediaId, fileKey, uploadUrl } = await api.media.presign(id, {
+        mediaType: "photo",
+        contentType,
+        fileSize: file.size,
+        fileExtension: ext,
+      });
+      const putRes = await fetch(uploadUrl, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": contentType },
+      });
+      if (!putRes.ok) {
+        throw new Error(`Upload failed (HTTP ${putRes.status})`);
+      }
+      const created = await api.media.confirm(id, {
+        mediaId,
+        fileKey,
+        mediaType: "photo",
+        contentType,
+        fileExtension: ext,
+        caption: file.name.replace(/\.[^.]+$/, ""),
+        fileSize: file.size,
+      });
+      const finalId = created.mediaId ?? mediaId;
+      try {
+        await api.media.approve(id, finalId, true);
+      } catch {
+        /* already approved or non-fatal */
+      }
+      const latestMedia = await api.media.list(id).catch(() => allMedia);
+      setAllMedia(latestMedia);
+      markDirty();
+      return `media:${finalId}`;
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not upload image"
+      );
+      return null;
+    }
   }
 
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -325,6 +382,7 @@ export default function MemorialKalvettuPage() {
       const nextBookConfig: KalvettuBookConfig = {
         visibility,
         sectionStyles,
+        customPages,
         frontCover: frontCover ?? undefined,
         backCover,
         innerCover,
@@ -492,6 +550,7 @@ export default function MemorialKalvettuPage() {
             coverTopUrl={coverTopUrl}
             coverBottomUrl={coverBottomUrl}
             media={allMedia}
+            onUploadImage={uploadKalvettuImage}
             visible={isVis("frontCover")}
             onToggleVisible={(v) => setVis("frontCover", v)}
             onChange={(next) => {
@@ -514,6 +573,7 @@ export default function MemorialKalvettuPage() {
           coverTopUrl={coverTopUrl}
           coverBottomUrl={coverBottomUrl}
           media={allMedia}
+          onUploadImage={uploadKalvettuImage}
           rows={6}
           onToggleVisible={(v) => setVis("samarpanam", v)}
           onChangeText={(v) => {
@@ -755,9 +815,35 @@ export default function MemorialKalvettuPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-stone-700">
-                  திதி வெண்பா (Thithi Venba)
-                </label>
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-stone-700">
+                    திதி வெண்பா (Thithi Venba)
+                  </label>
+                  <select
+                    value={innerCover.fontFamily ?? "serif"}
+                    onChange={(e) => {
+                      setInnerCover((p) => ({
+                        ...p,
+                        fontFamily: e.target.value as KalvettuFontKey,
+                      }));
+                      markDirty();
+                    }}
+                    aria-label="Page 3 font"
+                    className="rounded border border-stone-300 bg-white px-2 py-0.5 text-xs text-stone-800"
+                  >
+                    {(["Default", "Tamil", "English"] as const).map((grp) => (
+                      <optgroup key={grp} label={`${grp} fonts`}>
+                        {KALVETTU_FONT_OPTIONS.filter(
+                          (f) => f.group === grp
+                        ).map((f) => (
+                          <option key={f.value} value={f.value}>
+                            {f.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </div>
                 <textarea
                   rows={4}
                   value={innerCover.thithiVenba ?? ""}
@@ -779,7 +865,12 @@ export default function MemorialKalvettuPage() {
               <p className="text-center text-[11px] font-medium text-stone-500">
                 Live A5 Page 3 Preview
               </p>
-              <div className="mx-auto flex aspect-[148/210] max-w-[240px] flex-col items-center justify-between overflow-hidden rounded-lg border border-stone-300 bg-gradient-to-b from-[#fffdf8] to-[#faf5ea] p-2.5 text-center shadow-sm">
+              <div
+                className="mx-auto flex aspect-[148/210] max-w-[240px] flex-col items-center justify-between overflow-hidden rounded-lg border border-stone-300 bg-gradient-to-b from-[#fffdf8] to-[#faf5ea] p-2.5 text-center shadow-sm"
+                style={{
+                  fontFamily: resolveKalvettuFontFamily(innerCover.fontFamily),
+                }}
+              >
                 <div className="flex w-full flex-[3] min-h-0 items-center justify-center overflow-hidden">
                   {memorial?.profilePhotoUrl ? (
                     <div className="flex origin-center scale-[0.42] items-center justify-center gap-3">
@@ -896,6 +987,7 @@ export default function MemorialKalvettuPage() {
                 coverTopUrl={coverTopUrl}
                 coverBottomUrl={coverBottomUrl}
                 media={allMedia}
+                onUploadImage={uploadKalvettuImage}
                 rows={5}
                 onToggleVisible={(v) => setVis(secId, v)}
                 onChangeText={(v) => updateThothiram(sec.key, { text: v })}
@@ -934,6 +1026,7 @@ export default function MemorialKalvettuPage() {
           coverTopUrl={coverTopUrl}
           coverBottomUrl={coverBottomUrl}
           media={allMedia}
+          onUploadImage={uploadKalvettuImage}
           rows={6}
           onToggleVisible={(v) => setVis("biography", v)}
           onChangeText={(v) => {
@@ -1256,6 +1349,7 @@ export default function MemorialKalvettuPage() {
           coverTopUrl={coverTopUrl}
           coverBottomUrl={coverBottomUrl}
           media={allMedia}
+          onUploadImage={uploadKalvettuImage}
           rows={5}
           onToggleVisible={(v) => setVis("nanriNavilalTamil", v)}
           onChangeText={(v) => {
@@ -1282,6 +1376,7 @@ export default function MemorialKalvettuPage() {
           coverTopUrl={coverTopUrl}
           coverBottomUrl={coverBottomUrl}
           media={allMedia}
+          onUploadImage={uploadKalvettuImage}
           rows={5}
           onToggleVisible={(v) => setVis("acknowledgementsEnglish", v)}
           onChangeText={(v) => {
@@ -1309,6 +1404,7 @@ export default function MemorialKalvettuPage() {
           coverTopUrl={coverTopUrl}
           coverBottomUrl={coverBottomUrl}
           media={allMedia}
+          onUploadImage={uploadKalvettuImage}
           rows={5}
           onToggleVisible={(v) => setVis("oorchirappu", v)}
           onChangeText={(v) => {
@@ -1336,6 +1432,7 @@ export default function MemorialKalvettuPage() {
           coverTopUrl={coverTopUrl}
           coverBottomUrl={coverBottomUrl}
           media={allMedia}
+          onUploadImage={uploadKalvettuImage}
           rows={4}
           onToggleVisible={(v) => setVis("mudivurai", v)}
           onChangeText={(v) => {
@@ -1384,6 +1481,148 @@ export default function MemorialKalvettuPage() {
           </Link>
         </section>
 
+        {/* Custom Pages (images, diagrams, formatted text, freeform A5 canvas) */}
+        <section className="space-y-3 rounded-xl border border-gold-300/70 bg-cream-50/40 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="font-medium text-maroon-900">
+                Custom Pages (Images, Diagrams, Poems &amp; Freeform Layouts)
+              </h2>
+              <p className="text-xs text-stone-500">
+                Add any extra A5 page — insert uploaded images or diagrams,
+                format text, or design freely on the A5 canvas, and choose where
+                it appears in the book.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const nextNum = customPages.length + 1;
+                const newPage: CustomBookPage = {
+                  id: `custom-${Date.now()}`,
+                  title: `Custom Page ${nextNum}`,
+                  visible: true,
+                  placement: "before-back-cover",
+                  text: "",
+                  style: {},
+                };
+                setCustomPages((prev) => [...prev, newPage]);
+                markDirty();
+              }}
+              className="rounded-lg bg-maroon-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-maroon-800"
+            >
+              + Add custom page
+            </button>
+          </div>
+
+          {customPages.length === 0 ? (
+            <p className="text-xs text-stone-500">
+              No custom pages added yet. Click &ldquo;+ Add custom page&rdquo;
+              to create a page with images, diagrams, or formatted text.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {customPages.map((cp, idx) => (
+                <div key={cp.id} className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs">
+                    <label className="flex flex-1 min-w-[160px] items-center gap-1.5">
+                      <span className="shrink-0 font-medium text-stone-600">
+                        Page title:
+                      </span>
+                      <input
+                        type="text"
+                        value={cp.title}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setCustomPages((prev) =>
+                            prev.map((p) =>
+                              p.id === cp.id ? { ...p, title: val } : p
+                            )
+                          );
+                          markDirty();
+                        }}
+                        placeholder={`Custom Page ${idx + 1}`}
+                        className="w-full rounded border border-stone-300 px-2 py-1 text-xs"
+                      />
+                    </label>
+                    <label className="flex items-center gap-1.5">
+                      <span className="shrink-0 font-medium text-stone-600">
+                        Place:
+                      </span>
+                      <select
+                        value={cp.placement}
+                        onChange={(e) => {
+                          const val = e.target
+                            .value as CustomBookPagePlacement;
+                          setCustomPages((prev) =>
+                            prev.map((p) =>
+                              p.id === cp.id ? { ...p, placement: val } : p
+                            )
+                          );
+                          markDirty();
+                        }}
+                        className="rounded border border-stone-300 bg-white px-2 py-1 text-xs"
+                      >
+                        {CUSTOM_PAGE_PLACEMENT_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  <KalvettuSectionEditor
+                    title={cp.title || `Custom Page ${idx + 1}`}
+                    pageHeading={cp.title || `Custom Page ${idx + 1}`}
+                    subtitle="Add text, format font/color, attach an image or diagram, or switch to Freeform A5 Canvas to drag multiple items."
+                    placeholder="Write text, captions, or switch to Freeform A5 Canvas to place images & diagrams…"
+                    value={cp.text}
+                    style={cp.style}
+                    visible={cp.visible}
+                    lang="ta"
+                    coverTopUrl={coverTopUrl}
+                    coverBottomUrl={coverBottomUrl}
+                    media={allMedia}
+                    onUploadImage={uploadKalvettuImage}
+                    rows={4}
+                    onToggleVisible={(v) => {
+                      setCustomPages((prev) =>
+                        prev.map((p) =>
+                          p.id === cp.id ? { ...p, visible: v } : p
+                        )
+                      );
+                      markDirty();
+                    }}
+                    onChangeText={(v) => {
+                      setCustomPages((prev) =>
+                        prev.map((p) =>
+                          p.id === cp.id ? { ...p, text: v } : p
+                        )
+                      );
+                      markDirty();
+                    }}
+                    onChangeStyle={(nextStyle) => {
+                      setCustomPages((prev) =>
+                        prev.map((p) =>
+                          p.id === cp.id ? { ...p, style: nextStyle } : p
+                        )
+                      );
+                      markDirty();
+                    }}
+                    onClear={() => {
+                      setCustomPages((prev) =>
+                        prev.filter((p) => p.id !== cp.id)
+                      );
+                      markDirty();
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
         {/* 10. Back Cover Page — கீதாசாரம் (Keethasaram) */}
         <KalvettuCoverDesigner
           title="10. Back Cover Page — கீதாசாரம் (Keethasaram)"
@@ -1393,6 +1632,7 @@ export default function MemorialKalvettuPage() {
           coverTopUrl={coverTopUrl}
           coverBottomUrl={coverBottomUrl}
           media={allMedia}
+          onUploadImage={uploadKalvettuImage}
           visible={isVis("backCover")}
           onToggleVisible={(v) => setVis("backCover", v)}
           onChange={(next) => {

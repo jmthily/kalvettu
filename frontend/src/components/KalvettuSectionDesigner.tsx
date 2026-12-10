@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
   DEITY_ART_GALLERY,
+  KALVETTU_FONT_OPTIONS,
   buildSectionDefaultCanvas,
+  resolveKalvettuFontFamily,
+  type KalvettuFontKey,
   type SectionPageStyle,
 } from "@/lib/kalvettu-book-config";
 import {
@@ -103,7 +106,9 @@ export function KalvettuSectionPageView({
     </div>
   ) : null;
 
+  const fontFamilyCss = resolveKalvettuFontFamily(style?.fontFamily);
   const textStyle: React.CSSProperties = {
+    fontFamily: fontFamilyCss,
     fontSize: `${computedFont}px`,
     lineHeight: computedFont <= 11 ? 1.35 : 1.5,
     color,
@@ -198,6 +203,7 @@ export function KalvettuSectionEditor({
   onToggleVisible,
   onChangeText,
   onChangeStyle,
+  onUploadImage,
   onClear,
 }: {
   title: string;
@@ -215,12 +221,31 @@ export function KalvettuSectionEditor({
   onToggleVisible: (next: boolean) => void;
   onChangeText: (next: string) => void;
   onChangeStyle: (next: SectionPageStyle) => void;
+  onUploadImage?: (file: File) => Promise<string | null>;
   onClear: () => void;
 }) {
   const hasContent = Boolean(
     value.trim() || style.imageRef || style.customCanvas?.useCustom
   );
   const [expanded, setExpanded] = useState(hasContent);
+  const [uploadingImg, setUploadingImg] = useState(false);
+
+  async function handleSectionImageUpload(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !onUploadImage) return;
+    setUploadingImg(true);
+    try {
+      const ref = await onUploadImage(file);
+      if (ref) {
+        onChangeStyle({ ...style, imageRef: ref });
+      }
+    } finally {
+      setUploadingImg(false);
+    }
+  }
 
   const isFreeform = Boolean(style.customCanvas?.useCustom);
 
@@ -342,6 +367,7 @@ export function KalvettuSectionEditor({
               coverTopUrl={coverTopUrl}
               coverBottomUrl={coverBottomUrl}
               media={media}
+              onUploadImage={onUploadImage}
               onChange={(nextDesign) =>
                 onChangeStyle({ ...style, customCanvas: nextDesign })
               }
@@ -360,6 +386,30 @@ export function KalvettuSectionEditor({
 
                 {/* Formatting toolbar */}
                 <div className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-cream-50/50 p-2.5 text-xs">
+                  <select
+                    value={style.fontFamily ?? "serif"}
+                    onChange={(e) =>
+                      onChangeStyle({
+                        ...style,
+                        fontFamily: e.target.value as KalvettuFontKey,
+                      })
+                    }
+                    aria-label="Font family"
+                    className="max-w-[190px] rounded border border-stone-300 bg-white px-2 py-1 text-xs text-stone-800"
+                  >
+                    {(["Default", "Tamil", "English"] as const).map((grp) => (
+                      <optgroup key={grp} label={`${grp} fonts`}>
+                        {KALVETTU_FONT_OPTIONS.filter(
+                          (f) => f.group === grp
+                        ).map((f) => (
+                          <option key={f.value} value={f.value}>
+                            {f.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+
                   <label className="flex items-center gap-1.5">
                     <span className="text-[11px] text-stone-600">
                       Font ({style.fontSize ?? 13}px)
@@ -468,13 +518,13 @@ export function KalvettuSectionEditor({
                     </div>
                   </div>
 
-                  <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+                  <div className="flex flex-wrap items-center gap-2">
                     <select
                       value={style.imageRef ?? ""}
                       onChange={(e) =>
                         onChangeStyle({ ...style, imageRef: e.target.value })
                       }
-                      className="rounded border border-stone-300 bg-white px-2 py-1 text-xs"
+                      className="min-w-[160px] flex-1 rounded border border-stone-300 bg-white px-2 py-1 text-xs"
                     >
                       <option value="">No image</option>
                       <option value="lamp">Brass Kuthu Vilakku Lamp</option>
@@ -495,6 +545,19 @@ export function KalvettuSectionEditor({
                         </optgroup>
                       )}
                     </select>
+
+                    {onUploadImage && (
+                      <label className="cursor-pointer rounded border border-maroon-300 bg-maroon-50 px-2.5 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100">
+                        {uploadingImg ? "Uploading…" : "↑ Upload image"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingImg}
+                          onChange={(e) => void handleSectionImageUpload(e)}
+                          className="hidden"
+                        />
+                      </label>
+                    )}
 
                     {style.imageRef && (
                       <label className="flex items-center gap-1.5">

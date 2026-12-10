@@ -1,5 +1,97 @@
 import type { Memorial } from "@/lib/types";
 
+export type KalvettuFontKey =
+  | "serif"
+  | "sans"
+  | "noto-serif-tamil"
+  | "noto-sans-tamil"
+  | "tiro-tamil"
+  | "anek-tamil"
+  | "kavivanar"
+  | "playfair"
+  | "merriweather"
+  | "lora"
+  | "cormorant";
+
+export const KALVETTU_FONT_OPTIONS: {
+  value: KalvettuFontKey;
+  label: string;
+  group: "Tamil" | "English" | "Default";
+  css: string;
+}[] = [
+  {
+    value: "serif",
+    label: "Default Book Serif",
+    group: "Default",
+    css: "var(--font-noto-serif-tamil), Georgia, serif",
+  },
+  {
+    value: "sans",
+    label: "Default Clean Sans",
+    group: "Default",
+    css: "var(--font-noto-sans-tamil), var(--font-geist-sans), sans-serif",
+  },
+  {
+    value: "noto-serif-tamil",
+    label: "Noto Serif Tamil (தமிழ் புத்தகம்)",
+    group: "Tamil",
+    css: "var(--font-noto-serif-tamil), Georgia, serif",
+  },
+  {
+    value: "tiro-tamil",
+    label: "Tiro Tamil (பாரம்பரிய கல்வெட்டு)",
+    group: "Tamil",
+    css: "var(--font-tiro-tamil), var(--font-noto-serif-tamil), serif",
+  },
+  {
+    value: "kavivanar",
+    label: "Kavivanar (கவிதை / கையெழுத்து)",
+    group: "Tamil",
+    css: "var(--font-kavivanar), var(--font-noto-serif-tamil), cursive",
+  },
+  {
+    value: "noto-sans-tamil",
+    label: "Noto Sans Tamil (நவீன தமிழ்)",
+    group: "Tamil",
+    css: "var(--font-noto-sans-tamil), sans-serif",
+  },
+  {
+    value: "anek-tamil",
+    label: "Anek Tamil (அநேக் தமிழ்)",
+    group: "Tamil",
+    css: "var(--font-anek-tamil), sans-serif",
+  },
+  {
+    value: "playfair",
+    label: "Playfair Display (Elegant Serif)",
+    group: "English",
+    css: "var(--font-playfair), var(--font-noto-serif-tamil), Georgia, serif",
+  },
+  {
+    value: "cormorant",
+    label: "Cormorant Garamond (Classical)",
+    group: "English",
+    css: "var(--font-cormorant), var(--font-noto-serif-tamil), Georgia, serif",
+  },
+  {
+    value: "lora",
+    label: "Lora (Literary Serif)",
+    group: "English",
+    css: "var(--font-lora), var(--font-noto-serif-tamil), Georgia, serif",
+  },
+  {
+    value: "merriweather",
+    label: "Merriweather (Book Serif)",
+    group: "English",
+    css: "var(--font-merriweather), var(--font-noto-serif-tamil), Georgia, serif",
+  },
+];
+
+export function resolveKalvettuFontFamily(fontKey?: string | null): string {
+  const match = KALVETTU_FONT_OPTIONS.find((o) => o.value === fontKey);
+  return match?.css ?? "var(--font-noto-serif-tamil), Georgia, serif";
+}
+
 export type CoverElementKind = "text" | "image";
 
 export interface CoverElement {
@@ -19,7 +111,7 @@ export interface CoverElement {
   bold?: boolean;
   italic?: boolean;
   align?: "left" | "center" | "right";
-  font?: "serif" | "sans";
+  font?: KalvettuFontKey;
   lang?: "ta" | "en";
   // Image properties
   /** Either a static `/kalvettu/...` path, a `media:<mediaId>` reference, or `cover-top` / `cover-bottom` / `lamp`. */
@@ -47,6 +139,7 @@ export interface InnerCoverConfig {
   rightLabel?: string;
   rightDate?: string;
   thithiVenba?: string;
+  fontFamily?: KalvettuFontKey;
 }
 
 export interface ThothiramSectionData {
@@ -59,6 +152,7 @@ export interface ThothiramSectionData {
 }
 
 export interface SectionPageStyle {
+  fontFamily?: KalvettuFontKey;
   fontSize?: number; // px at 360px base canvas width (default 13)
   color?: string;
   bold?: boolean;
@@ -99,11 +193,44 @@ export type ThothiramKey =
   | "thirumurugatruppadai"
   | "sakalakalavalliMalai";
 
+export type CustomBookPagePlacement =
+  | "after-samarpanam"
+  | "after-thothiram"
+  | "after-biography"
+  | "after-tributes"
+  | "after-photos"
+  | "after-oorchirappu"
+  | "before-back-cover";
+
+export const CUSTOM_PAGE_PLACEMENT_OPTIONS: {
+  value: CustomBookPagePlacement;
+  label: string;
+}[] = [
+  { value: "after-samarpanam", label: "After 2. சமர்ப்பணம்" },
+  { value: "after-thothiram", label: "After 4. தோத்திரப் பாடல்கள்" },
+  { value: "after-biography", label: "After 5. Biography" },
+  { value: "after-tributes", label: "After 5. Tributes" },
+  { value: "after-photos", label: "After 6. Photos" },
+  { value: "after-oorchirappu", label: "After 8. ஊர்ச்சிறப்பு" },
+  { value: "before-back-cover", label: "Before 10. Back Cover (கீதாசாரம்)" },
+];
+
+export interface CustomBookPage {
+  id: string;
+  title: string;
+  visible: boolean;
+  placement: CustomBookPagePlacement;
+  text: string;
+  style: SectionPageStyle;
+}
+
 export interface KalvettuBookConfig {
   /** Per-section display checklist (defaults to true when omitted). */
   visibility?: Partial<Record<KalvettuSectionId, boolean>>;
   /** Per-section formatting, image & optional freeform A5 canvas. */
   sectionStyles?: Partial<Record<KalvettuSectionId, SectionPageStyle>>;
+  /** User-created custom A5 pages (images, diagrams, formatted text, freeform canvas). */
+  customPages?: CustomBookPage[];
   frontCover?: BookCoverDesign;
   backCover?: BookCoverDesign;
   innerCover?: InnerCoverConfig;
@@ -174,7 +301,7 @@ export function buildSectionDefaultCanvas(opts: {
     bold: Boolean(opts.style?.bold),
     italic: Boolean(opts.style?.italic),
     align: opts.style?.align ?? "left",
-    font: "serif",
+    font: opts.style?.fontFamily ?? "serif",
     lang: opts.lang,
   });
 

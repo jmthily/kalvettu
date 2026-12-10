@@ -3,8 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import {
   DEITY_ART_GALLERY,
+  KALVETTU_FONT_OPTIONS,
+  resolveKalvettuFontFamily,
   type BookCoverDesign,
   type CoverElement,
+  type KalvettuFontKey,
 } from "@/lib/kalvettu-book-config";
 import type { MediaItem } from "@/lib/types";
 
@@ -185,6 +188,7 @@ export function KalvettuCoverCanvas({
             key={el.id}
             style={{
               ...commonStyle,
+              fontFamily: resolveKalvettuFontFamily(el.font),
               fontSize: `${scaledFont}px`,
               lineHeight: 1.35,
               color: el.color ?? "#44403c",
@@ -199,9 +203,7 @@ export function KalvettuCoverCanvas({
               onSelect?.(el.id);
             }}
             onPointerDown={handlePointerDown}
-            className={`whitespace-pre-wrap break-words px-0.5 ${
-              el.font === "sans" ? "font-sans" : "font-serif"
-            } ${interactive ? "cursor-grab active:cursor-grabbing" : ""} ${
+            className={`whitespace-pre-wrap break-words px-0.5 ${interactive ? "cursor-grab active:cursor-grabbing" : ""} ${
               isSelected
                 ? "rounded bg-white/40 ring-2 ring-maroon-600"
                 : interactive
@@ -230,6 +232,7 @@ export function KalvettuCoverDesigner({
   media,
   visible,
   onToggleVisible,
+  onUploadImage,
   onChange,
 }: {
   title: string;
@@ -242,12 +245,36 @@ export function KalvettuCoverDesigner({
   /** Optional "Display in Kalvettu" toggle shown in the card header. */
   visible?: boolean;
   onToggleVisible?: (next: boolean) => void;
+  /** Upload any image file from device and return its `media:<id>` ref. */
+  onUploadImage?: (file: File) => Promise<string | null>;
   onChange: (next: BookCoverDesign) => void;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(
     design.elements[0]?.id ?? null
   );
   const [expanded, setExpanded] = useState(design.useCustom);
+  const [uploading, setUploading] = useState(false);
+
+  async function handleFileUpload(
+    e: React.ChangeEvent<HTMLInputElement>,
+    targetElementId?: string
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !onUploadImage) return;
+    setUploading(true);
+    try {
+      const ref = await onUploadImage(file);
+      if (!ref) return;
+      if (targetElementId) {
+        updateElement(targetElementId, { imageRef: ref });
+      } else {
+        addImageElement(ref);
+      }
+    } finally {
+      setUploading(false);
+    }
+  }
 
   const selected = design.elements.find((e) => e.id === selectedId) ?? null;
 
@@ -432,6 +459,18 @@ export function KalvettuCoverDesigner({
               >
                 + Add image
               </button>
+              {onUploadImage && (
+                <label className="cursor-pointer rounded-lg border border-maroon-300 bg-white px-2.5 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-50">
+                  {uploading ? "Uploading…" : "↑ Upload image"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploading}
+                    onChange={(e) => void handleFileUpload(e)}
+                    className="hidden"
+                  />
+                </label>
+              )}
             </div>
           </div>
 
@@ -515,6 +554,30 @@ export function KalvettuCoverDesigner({
                       }
                       className="w-full rounded border border-stone-300 px-2 py-1.5 text-xs text-stone-800"
                     />
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[11px] text-stone-500">Font</span>
+                      <select
+                        value={selected.font ?? "serif"}
+                        onChange={(e) =>
+                          updateElement(selected.id, {
+                            font: e.target.value as KalvettuFontKey,
+                          })
+                        }
+                        className="rounded border border-stone-300 bg-white px-2 py-1 text-xs"
+                      >
+                        {(["Default", "Tamil", "English"] as const).map((grp) => (
+                          <optgroup key={grp} label={`${grp} fonts`}>
+                            {KALVETTU_FONT_OPTIONS.filter(
+                              (f) => f.group === grp
+                            ).map((f) => (
+                              <option key={f.value} value={f.value}>
+                                {f.label}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </select>
+                    </label>
                     <div className="grid grid-cols-2 gap-2">
                       <label className="flex flex-col gap-1">
                         <span className="text-[11px] text-stone-500">
@@ -622,6 +685,18 @@ export function KalvettuCoverDesigner({
                         )}
                       </select>
                     </label>
+                    {onUploadImage && (
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-maroon-300 bg-maroon-50/70 px-2.5 py-1 text-[11px] font-medium text-maroon-800 hover:bg-maroon-100">
+                        {uploading ? "Uploading…" : "↑ Upload new image from device"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploading}
+                          onChange={(e) => void handleFileUpload(e, selected.id)}
+                          className="hidden"
+                        />
+                      </label>
+                    )}
                     <div className="grid grid-cols-2 gap-2">
                       <label className="flex flex-col gap-1">
                         <span className="text-[11px] text-stone-500">
