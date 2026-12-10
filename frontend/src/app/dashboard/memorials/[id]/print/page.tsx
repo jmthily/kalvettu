@@ -96,6 +96,13 @@ export default function MemorialKalvettuPage() {
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
 
+  // Collapsible panels (all collapsed by default for a clean overview)
+  const [openInnerCover, setOpenInnerCover] = useState(false);
+  const [openThothiramGroup, setOpenThothiramGroup] = useState(false);
+  const [openTributes, setOpenTributes] = useState(false);
+  const [openPhotos, setOpenPhotos] = useState(false);
+  const [openCustomPages, setOpenCustomPages] = useState(false);
+
   const load = useCallback(() => {
     Promise.all([
       api.memorials.get(id),
@@ -596,26 +603,39 @@ export default function MemorialKalvettuPage() {
               : "border-stone-200/80 bg-stone-50/80 opacity-80"
           }`}
         >
-          <div className="flex flex-wrap items-center gap-2.5">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-300 bg-cream-50 px-2.5 py-0.5 text-[11px] font-medium text-stone-700 hover:border-maroon-400">
-              <input
-                type="checkbox"
-                checked={isVis("innerCover")}
-                onChange={(e) => setVis("innerCover", e.target.checked)}
-                className="accent-maroon-700"
-              />
-              Display in Kalvettu
-            </label>
-            <h2 className="font-medium text-maroon-900">
-              3. Memorial Profile Photo &amp; திதி வெண்பா (Page 3)
-            </h2>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-300 bg-cream-50 px-2.5 py-0.5 text-[11px] font-medium text-stone-700 hover:border-maroon-400">
+                  <input
+                    type="checkbox"
+                    checked={isVis("innerCover")}
+                    onChange={(e) => setVis("innerCover", e.target.checked)}
+                    className="accent-maroon-700"
+                  />
+                  Display in Kalvettu
+                </label>
+                <h2 className="font-medium text-maroon-900">
+                  3. Memorial Profile Photo &amp; திதி வெண்பா (Page 3)
+                </h2>
+              </div>
+              <p className="mt-0.5 text-xs text-stone-500">
+                Customize photo frame (circle / oval / square), flower garland,
+                side brass lamps, left/right birth &amp; passing labels, and
+                திதி வெண்பா.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpenInnerCover((v) => !v)}
+              className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
+            >
+              {openInnerCover ? "▾ Hide editor" : "▸ Edit & preview"}
+            </button>
           </div>
-          <p className="text-xs text-stone-500">
-            Customize photo frame (circle / oval / square), flower garland, side
-            brass lamps, left/right birth &amp; passing labels, and திதி வெண்பா.
-          </p>
 
-          <div className="grid gap-4 md:grid-cols-[1fr_240px]">
+          {openInnerCover && (
+          <div className="grid gap-4 border-t border-stone-100 pt-3 md:grid-cols-[1fr_240px]">
             <div className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1 text-xs">
@@ -943,21 +963,32 @@ export default function MemorialKalvettuPage() {
               </div>
             </div>
           </div>
+          )}
         </section>
 
         {/* 4. தோத்திரப் பாடல்கள் (4.1 - 4.6) — each with live A5 preview, formatting, deity/uploaded image & Display toggle */}
         <div className="space-y-3 rounded-xl border border-gold-300/70 bg-cream-50/40 p-3">
-          <div className="px-1">
-            <h2 className="font-medium text-maroon-900">
-              4. தோத்திரப் பாடல்கள் (Thothirappadalkal)
-            </h2>
-            <p className="text-xs text-stone-500">
-              Choose which hymns to display, format text, insert deity or
-              uploaded images, and preview every A5 page live.
-            </p>
+          <div className="flex flex-wrap items-start justify-between gap-2 px-1">
+            <div>
+              <h2 className="font-medium text-maroon-900">
+                4. தோத்திரப் பாடல்கள் (Thothirappadalkal · 6 hymns)
+              </h2>
+              <p className="text-xs text-stone-500">
+                Choose which hymns to display, format text, insert deity or
+                uploaded images, and preview every A5 page live.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpenThothiramGroup((v) => !v)}
+              className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
+            >
+              {openThothiramGroup ? "▾ Collapse" : "▸ Expand hymns"}
+            </button>
           </div>
 
-          {THOTHIRAM_SECTIONS.map((sec) => {
+          {openThothiramGroup &&
+            THOTHIRAM_SECTIONS.map((sec) => {
             const secId = `thothiram.${sec.key}` as KalvettuSectionId;
             const data = thothiram[sec.key];
             const mergedStyle: SectionPageStyle = {
@@ -1049,24 +1080,38 @@ export default function MemorialKalvettuPage() {
               : "border-stone-200/80 bg-stone-50/80 opacity-80"
           }`}
         >
-          <div className="flex flex-wrap items-center gap-2.5">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-300 bg-cream-50 px-2.5 py-0.5 text-[11px] font-medium text-stone-700 hover:border-maroon-400">
-              <input
-                type="checkbox"
-                checked={isVis("tributes")}
-                onChange={(e) => setVis("tributes", e.target.checked)}
-                className="accent-maroon-700"
-              />
-              Display in Kalvettu
-            </label>
-            <h2 className="font-medium text-maroon-900">
-              5. Memories &amp; Tributes in this Kalvettu
-            </h2>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-300 bg-cream-50 px-2.5 py-0.5 text-[11px] font-medium text-stone-700 hover:border-maroon-400">
+                  <input
+                    type="checkbox"
+                    checked={isVis("tributes")}
+                    onChange={(e) => setVis("tributes", e.target.checked)}
+                    className="accent-maroon-700"
+                  />
+                  Display in Kalvettu
+                </label>
+                <h2 className="font-medium text-maroon-900">
+                  5. Memories &amp; Tributes ({previewTributes.length} included)
+                </h2>
+              </div>
+              <p className="mt-0.5 text-xs text-stone-500">
+                Each included tribute starts cleanly on its own page (1 or 2
+                full A5 pages), in the order below.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpenTributes((v) => !v)}
+              className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
+            >
+              {openTributes ? "▾ Collapse" : "▸ Manage tributes"}
+            </button>
           </div>
-          <p className="text-xs text-stone-500">
-            Each included tribute starts cleanly on its own page (1 or 2 full A5
-            pages), in the order below.
-          </p>
+
+          {openTributes && (
+          <div className="space-y-3 border-t border-stone-100 pt-3">
 
           <div className="flex flex-col gap-2 sm:flex-row">
             <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-stone-200 px-3 py-2 text-sm">
@@ -1200,6 +1245,8 @@ export default function MemorialKalvettuPage() {
               )}
             </>
           )}
+          </div>
+          )}
         </section>
 
         {/* 6. Photos to upload / include */}
@@ -1210,24 +1257,38 @@ export default function MemorialKalvettuPage() {
               : "border-stone-200/80 bg-stone-50/80 opacity-80"
           }`}
         >
-          <div className="flex flex-wrap items-center gap-2.5">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-300 bg-cream-50 px-2.5 py-0.5 text-[11px] font-medium text-stone-700 hover:border-maroon-400">
-              <input
-                type="checkbox"
-                checked={isVis("photos")}
-                onChange={(e) => setVis("photos", e.target.checked)}
-                className="accent-maroon-700"
-              />
-              Display in Kalvettu
-            </label>
-            <h2 className="font-medium text-maroon-900">
-              6. Photos for Kalvettu
-            </h2>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-300 bg-cream-50 px-2.5 py-0.5 text-[11px] font-medium text-stone-700 hover:border-maroon-400">
+                  <input
+                    type="checkbox"
+                    checked={isVis("photos")}
+                    onChange={(e) => setVis("photos", e.target.checked)}
+                    className="accent-maroon-700"
+                  />
+                  Display in Kalvettu
+                </label>
+                <h2 className="font-medium text-maroon-900">
+                  6. Photos for Kalvettu ({photos.length})
+                </h2>
+              </div>
+              <p className="mt-0.5 text-xs text-stone-500">
+                Upload new photos directly for the book, choose which photos
+                appear, or delete unwanted ones.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpenPhotos((v) => !v)}
+              className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
+            >
+              {openPhotos ? "▾ Collapse" : "▸ Manage photos"}
+            </button>
           </div>
-          <p className="text-xs text-stone-500">
-            Upload new photos directly for the book, choose which photos appear,
-            or delete unwanted ones.
-          </p>
+
+          {openPhotos && (
+          <div className="space-y-3 border-t border-stone-100 pt-3">
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <input
@@ -1333,6 +1394,8 @@ export default function MemorialKalvettuPage() {
                 );
               })}
             </div>
+          )}
+          </div>
           )}
         </section>
 
@@ -1486,7 +1549,7 @@ export default function MemorialKalvettuPage() {
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="font-medium text-maroon-900">
-                Custom Pages (Images, Diagrams, Poems &amp; Freeform Layouts)
+                Custom Pages ({customPages.length}) — Images, Diagrams &amp; Freeform Layouts
               </h2>
               <p className="text-xs text-stone-500">
                 Add any extra A5 page — insert uploaded images or diagrams,
@@ -1494,28 +1557,38 @@ export default function MemorialKalvettuPage() {
                 it appears in the book.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                const nextNum = customPages.length + 1;
-                const newPage: CustomBookPage = {
-                  id: `custom-${Date.now()}`,
-                  title: `Custom Page ${nextNum}`,
-                  visible: true,
-                  placement: "before-back-cover",
-                  text: "",
-                  style: {},
-                };
-                setCustomPages((prev) => [...prev, newPage]);
-                markDirty();
-              }}
-              className="rounded-lg bg-maroon-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-maroon-800"
-            >
-              + Add custom page
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const nextNum = customPages.length + 1;
+                  const newPage: CustomBookPage = {
+                    id: `custom-${Date.now()}`,
+                    title: `Custom Page ${nextNum}`,
+                    visible: true,
+                    placement: "before-back-cover",
+                    text: "",
+                    style: {},
+                  };
+                  setCustomPages((prev) => [...prev, newPage]);
+                  setOpenCustomPages(true);
+                  markDirty();
+                }}
+                className="rounded-lg bg-maroon-700 px-3 py-1 text-xs font-medium text-white hover:bg-maroon-800"
+              >
+                + Add custom page
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpenCustomPages((v) => !v)}
+                className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
+              >
+                {openCustomPages ? "▾ Collapse" : "▸ Expand"}
+              </button>
+            </div>
           </div>
 
-          {customPages.length === 0 ? (
+          {openCustomPages && (customPages.length === 0 ? (
             <p className="text-xs text-stone-500">
               No custom pages added yet. Click &ldquo;+ Add custom page&rdquo;
               to create a page with images, diagrams, or formatted text.
@@ -1620,7 +1693,7 @@ export default function MemorialKalvettuPage() {
                 </div>
               ))}
             </div>
-          )}
+          ))}
         </section>
 
         {/* 10. Back Cover Page — கீதாசாரம் (Keethasaram) */}

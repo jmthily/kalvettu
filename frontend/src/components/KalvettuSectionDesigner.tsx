@@ -131,20 +131,33 @@ export function KalvettuSectionPageView({
   const computedFont = Math.max(8, baseFont * scale);
   const textAlign = style?.align ?? "left";
   const color = style?.color ?? "#44403c";
+  const effectiveHeading =
+    style?.headingText !== undefined ? style.headingText : heading;
+  const shouldShowHeading =
+    showHeading &&
+    style?.showHeading !== false &&
+    Boolean(effectiveHeading.trim());
+
+  const fullPageImageOnly =
+    Boolean(imgSrc) &&
+    imgHeightPct >= 95 &&
+    !text.trim() &&
+    !style?.richHtml?.trim();
 
   const imageBlock = imgSrc ? (
     <div
-      className="my-2 flex shrink-0 items-center justify-center"
-      style={{
-        height: fitFrame ? `${imgHeightPct}%` : `${Math.round(imgHeightPct * 3.8)}px`,
-        maxHeight: fitFrame ? `${imgHeightPct}%` : "12rem",
-      }}
+      className={
+        fullPageImageOnly
+          ? "flex h-full w-full flex-1 items-center justify-center"
+          : "my-1.5 flex w-full shrink-0 items-center justify-center"
+      }
+      style={fullPageImageOnly ? undefined : { height: `${imgHeightPct}%` }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={imgSrc}
-        alt={heading}
-        className="h-full max-w-full rounded object-contain"
+        alt={effectiveHeading || heading}
+        className="h-full max-h-full max-w-full rounded object-contain"
       />
     </div>
   ) : null;
@@ -222,21 +235,26 @@ export function KalvettuSectionPageView({
       ref={stageRef}
       className={
         fitFrame
-          ? "relative flex aspect-[148/210] w-full flex-col overflow-hidden rounded-lg border border-stone-300 bg-gradient-to-b from-[#fffdf8] to-[#faf5ea] p-4 shadow-sm"
-          : "flex h-full w-full flex-col justify-start overflow-hidden px-1"
+          ? `relative flex aspect-[148/210] w-full flex-col overflow-hidden rounded-lg border border-stone-300 bg-gradient-to-b from-[#fffdf8] to-[#faf5ea] shadow-sm ${
+              fullPageImageOnly && !shouldShowHeading ? "p-1" : "p-4"
+            }`
+          : "flex h-full w-full flex-1 flex-col justify-start overflow-hidden px-1"
       }
     >
-      {showHeading && (
+      {shouldShowHeading && (
         <p
           className="mb-2 shrink-0 border-b border-gold-300/60 pb-1 text-center font-serif font-semibold text-maroon-800"
-          style={{ fontSize: `${Math.max(10, 14 * scale)}px` }}
+          style={{
+            fontFamily: fontFamilyCss,
+            fontSize: `${Math.max(10, 14 * scale)}px`,
+          }}
           lang={lang}
         >
-          {heading}
+          {effectiveHeading}
         </p>
       )}
-      <div className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden">
-        {bodyNode}
+      <div className="flex h-full min-h-0 flex-1 flex-col justify-center overflow-hidden">
+        {fullPageImageOnly ? imageBlock : bodyNode}
       </div>
     </div>
   );
@@ -293,7 +311,7 @@ export function KalvettuSectionEditor({
       style.imageRef ||
       style.customCanvas?.useCustom
   );
-  const [expanded, setExpanded] = useState(hasContent);
+  const [expanded, setExpanded] = useState(false);
   const [uploadingImg, setUploadingImg] = useState(false);
   const [selectionColor, setSelectionColor] = useState("#6b1d2f");
 
@@ -400,11 +418,13 @@ export function KalvettuSectionEditor({
 
   function openFreeformCanvas() {
     const existing = style.customCanvas;
+    const effectiveHeading =
+      style.headingText !== undefined ? style.headingText : pageHeading;
     const design =
       existing && existing.elements.length > 0
         ? { ...existing, useCustom: true }
         : buildSectionDefaultCanvas({
-            heading: pageHeading,
+            heading: effectiveHeading,
             text: value,
             style,
             lang,
@@ -526,8 +546,52 @@ export function KalvettuSectionEditor({
             />
           ) : (
             <div className="grid gap-4 md:grid-cols-[1fr_240px]">
-              {/* Left: Selection-based Rich Editor + Toolbar + Image Controls */}
+              {/* Left: Editable Heading + Selection-based Rich Editor + Toolbar + Image Controls */}
               <div className="space-y-2.5">
+                {/* Editable page heading (pre-filled from default, can be customized or hidden) */}
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-stone-700">
+                    <input
+                      type="checkbox"
+                      checked={style.showHeading !== false}
+                      onChange={(e) =>
+                        onChangeStyle({
+                          ...style,
+                          showHeading: e.target.checked,
+                        })
+                      }
+                      className="accent-maroon-700"
+                    />
+                    Heading:
+                  </label>
+                  <input
+                    type="text"
+                    value={
+                      style.headingText !== undefined
+                        ? style.headingText
+                        : pageHeading
+                    }
+                    disabled={style.showHeading === false}
+                    onChange={(e) =>
+                      onChangeStyle({ ...style, headingText: e.target.value })
+                    }
+                    placeholder={pageHeading}
+                    className="min-w-[140px] flex-1 rounded border border-stone-300 px-2 py-1 text-xs text-maroon-900 disabled:bg-stone-100 disabled:text-stone-400"
+                  />
+                  {style.headingText !== undefined &&
+                    style.headingText !== pageHeading && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangeStyle({ ...style, headingText: undefined })
+                        }
+                        className="text-[11px] text-stone-500 underline hover:text-maroon-800"
+                      >
+                        Reset
+                      </button>
+                    )}
+                </div>
+
                 {/* Selection formatting toolbar */}
                 <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-stone-200 bg-cream-50/70 p-2 text-xs">
                   {/* Bold / Italic / Underline on selected text */}
@@ -769,12 +833,12 @@ export function KalvettuSectionEditor({
                     {style.imageRef && (
                       <label className="flex items-center gap-1.5">
                         <span className="text-[11px] text-stone-500">
-                          Size ({style.imageHeightPct ?? 24}%)
+                          Height ({style.imageHeightPct ?? 24}%)
                         </span>
                         <input
                           type="range"
-                          min={10}
-                          max={52}
+                          min={5}
+                          max={100}
                           value={style.imageHeightPct ?? 24}
                           onChange={(e) =>
                             onChangeStyle({
@@ -782,7 +846,7 @@ export function KalvettuSectionEditor({
                               imageHeightPct: Number(e.target.value),
                             })
                           }
-                          className="w-20"
+                          className="w-24"
                         />
                       </label>
                     )}

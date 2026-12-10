@@ -152,6 +152,10 @@ export interface ThothiramSectionData {
 }
 
 export interface SectionPageStyle {
+  /** Custom page heading override (defaults to the section's default title). */
+  headingText?: string;
+  /** Toggle page heading on/off (defaults to true). */
+  showHeading?: boolean;
   /** Optional selection-formatted HTML (per-paragraph alignment, colors, fonts, bold, italic, sizes). */
   richHtml?: string;
   fontFamily?: KalvettuFontKey;

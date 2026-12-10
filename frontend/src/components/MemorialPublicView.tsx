@@ -61,6 +61,7 @@ type MemorialViewMode = "classic" | "book";
 type BookPage = {
   id: string;
   title: string;
+  hideHeader?: boolean;
   /** Factory so screen + print each get their own element tree. */
   render: () => ReactNode;
 };
@@ -1136,11 +1137,25 @@ function BookMemorial({
     const styleOfSection = (secId: KalvettuSectionId): SectionPageStyle | undefined =>
       bookCfg.sectionStyles?.[secId];
 
+    const resolvedTitle = (
+      fallback: string,
+      s?: SectionPageStyle
+    ): string => (s?.headingText !== undefined ? s.headingText : fallback);
+
+    const shouldHideHeader = (s?: SectionPageStyle): boolean =>
+      Boolean(
+        s?.showHeading === false ||
+          s?.customCanvas?.useCustom ||
+          (s?.headingText !== undefined && !s.headingText.trim())
+      );
+
     const hasCustomStyle = (s?: SectionPageStyle): boolean =>
       Boolean(
         s &&
           (s.customCanvas?.useCustom ||
             s.richHtml ||
+            s.headingText !== undefined ||
+            s.showHeading === false ||
             s.imageRef ||
             s.fontFamily ||
             s.fontSize ||
@@ -1153,7 +1168,8 @@ function BookMemorial({
     const samarpanamStyle = styleOfSection("samarpanam");
     const samarpanamPage: BookPage = {
       id: "samarpanam",
-      title: "சமர்ப்பணம்",
+      title: resolvedTitle("சமர்ப்பணம்", samarpanamStyle),
+      hideHeader: shouldHideHeader(samarpanamStyle),
       render: () =>
         hasCustomStyle(samarpanamStyle) ? (
           <KalvettuSectionPageView
@@ -1326,7 +1342,8 @@ function BookMemorial({
       for (const cp of list) {
         result.push({
           id: `custom-${cp.id}`,
-          title: cp.title || "Custom Page",
+          title: resolvedTitle(cp.title || "Custom Page", cp.style),
+          hideHeader: shouldHideHeader(cp.style),
           render: () => (
             <KalvettuSectionPageView
               heading={cp.title || "Custom Page"}
@@ -1390,7 +1407,8 @@ function BookMemorial({
 
       result.push({
         id: `thothiram-${sec.key}`,
-        title: sec.tamilTitle,
+        title: resolvedTitle(sec.tamilTitle, mergedStyle),
+        hideHeader: shouldHideHeader(mergedStyle),
         render: () => (
           <KalvettuSectionPageView
             heading={sec.tamilTitle}
@@ -1416,7 +1434,8 @@ function BookMemorial({
     ) {
       result.push({
         id: "bio",
-        title: "Biography",
+        title: resolvedTitle("Biography", bioStyle),
+        hideHeader: shouldHideHeader(bioStyle),
         render: () =>
           hasCustomStyle(bioStyle) ? (
             <KalvettuSectionPageView
@@ -1582,7 +1601,8 @@ function BookMemorial({
     ) {
       result.push({
         id: "nanri-navilal-ta",
-        title: "நன்றி நவிலல்",
+        title: resolvedTitle("நன்றி நவிலல்", nanriStyle),
+        hideHeader: shouldHideHeader(nanriStyle),
         render: () =>
           hasCustomStyle(nanriStyle) ? (
             <KalvettuSectionPageView
@@ -1610,7 +1630,8 @@ function BookMemorial({
     ) {
       result.push({
         id: "acknowledgements-en",
-        title: "Acknowledgements",
+        title: resolvedTitle("Acknowledgements", ackStyle),
+        hideHeader: shouldHideHeader(ackStyle),
         render: () =>
           hasCustomStyle(ackStyle) ? (
             <KalvettuSectionPageView
@@ -1640,7 +1661,8 @@ function BookMemorial({
     ) {
       result.push({
         id: "oorchirappu",
-        title: "ஊர்ச்சிறப்பு",
+        title: resolvedTitle("ஊர்ச்சிறப்பு", oorchirappuStyle),
+        hideHeader: shouldHideHeader(oorchirappuStyle),
         render: () => (
           <KalvettuSectionPageView
             heading="ஊர்ச்சிறப்பு"
@@ -1666,7 +1688,8 @@ function BookMemorial({
     ) {
       result.push({
         id: "mudivurai",
-        title: "முடிவுரை",
+        title: resolvedTitle("முடிவுரை", mudivuraiStyle),
+        hideHeader: shouldHideHeader(mudivuraiStyle),
         render: () => (
           <KalvettuSectionPageView
             heading="முடிவுரை"
@@ -2187,11 +2210,15 @@ function BookMemorial({
               }${turnDir === "prev" ? " kalvettu-sheet--turn-prev" : ""}`}
             >
               <div className="book-scroll__body">
-                {current.id !== "cover" && current.id !== "memorial-cover" && (
-                  <h2 className="mb-4 text-center font-serif text-xl text-maroon-800 sm:mb-5 sm:text-2xl">
-                    {current.title}
-                  </h2>
-                )}
+                {current.id !== "cover" &&
+                  current.id !== "memorial-cover" &&
+                  current.id !== "back-cover" &&
+                  !current.hideHeader &&
+                  Boolean(current.title.trim()) && (
+                    <h2 className="mb-4 text-center font-serif text-xl text-maroon-800 sm:mb-5 sm:text-2xl">
+                      {current.title}
+                    </h2>
+                  )}
                 {current.render()}
               </div>
               <p className="book-scroll__folio">
@@ -2252,7 +2279,10 @@ function BookMemorial({
           >
             {!familyOnlyPrint &&
               p.id !== "cover" &&
-              p.id !== "memorial-cover" && (
+              p.id !== "memorial-cover" &&
+              p.id !== "back-cover" &&
+              !p.hideHeader &&
+              Boolean(p.title.trim()) && (
               <h2 className="mb-4 font-serif text-2xl text-maroon-800">
                 {p.title}
               </h2>

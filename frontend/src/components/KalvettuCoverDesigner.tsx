@@ -252,7 +252,7 @@ export function KalvettuCoverDesigner({
   const [selectedId, setSelectedId] = useState<string | null>(
     design.elements[0]?.id ?? null
   );
-  const [expanded, setExpanded] = useState(design.useCustom);
+  const [expanded, setExpanded] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   async function handleFileUpload(
@@ -295,6 +295,18 @@ export function KalvettuCoverDesigner({
       elements: design.elements.filter((el) => el.id !== id),
     });
     if (selectedId === id) setSelectedId(null);
+  }
+
+  function moveLayer(id: string, to: "front" | "back") {
+    const idx = design.elements.findIndex((e) => e.id === id);
+    if (idx === -1) return;
+    const item = design.elements[idx];
+    const rest = design.elements.filter((e) => e.id !== id);
+    onChange({
+      ...design,
+      useCustom: true,
+      elements: to === "front" ? [...rest, item] : [item, ...rest],
+    });
   }
 
   function addTextElement() {
@@ -528,20 +540,82 @@ export function KalvettuCoverDesigner({
               </div>
             </div>
 
+            {/* Elements / Layers list — click any heading, text, or image to edit or remove */}
+            <div className="rounded-lg border border-stone-200 bg-white p-2.5">
+              <p className="mb-1.5 font-medium text-stone-700">
+                Elements on this page ({design.elements.length})
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {design.elements.map((el, i) => {
+                  const active = el.id === selectedId;
+                  const label =
+                    el.kind === "text"
+                      ? (el.text?.trim().split("\n")[0] || `Text ${i + 1}`).slice(0, 22)
+                      : `Image ${i + 1}`;
+                  return (
+                    <span
+                      key={el.id}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] ${
+                        active
+                          ? "border-maroon-600 bg-maroon-50 font-medium text-maroon-900"
+                          : "border-stone-200 bg-stone-50 text-stone-700 hover:border-maroon-300"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(el.id)}
+                        className="max-w-[130px] truncate"
+                        title="Select to edit"
+                      >
+                        {el.kind === "text" ? "T" : "🖼"} {label}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeElement(el.id)}
+                        className="ml-0.5 text-stone-400 hover:text-red-600"
+                        title="Remove element"
+                        aria-label={`Remove ${label}`}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Selected element editor */}
             {selected ? (
               <div className="space-y-2.5 rounded-lg border border-maroon-200 bg-white p-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-medium text-maroon-900">
                     {selected.kind === "text" ? "Selected Text" : "Selected Image"}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => removeElement(selected.id)}
-                    className="rounded border border-red-200 px-2 py-0.5 text-[11px] text-red-700 hover:bg-red-50"
-                  >
-                    Remove
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => moveLayer(selected.id, "back")}
+                      className="rounded border border-stone-300 px-1.5 py-0.5 text-[10px] text-stone-600 hover:bg-stone-50"
+                      title="Send behind other elements"
+                    >
+                      ↓ Back
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveLayer(selected.id, "front")}
+                      className="rounded border border-stone-300 px-1.5 py-0.5 text-[10px] text-stone-600 hover:bg-stone-50"
+                      title="Bring in front of other elements"
+                    >
+                      ↑ Front
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeElement(selected.id)}
+                      className="rounded border border-red-200 px-2 py-0.5 text-[11px] text-red-700 hover:bg-red-50"
+                    >
+                      Remove
+                    </button>
+                  </div>
                 </div>
 
                 {selected.kind === "text" ? (
@@ -686,16 +760,33 @@ export function KalvettuCoverDesigner({
                       </select>
                     </label>
                     {onUploadImage && (
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-maroon-300 bg-maroon-50/70 px-2.5 py-1 text-[11px] font-medium text-maroon-800 hover:bg-maroon-100">
-                        {uploading ? "Uploading…" : "↑ Upload new image from device"}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          disabled={uploading}
-                          onChange={(e) => void handleFileUpload(e, selected.id)}
-                          className="hidden"
-                        />
-                      </label>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-maroon-300 bg-maroon-50/70 px-2.5 py-1 text-[11px] font-medium text-maroon-800 hover:bg-maroon-100">
+                          {uploading ? "Uploading…" : "↑ Upload new image from device"}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploading}
+                            onChange={(e) => void handleFileUpload(e, selected.id)}
+                            className="hidden"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateElement(selected.id, {
+                              x: 0,
+                              y: 0,
+                              w: 100,
+                              h: 100,
+                            })
+                          }
+                          className="rounded border border-stone-300 bg-white px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
+                          title="Expand image to fill 100% width and 100% height of the A5 page"
+                        >
+                          Fill full page (100%)
+                        </button>
+                      </div>
                     )}
                     <div className="grid grid-cols-2 gap-2">
                       <label className="flex flex-col gap-1">
@@ -704,8 +795,8 @@ export function KalvettuCoverDesigner({
                         </span>
                         <input
                           type="range"
-                          min={6}
-                          max={90}
+                          min={5}
+                          max={100}
                           value={selected.h ?? 25}
                           onChange={(e) =>
                             updateElement(selected.id, {
