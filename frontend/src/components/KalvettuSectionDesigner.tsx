@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import DOMPurify from "dompurify";
 import {
   DEITY_ART_GALLERY,
   KALVETTU_FONT_OPTIONS,
@@ -15,6 +16,48 @@ import {
   resolveCoverImageSrc,
 } from "@/components/KalvettuCoverDesigner";
 import type { MediaItem } from "@/lib/types";
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function plainTextToHtml(text: string): string {
+  if (!text.trim()) return "";
+  return text
+    .split(/\n/)
+    .map((line) => (line.length > 0 ? `<div>${escapeHtml(line)}</div>` : "<div><br></div>"))
+    .join("");
+}
+
+function sanitizeSectionHtml(html: string): string {
+  if (!html) return "";
+  if (typeof window === "undefined") return html;
+  return DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: [
+      "p",
+      "div",
+      "span",
+      "br",
+      "b",
+      "strong",
+      "i",
+      "em",
+      "u",
+      "font",
+      "h1",
+      "h2",
+      "h3",
+      "blockquote",
+      "ul",
+      "ol",
+      "li",
+    ],
+    ALLOWED_ATTR: ["style", "color", "face", "size", "align", "lang"],
+  });
+}
 
 /**
  * Exact A5 page renderer for any formatted or freeform-canvas Kalvettu section.
@@ -117,20 +160,40 @@ export function KalvettuSectionPageView({
     textAlign,
   };
 
+  const hasRich = Boolean(style?.richHtml?.trim());
+  const richContentNode = hasRich ? (
+    <div
+      className="break-words [&_div]:min-h-[1em] [&_p]:mb-1.5"
+      style={textStyle}
+      lang={lang}
+      dangerouslySetInnerHTML={{
+        __html: sanitizeSectionHtml(style!.richHtml!),
+      }}
+    />
+  ) : null;
+
   let bodyNode: React.ReactNode = null;
-  if (imgPos === "middle" && text.trim() && imageBlock) {
+  if (hasRich) {
+    bodyNode = (
+      <>
+        {imgPos === "top" && imageBlock}
+        {richContentNode}
+        {(imgPos === "bottom" || imgPos === "middle") && imageBlock}
+      </>
+    );
+  } else if (imgPos === "middle" && text.trim() && imageBlock) {
     const paras = text.split(/\n\s*\n/);
     const mid = Math.max(1, Math.ceil(paras.length / 2));
     const topHalf = paras.slice(0, mid).join("\n\n");
     const bottomHalf = paras.slice(mid).join("\n\n");
     bodyNode = (
       <>
-        <p className="whitespace-pre-wrap font-serif" style={textStyle} lang={lang}>
+        <p className="whitespace-pre-wrap" style={textStyle} lang={lang}>
           {topHalf}
         </p>
         {imageBlock}
         {bottomHalf && (
-          <p className="whitespace-pre-wrap font-serif" style={textStyle} lang={lang}>
+          <p className="whitespace-pre-wrap" style={textStyle} lang={lang}>
             {bottomHalf}
           </p>
         )}
@@ -141,7 +204,7 @@ export function KalvettuSectionPageView({
       <>
         {imgPos === "top" && imageBlock}
         {text.trim() ? (
-          <p className="whitespace-pre-wrap font-serif" style={textStyle} lang={lang}>
+          <p className="whitespace-pre-wrap" style={textStyle} lang={lang}>
             {text}
           </p>
         ) : (
@@ -182,8 +245,8 @@ export function KalvettuSectionPageView({
 /**
  * Rich Admin Kalvettu section card:
  * - "Display in Kalvettu" checkbox
- * - Text editing + Font size, Bold, Italic, Color, Alignment
- * - Image picker (deity art, brass lamps, uploaded memorial photos) + position & size
+ * - Selection-based rich text formatting (format different paragraphs/words with different fonts, sizes, bold, italic, underline, colors & alignments)
+ * - Image picker + direct Upload from device + position & size
  * - Live A5 page preview right beside the editor
  * - Optional Freeform A5 Canvas mode (drag & add multiple images / text blocks)
  */
@@ -225,10 +288,98 @@ export function KalvettuSectionEditor({
   onClear: () => void;
 }) {
   const hasContent = Boolean(
-    value.trim() || style.imageRef || style.customCanvas?.useCustom
+    value.trim() ||
+      style.richHtml?.trim() ||
+      style.imageRef ||
+      style.customCanvas?.useCustom
   );
   const [expanded, setExpanded] = useState(hasContent);
   const [uploadingImg, setUploadingImg] = useState(false);
+  const [selectionColor, setSelectionColor] = useState("#6b1d2f");
+
+  const editorRef = useRef<HTMLDivElement>(null);
+  const savedRangeRef = useRef<Range | null>(null);
+  const lastSyncedHtmlRef = useRef<string>("");
+
+  const isFreeform = Boolean(style.customCanvas?.useCustom);
+
+  // Sync external value / richHtml into contentEditable when opened or changed externally.
+  useEffect(() => {
+    if (!expanded || isFreeform) return;
+    const el = editorRef.current;
+    if (!el) return;
+    const desired = style.richHtml ?? plainTextToHtml(value);
+    if (el.innerHTML !== desired && lastSyncedHtmlRef.current !== desired) {
+      el.innerHTML = desired;
+      lastSyncedHtmlRef.current = desired;
+    }
+  }, [expanded, isFreeform, style.richHtml, value]);
+
+  function saveSelection() {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+    if (editorRef.current?.contains(range.commonAncestorContainer)) {
+      savedRangeRef.current = range.cloneRange();
+    }
+  }
+
+  function restoreSelection(): boolean {
+    const el = editorRef.current;
+    if (!el) return false;
+    el.focus();
+    const sel = window.getSelection();
+    if (!sel || !savedRangeRef.current) return false;
+    sel.removeAllRanges();
+    sel.addRange(savedRangeRef.current);
+    return !savedRangeRef.current.collapsed;
+  }
+
+  function syncFromEditor() {
+    const el = editorRef.current;
+    if (!el) return;
+    const html = el.innerHTML;
+    const plain = el.innerText.replace(/\r\n/g, "\n");
+    lastSyncedHtmlRef.current = html;
+    onChangeText(plain);
+    onChangeStyle({ ...style, richHtml: html });
+  }
+
+  function execFormat(command: string, val?: string) {
+    restoreSelection();
+    document.execCommand("styleWithCSS", false, "true");
+    document.execCommand(command, false, val);
+    saveSelection();
+    syncFromEditor();
+  }
+
+  function applyInlineSpanStyle(cssProp: "fontSize" | "fontFamily", cssVal: string) {
+    const hasSel = restoreSelection();
+    const sel = window.getSelection();
+    if (!hasSel || !sel || sel.rangeCount === 0) {
+      return false;
+    }
+    const range = sel.getRangeAt(0);
+    if (!editorRef.current?.contains(range.commonAncestorContainer)) {
+      return false;
+    }
+    const span = document.createElement("span");
+    span.style[cssProp] = cssVal;
+    try {
+      span.appendChild(range.extractContents());
+      range.insertNode(span);
+      // Keep selection around newly formatted text
+      const nextRange = document.createRange();
+      nextRange.selectNodeContents(span);
+      sel.removeAllRanges();
+      sel.addRange(nextRange);
+      savedRangeRef.current = nextRange.cloneRange();
+      syncFromEditor();
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   async function handleSectionImageUpload(
     e: React.ChangeEvent<HTMLInputElement>
@@ -247,8 +398,6 @@ export function KalvettuSectionEditor({
     }
   }
 
-  const isFreeform = Boolean(style.customCanvas?.useCustom);
-
   function openFreeformCanvas() {
     const existing = style.customCanvas;
     const design =
@@ -263,6 +412,8 @@ export function KalvettuSectionEditor({
     onChangeStyle({ ...style, customCanvas: design });
     setExpanded(true);
   }
+
+  const minEditorHeight = `${Math.max(7, rows * 1.5)}rem`;
 
   return (
     <section
@@ -302,6 +453,7 @@ export function KalvettuSectionEditor({
               type="button"
               onClick={() => {
                 if (!window.confirm(`Clear ${title} from this Kalvettu?`)) return;
+                lastSyncedHtmlRef.current = "";
                 onClear();
                 setExpanded(false);
               }}
@@ -315,7 +467,7 @@ export function KalvettuSectionEditor({
 
       {expanded && (
         <div className="mt-4 space-y-3 border-t border-stone-100 pt-3">
-          {/* Mode bar: Quick Format vs Freeform Drag-and-Drop A5 Canvas */}
+          {/* Mode bar: Rich Text & Live Preview vs Freeform Drag-and-Drop A5 Canvas */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="inline-flex rounded-lg border border-stone-200 bg-stone-50 p-0.5 text-xs">
               <button
@@ -349,7 +501,7 @@ export function KalvettuSectionEditor({
               </button>
             </div>
             <span className="text-[11px] text-stone-400">
-              Fits strictly within 1 printed A5 page
+              Select any words or paragraph to format individually
             </span>
           </div>
 
@@ -374,28 +526,98 @@ export function KalvettuSectionEditor({
             />
           ) : (
             <div className="grid gap-4 md:grid-cols-[1fr_240px]">
-              {/* Left: Editor + formatting + image controls */}
-              <div className="space-y-3">
-                <textarea
-                  rows={rows}
-                  value={value}
-                  onChange={(e) => onChangeText(e.target.value)}
-                  placeholder={placeholder}
-                  className="w-full rounded-lg border border-stone-300 bg-cream-50/40 px-3 py-2 text-sm leading-relaxed text-stone-800 placeholder:text-stone-400 focus:border-maroon-500 focus:outline-none"
-                />
+              {/* Left: Selection-based Rich Editor + Toolbar + Image Controls */}
+              <div className="space-y-2.5">
+                {/* Selection formatting toolbar */}
+                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-stone-200 bg-cream-50/70 p-2 text-xs">
+                  {/* Bold / Italic / Underline on selected text */}
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => execFormat("bold")}
+                    className="rounded border border-stone-300 bg-white px-2 py-0.5 font-bold text-stone-800 hover:bg-maroon-50"
+                    title="Bold selected text"
+                  >
+                    B
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => execFormat("italic")}
+                    className="rounded border border-stone-300 bg-white px-2 py-0.5 italic text-stone-800 hover:bg-maroon-50"
+                    title="Italic selected text"
+                  >
+                    I
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => execFormat("underline")}
+                    className="rounded border border-stone-300 bg-white px-2 py-0.5 underline text-stone-800 hover:bg-maroon-50"
+                    title="Underline selected text"
+                  >
+                    U
+                  </button>
 
-                {/* Formatting toolbar */}
-                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-cream-50/50 p-2.5 text-xs">
+                  {/* Paragraph alignment (applies to selected paragraph!) */}
+                  <div className="inline-flex overflow-hidden rounded border border-stone-300 bg-white">
+                    {(
+                      [
+                        { cmd: "justifyLeft", label: "Left" },
+                        { cmd: "justifyCenter", label: "Center" },
+                        { cmd: "justifyRight", label: "Right" },
+                      ] as const
+                    ).map((a) => (
+                      <button
+                        key={a.cmd}
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => execFormat(a.cmd)}
+                        className="px-2 py-0.5 text-stone-700 hover:bg-maroon-50 hover:text-maroon-900"
+                        title={`Align selected paragraph ${a.label.toLowerCase()}`}
+                      >
+                        {a.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Selection font size */}
+                  <select
+                    defaultValue=""
+                    aria-label="Selected text size"
+                    onChange={(e) => {
+                      const em = e.target.value;
+                      e.target.value = "";
+                      if (!em) return;
+                      applyInlineSpanStyle("fontSize", em);
+                    }}
+                    className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-xs text-stone-700"
+                    title="Resize selected text"
+                  >
+                    <option value="">Size…</option>
+                    <option value="0.82em">Small</option>
+                    <option value="1em">Normal</option>
+                    <option value="1.2em">Medium</option>
+                    <option value="1.45em">Large</option>
+                    <option value="1.75em">Heading</option>
+                  </select>
+
+                  {/* Selection font family (or page default if nothing selected) */}
                   <select
                     value={style.fontFamily ?? "serif"}
-                    onChange={(e) =>
-                      onChangeStyle({
-                        ...style,
-                        fontFamily: e.target.value as KalvettuFontKey,
-                      })
-                    }
+                    onChange={(e) => {
+                      const nextKey = e.target.value as KalvettuFontKey;
+                      const appliedToSelection = applyInlineSpanStyle(
+                        "fontFamily",
+                        resolveKalvettuFontFamily(nextKey)
+                      );
+                      if (!appliedToSelection) {
+                        onChangeStyle({ ...style, fontFamily: nextKey });
+                      }
+                    }}
                     aria-label="Font family"
-                    className="max-w-[190px] rounded border border-stone-300 bg-white px-2 py-1 text-xs text-stone-800"
+                    title="Apply font to selected text (or whole page if nothing selected)"
+                    className="max-w-[165px] rounded border border-stone-300 bg-white px-1.5 py-0.5 text-xs text-stone-800"
                   >
                     {(["Default", "Tamil", "English"] as const).map((grp) => (
                       <optgroup key={grp} label={`${grp} fonts`}>
@@ -410,14 +632,33 @@ export function KalvettuSectionEditor({
                     ))}
                   </select>
 
-                  <label className="flex items-center gap-1.5">
-                    <span className="text-[11px] text-stone-600">
-                      Font ({style.fontSize ?? 13}px)
-                    </span>
+                  {/* Selection text color */}
+                  <label
+                    className="inline-flex items-center gap-1 rounded border border-stone-300 bg-white px-1.5 py-0.5"
+                    title="Color selected text"
+                  >
+                    <span className="text-[11px] text-stone-600">Color</span>
+                    <input
+                      type="color"
+                      value={selectionColor}
+                      onChange={(e) => {
+                        setSelectionColor(e.target.value);
+                        execFormat("foreColor", e.target.value);
+                      }}
+                      className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
+                    />
+                  </label>
+
+                  {/* Base page font size */}
+                  <label
+                    className="ml-auto flex items-center gap-1 text-[11px] text-stone-500"
+                    title="Base page font size"
+                  >
+                    <span>Base ({style.fontSize ?? 13}px)</span>
                     <input
                       type="range"
                       min={8.5}
-                      max={22}
+                      max={20}
                       step={0.5}
                       value={style.fontSize ?? 13}
                       onChange={(e) =>
@@ -426,70 +667,36 @@ export function KalvettuSectionEditor({
                           fontSize: Number(e.target.value),
                         })
                       }
-                      className="w-24"
+                      className="w-16"
                     />
                   </label>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onChangeStyle({ ...style, bold: !style.bold })
-                    }
-                    className={`rounded border px-2 py-0.5 font-bold ${
-                      style.bold
-                        ? "border-maroon-600 bg-maroon-50 text-maroon-900"
-                        : "border-stone-300 bg-white text-stone-700"
-                    }`}
-                    title="Bold"
-                  >
-                    B
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onChangeStyle({ ...style, italic: !style.italic })
-                    }
-                    className={`rounded border px-2 py-0.5 italic ${
-                      style.italic
-                        ? "border-maroon-600 bg-maroon-50 text-maroon-900"
-                        : "border-stone-300 bg-white text-stone-700"
-                    }`}
-                    title="Italic"
-                  >
-                    I
-                  </button>
-
-                  <label className="flex items-center gap-1" title="Text color">
-                    <span className="text-[11px] text-stone-600">Color</span>
-                    <input
-                      type="color"
-                      value={style.color ?? "#44403c"}
-                      onChange={(e) =>
-                        onChangeStyle({ ...style, color: e.target.value })
-                      }
-                      className="h-6 w-7 cursor-pointer rounded border border-stone-300"
-                    />
-                  </label>
-
-                  <div className="inline-flex overflow-hidden rounded border border-stone-300 bg-white">
-                    {(["left", "center", "right"] as const).map((a) => (
-                      <button
-                        key={a}
-                        type="button"
-                        onClick={() => onChangeStyle({ ...style, align: a })}
-                        className={`px-2 py-0.5 capitalize ${
-                          (style.align ?? "left") === a
-                            ? "bg-maroon-50 font-medium text-maroon-900"
-                            : "text-stone-600 hover:bg-stone-50"
-                        }`}
-                      >
-                        {a}
-                      </button>
-                    ))}
-                  </div>
                 </div>
 
-                {/* Image picker & positioning */}
+                {/* ContentEditable Rich Text Area */}
+                <div className="relative">
+                  <div
+                    ref={editorRef}
+                    contentEditable
+                    suppressContentEditableWarning
+                    lang={lang}
+                    onInput={syncFromEditor}
+                    onKeyUp={saveSelection}
+                    onMouseUp={saveSelection}
+                    onBlur={saveSelection}
+                    style={{
+                      minHeight: minEditorHeight,
+                      fontFamily: resolveKalvettuFontFamily(style.fontFamily),
+                    }}
+                    className="w-full rounded-lg border border-stone-300 bg-cream-50/40 px-3 py-2 text-sm leading-relaxed text-stone-800 focus:border-maroon-500 focus:outline-none [&_div]:min-h-[1.25em]"
+                  />
+                  {!value.trim() && !style.richHtml?.trim() && (
+                    <span className="pointer-events-none absolute left-3 top-2 text-sm text-stone-400">
+                      {placeholder}
+                    </span>
+                  )}
+                </div>
+
+                {/* Image picker, direct upload & positioning */}
                 <div className="space-y-2 rounded-lg border border-stone-200 bg-white p-2.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium text-stone-700">

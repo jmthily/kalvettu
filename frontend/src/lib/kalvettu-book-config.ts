@@ -152,6 +152,8 @@ export interface ThothiramSectionData {
 }
 
 export interface SectionPageStyle {
+  /** Optional selection-formatted HTML (per-paragraph alignment, colors, fonts, bold, italic, sizes). */
+  richHtml?: string;
   fontFamily?: KalvettuFontKey;
   fontSize?: number; // px at 360px base canvas width (default 13)
   color?: string;

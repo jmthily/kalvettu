@@ -1140,6 +1140,7 @@ function BookMemorial({
       Boolean(
         s &&
           (s.customCanvas?.useCustom ||
+            s.richHtml ||
             s.imageRef ||
             s.fontFamily ||
             s.fontSize ||
