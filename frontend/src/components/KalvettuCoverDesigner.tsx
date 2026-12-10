@@ -182,6 +182,8 @@ export function KalvettuCoverCanvas({
           );
         }
 
+        if (!interactive && !el.text?.trim()) return null;
+
         const scaledFont = Math.max(6, (el.fontSize ?? 13) * scale);
         return (
           <div
@@ -211,7 +213,7 @@ export function KalvettuCoverCanvas({
                   : ""
             }`}
           >
-            {el.text || (interactive ? "Double-click inspector to type…" : "")}
+            {el.text || (interactive && isSelected ? "Type text in inspector…" : "")}
           </div>
         );
       })}
@@ -279,9 +281,15 @@ export function KalvettuCoverDesigner({
   const selected = design.elements.find((e) => e.id === selectedId) ?? null;
 
   function updateElement(id: string, patch: Partial<CoverElement>) {
+    const syncHeading =
+      (id === "back-title-ta" ||
+        id === "sec-heading" ||
+        id === "front-ta-title") &&
+      patch.text !== undefined;
     onChange({
       ...design,
       useCustom: true,
+      ...(syncHeading ? { pageTitle: patch.text } : {}),
       elements: design.elements.map((el) =>
         el.id === id ? { ...el, ...patch } : el
       ),
@@ -289,9 +297,14 @@ export function KalvettuCoverDesigner({
   }
 
   function removeElement(id: string) {
+    const clearingHeading =
+      id === "back-title-ta" ||
+      id === "sec-heading" ||
+      id === "front-ta-title";
     onChange({
       ...design,
       useCustom: true,
+      ...(clearingHeading ? { pageTitle: "" } : {}),
       elements: design.elements.filter((el) => el.id !== id),
     });
     if (selectedId === id) setSelectedId(null);
@@ -486,8 +499,67 @@ export function KalvettuCoverDesigner({
             </div>
           </div>
 
-          {/* Right: Background & selected element inspector */}
+          {/* Right: Heading, Background & selected element inspector */}
           <div className="space-y-3 text-xs">
+            {/* Editable page heading (updates page title + default title element if present) */}
+            <div className="space-y-2 rounded-lg border border-stone-200 bg-white p-2.5">
+              <label className="flex flex-col gap-1">
+                <span className="font-medium text-stone-700">
+                  Page heading / title (editable)
+                </span>
+                <input
+                  type="text"
+                  value={
+                    design.pageTitle !== undefined
+                      ? design.pageTitle
+                      : (design.elements.find(
+                          (e) =>
+                            e.id === "back-title-ta" ||
+                            e.id === "sec-heading" ||
+                            e.id === "front-ta-title"
+                        )?.text ?? "")
+                  }
+                  onChange={(e) => {
+                    const nextHeading = e.target.value;
+                    const updatedElements = design.elements.map((el) =>
+                      el.id === "back-title-ta" ||
+                      el.id === "sec-heading" ||
+                      el.id === "front-ta-title"
+                        ? { ...el, text: nextHeading }
+                        : el
+                    );
+                    onChange({
+                      ...design,
+                      useCustom: true,
+                      pageTitle: nextHeading,
+                      elements: updatedElements,
+                    });
+                  }}
+                  placeholder="Enter custom heading or leave blank to hide…"
+                  className="rounded border border-stone-300 px-2 py-1 text-xs text-maroon-900"
+                />
+              </label>
+              {design.elements.some((e) => e.id === "back-title-en") && (
+                <label className="flex flex-col gap-1">
+                  <span className="font-medium text-stone-700">
+                    Sub-heading (editable)
+                  </span>
+                  <input
+                    type="text"
+                    value={
+                      design.elements.find((e) => e.id === "back-title-en")
+                        ?.text ?? ""
+                    }
+                    onChange={(e) =>
+                      updateElement("back-title-en", { text: e.target.value })
+                    }
+                    placeholder="Enter sub-heading or leave blank to hide…"
+                    className="rounded border border-stone-300 px-2 py-1 text-xs text-stone-800"
+                  />
+                </label>
+              )}
+            </div>
+
             {/* Page background & border */}
             <div className="rounded-lg border border-stone-200 bg-cream-50/50 p-3">
               <p className="mb-2 font-medium text-stone-700">Page colors</p>

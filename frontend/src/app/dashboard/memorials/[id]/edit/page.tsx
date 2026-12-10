@@ -10,7 +10,9 @@ import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import type { MediaItem, Memorial } from "@/lib/types";
 import {
+  DEFAULT_MEMORIAL_SECTION_EXPANDED,
   MEMORIAL_SECTION_LABELS,
+  normalizeSectionExpanded,
   normalizeSectionOrder,
   type MemorialSectionKey,
 } from "@/lib/memorial-sections";
@@ -69,6 +71,9 @@ export default function EditMemorialPage() {
   const [sectionOrder, setSectionOrder] = useState<MemorialSectionKey[]>(
     normalizeSectionOrder(null)
   );
+  const [sectionExpanded, setSectionExpanded] = useState<
+    Record<MemorialSectionKey, boolean>
+  >(DEFAULT_MEMORIAL_SECTION_EXPANDED);
   const [portraitSize, setPortraitSize] =
     useState<PortraitSize>(DEFAULT_PORTRAIT_SIZE);
   const [portraitShape, setPortraitShape] =
@@ -98,6 +103,9 @@ export default function EditMemorialPage() {
       .then(([m, media]) => {
         setMemorial(m);
         setSectionOrder(normalizeSectionOrder(m.bookSectionOrder));
+        setSectionExpanded(
+          normalizeSectionExpanded(m.bookConfig?.sectionExpanded)
+        );
         setPortraitSize(normalizePortraitSize(m.portraitSize));
         setPortraitShape(normalizePortraitShape(m.portraitShape));
         setPortraitFrameStyle(
@@ -296,6 +304,10 @@ export default function EditMemorialPage() {
         biography: fd.get("biography") || undefined,
         lifeHistory: fd.get("life_history") || undefined,
         bookSectionOrder: sectionOrder,
+        bookConfig: {
+          ...(memorial?.bookConfig ?? {}),
+          sectionExpanded,
+        },
         portraitSize,
         portraitShape,
         portraitFrameStyle,
@@ -923,17 +935,18 @@ export default function EditMemorialPage() {
 
           <div className="rounded-xl border border-stone-200 bg-cream-50/80 p-4">
             <p className="text-sm font-medium text-stone-800">
-              Memorial page section order
+              Memorial page section order &amp; expand/collapse defaults
             </p>
             <p className="mt-1 text-xs text-stone-500">
               Controls the order of sections on the public memorial page and in
-              book view. Use ↑ ↓ to rearrange, then save.
+              book view, and whether each section starts expanded or collapsed
+              when the page loads. Use ↑ ↓ to rearrange, then save.
             </p>
             <ol className="mt-3 space-y-2">
               {sectionOrder.map((key, index) => (
                 <li
                   key={key}
-                  className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2"
+                  className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2"
                 >
                   <span className="w-5 shrink-0 text-xs text-stone-400">
                     {index + 1}.
@@ -941,6 +954,20 @@ export default function EditMemorialPage() {
                   <span className="min-w-0 flex-1 text-sm text-stone-800">
                     {MEMORIAL_SECTION_LABELS[key]}
                   </span>
+                  <select
+                    aria-label={`${MEMORIAL_SECTION_LABELS[key]} initial state`}
+                    value={sectionExpanded[key] ? "expanded" : "collapsed"}
+                    onChange={(e) =>
+                      setSectionExpanded((prev) => ({
+                        ...prev,
+                        [key]: e.target.value === "expanded",
+                      }))
+                    }
+                    className="rounded border border-stone-200 bg-cream-50/60 px-2 py-1 text-xs text-stone-700"
+                  >
+                    <option value="expanded">Expanded on load</option>
+                    <option value="collapsed">Collapsed on load</option>
+                  </select>
                   <div className="flex shrink-0 flex-col gap-0.5">
                     <button
                       type="button"

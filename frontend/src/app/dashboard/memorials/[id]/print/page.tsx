@@ -8,7 +8,10 @@ import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { orderBookTributes } from "@/lib/book-tributes";
-import { isBookCoverPhoto } from "@/lib/book-cover";
+import {
+  isBookCoverPhoto,
+  KALVETTU_ASSET_CAPTION_PREFIX,
+} from "@/lib/book-cover";
 import { fileExtension } from "@/lib/file-hash";
 import { formatDate } from "@/lib/utils";
 import type { MediaItem, Memorial, Tribute } from "@/lib/types";
@@ -293,7 +296,7 @@ export default function MemorialKalvettuPage() {
         mediaType: "photo",
         contentType,
         fileExtension: ext,
-        caption: file.name.replace(/\.[^.]+$/, ""),
+        caption: `${KALVETTU_ASSET_CAPTION_PREFIX}${file.name.replace(/\.[^.]+$/, "")}`,
         fileSize: file.size,
       });
       const finalId = created.mediaId ?? mediaId;

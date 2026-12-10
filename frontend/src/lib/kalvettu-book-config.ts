@@ -123,6 +123,8 @@ export interface CoverElement {
 export interface BookCoverDesign {
   /** When false, renders the standard automatic Kalvettu layout. */
   useCustom: boolean;
+  /** Editable page title / heading label (e.g. replaces default "கீதாசாரம்" on back cover). */
+  pageTitle?: string;
   bgColor?: string;
   bgGradientTo?: string;
   borderColor?: string;
@@ -237,6 +239,8 @@ export interface KalvettuBookConfig {
   sectionStyles?: Partial<Record<KalvettuSectionId, SectionPageStyle>>;
   /** User-created custom A5 pages (images, diagrams, formatted text, freeform canvas). */
   customPages?: CustomBookPage[];
+  /** Per-section default expanded (true) or collapsed (false) state on the public memorial view page. */
+  sectionExpanded?: Partial<Record<string, boolean>>;
   frontCover?: BookCoverDesign;
   backCover?: BookCoverDesign;
   innerCover?: InnerCoverConfig;
@@ -612,6 +616,7 @@ export function buildDefaultFrontCover(memorial: Memorial): BookCoverDesign {
 export function buildDefaultBackCover(): BookCoverDesign {
   return {
     useCustom: false,
+    pageTitle: "கீதாசாரம்",
     bgColor: "#faf4e6",
     bgGradientTo: "#efe2c6",
     borderColor: "#c9a24b",

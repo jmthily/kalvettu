@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
 import { EventPhotoGallery } from "@/components/EventPhotoGallery";
 import { formatDate } from "@/lib/utils";
-import { buildEventWhatsAppShare } from "@/lib/whatsapp";
+import { shareEventOnWhatsApp } from "@/lib/whatsapp";
 import type { Memorial, MemorialEvent, RSVPStatus } from "@/lib/types";
 
 export default function EventRsvpPage() {
@@ -23,7 +23,9 @@ export default function EventRsvpPage() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [attachPhotos, setAttachPhotos] = useState(true);
+  const [sharing, setSharing] = useState(false);
+  const [shareNote, setShareNote] = useState<string | null>(null);
 
   useEffect(() => {
     api.memorials
@@ -38,21 +40,26 @@ export default function EventRsvpPage() {
 
   const event = useMemo(() => events.find((e) => e.eventId === eventId) ?? null, [events, eventId]);
 
-  useEffect(() => {
-    if (!memorial || !event) {
-      setShareUrl(null);
-      return;
-    }
-    setShareUrl(
-      buildEventWhatsAppShare({
+  async function handleWhatsAppShare() {
+    if (!memorial || !event) return;
+    const photos = event.photos ?? [];
+    setSharing(true);
+    setShareNote(null);
+    try {
+      const res = await shareEventOnWhatsApp({
         memorialName: memorial.fullName,
         title: event.title,
         date: formatDate(event.date),
         location: event.location,
         rsvpUrl: window.location.href,
-      })
-    );
-  }, [memorial, event]);
+        photoUrls: photos.map((p) => p.url),
+        attachImages: photos.length > 0 && attachPhotos,
+      });
+      if (res.note) setShareNote(res.note);
+    } finally {
+      setSharing(false);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -91,15 +98,29 @@ export default function EventRsvpPage() {
         <p className="mt-6 text-stone-500">Loading event…</p>
       ) : event && memorial ? (
         <>
-        {shareUrl && (
-          <a
-            href={shareUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4 inline-block text-sm text-emerald-800 underline"
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => void handleWhatsAppShare()}
+            disabled={sharing}
+            className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-sm font-medium text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
           >
-            Share this event on WhatsApp
-          </a>
+            {sharing ? "Preparing…" : "Share this event on WhatsApp"}
+          </button>
+          {(event.photos ?? []).length > 0 && (
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-emerald-900">
+              <input
+                type="checkbox"
+                checked={attachPhotos}
+                onChange={(e) => setAttachPhotos(e.target.checked)}
+                className="rounded border-emerald-400 text-emerald-700"
+              />
+              Attach {(event.photos ?? []).length === 1 ? "photo" : `${(event.photos ?? []).length} photos`}
+            </label>
+          )}
+        </div>
+        {shareNote && (
+          <p className="mt-2 text-xs text-stone-600">{shareNote}</p>
         )}
         {(event.photos ?? []).length > 0 && (
           <div className="mt-6 rounded-xl border border-stone-200 bg-white p-4 shadow-sm">

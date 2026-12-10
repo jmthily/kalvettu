@@ -32,6 +32,34 @@ export const DEFAULT_MEMORIAL_SECTION_ORDER: MemorialSectionKey[] = [
   ...MEMORIAL_SECTION_KEYS,
 ];
 
+export const DEFAULT_MEMORIAL_SECTION_EXPANDED: Record<
+  MemorialSectionKey,
+  boolean
+> = {
+  bio: true,
+  family: true,
+  media: true,
+  events: true,
+  tributes: true,
+  care: true,
+  share: true,
+};
+
+export function normalizeSectionExpanded(
+  raw?: Partial<Record<string, boolean>> | null
+): Record<MemorialSectionKey, boolean> {
+  const result: Record<MemorialSectionKey, boolean> = {
+    ...DEFAULT_MEMORIAL_SECTION_EXPANDED,
+  };
+  if (!raw) return result;
+  for (const key of MEMORIAL_SECTION_KEYS) {
+    if (typeof raw[key] === "boolean") {
+      result[key] = raw[key] as boolean;
+    }
+  }
+  return result;
+}
+
 export function normalizeSectionOrder(
   raw?: string[] | null
 ): MemorialSectionKey[] {

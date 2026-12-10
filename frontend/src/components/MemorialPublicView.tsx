@@ -33,6 +33,7 @@ import { EventPhotoGallery } from "@/components/EventPhotoGallery";
 import { MemorialPortraitGestures } from "@/components/MemorialPortraitGestures";
 import { PORTRAIT_LAMP_SRC } from "@/lib/portrait-cover";
 import {
+  normalizeSectionExpanded,
   normalizeSectionOrder,
   type MemorialSectionKey,
 } from "@/lib/memorial-sections";
@@ -334,59 +335,114 @@ function ClassicMemorial({
   onCareCreated: (entry: CareGesture) => void;
 }) {
   const sectionOrder = normalizeSectionOrder(memorial.bookSectionOrder);
+  const [expanded, setExpanded] = useState<Record<MemorialSectionKey, boolean>>(
+    () => normalizeSectionExpanded(memorial.bookConfig?.sectionExpanded)
+  );
+
+  useEffect(() => {
+    setExpanded(normalizeSectionExpanded(memorial.bookConfig?.sectionExpanded));
+  }, [memorial.bookConfig?.sectionExpanded]);
+
+  useEffect(() => {
+    const hashToKey: Record<string, MemorialSectionKey> = {
+      "#biography": "bio",
+      "#family": "family",
+      "#media": "media",
+      "#gallery": "media",
+      "#events": "events",
+      "#tributes": "tributes",
+      "#care": "care",
+      "#share": "share",
+    };
+    const expandFromHash = () => {
+      const key = hashToKey[window.location.hash];
+      if (key) setExpanded((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+    };
+    expandFromHash();
+    window.addEventListener("hashchange", expandFromHash);
+    return () => window.removeEventListener("hashchange", expandFromHash);
+  }, []);
+
+  const toggleSection = (key: MemorialSectionKey) =>
+    setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
 
   const sectionClass = "mb-8 min-w-0 scroll-mt-24 sm:mb-10";
 
+  const renderCollapsible = (
+    key: MemorialSectionKey,
+    id: string,
+    title: string,
+    body: ReactNode,
+    extraClass = ""
+  ) => {
+    const isOpen = expanded[key];
+    return (
+      <section id={id} className={`${sectionClass} ${extraClass}`.trim()}>
+        {id === "media" && <div id="gallery" className="scroll-mt-24" />}
+        <button
+          type="button"
+          onClick={() => toggleSection(key)}
+          aria-expanded={isOpen}
+          className="group mb-3 flex w-full items-center justify-between gap-3 border-b border-gold-400/50 pb-2 text-left transition-colors hover:border-maroon-400"
+        >
+          <span className="font-serif text-xl text-maroon-800 sm:text-2xl">
+            {title}
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-stone-200 bg-white px-2.5 py-0.5 text-xs font-medium text-stone-600 group-hover:border-maroon-300 group-hover:text-maroon-800">
+            {isOpen ? "Collapse ▾" : "Expand ▸"}
+          </span>
+        </button>
+        {isOpen && <div className="min-w-0">{body}</div>}
+      </section>
+    );
+  };
+
   const sections: Record<MemorialSectionKey, ReactNode> = {
-    bio: (
-      <section id="biography" className={sectionClass}>
-        {memorial.biography || memorial.lifeHistory ? (
-          <>
-            {memorial.biography && (
-              <>
-                <SectionTitle title="Biography" />
-                <p className="break-words text-sm leading-relaxed text-stone-700 sm:text-base">
-                  {memorial.biography}
-                </p>
-              </>
-            )}
-            {memorial.lifeHistory && (
-              <div className={memorial.biography ? "mt-6 sm:mt-8" : ""}>
-                <SectionTitle title="Life History" />
-                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-700 sm:text-base">
-                  {memorial.lifeHistory}
-                </p>
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            <SectionTitle title="Biography" />
-            <p className="text-sm text-stone-500">
-              Biography will appear here when the family adds it.
+    bio: renderCollapsible(
+      "bio",
+      "biography",
+      "Biography",
+      memorial.biography || memorial.lifeHistory ? (
+        <>
+          {memorial.biography && (
+            <p className="break-words text-sm leading-relaxed text-stone-700 sm:text-base">
+              {memorial.biography}
             </p>
-          </>
-        )}
-      </section>
+          )}
+          {memorial.lifeHistory && (
+            <div className={memorial.biography ? "mt-6 sm:mt-8" : ""}>
+              <SectionTitle title="Life History" />
+              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-700 sm:text-base">
+                {memorial.lifeHistory}
+              </p>
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="text-sm text-stone-500">
+          Biography will appear here when the family adds it.
+        </p>
+      )
     ),
-    family: (
-      <section id="family" className={sectionClass}>
-        <SectionTitle title="Family Tree" />
-        {family.length > 0 ? (
-          <div className="-mx-4 min-w-0 sm:mx-0">
-            <FamilyTreeView memorial={memorial} members={family} />
-          </div>
-        ) : (
-          <p className="text-sm text-stone-500">
-            Family members will appear here when added.
-          </p>
-        )}
-      </section>
+    family: renderCollapsible(
+      "family",
+      "family",
+      "Family Tree",
+      family.length > 0 ? (
+        <div className="-mx-4 min-w-0 sm:mx-0">
+          <FamilyTreeView memorial={memorial} members={family} />
+        </div>
+      ) : (
+        <p className="text-sm text-stone-500">
+          Family members will appear here when added.
+        </p>
+      )
     ),
-    media: (
-      <section id="media" className={sectionClass}>
-        <div id="gallery" className="scroll-mt-24" />
-        <SectionTitle title="Media" />
+    media: renderCollapsible(
+      "media",
+      "media",
+      "Media",
+      <>
         <p className="mb-3 text-sm text-stone-600 sm:mb-4">
           Photos, videos, and voice recordings shared on this memorial.
         </p>
@@ -420,7 +476,7 @@ function ClassicMemorial({
             )}
           </div>
         )}
-      </section>
+      </>
     ),
     events: (
       <section id="events" className={sectionClass}>
@@ -486,20 +542,22 @@ function ClassicMemorial({
         )}
       </section>
     ),
-    care: (
-      <section id="care" className={sectionClass}>
-        <SectionTitle title="Care & Remembrance" />
-        <CarePanel
-          memorialId={memorial.memorialId}
-          care={care}
-          onCreated={onCareCreated}
-          compact={false}
-        />
-      </section>
+    care: renderCollapsible(
+      "care",
+      "care",
+      "Care & Remembrance",
+      <CarePanel
+        memorialId={memorial.memorialId}
+        care={care}
+        onCreated={onCareCreated}
+        compact={false}
+      />
     ),
-    tributes: (
-      <section id="tributes" className={`${sectionClass} space-y-3 sm:space-y-4`}>
-        <SectionTitle title="Tributes & Memories" />
+    tributes: renderCollapsible(
+      "tributes",
+      "tributes",
+      "Tributes & Memories",
+      <div className="space-y-3 sm:space-y-4">
         {tributes.length > 0 ? (
           tributes.map((t) => <TributeCard key={t.tributeId} tribute={t} />)
         ) : (
@@ -507,14 +565,14 @@ function ClassicMemorial({
             No tributes published yet. Be the first to share a memory.
           </p>
         )}
-      </section>
+      </div>
     ),
-    share: (
-      <section className="rounded-xl border border-maroon-200 bg-maroon-50 p-4 text-center sm:p-8">
-        <h3 className="font-serif text-lg text-maroon-800 sm:text-xl">
-          Share your memory
-        </h3>
-        <p className="mt-2 text-sm text-stone-600">
+    share: renderCollapsible(
+      "share",
+      "share",
+      "Share your memory",
+      <div className="rounded-xl border border-maroon-200 bg-maroon-50 p-4 text-center sm:p-8">
+        <p className="text-sm text-stone-600">
           Family and friends can leave a tribute — write it, speak it, or both.
           Tributes appear after the family admin approves them.
         </p>
@@ -532,7 +590,7 @@ function ClassicMemorial({
             Voice a new memory
           </Link>
         </div>
-      </section>
+      </div>
     ),
   };
 
@@ -1729,9 +1787,16 @@ function BookMemorial({
     pushCustomPages("before-back-cover");
     if (isSectionVisible(bookCfg, "backCover")) {
       const backCoverDesign = bookCfg.backCover ?? buildDefaultBackCover();
+      const backCoverTitle =
+        backCoverDesign.pageTitle !== undefined
+          ? backCoverDesign.pageTitle.trim() || "Back Cover"
+          : (backCoverDesign.elements
+              .find((e) => e.id === "back-title-ta")
+              ?.text?.trim() || "Back Cover");
       result.push({
         id: "back-cover",
-        title: "கீதாசாரம்",
+        title: backCoverTitle,
+        hideHeader: true,
         render: () => (
           <div className="flex h-full w-full items-center justify-center">
             <KalvettuCoverCanvas

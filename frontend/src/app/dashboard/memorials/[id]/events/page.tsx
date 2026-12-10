@@ -10,7 +10,7 @@ import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
 import { formatDate } from "@/lib/utils";
 import { fileExtension } from "@/lib/file-hash";
-import { buildEventWhatsAppShare } from "@/lib/whatsapp";
+import { shareEventOnWhatsApp } from "@/lib/whatsapp";
 import { downloadRsvpCsv } from "@/lib/rsvp-csv";
 import type { EventType, Memorial, MemorialEvent } from "@/lib/types";
 
@@ -100,16 +100,29 @@ export default function MemorialEventsPage() {
     return `${window.location.origin}/memorial/${memorial.slug}/events/${eventId}/rsvp`;
   }
 
-  function openWhatsApp(ev: MemorialEvent) {
+  const [attachWhatsAppImages, setAttachWhatsAppImages] = useState<Record<string, boolean>>({});
+  const [sharingId, setSharingId] = useState<string | null>(null);
+
+  async function openWhatsApp(ev: MemorialEvent) {
     if (!memorial) return;
-    const url = buildEventWhatsAppShare({
-      memorialName: memorial.fullName,
-      title: ev.title,
-      date: formatDate(ev.date),
-      location: ev.location,
-      rsvpUrl: rsvpUrl(ev.eventId),
-    });
-    window.open(url, "_blank", "noopener,noreferrer");
+    const photos = ev.photos ?? [];
+    const attachImages = photos.length > 0 && (attachWhatsAppImages[ev.eventId] ?? true);
+    setSharingId(ev.eventId);
+    setMessage(null);
+    try {
+      const res = await shareEventOnWhatsApp({
+        memorialName: memorial.fullName,
+        title: ev.title,
+        date: formatDate(ev.date),
+        location: ev.location,
+        rsvpUrl: rsvpUrl(ev.eventId),
+        photoUrls: photos.map((p) => p.url),
+        attachImages,
+      });
+      if (res.note) setMessage(res.note);
+    } finally {
+      setSharingId(null);
+    }
   }
 
   function normalizeImageContentType(file: File): string {
@@ -621,7 +634,30 @@ export default function MemorialEventsPage() {
               <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" onClick={() => startEdit(ev)} className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700">Edit</button>
                 <button type="button" onClick={() => sendReminder(ev)} disabled={sendingId===ev.eventId} className="rounded-lg bg-maroon-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">{sendingId===ev.eventId ? "Sending…" : "Send reminder"}</button>
-                <button type="button" onClick={() => openWhatsApp(ev)} className="rounded-lg border border-emerald-300 px-3 py-1.5 text-sm text-emerald-800">Share on WhatsApp</button>
+                <button
+                  type="button"
+                  onClick={() => void openWhatsApp(ev)}
+                  disabled={sharingId === ev.eventId}
+                  className="rounded-lg border border-emerald-300 px-3 py-1.5 text-sm text-emerald-800 disabled:opacity-50"
+                >
+                  {sharingId === ev.eventId ? "Preparing…" : "Share on WhatsApp"}
+                </button>
+                {photos.length > 0 && (
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/60 px-2.5 py-1.5 text-xs text-emerald-900">
+                    <input
+                      type="checkbox"
+                      checked={attachWhatsAppImages[ev.eventId] ?? true}
+                      onChange={(e) =>
+                        setAttachWhatsAppImages((prev) => ({
+                          ...prev,
+                          [ev.eventId]: e.target.checked,
+                        }))
+                      }
+                      className="rounded border-emerald-400 text-emerald-700"
+                    />
+                    Attach {photos.length === 1 ? "photo" : `${photos.length} photos`}
+                  </label>
+                )}
                 <button type="button" onClick={() => downloadRsvpCsv(ev)} disabled={rsvps.length===0} className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 disabled:opacity-40">Export RSVPs CSV</button>
                 <button type="button" onClick={() => removeEvent(ev.eventId)} className="rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-700">Delete</button>
                 <Link href={`/memorial/${memorial?.slug ?? ""}/events/${ev.eventId}/rsvp`} className="rounded-lg border border-gold-300 px-3 py-1.5 text-sm text-gold-800">Public RSVP link</Link>
