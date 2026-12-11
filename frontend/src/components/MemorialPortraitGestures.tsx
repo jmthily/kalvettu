@@ -292,6 +292,32 @@ function GestureTip({
   );
 }
 
+function BottomFrameFlowers() {
+  return (
+    <span className="pointer-events-none absolute -bottom-3 left-1/2 z-10 -translate-x-1/2 select-none drop-shadow-md" aria-hidden>
+      <svg width="136" height="44" viewBox="0 0 136 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M18 30C34 22 50 18 68 18C86 18 102 22 118 30" stroke="#2f6f3e" strokeWidth="4" strokeLinecap="round" />
+        <ellipse cx="26" cy="28" rx="9" ry="4" transform="rotate(-18 26 28)" fill="#3a864b" />
+        <ellipse cx="110" cy="28" rx="9" ry="4" transform="rotate(18 110 28)" fill="#3a864b" />
+        <ellipse cx="46" cy="25" rx="8" ry="4" transform="rotate(-10 46 25)" fill="#2f6f3e" />
+        <ellipse cx="90" cy="25" rx="8" ry="4" transform="rotate(10 90 25)" fill="#2f6f3e" />
+        <circle cx="34" cy="24" r="7" fill="#f59e0b" />
+        <circle cx="34" cy="24" r="3" fill="#fef08a" />
+        <circle cx="102" cy="24" r="7" fill="#f59e0b" />
+        <circle cx="102" cy="24" r="3" fill="#fef08a" />
+        <circle cx="52" cy="20" r="8" fill="#e11d48" />
+        <circle cx="52" cy="20" r="3.2" fill="#fecdd3" />
+        <circle cx="84" cy="20" r="8" fill="#e11d48" />
+        <circle cx="84" cy="20" r="3.2" fill="#fecdd3" />
+        <circle cx="68" cy="18" r="9.5" fill="#fbbf24" />
+        <circle cx="68" cy="18" r="4" fill="#fffbeb" />
+        <circle cx="68" cy="30" r="6" fill="#be123c" />
+        <circle cx="68" cy="30" r="2.2" fill="#fda4af" />
+      </svg>
+    </span>
+  );
+}
+
 /**
  * Memorial cover portrait with selectable shape, optional garland,
  * and gestures either around the photo or on an offering tray.
@@ -307,6 +333,7 @@ export function MemorialPortraitGestures({
   frameStyle,
   garland,
   garlandStyle,
+  bottomFlowers,
   gesturePlacement,
   richDecor,
 }: {
@@ -320,6 +347,7 @@ export function MemorialPortraitGestures({
   frameStyle?: PortraitFrameStyle | string | null;
   garland?: boolean | string | null;
   garlandStyle?: PortraitGarlandStyle | string | null;
+  bottomFlowers?: boolean;
   gesturePlacement?: PortraitGesturePlacement | string | null;
   richDecor?: boolean | string | null;
 }) {
@@ -445,6 +473,7 @@ export function MemorialPortraitGestures({
               </div>
               {/* Garland sits outside the gold frame (sibling), draped on the rim */}
               {showGarland && <PortraitGarland style={style} />}
+              {bottomFlowers && <BottomFrameFlowers />}
             </>
           ) : (
             <>
@@ -465,6 +494,7 @@ export function MemorialPortraitGestures({
                   {photo}
                 </div>
                 {showGarland && <PortraitGarland style={style} />}
+                {bottomFlowers && <BottomFrameFlowers />}
               </div>
             </>
           )}

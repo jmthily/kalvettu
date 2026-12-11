@@ -2059,17 +2059,35 @@ html {
 }
 
 .memorial-portrait__photo-shell .memorial-altar__garland--thin {
-  top: -2%;
-  width: 112%;
-  max-height: 115%;
+  top: 2%;
+  width: 102%;
+  max-height: 108%;
   transform: translateX(-50%);
 }
 
 .memorial-portrait__photo-shell .memorial-altar__garland--thick {
-  top: -2%;
-  width: 118%;
+  top: 0%;
+  width: 108%;
   height: auto;
-  max-height: 120%;
+  max-height: 114%;
+  transform: translateX(-50%);
+  object-position: top center;
+}
+
+/* Oval frame: hug the curved top shoulders instead of overhanging square corners */
+.memorial-portrait--oval .memorial-altar__garland--thin,
+.memorial-portrait--oval .memorial-altar__garland--thin.memorial-altar__garland--rich {
+  top: 0%;
+  width: 96%;
+  max-height: 112%;
+  transform: translateX(-50%);
+  object-position: top center;
+}
+
+.memorial-portrait--oval .memorial-altar__garland--thick {
+  top: -1%;
+  width: 102%;
+  max-height: 118%;
   transform: translateX(-50%);
   object-position: top center;
 }

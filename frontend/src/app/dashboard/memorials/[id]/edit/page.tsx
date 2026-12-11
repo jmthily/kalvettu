@@ -79,6 +79,7 @@ export default function EditMemorialPage() {
   const [deathNotice, setDeathNotice] = useState<DeathNoticeConfig>({});
   const [deathNoticeUploading, setDeathNoticeUploading] = useState(false);
   const [funeralVideos, setFuneralVideos] = useState<FuneralVideoItem[]>([]);
+  const [portraitBottomFlowers, setPortraitBottomFlowers] = useState(false);
   const [portraitSize, setPortraitSize] =
     useState<PortraitSize>(DEFAULT_PORTRAIT_SIZE);
   const [portraitShape, setPortraitShape] =
@@ -113,6 +114,7 @@ export default function EditMemorialPage() {
         );
         setDeathNotice(m.bookConfig?.deathNotice ?? {});
         setFuneralVideos(m.bookConfig?.funeralVideos ?? []);
+        setPortraitBottomFlowers(Boolean(m.bookConfig?.portraitBottomFlowers));
         setPortraitSize(normalizePortraitSize(m.portraitSize));
         setPortraitShape(normalizePortraitShape(m.portraitShape));
         setPortraitFrameStyle(
@@ -330,6 +332,7 @@ export default function EditMemorialPage() {
           sectionExpanded,
           deathNotice,
           funeralVideos: funeralVideos.filter((v) => v.url.trim().length > 0),
+          portraitBottomFlowers,
         },
         portraitSize,
         portraitShape,
@@ -618,6 +621,15 @@ export default function EditMemorialPage() {
                   </label>
                 ))}
               </fieldset>
+              <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-stone-700">
+                <input
+                  type="checkbox"
+                  checked={portraitBottomFlowers}
+                  onChange={(e) => setPortraitBottomFlowers(e.target.checked)}
+                  className="rounded border-stone-300 text-maroon-700"
+                />
+                Show bunch of flowers at bottom of frame
+              </label>
             </div>
           </div>
 

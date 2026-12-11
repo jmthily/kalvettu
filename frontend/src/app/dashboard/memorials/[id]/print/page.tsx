@@ -703,6 +703,25 @@ export default function MemorialKalvettuPage() {
                   </select>
                 </label>
 
+                <label className="flex flex-col gap-1 text-xs font-medium text-stone-700">
+                  Photo size
+                  <select
+                    value={innerCover.photoSize ?? "lg"}
+                    onChange={(e) => {
+                      setInnerCover((p) => ({
+                        ...p,
+                        photoSize: e.target.value as InnerCoverConfig["photoSize"],
+                      }));
+                      markDirty();
+                    }}
+                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
+                  >
+                    <option value="sm">Small</option>
+                    <option value="md">Medium</option>
+                    <option value="lg">Large</option>
+                  </select>
+                </label>
+
                 <label className="flex items-center gap-2 self-end rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-700">
                   <input
                     type="checkbox"
@@ -716,6 +735,21 @@ export default function MemorialKalvettuPage() {
                     }}
                   />
                   Long lamps on sides
+                </label>
+
+                <label className="flex items-center gap-2 self-end rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-700">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(innerCover.bottomFlowers)}
+                    onChange={(e) => {
+                      setInnerCover((p) => ({
+                        ...p,
+                        bottomFlowers: e.target.checked,
+                      }));
+                      markDirty();
+                    }}
+                  />
+                  Bunch of flowers at bottom
                 </label>
               </div>
 
@@ -909,11 +943,12 @@ export default function MemorialKalvettuPage() {
                         photoUrl={memorial.profilePhotoUrl}
                         name={memorial.fullName}
                         care={[]}
-                        size="lg"
+                        size={innerCover.photoSize ?? "lg"}
                         shape={innerCover.shape ?? "oval"}
                         frameStyle={innerCover.frameStyle ?? "ornate"}
                         garland={(innerCover.garlandStyle ?? "thick") !== "none"}
                         garlandStyle={innerCover.garlandStyle ?? "thick"}
+                        bottomFlowers={Boolean(innerCover.bottomFlowers)}
                         gesturePlacement="around"
                         richDecor={memorial.portraitRichDecor}
                       />

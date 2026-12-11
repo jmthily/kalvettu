@@ -227,6 +227,7 @@ function MemorialContent({
             frameStyle={memorial.portraitFrameStyle}
             garland={memorial.portraitGarland}
             garlandStyle={memorial.portraitGarlandStyle}
+            bottomFlowers={Boolean(memorial.bookConfig?.portraitBottomFlowers)}
             gesturePlacement={memorial.portraitGesturePlacement}
             richDecor={memorial.portraitRichDecor}
           />
@@ -1389,11 +1390,12 @@ function BookMemorial({
                     photoUrl={memorial.profilePhotoUrl}
                     name={memorial.fullName}
                     care={[]}
-                    size="lg"
+                    size={innerCfg.photoSize ?? "lg"}
                     shape={innerShape}
                     frameStyle={innerFrameStyle}
                     garland={innerGarlandStyle !== "none"}
                     garlandStyle={innerGarlandStyle}
+                    bottomFlowers={Boolean(innerCfg.bottomFlowers)}
                     gesturePlacement="around"
                     richDecor={memorial.portraitRichDecor}
                   />

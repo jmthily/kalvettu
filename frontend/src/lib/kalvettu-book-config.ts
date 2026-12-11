@@ -133,8 +133,10 @@ export interface BookCoverDesign {
 
 export interface InnerCoverConfig {
   shape?: "circle" | "oval" | "square";
+  photoSize?: "sm" | "md" | "lg";
   frameStyle?: "ornate" | "medium" | "plain";
   garlandStyle?: "none" | "thin" | "thick" | "classic";
+  bottomFlowers?: boolean;
   showSideLamps?: boolean;
   leftLabel?: string;
   leftDate?: string;
@@ -272,6 +274,8 @@ export interface KalvettuBookConfig {
   deathNotice?: DeathNoticeConfig;
   /** Funeral service live streams and recorded/past YouTube or video links. */
   funeralVideos?: FuneralVideoItem[];
+  /** Show a decorative bunch of flowers at the bottom rim of the memorial portrait frame. */
+  portraitBottomFlowers?: boolean;
   frontCover?: BookCoverDesign;
   backCover?: BookCoverDesign;
   innerCover?: InnerCoverConfig;
