@@ -205,7 +205,7 @@ function MemorialContent({
         <SiteHeader memorialSlug={slug} memorialName={memorial.fullName} />
       </div>
       <header
-        className={`no-print px-4 py-10 text-center text-white sm:py-16 ${
+        className={`no-print overflow-x-clip px-4 py-10 text-center text-white sm:py-16 ${
           memorial.portraitBackdrop === "black"
             ? "bg-black"
             : "bg-gradient-to-b from-maroon-800 to-maroon-700"

@@ -2122,6 +2122,28 @@ html {
   width: auto;
 }
 
+@media (max-width: 639px) {
+  .memorial-altar__stage {
+    gap: 0.2rem;
+    max-width: 100%;
+    padding-inline: 0.125rem;
+  }
+
+  .memorial-altar__frame-wrap {
+    max-width: min(var(--portrait-display-size), 60vw);
+  }
+
+  .memorial-altar__lamp-wrap {
+    max-width: 16vw;
+    height: min(calc(var(--portrait-display-size) * 0.72), 46vw);
+    max-height: min(calc(var(--portrait-display-size) * 0.72), 46vw);
+  }
+
+  .memorial-altar__lamp {
+    max-width: 100%;
+  }
+}
+
 /* Flame base sits on the oil-bowl rim; tip rises toward the bird */
 .memorial-altar__fire {
   position: absolute;
