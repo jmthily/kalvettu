@@ -279,72 +279,6 @@ function MemorialContent({
       <RememberedWithLoveStats care={care} />
 
       <main className="mx-auto w-full min-w-0 max-w-4xl flex-1 overflow-x-hidden px-3 py-6 sm:px-4 sm:py-12">
-        {view === "classic" &&
-          (memorial.bookConfig?.funeralVideos?.length ?? 0) > 0 && (
-            <section
-              id="service-videos"
-              className="mb-8 scroll-mt-24 rounded-2xl border border-gold-300/70 bg-white p-4 shadow-sm sm:mb-10 sm:p-6"
-            >
-              <SectionTitle
-                title="Funeral Service Live Stream & Videos"
-                subtitle="Watch directly here or open on YouTube"
-              />
-              <div className="mt-4 space-y-6">
-                {memorial.bookConfig!.funeralVideos!.map((vid) => {
-                  const parsed = parseVideoUrl(vid.url);
-                  return (
-                    <div
-                      key={vid.id}
-                      className="overflow-hidden rounded-xl border border-stone-200 bg-cream-50/60 p-3 sm:p-4"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {vid.kind === "livestream" ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">
-                              ● Live Stream
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-maroon-100 px-2.5 py-0.5 text-[11px] font-medium text-maroon-900">
-                              Recorded Video
-                            </span>
-                          )}
-                          <h3 className="font-serif text-base font-semibold text-maroon-900 sm:text-lg">
-                            {vid.title || "Service Video"}
-                          </h3>
-                        </div>
-                        <a
-                          href={parsed.watchUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="rounded-lg border border-maroon-300 bg-white px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-50"
-                        >
-                          {parsed.provider === "youtube"
-                            ? "Watch on YouTube ↗"
-                            : "Open video link ↗"}
-                        </a>
-                      </div>
-                      {(vid.scheduledAt || vid.note) && (
-                        <p className="mt-1.5 text-xs text-stone-600">
-                          {[vid.scheduledAt, vid.note].filter(Boolean).join(" · ")}
-                        </p>
-                      )}
-                      {parsed.embedUrl && (
-                        <div className="mt-3 aspect-video w-full overflow-hidden rounded-lg bg-black shadow-sm">
-                          <iframe
-                            src={parsed.embedUrl}
-                            title={vid.title || "Service Video"}
-                            className="h-full w-full"
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                            allowFullScreen
-                          />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
         {view === "classic" ? (
           <ClassicMemorial
             memorial={memorial}
@@ -430,6 +364,7 @@ function ClassicMemorial({
 
   useEffect(() => {
     const hashToKey: Record<string, MemorialSectionKey> = {
+      "#service-videos": "videos",
       "#biography": "bio",
       "#family": "family",
       "#media": "media",
@@ -483,6 +418,68 @@ function ClassicMemorial({
   };
 
   const sections: Record<MemorialSectionKey, ReactNode> = {
+    videos:
+      (memorial.bookConfig?.funeralVideos?.length ?? 0) > 0
+        ? renderCollapsible(
+            "videos",
+            "service-videos",
+            "Funeral Service Live Stream & Videos",
+            <div className="space-y-6">
+              {memorial.bookConfig!.funeralVideos!.map((vid) => {
+                const parsed = parseVideoUrl(vid.url);
+                return (
+                  <div
+                    key={vid.id}
+                    className="overflow-hidden rounded-xl border border-stone-200 bg-white p-3 shadow-sm sm:p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {vid.kind === "livestream" ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">
+                            ● Live Stream
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-maroon-100 px-2.5 py-0.5 text-[11px] font-medium text-maroon-900">
+                            Recorded Video
+                          </span>
+                        )}
+                        <h3 className="font-serif text-base font-semibold text-maroon-900 sm:text-lg">
+                          {vid.title || "Service Video"}
+                        </h3>
+                      </div>
+                      <a
+                        href={parsed.watchUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-lg border border-maroon-300 bg-white px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-50"
+                      >
+                        {parsed.provider === "youtube"
+                          ? "Watch on YouTube ↗"
+                          : "Open video link ↗"}
+                      </a>
+                    </div>
+                    {(vid.scheduledAt || vid.note) && (
+                      <p className="mt-1.5 text-xs text-stone-600">
+                        {[vid.scheduledAt, vid.note].filter(Boolean).join(" · ")}
+                      </p>
+                    )}
+                    {parsed.embedUrl && (
+                      <div className="mt-3 aspect-video w-full overflow-hidden rounded-lg bg-black shadow-sm">
+                        <iframe
+                          src={parsed.embedUrl}
+                          title={vid.title || "Service Video"}
+                          className="h-full w-full"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                          allowFullScreen
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )
+        : null,
     bio: renderCollapsible(
       "bio",
       "biography",

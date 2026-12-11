@@ -7,6 +7,7 @@ export const SHOW_EVENTS_ON_PUBLIC_MEMORIAL = false;
 
 /** Shared section keys for classic + book memorial layouts. */
 export const MEMORIAL_SECTION_KEYS = [
+  "videos",
   "bio",
   "family",
   "media",
@@ -19,6 +20,7 @@ export const MEMORIAL_SECTION_KEYS = [
 export type MemorialSectionKey = (typeof MEMORIAL_SECTION_KEYS)[number];
 
 export const MEMORIAL_SECTION_LABELS: Record<MemorialSectionKey, string> = {
+  videos: "Funeral live stream & videos",
   bio: "Biography",
   family: "Family tree",
   media: "Media",
@@ -36,6 +38,7 @@ export const DEFAULT_MEMORIAL_SECTION_EXPANDED: Record<
   MemorialSectionKey,
   boolean
 > = {
+  videos: true,
   bio: true,
   family: true,
   media: true,
