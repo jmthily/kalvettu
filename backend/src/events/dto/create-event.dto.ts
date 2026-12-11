@@ -1,4 +1,4 @@
-import { IsArray, IsBoolean, IsDateString, IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsArray, IsBoolean, IsDateString, IsEnum, IsNumber, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 export class CreateEventDto {
   @IsEnum(['day_31', 'death_anniversary', 'birthday_remembrance', 'custom'])
@@ -49,4 +49,31 @@ export class CreateEventDto {
   @IsOptional()
   @IsBoolean()
   autoRemindersEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  venueSignInEnabled?: boolean;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  venueLat?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  venueLng?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(30)
+  @Max(5000)
+  venueRadiusMeters?: number;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  venueKnownToOptions?: string[];
 }

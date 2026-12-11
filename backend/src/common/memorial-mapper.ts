@@ -100,6 +100,17 @@ export interface MemorialEventPhotoDto {
   url: string;
 }
 
+export interface VenueSignInDto {
+  signInId: string;
+  name: string;
+  knownTo: string;
+  email?: string;
+  address?: string;
+  phone?: string;
+  signedInAt: string;
+  distanceMeters?: number;
+}
+
 export interface MemorialEventDto {
   eventId: string;
   memorialId: string;
@@ -117,6 +128,14 @@ export interface MemorialEventDto {
   autoRemindersEnabled: boolean;
   remindersSent: { day7?: string; day1?: string };
   photos: MemorialEventPhotoDto[];
+  venueSignInEnabled: boolean;
+  venueSignInToken?: string;
+  venueLat?: number;
+  venueLng?: number;
+  venueRadiusMeters: number;
+  venueKnownToOptions: string[];
+  hasVenueLocation: boolean;
+  venueSignIns?: VenueSignInDto[];
   createdByEmail: string;
   createdAt: string;
   updatedAt: string;
@@ -247,7 +266,10 @@ function toRsvp(r: RSVPRecord): RSVPDto {
 export function toMemorialEvent(
   e: MemorialEventRecord,
   photos: MemorialEventPhotoDto[] = [],
+  includePrivate = true,
 ): MemorialEventDto {
+  const hasVenueLocation =
+    typeof e.venueLat === 'number' && typeof e.venueLng === 'number';
   return {
     eventId: e.eventId,
     memorialId: e.memorialId,
@@ -259,12 +281,19 @@ export function toMemorialEvent(
     endTime: e.endTime,
     location: e.location,
     reminderNote: e.reminderNote,
-    guestEmails: e.guestEmails ?? [],
-    importantGuestEmails: e.importantGuestEmails ?? [],
-    rsvps: (e.rsvps ?? []).map(toRsvp),
+    guestEmails: includePrivate ? (e.guestEmails ?? []) : [],
+    importantGuestEmails: includePrivate ? (e.importantGuestEmails ?? []) : [],
+    rsvps: includePrivate ? (e.rsvps ?? []).map(toRsvp) : [],
     autoRemindersEnabled: e.autoRemindersEnabled !== false,
     remindersSent: e.remindersSent ?? {},
     photos,
+    venueSignInEnabled: Boolean(e.venueSignInEnabled),
+    ...(includePrivate ? { venueSignInToken: e.venueSignInToken } : {}),
+    ...(includePrivate ? { venueLat: e.venueLat, venueLng: e.venueLng } : {}),
+    venueRadiusMeters: e.venueRadiusMeters ?? 300,
+    venueKnownToOptions: e.venueKnownToOptions ?? [],
+    hasVenueLocation,
+    ...(includePrivate ? { venueSignIns: e.venueSignIns ?? [] } : {}),
     createdByEmail: e.createdByEmail,
     createdAt: e.createdAt,
     updatedAt: e.updatedAt,

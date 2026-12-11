@@ -35,7 +35,47 @@ const empty = {
   guestEmails: "",
   importantGuestEmails: "",
   autoRemindersEnabled: true,
+  venueSignInEnabled: false,
+  venueLat: "",
+  venueLng: "",
+  venueRadiusMeters: "300",
+  venueKnownToOptions: "",
 };
+
+function splitNames(input: string): string[] {
+  return input
+    .split(/[\n,;]+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+function downloadVenueSignInsCsv(ev: MemorialEvent) {
+  const rows = ev.venueSignIns ?? [];
+  if (rows.length === 0) return;
+  const esc = (v?: string | number) => {
+    const s = v == null ? "" : String(v);
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const header = ["Name", "Known To", "Email", "Address", "Phone", "Signed In At", "Distance (m)"].join(",");
+  const body = rows.map((r) =>
+    [
+      esc(r.name),
+      esc(r.knownTo),
+      esc(r.email),
+      esc(r.address),
+      esc(r.phone),
+      esc(r.signedInAt),
+      esc(r.distanceMeters),
+    ].join(",")
+  );
+  const blob = new Blob([[header, ...body].join("\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${ev.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-venue-signins.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 function splitEmails(input: string): string[] {
   return input
@@ -102,6 +142,38 @@ export default function MemorialEventsPage() {
 
   const [attachWhatsAppImages, setAttachWhatsAppImages] = useState<Record<string, boolean>>({});
   const [sharingId, setSharingId] = useState<string | null>(null);
+  const [qrEvent, setQrEvent] = useState<MemorialEvent | null>(null);
+  const [capturingLoc, setCapturingLoc] = useState(false);
+
+  function venueCheckInUrl(ev: MemorialEvent) {
+    if (typeof window === "undefined" || !memorial?.slug || !ev.venueSignInToken) return "";
+    return `${window.location.origin}/memorial/${memorial.slug}/events/${ev.eventId}/checkin?token=${encodeURIComponent(ev.venueSignInToken)}`;
+  }
+
+  function captureCurrentVenueLocation() {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setError("Geolocation is not supported in this browser.");
+      return;
+    }
+    setCapturingLoc(true);
+    setError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setForm((prev) => ({
+          ...prev,
+          venueLat: pos.coords.latitude.toFixed(6),
+          venueLng: pos.coords.longitude.toFixed(6),
+        }));
+        setCapturingLoc(false);
+        setMessage("Captured current venue GPS coordinates.");
+      },
+      () => {
+        setCapturingLoc(false);
+        setError("Could not capture location. Please allow location access or paste coordinates from Google Maps.");
+      },
+      { enableHighAccuracy: true, timeout: 12000 }
+    );
+  }
 
   async function openWhatsApp(ev: MemorialEvent) {
     if (!memorial) return;
@@ -207,6 +279,13 @@ export default function MemorialEventsPage() {
         guestEmails: splitEmails(form.guestEmails),
         importantGuestEmails: splitEmails(form.importantGuestEmails),
         autoRemindersEnabled: form.autoRemindersEnabled,
+        venueSignInEnabled: form.venueSignInEnabled,
+        venueLat: form.venueLat.trim() ? Number(form.venueLat) : undefined,
+        venueLng: form.venueLng.trim() ? Number(form.venueLng) : undefined,
+        venueRadiusMeters: form.venueRadiusMeters.trim()
+          ? Math.max(30, Math.min(5000, Number(form.venueRadiusMeters)))
+          : 300,
+        venueKnownToOptions: splitNames(form.venueKnownToOptions),
       };
 
       let saved: MemorialEvent;
@@ -307,6 +386,11 @@ export default function MemorialEventsPage() {
       guestEmails: (event.guestEmails ?? []).join("\n"),
       importantGuestEmails: (event.importantGuestEmails ?? []).join("\n"),
       autoRemindersEnabled: event.autoRemindersEnabled !== false,
+      venueSignInEnabled: Boolean(event.venueSignInEnabled),
+      venueLat: event.venueLat != null ? String(event.venueLat) : "",
+      venueLng: event.venueLng != null ? String(event.venueLng) : "",
+      venueRadiusMeters: String(event.venueRadiusMeters ?? 300),
+      venueKnownToOptions: (event.venueKnownToOptions ?? []).join(", "),
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -535,6 +619,94 @@ export default function MemorialEventsPage() {
           )}
         </div>
 
+        <div className="rounded-lg border border-stone-200 bg-cream-50/70 p-4 space-y-3">
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-maroon-900">
+            <input
+              type="checkbox"
+              checked={form.venueSignInEnabled}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, venueSignInEnabled: e.target.checked }))
+              }
+              className="rounded border-stone-300 text-maroon-700"
+            />
+            Enable venue-only QR Sign-In (e.g. for final rites attendance)
+          </label>
+          <p className="text-xs text-stone-600">
+            Generates a QR code attendees scan at the venue to record their name, who they know, and optional email/address for future ritual invitations. Set the venue GPS coordinates so the QR code only works on site.
+          </p>
+          {form.venueSignInEnabled && (
+            <div className="space-y-3 pt-1">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <label className="block text-xs text-stone-700">
+                  Venue Latitude
+                  <input
+                    type="number"
+                    step="any"
+                    value={form.venueLat}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, venueLat: e.target.value }))
+                    }
+                    placeholder="-33.8688"
+                    className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
+                  />
+                </label>
+                <label className="block text-xs text-stone-700">
+                  Venue Longitude
+                  <input
+                    type="number"
+                    step="any"
+                    value={form.venueLng}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, venueLng: e.target.value }))
+                    }
+                    placeholder="151.2093"
+                    className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
+                  />
+                </label>
+                <label className="block text-xs text-stone-700">
+                  Allowed radius (meters)
+                  <input
+                    type="number"
+                    min={30}
+                    max={5000}
+                    value={form.venueRadiusMeters}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        venueRadiusMeters: e.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
+                  />
+                </label>
+              </div>
+              <button
+                type="button"
+                onClick={captureCurrentVenueLocation}
+                disabled={capturingLoc}
+                className="rounded-lg border border-maroon-300 bg-white px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-50 disabled:opacity-50"
+              >
+                {capturingLoc ? "Getting GPS location…" : "Use my current location as venue"}
+              </button>
+              <label className="block text-xs text-stone-700">
+                &ldquo;Who is known to you?&rdquo; list (comma or line separated — attendees can also type another name)
+                <textarea
+                  rows={2}
+                  value={form.venueKnownToOptions}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      venueKnownToOptions: e.target.value,
+                    }))
+                  }
+                  placeholder="e.g. Ramesh (Son), Kavitha (Daughter), Maithily, Jenosan"
+                  className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
+                />
+              </label>
+            </div>
+          )}
+        </div>
+
         <div className="flex flex-col-reverse gap-2 sm:flex-row">
           <button
             disabled={busy}
@@ -659,6 +831,25 @@ export default function MemorialEventsPage() {
                   </label>
                 )}
                 <button type="button" onClick={() => downloadRsvpCsv(ev)} disabled={rsvps.length===0} className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 disabled:opacity-40">Export RSVPs CSV</button>
+                {ev.venueSignInEnabled && ev.venueSignInToken && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setQrEvent(ev)}
+                      className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1.5 text-sm font-medium text-maroon-800 hover:bg-maroon-100"
+                    >
+                      Venue QR Code
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadVenueSignInsCsv(ev)}
+                      disabled={(ev.venueSignIns ?? []).length === 0}
+                      className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 disabled:opacity-40"
+                    >
+                      Export Venue Sign-Ins ({(ev.venueSignIns ?? []).length})
+                    </button>
+                  </>
+                )}
                 <button type="button" onClick={() => removeEvent(ev.eventId)} className="rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-700">Delete</button>
                 <Link href={`/memorial/${memorial?.slug ?? ""}/events/${ev.eventId}/rsvp`} className="rounded-lg border border-gold-300 px-3 py-1.5 text-sm text-gold-800">Public RSVP link</Link>
               </div>
@@ -672,11 +863,87 @@ export default function MemorialEventsPage() {
                   </ul>
                 </div>
               )}
+              {(ev.venueSignIns ?? []).length > 0 && (
+                <div className="mt-4 border-t border-stone-100 pt-3">
+                  <p className="text-xs font-medium uppercase tracking-wider text-stone-500">
+                    Venue Sign-Ins ({(ev.venueSignIns ?? []).length})
+                  </p>
+                  <ul className="mt-2 space-y-1 text-sm text-stone-700">
+                    {(ev.venueSignIns ?? []).slice(0, 10).map((s) => (
+                      <li key={s.signInId}>
+                        <span className="font-medium">{s.name}</span> — known to{" "}
+                        <span>{s.knownTo}</span>
+                        {s.email ? ` · ${s.email}` : ""}
+                        {s.address ? ` · ${s.address}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
             );
           })
         )}
       </div>
+
+      {qrEvent && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setQrEvent(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-6 text-center shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="font-serif text-xl text-maroon-900">
+              {qrEvent.title} — Venue Sign-In QR
+            </h3>
+            <p className="mt-1 text-xs text-stone-600">
+              {formatDate(qrEvent.date)}
+              {qrEvent.location ? ` · ${qrEvent.location}` : ""}
+            </p>
+            <div className="my-4 flex justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(venueCheckInUrl(qrEvent))}`}
+                alt="Venue Sign-In QR Code"
+                className="h-64 w-64 rounded-lg border border-stone-200 p-2"
+              />
+            </div>
+            <p className="text-xs text-stone-500">
+              {qrEvent.venueLat != null && qrEvent.venueLng != null
+                ? `Venue geofence active: works within ${qrEvent.venueRadiusMeters ?? 300}m of venue GPS coordinates.`
+                : "Tip: Edit this event and add venue GPS coordinates to restrict sign-in strictly to the venue."}
+            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(venueCheckInUrl(qrEvent));
+                  setMessage("Venue sign-in link copied.");
+                }}
+                className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-50"
+              >
+                Copy link
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="rounded-lg bg-maroon-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-maroon-800"
+              >
+                Print QR Poster
+              </button>
+              <button
+                type="button"
+                onClick={() => setQrEvent(null)}
+                className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-50"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {lightbox && (
         <PhotoLightbox

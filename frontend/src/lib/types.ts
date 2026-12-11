@@ -158,6 +158,17 @@ export interface MemorialEventPhoto {
   url: string;
 }
 
+export interface VenueSignIn {
+  signInId: string;
+  name: string;
+  knownTo: string;
+  email?: string;
+  address?: string;
+  phone?: string;
+  signedInAt: string;
+  distanceMeters?: number;
+}
+
 export interface MemorialEvent {
   eventId: string;
   memorialId: string;
@@ -175,6 +186,14 @@ export interface MemorialEvent {
   autoRemindersEnabled: boolean;
   remindersSent: { day7?: string; day1?: string };
   photos: MemorialEventPhoto[];
+  venueSignInEnabled?: boolean;
+  venueSignInToken?: string;
+  venueLat?: number;
+  venueLng?: number;
+  venueRadiusMeters?: number;
+  venueKnownToOptions?: string[];
+  hasVenueLocation?: boolean;
+  venueSignIns?: VenueSignIn[];
   createdByEmail: string;
   createdAt: string;
   updatedAt: string;

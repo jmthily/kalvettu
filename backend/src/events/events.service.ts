@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -8,10 +9,27 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { DynamoDbService } from '../dynamodb/dynamodb.service';
 import { isoNow, newId, omitUndefined } from '../common/utils';
-import type { MemorialEventRecord, RSVPRecord } from '../common/types';
+import type { MemorialEventRecord, RSVPRecord, VenueSignInRecord } from '../common/types';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { RSVPDto } from './dto/rsvp.dto';
+import { VenueSignInDto } from './dto/venue-signin.dto';
+
+function haversineMeters(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number,
+): number {
+  const R = 6371000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
 export const MAX_EVENT_PHOTOS = 8;
 const S3_PHOTO_PREFIX = 's3:';
@@ -123,6 +141,15 @@ export class EventsService {
       autoRemindersEnabled: dto.autoRemindersEnabled !== false,
       remindersSent: {},
       photoUrls: [],
+      venueSignInEnabled: Boolean(dto.venueSignInEnabled),
+      venueSignInToken: dto.venueSignInEnabled ? newId() : undefined,
+      venueLat: dto.venueLat,
+      venueLng: dto.venueLng,
+      venueRadiusMeters: dto.venueRadiusMeters ?? 300,
+      venueKnownToOptions: [
+        ...new Set((dto.venueKnownToOptions ?? []).map((x) => x.trim()).filter(Boolean)),
+      ],
+      venueSignIns: [],
       createdByEmail: userEmail,
       createdAt: now,
       updatedAt: now,
@@ -156,9 +183,19 @@ export class EventsService {
           ? [...new Set(dto.importantGuestEmails.map((x) => x.trim().toLowerCase()).filter(Boolean))]
           : undefined,
         autoRemindersEnabled: dto.autoRemindersEnabled,
+        venueSignInEnabled: dto.venueSignInEnabled,
+        venueLat: dto.venueLat,
+        venueLng: dto.venueLng,
+        venueRadiusMeters: dto.venueRadiusMeters,
+        venueKnownToOptions: dto.venueKnownToOptions
+          ? [...new Set(dto.venueKnownToOptions.map((x) => x.trim()).filter(Boolean))]
+          : undefined,
       }),
       updatedAt: isoNow(),
     };
+    if (updated.venueSignInEnabled && !updated.venueSignInToken) {
+      updated.venueSignInToken = newId();
+    }
     // If the event date changed, clear prior auto-reminder markers so they can re-send.
     if (dto.date && dto.date !== existing.date) {
       updated.remindersSent = {};
@@ -233,5 +270,49 @@ export class EventsService {
     event.updatedAt = isoNow();
     await this.db.put(this.table(), event);
     return event;
+  }
+
+  async venueSignIn(memorialId: string, eventId: string, dto: VenueSignInDto) {
+    const event = await this.get(memorialId, eventId);
+    if (!event.venueSignInEnabled || !event.venueSignInToken) {
+      throw new ForbiddenException('Venue sign-in is not enabled for this event.');
+    }
+    if (dto.token.trim() !== event.venueSignInToken) {
+      throw new ForbiddenException('Invalid venue QR code. Please scan the QR code displayed at the venue.');
+    }
+
+    let distanceMeters: number | undefined;
+    if (typeof event.venueLat === 'number' && typeof event.venueLng === 'number') {
+      if (typeof dto.lat !== 'number' || typeof dto.lng !== 'number') {
+        throw new BadRequestException(
+          'Location access is required to verify you are at the event venue.',
+        );
+      }
+      distanceMeters = Math.round(
+        haversineMeters(event.venueLat, event.venueLng, dto.lat, dto.lng),
+      );
+      const allowedRadius = event.venueRadiusMeters ?? 300;
+      if (distanceMeters > allowedRadius) {
+        throw new ForbiddenException(
+          `You appear to be outside the event venue (${distanceMeters}m away; allowed within ${allowedRadius}m). This QR code only works at the venue.`,
+        );
+      }
+    }
+
+    const record: VenueSignInRecord = {
+      signInId: newId(),
+      name: dto.name.trim(),
+      knownTo: dto.knownTo.trim(),
+      email: dto.email?.trim().toLowerCase() || undefined,
+      address: dto.address?.trim() || undefined,
+      phone: dto.phone?.trim() || undefined,
+      signedInAt: isoNow(),
+      distanceMeters,
+    };
+
+    event.venueSignIns = [...(event.venueSignIns ?? []), record];
+    event.updatedAt = isoNow();
+    await this.db.put(this.table(), event);
+    return { event, record };
   }
 }

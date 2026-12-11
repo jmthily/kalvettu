@@ -215,6 +215,17 @@ export interface MemorialEventRemindersSent {
   day1?: string;
 }
 
+export interface VenueSignInRecord {
+  signInId: string;
+  name: string;
+  knownTo: string;
+  email?: string;
+  address?: string;
+  phone?: string;
+  signedInAt: string;
+  distanceMeters?: number;
+}
+
 export interface MemorialEventRecord {
   memorialId: string;
   eventId: string;
@@ -234,6 +245,14 @@ export interface MemorialEventRecord {
   remindersSent?: MemorialEventRemindersSent;
   /** Stored as `s3:<fileKey>` — resolved to signed URLs in API responses. */
   photoUrls?: string[];
+  /** Venue QR sign-in settings & collected attendees. */
+  venueSignInEnabled?: boolean;
+  venueSignInToken?: string;
+  venueLat?: number;
+  venueLng?: number;
+  venueRadiusMeters?: number;
+  venueKnownToOptions?: string[];
+  venueSignIns?: VenueSignInRecord[];
   createdByEmail: string;
   createdAt: string;
   updatedAt: string;

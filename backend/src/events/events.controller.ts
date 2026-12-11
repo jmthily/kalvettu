@@ -18,6 +18,7 @@ import type { MemorialEventRecord } from '../common/types';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { RSVPDto } from './dto/rsvp.dto';
+import { VenueSignInDto } from './dto/venue-signin.dto';
 import { SendReminderDto } from './dto/send-reminder.dto';
 import {
   EventPhotoConfirmDto,
@@ -64,15 +65,18 @@ export class EventsController {
     return out;
   }
 
-  private async toEventResponse(event: MemorialEventRecord): Promise<MemorialEventDto> {
-    return toMemorialEvent(event, await this.resolvePhotos(event));
+  private async toEventResponse(
+    event: MemorialEventRecord,
+    includePrivate = true,
+  ): Promise<MemorialEventDto> {
+    return toMemorialEvent(event, await this.resolvePhotos(event), includePrivate);
   }
 
   @Get('public')
   async listPublic(@Param('memorialId') memorialId: string) {
     await this.assertPublicMemorial(memorialId);
     const rows = await this.events.list(memorialId);
-    return Promise.all(rows.map((row) => this.toEventResponse(row)));
+    return Promise.all(rows.map((row) => this.toEventResponse(row, false)));
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
@@ -243,7 +247,30 @@ export class EventsController {
       entityId: eventId,
       summary: `RSVP ${dto.status} for ${row.title}`,
     });
-    return this.toEventResponse(row);
+    return this.toEventResponse(row, false);
+  }
+
+  @Post(':eventId/venue-signin')
+  async venueSignIn(
+    @Param('memorialId') memorialId: string,
+    @Param('eventId') eventId: string,
+    @Body() dto: VenueSignInDto,
+  ) {
+    await this.assertPublicMemorial(memorialId);
+    const { event, record } = await this.events.venueSignIn(
+      memorialId,
+      eventId,
+      dto,
+    );
+    await this.history.record({
+      memorialId,
+      actorEmail: record.email ?? record.name,
+      action: 'update',
+      entity: 'memorial',
+      entityId: eventId,
+      summary: `Venue sign-in: ${record.name} (known to ${record.knownTo}) for ${event.title}`,
+    });
+    return { success: true, signIn: record };
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)

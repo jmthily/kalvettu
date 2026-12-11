@@ -11,6 +11,7 @@ import type {
   MemorialEvent,
   MemorialGrants,
   Tribute,
+  VenueSignIn,
 } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3021/api";
@@ -556,6 +557,28 @@ export const api = {
         method: "POST",
         body: JSON.stringify(body),
       }, false),
+    venueSignIn: (
+      memorialId: string,
+      eventId: string,
+      body: {
+        token: string;
+        name: string;
+        knownTo: string;
+        email?: string;
+        address?: string;
+        phone?: string;
+        lat?: number;
+        lng?: number;
+      }
+    ) =>
+      apiFetch<{ success: boolean; signIn: VenueSignIn }>(
+        `/memorials/${memorialId}/events/${eventId}/venue-signin`,
+        {
+          method: "POST",
+          body: JSON.stringify(body),
+        },
+        false
+      ),
     sendReminder: (
       memorialId: string,
       eventId: string,
