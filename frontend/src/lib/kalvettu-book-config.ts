@@ -241,6 +241,15 @@ export interface DeathNoticeConfig {
   imageMediaId?: string;
 }
 
+export interface FuneralVideoItem {
+  id: string;
+  title: string;
+  url: string;
+  kind: "livestream" | "recording";
+  scheduledAt?: string;
+  note?: string;
+}
+
 export interface KalvettuBookConfig {
   /** Per-section display checklist (defaults to true when omitted). */
   visibility?: Partial<Record<KalvettuSectionId, boolean>>;
@@ -252,6 +261,8 @@ export interface KalvettuBookConfig {
   sectionExpanded?: Partial<Record<string, boolean>>;
   /** Optional Death Notice (மரண அறிவித்தல்) page sent to media. */
   deathNotice?: DeathNoticeConfig;
+  /** Funeral service live streams and recorded/past YouTube or video links. */
+  funeralVideos?: FuneralVideoItem[];
   frontCover?: BookCoverDesign;
   backCover?: BookCoverDesign;
   innerCover?: InnerCoverConfig;
