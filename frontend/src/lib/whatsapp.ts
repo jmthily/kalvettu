@@ -39,54 +39,35 @@ function supportsFileShare(): boolean {
   }
 }
 
+const fileCache = new Map<string, File>();
+
 async function fetchImageFiles(urls: string[]): Promise<File[]> {
   const files: File[] = [];
   for (let i = 0; i < urls.length; i++) {
+    const rawUrl = urls[i];
+    const cached = fileCache.get(rawUrl);
+    if (cached) {
+      files.push(cached);
+      continue;
+    }
     try {
-      const res = await fetch(urls[i], { mode: "cors" });
+      // Proxy S3/CloudFront signed URLs through our same-origin route to avoid S3 GET CORS blocks.
+      const fetchUrl = /^https?:\/\//i.test(rawUrl)
+        ? `/api/event-photo?url=${encodeURIComponent(rawUrl)}`
+        : rawUrl;
+      const res = await fetch(fetchUrl);
       if (!res.ok) continue;
       const blob = await res.blob();
       const mime = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
       const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : mime.includes("gif") ? "gif" : "jpg";
-      files.push(new File([blob], `event-photo-${i + 1}.${ext}`, { type: mime }));
+      const file = new File([blob], `event-photo-${i + 1}.${ext}`, { type: mime });
+      fileCache.set(rawUrl, file);
+      files.push(file);
     } catch {
-      // Skip any photo that fails CORS or network fetch
+      // Skip any photo that fails to load
     }
   }
   return files;
-}
-
-async function copyImageToClipboard(file: File): Promise<boolean> {
-  if (
-    typeof navigator === "undefined" ||
-    !navigator.clipboard ||
-    typeof navigator.clipboard.write !== "function" ||
-    typeof ClipboardItem === "undefined"
-  ) {
-    return false;
-  }
-  try {
-    let pngBlob: Blob = file;
-    if (file.type !== "image/png" && typeof createImageBitmap === "function") {
-      const bmp = await createImageBitmap(file);
-      const canvas = document.createElement("canvas");
-      canvas.width = bmp.width;
-      canvas.height = bmp.height;
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        ctx.drawImage(bmp, 0, 0);
-        const converted = await new Promise<Blob | null>((resolve) =>
-          canvas.toBlob((b) => resolve(b), "image/png")
-        );
-        if (converted) pngBlob = converted;
-      }
-      bmp.close();
-    }
-    await navigator.clipboard.write([new ClipboardItem({ [pngBlob.type]: pngBlob })]);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function triggerFileDownload(file: File) {
@@ -103,11 +84,12 @@ function triggerFileDownload(file: File) {
 /**
  * Shares an event invitation to WhatsApp.
  *
- * IMPORTANT: Browsers block `window.open()` if called after an `await` (popup blocker).
- * So on desktop (where `navigator.canShare({ files })` is false), we open WhatsApp
- * synchronously during the click gesture, and copy/download the photo(s) alongside it.
- * On mobile (where `navigator.canShare({ files })` is true), we share the actual files
- * via the native share sheet and fall back to navigating directly if needed.
+ * - Mobile (iOS Safari / Android Chrome): fetches the photo(s) via our same-origin
+ *   `/api/event-photo` proxy (avoiding S3 CORS blocks) and calls `navigator.share({ title, text, files })`
+ *   so the actual image file(s) and invite text are attached directly when picking WhatsApp.
+ * - Desktop (WhatsApp Web / Desktop): opens WhatsApp synchronously inside the click gesture
+ *   so popup blockers never block it, and downloads the event photo(s) via our same-origin
+ *   proxy so you can drop them directly into the WhatsApp chat.
  */
 export async function shareEventOnWhatsApp(
   opts: EventWhatsAppOptions & {
@@ -119,7 +101,6 @@ export async function shareEventOnWhatsApp(
   const url = buildEventWhatsAppShare(opts);
   const wantImages = Boolean(opts.attachImages && opts.photoUrls && opts.photoUrls.length > 0);
 
-  // Fast path: no image attachment requested -> open WhatsApp synchronously.
   if (!wantImages) {
     window.open(url, "_blank", "noopener,noreferrer");
     return { mode: "wa-link" };
@@ -140,15 +121,17 @@ export async function shareEventOnWhatsApp(
         if (err instanceof Error && err.name === "AbortError") {
           return { mode: "cancelled" };
         }
-        // Fallback if gesture expired or share failed: open WhatsApp directly
-        window.location.href = url;
-        return {
-          mode: "wa-link",
-          note: "Opened WhatsApp with the invite message.",
-        };
+        // Some mobile browsers reject combining text + files — try files only as fallback
+        try {
+          await navigator.share({ files });
+          return { mode: "native-files" };
+        } catch (err2) {
+          if (err2 instanceof Error && err2.name === "AbortError") {
+            return { mode: "cancelled" };
+          }
+        }
       }
     }
-    // Photos couldn't be fetched (e.g. CORS) -> still open WhatsApp immediately
     window.location.href = url;
     return {
       mode: "wa-link",
@@ -156,31 +139,27 @@ export async function shareEventOnWhatsApp(
     };
   }
 
-  // Desktop browsers: open WhatsApp SYNCHRONOUSLY before any await so popup blockers never block it!
+  // Desktop browsers: open WhatsApp synchronously so popup blockers never block it,
+  // and download the photo(s) via our same-origin proxy so they can be dropped into WhatsApp.
   const popup = window.open(url, "_blank", "noopener,noreferrer");
   if (!popup) {
     window.location.href = url;
   }
 
   const files = await fetchImageFiles(opts.photoUrls!);
-  let desktopNote: string | undefined;
   if (files.length > 0) {
-    const copied = await copyImageToClipboard(files[0]);
-    if (copied) {
-      desktopNote =
-        "WhatsApp opened & event photo copied to clipboard — press Cmd+V / Ctrl+V in WhatsApp to attach it.";
-    } else {
-      files.forEach(triggerFileDownload);
-      desktopNote =
-        "WhatsApp opened & event photo downloaded — drag it into WhatsApp to attach it.";
-    }
-  } else {
-    desktopNote =
-      "Opened WhatsApp with the invite message & RSVP link.";
+    files.forEach(triggerFileDownload);
+    return {
+      mode: "wa-link",
+      note:
+        files.length === 1
+          ? "WhatsApp opened and the event photo was downloaded — drag it into the WhatsApp chat to attach it."
+          : `WhatsApp opened and ${files.length} event photos were downloaded — drag them into the WhatsApp chat to attach them.`,
+    };
   }
 
   return {
     mode: "wa-link",
-    note: desktopNote,
+    note: "Opened WhatsApp with the invite message & RSVP link.",
   };
 }
