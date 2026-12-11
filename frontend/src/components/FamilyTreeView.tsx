@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -1409,6 +1410,50 @@ export function FamilyTreeView({
     ro.observe(inner);
     return () => ro.disconnect();
   }, [memorial, members]);
+
+  const didAutoInitRef = useRef(false);
+
+  // On first render (page load or when Family Tree section is expanded):
+  // 1. Scale down automatically if needed so at least ~55% of the tree is visible.
+  // 2. Center the horizontal scroll directly on the memorial person.
+  useEffect(() => {
+    if (didAutoInitRef.current || !naturalSize) return;
+    const scroller = scrollerRef.current;
+    if (!scroller || scroller.clientWidth <= 0) return;
+
+    didAutoInitRef.current = true;
+    const availW = Math.max(scroller.clientWidth - 24, 160);
+    // Ensure at least ~55% of the tree width fits in view (clamped to 45%–100%).
+    const targetScale =
+      naturalSize.width > availW
+        ? Math.max(0.45, Math.min(1, Number((availW / (naturalSize.width * 0.55)).toFixed(2))))
+        : 1;
+
+    if (targetScale < 1) {
+      setPreviewZoom(targetScale);
+    }
+
+    const centerMemorial = () => {
+      const node = scroller.querySelector<HTMLElement>(".family-tree-node--memorial");
+      if (!node) return;
+      const scrollerRect = scroller.getBoundingClientRect();
+      const nodeRect = node.getBoundingClientRect();
+      const nodeCenterInScroller =
+        nodeRect.left - scrollerRect.left + scroller.scrollLeft + nodeRect.width / 2;
+      const targetLeft = Math.max(0, nodeCenterInScroller - scroller.clientWidth / 2);
+      scroller.scrollLeft = targetLeft;
+    };
+
+    // Wait two frames so the updated scale & stage dimensions are applied first.
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(centerMemorial);
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+    };
+  }, [naturalSize]);
 
   const clearInnerScale = useCallback(
     (inner: HTMLElement, stage: HTMLElement | null) => {

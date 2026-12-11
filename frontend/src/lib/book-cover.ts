@@ -9,6 +9,9 @@ const COVER_CAPTIONS = new Set([
 /** Prefix applied to images uploaded inside the Kalvettu book designer so they stay out of the Media gallery. */
 export const KALVETTU_ASSET_CAPTION_PREFIX = "[kalvettu-book] ";
 
+const COVER_CAPTION_REGEX =
+  /^(?:\[kalvettu-book\]|.*(?:front\s*[-_]?\s*cover|back\s*[-_]?\s*cover|book\s*[-_]?\s*cover|kalvettu\s*[-_]?\s*cover))/i;
+
 function collectMediaRefs(value: unknown, out: Set<string>) {
   if (!value) return;
   if (typeof value === "string") {
@@ -51,7 +54,7 @@ export function isBookCoverPhoto(
   if (
     item.caption &&
     (COVER_CAPTIONS.has(item.caption) ||
-      item.caption.startsWith(KALVETTU_ASSET_CAPTION_PREFIX.trim()))
+      COVER_CAPTION_REGEX.test(item.caption.trim()))
   ) {
     return true;
   }
