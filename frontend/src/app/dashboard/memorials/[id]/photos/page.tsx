@@ -57,59 +57,98 @@ export default function MemorialPhotosPage() {
   const pending = useMemo(() => items.filter((x) => !x.approved), [items]);
   const approved = useMemo(() => items.filter((x) => x.approved), [items]);
 
+  const MAX_BATCH_PHOTOS = 20;
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null);
+
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const picked = Array.from(e.target.files ?? []);
+    if (picked.length === 0) return;
+
+    const maxFiles = uploadKind === "photo" ? MAX_BATCH_PHOTOS : 1;
+    const batch = picked.slice(0, maxFiles);
+    const trimmed = picked.length - batch.length;
+
     setBusy(true);
     setError(null);
     setMessage(null);
-    try {
-      const ext = fileExtension(file.name);
-      const contentHash = await sha256Hex(file);
-      const contentType =
-        (file.type || "").split(";")[0].trim() ||
-        (uploadKind === "photo"
-          ? "image/jpeg"
-          : uploadKind === "video"
-            ? "video/mp4"
-            : "audio/mpeg");
-      const { mediaId, fileKey, uploadUrl } = await api.media.presign(id, {
-        mediaType: uploadKind,
-        contentType,
-        fileSize: file.size,
-        fileExtension: ext,
-      });
-      const put = await fetch(uploadUrl, {
-        method: "PUT",
-        body: file,
-        headers: { "Content-Type": contentType },
-      });
-      if (!put.ok) throw new Error("Upload to storage failed");
+    setUploadProgress(null);
 
-      const saved = await api.media.confirm(id, {
-        mediaId,
-        fileKey,
-        mediaType: uploadKind,
-        contentType,
-        fileSize: file.size,
-        fileExtension: ext,
-        caption: caption.trim() || undefined,
-        privacyLevel: "public",
-        contentHash,
-      });
+    let uploadedCount = 0;
+    let duplicateCount = 0;
+    let failedCount = 0;
+
+    try {
+      for (let i = 0; i < batch.length; i++) {
+        const file = batch[i];
+        if (batch.length > 1) {
+          setUploadProgress(`Uploading ${i + 1} of ${batch.length}…`);
+        }
+        try {
+          const ext = fileExtension(file.name);
+          const contentHash = await sha256Hex(file);
+          const contentType =
+            (file.type || "").split(";")[0].trim() ||
+            (uploadKind === "photo"
+              ? "image/jpeg"
+              : uploadKind === "video"
+                ? "video/mp4"
+                : "audio/mpeg");
+          const { mediaId, fileKey, uploadUrl } = await api.media.presign(id, {
+            mediaType: uploadKind,
+            contentType,
+            fileSize: file.size,
+            fileExtension: ext,
+          });
+          const put = await fetch(uploadUrl, {
+            method: "PUT",
+            body: file,
+            headers: { "Content-Type": contentType },
+          });
+          if (!put.ok) throw new Error("Upload to storage failed");
+
+          const saved = await api.media.confirm(id, {
+            mediaId,
+            fileKey,
+            mediaType: uploadKind,
+            contentType,
+            fileSize: file.size,
+            fileExtension: ext,
+            caption: caption.trim() || undefined,
+            privacyLevel: "public",
+            contentHash,
+          });
+          if (saved.duplicate) duplicateCount += 1;
+          else uploadedCount += 1;
+        } catch {
+          failedCount += 1;
+        }
+      }
+
       setCaption("");
       const label =
-        uploadKind === "photo" ? "Photo" : uploadKind === "video" ? "Video" : "Audio";
-      setMessage(
-        saved.duplicate
-          ? `This ${label.toLowerCase()} was already in the gallery — duplicate not kept.`
-          : `${label} uploaded. It will appear publicly after approval.`
-      );
+        uploadKind === "photo" ? "photo" : uploadKind === "video" ? "video" : "audio";
+      const parts: string[] = [];
+      if (uploadedCount > 0) {
+        parts.push(
+          `Uploaded ${uploadedCount} ${label}${uploadedCount === 1 ? "" : "s"} (needs approval before appearing publicly).`
+        );
+      }
+      if (duplicateCount > 0) {
+        parts.push(`${duplicateCount} duplicate${duplicateCount === 1 ? "" : "s"} skipped.`);
+      }
+      if (trimmed > 0) {
+        parts.push(`Only the first ${maxFiles} images were uploaded at once.`);
+      }
+      if (parts.length > 0) setMessage(parts.join(" "));
+      if (failedCount > 0) {
+        setError(`${failedCount} file${failedCount === 1 ? "" : "s"} failed to upload.`);
+      }
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not upload media");
     } finally {
       setBusy(false);
+      setUploadProgress(null);
       e.target.value = "";
     }
   }
@@ -201,10 +240,15 @@ export default function MemorialPhotosPage() {
         </label>
         <div className="flex flex-wrap gap-2">
           <label className="inline-flex cursor-pointer items-center rounded-lg bg-maroon-700 px-4 py-2.5 text-sm text-white hover:bg-maroon-800 disabled:opacity-50 sm:py-2">
-            {busy ? "Working…" : `Choose ${uploadKind}`}
+            {busy
+              ? uploadProgress ?? "Working…"
+              : uploadKind === "photo"
+                ? `Choose photos (up to ${MAX_BATCH_PHOTOS})`
+                : `Choose ${uploadKind}`}
             <input
               type="file"
               accept={ACCEPT[uploadKind]}
+              multiple={uploadKind === "photo"}
               className="hidden"
               disabled={busy}
               onChange={handleUpload}
