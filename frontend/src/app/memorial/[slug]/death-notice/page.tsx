@@ -11,7 +11,7 @@ import type { MediaItem, Memorial } from "@/lib/types";
 export default function DeathNoticePage() {
   const { slug } = useParams<{ slug: string }>();
   const [memorial, setMemorial] = useState<Memorial | null>(null);
-  const [noticeImageUrl, setNoticeImageUrl] = useState<string | null>(null);
+  const [noticeImageUrls, setNoticeImageUrls] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -20,19 +20,35 @@ export default function DeathNoticePage() {
       .getPublic(slug)
       .then(async (m) => {
         setMemorial(m);
-        const imgId = m.bookConfig?.deathNotice?.imageMediaId;
-        if (imgId) {
+        const dn = m.bookConfig?.deathNotice;
+        const imgIds = [
+          ...new Set([
+            ...(dn?.imageMediaIds ?? []),
+            ...(dn?.imageMediaId ? [dn.imageMediaId] : []),
+          ]),
+        ];
+        if (imgIds.length > 0) {
           const media = await api.media
             .listPublic(m.memorialId)
             .catch(() => [] as MediaItem[]);
-          const found = media.find((x) => x.mediaId === imgId);
-          if (found?.fileUrl) setNoticeImageUrl(found.fileUrl);
+          const urls = imgIds
+            .map((mid) => media.find((x) => x.mediaId === mid)?.fileUrl)
+            .filter((u): u is string => Boolean(u));
+          setNoticeImageUrls(urls);
         }
       })
       .catch(() => setError("Death notice not found."));
   }, [slug]);
 
   const notice = memorial?.bookConfig?.deathNotice;
+  const headings = [
+    notice?.headingTamil?.trim(),
+    notice?.headingEnglish?.trim(),
+    notice?.headingOther?.trim(),
+    notice?.heading?.trim(),
+  ].filter((h): h is string => Boolean(h));
+  const displayHeading =
+    headings.length > 0 ? headings.join(" · ") : "மரண அறிவித்தல் · Death Notice";
 
   function shareOnWhatsApp() {
     if (!memorial) return;
@@ -102,7 +118,7 @@ export default function DeathNoticePage() {
             <article className="mt-6 rounded-2xl border-2 border-gold-400/70 bg-white p-6 shadow-md sm:p-10">
               <div className="border-b border-gold-300/60 pb-5 text-center">
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-800">
-                  {notice?.heading?.trim() || "மரண அறிவித்தல் · Death Notice"}
+                  {displayHeading}
                 </p>
                 {memorial.profilePhotoUrl && (
                   <div className="mt-4 flex justify-center">
@@ -141,14 +157,18 @@ export default function DeathNoticePage() {
                 )}
               </div>
 
-              {noticeImageUrl && (
-                <div className="mt-6 flex justify-center">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={noticeImageUrl}
-                    alt="Death notice sent to media"
-                    className="max-h-[38rem] w-auto rounded-xl border border-stone-200 object-contain shadow-sm"
-                  />
+              {noticeImageUrls.length > 0 && (
+                <div className="mt-6 space-y-4">
+                  {noticeImageUrls.map((url, idx) => (
+                    <div key={`${url}-${idx}`} className="flex justify-center">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={url}
+                        alt={`Death notice ${idx + 1}`}
+                        className="max-h-[42rem] w-auto rounded-xl border border-stone-200 object-contain shadow-sm"
+                      />
+                    </div>
+                  ))}
                 </div>
               )}
 
@@ -156,7 +176,7 @@ export default function DeathNoticePage() {
                 <div className="mt-6 whitespace-pre-wrap text-sm leading-relaxed text-stone-800 sm:text-base">
                   {notice.body}
                 </div>
-              ) : !noticeImageUrl ? (
+              ) : noticeImageUrls.length === 0 ? (
                 <p className="mt-6 text-center text-sm text-stone-500">
                   The family has not added the death notice text or media image
                   yet.

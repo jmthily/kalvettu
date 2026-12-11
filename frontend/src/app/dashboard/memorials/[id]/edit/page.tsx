@@ -295,6 +295,20 @@ export default function EditMemorialPage() {
     setError(null);
     const fd = new FormData(e.currentTarget);
 
+    if (deathNotice.enabled) {
+      const hasHeading = Boolean(
+        deathNotice.headingTamil?.trim() ||
+          deathNotice.headingEnglish?.trim() ||
+          deathNotice.headingOther?.trim() ||
+          deathNotice.heading?.trim()
+      );
+      if (!hasHeading) {
+        setError("Please enter at least one Death Notice heading (Tamil, English, or another language).");
+        setLoading(false);
+        return;
+      }
+    }
+
     try {
       const payload = {
         fullName: fd.get("full_name"),
@@ -796,38 +810,71 @@ export default function EditMemorialPage() {
             </label>
             {deathNotice.enabled && (
               <div className="space-y-3 pt-1">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <label className="block text-xs text-stone-700">
-                    Heading
+                    Heading — Tamil
                     <input
                       type="text"
-                      value={deathNotice.heading ?? ""}
+                      value={deathNotice.headingTamil ?? ""}
                       onChange={(e) =>
                         setDeathNotice((prev) => ({
                           ...prev,
-                          heading: e.target.value,
+                          headingTamil: e.target.value,
                         }))
                       }
-                      placeholder="மரண அறிவித்தல் · Death Notice"
+                      placeholder="மரண அறிவித்தல்"
                       className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
                     />
                   </label>
                   <label className="block text-xs text-stone-700">
-                    Media / Newspaper name (optional)
+                    Heading — English
                     <input
                       type="text"
-                      value={deathNotice.mediaOutlet ?? ""}
+                      value={deathNotice.headingEnglish ?? ""}
                       onChange={(e) =>
                         setDeathNotice((prev) => ({
                           ...prev,
-                          mediaOutlet: e.target.value,
+                          headingEnglish: e.target.value,
                         }))
                       }
-                      placeholder="e.g. Virakesari, TamilMirror, Lankasri"
+                      placeholder="Death Notice"
+                      className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
+                    />
+                  </label>
+                  <label className="block text-xs text-stone-700">
+                    Heading — Other language
+                    <input
+                      type="text"
+                      value={deathNotice.headingOther ?? ""}
+                      onChange={(e) =>
+                        setDeathNotice((prev) => ({
+                          ...prev,
+                          headingOther: e.target.value,
+                        }))
+                      }
+                      placeholder="Optional (e.g. Sinhala / French)"
                       className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
                     />
                   </label>
                 </div>
+                <p className="text-[11px] text-stone-500">
+                  At least one heading is required when the Death Notice page is enabled.
+                </p>
+                <label className="block text-xs text-stone-700">
+                  Media / Newspaper name (optional)
+                  <input
+                    type="text"
+                    value={deathNotice.mediaOutlet ?? ""}
+                    onChange={(e) =>
+                      setDeathNotice((prev) => ({
+                        ...prev,
+                        mediaOutlet: e.target.value,
+                      }))
+                    }
+                    placeholder="e.g. Virakesari, TamilMirror, Lankasri"
+                    className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
+                  />
+                </label>
                 <label className="block text-xs text-stone-700">
                   Death notice text (Tamil / English)
                   <textarea
@@ -843,71 +890,122 @@ export default function EditMemorialPage() {
                     className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
                   />
                 </label>
-                <div className="flex flex-wrap items-center gap-3">
-                  <label className="inline-flex cursor-pointer items-center rounded-lg border border-maroon-300 bg-white px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-50">
-                    {deathNoticeUploading
-                      ? "Uploading…"
-                      : deathNotice.imageMediaId
-                        ? "Replace notice image"
-                        : "Upload media notice image (optional)"}
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      className="hidden"
-                      disabled={deathNoticeUploading}
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = "";
-                        if (!file) return;
-                        setDeathNoticeUploading(true);
-                        setError(null);
-                        try {
-                          const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-                          const contentType = (file.type || "").split(";")[0].trim() || "image/jpeg";
-                          const { mediaId, fileKey, uploadUrl } = await api.media.presign(id, {
-                            mediaType: "photo",
-                            contentType,
-                            fileSize: file.size,
-                            fileExtension: ext,
-                          });
-                          const put = await fetch(uploadUrl, {
-                            method: "PUT",
-                            body: file,
-                            headers: { "Content-Type": contentType },
-                          });
-                          if (!put.ok) throw new Error("Upload failed");
-                          const saved = await api.media.confirm(id, {
-                            mediaId,
-                            fileKey,
-                            mediaType: "photo",
-                            contentType,
-                            fileSize: file.size,
-                            fileExtension: ext,
-                            caption: `${KALVETTU_ASSET_CAPTION_PREFIX}Death notice`,
-                            privacyLevel: "public",
-                          });
-                          const finalId = saved.mediaId || mediaId;
-                          await api.media.approve(id, finalId, true).catch(() => {});
-                          setDeathNotice((prev) => ({ ...prev, imageMediaId: finalId }));
-                        } catch (err) {
-                          setError(err instanceof Error ? err.message : "Could not upload notice image");
-                        } finally {
-                          setDeathNoticeUploading(false);
-                        }
-                      }}
-                    />
-                  </label>
-                  {deathNotice.imageMediaId && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setDeathNotice((prev) => ({ ...prev, imageMediaId: undefined }))
-                      }
-                      className="text-xs text-red-600 underline"
-                    >
-                      Remove image
-                    </button>
-                  )}
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="inline-flex cursor-pointer items-center rounded-lg border border-maroon-300 bg-white px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-50">
+                      {deathNoticeUploading
+                        ? "Uploading…"
+                        : "Upload media notice image(s)"}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        multiple
+                        className="hidden"
+                        disabled={deathNoticeUploading}
+                        onChange={async (e) => {
+                          const files = Array.from(e.target.files ?? []);
+                          e.target.value = "";
+                          if (files.length === 0) return;
+                          setDeathNoticeUploading(true);
+                          setError(null);
+                          try {
+                            const uploadedIds: string[] = [];
+                            for (const file of files) {
+                              const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+                              const contentType = (file.type || "").split(";")[0].trim() || "image/jpeg";
+                              const { mediaId, fileKey, uploadUrl } = await api.media.presign(id, {
+                                mediaType: "photo",
+                                contentType,
+                                fileSize: file.size,
+                                fileExtension: ext,
+                              });
+                              const put = await fetch(uploadUrl, {
+                                method: "PUT",
+                                body: file,
+                                headers: { "Content-Type": contentType },
+                              });
+                              if (!put.ok) throw new Error("Upload failed");
+                              const saved = await api.media.confirm(id, {
+                                mediaId,
+                                fileKey,
+                                mediaType: "photo",
+                                contentType,
+                                fileSize: file.size,
+                                fileExtension: ext,
+                                caption: `${KALVETTU_ASSET_CAPTION_PREFIX}Death notice`,
+                                privacyLevel: "public",
+                              });
+                              const finalId = saved.mediaId || mediaId;
+                              await api.media.approve(id, finalId, true).catch(() => {});
+                              uploadedIds.push(finalId);
+                            }
+                            setDeathNotice((prev) => {
+                              const existing = [
+                                ...(prev.imageMediaIds ?? []),
+                                ...(prev.imageMediaId ? [prev.imageMediaId] : []),
+                              ];
+                              const merged = [...new Set([...existing, ...uploadedIds])];
+                              return {
+                                ...prev,
+                                imageMediaId: undefined,
+                                imageMediaIds: merged,
+                              };
+                            });
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : "Could not upload notice image");
+                          } finally {
+                            setDeathNoticeUploading(false);
+                          }
+                        }}
+                      />
+                    </label>
+                    {(() => {
+                      const ids = [
+                        ...(deathNotice.imageMediaIds ?? []),
+                        ...(deathNotice.imageMediaId ? [deathNotice.imageMediaId] : []),
+                      ];
+                      if (ids.length === 0) return null;
+                      return (
+                        <span className="text-xs text-stone-600">
+                          {ids.length} notice image{ids.length === 1 ? "" : "s"} attached
+                        </span>
+                      );
+                    })()}
+                  </div>
+                  {(() => {
+                    const ids = [
+                      ...new Set([
+                        ...(deathNotice.imageMediaIds ?? []),
+                        ...(deathNotice.imageMediaId ? [deathNotice.imageMediaId] : []),
+                      ]),
+                    ];
+                    if (ids.length === 0) return null;
+                    return (
+                      <div className="flex flex-wrap gap-2">
+                        {ids.map((imgId, idx) => (
+                          <span
+                            key={imgId}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs text-stone-700"
+                          >
+                            Notice image {idx + 1}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDeathNotice((prev) => ({
+                                  ...prev,
+                                  imageMediaId: prev.imageMediaId === imgId ? undefined : prev.imageMediaId,
+                                  imageMediaIds: (prev.imageMediaIds ?? []).filter((x) => x !== imgId),
+                                }))
+                              }
+                              className="text-red-600 hover:underline"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             )}

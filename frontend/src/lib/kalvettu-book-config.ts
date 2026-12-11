@@ -234,11 +234,18 @@ export interface CustomBookPage {
 
 export interface DeathNoticeConfig {
   enabled?: boolean;
+  /** Legacy single heading (kept for backwards compatibility). */
   heading?: string;
+  headingTamil?: string;
+  headingEnglish?: string;
+  headingOther?: string;
   mediaOutlet?: string;
   publishedDate?: string;
   body?: string;
+  /** Legacy single image ID (kept for backwards compatibility). */
   imageMediaId?: string;
+  /** Multiple uploaded media/newspaper death notice image IDs. */
+  imageMediaIds?: string[];
 }
 
 export interface FuneralVideoItem {
