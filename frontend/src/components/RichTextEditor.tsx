@@ -165,38 +165,97 @@ export function RichTextEditor({
     syncValue();
   }
 
-  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const selectedImgRef = useRef<HTMLImageElement | null>(null);
+  const [selectedImgWidth, setSelectedImgWidth] = useState<number | null>(null);
 
-    if (imageCount >= MAX_TRIBUTE_IMAGES) {
+  function selectImageElement(img: HTMLImageElement | null) {
+    selectedImgRef.current = img;
+    if (!img) {
+      setSelectedImgWidth(null);
+      return;
+    }
+    const pctMatch = /^(\d+(?:\.\d+)?)%$/.exec(img.style.width || "");
+    if (pctMatch) {
+      setSelectedImgWidth(Math.round(Number(pctMatch[1])));
+    } else if (editorRef.current && editorRef.current.clientWidth > 0 && img.clientWidth > 0) {
+      const pct = Math.round((img.clientWidth / editorRef.current.clientWidth) * 100);
+      setSelectedImgWidth(Math.max(20, Math.min(100, pct)));
+    } else {
+      setSelectedImgWidth(100);
+    }
+  }
+
+  function resizeSelectedImage(pct: number) {
+    const img = selectedImgRef.current;
+    if (!img) return;
+    const clamped = Math.max(20, Math.min(100, Math.round(pct)));
+    img.style.width = `${clamped}%`;
+    img.style.maxWidth = "100%";
+    img.style.height = "auto";
+    setSelectedImgWidth(clamped);
+    syncValue();
+  }
+
+  function removeSelectedImage() {
+    const img = selectedImgRef.current;
+    if (!img) return;
+    img.remove();
+    selectedImgRef.current = null;
+    setSelectedImgWidth(null);
+    syncValue();
+  }
+
+  function handleEditorClick(e: React.MouseEvent<HTMLDivElement>) {
+    if (e.target instanceof HTMLImageElement) {
+      selectImageElement(e.target);
+    } else if (selectedImgRef.current) {
+      selectImageElement(null);
+    }
+  }
+
+  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = Array.from(e.target.files ?? []);
+    if (picked.length === 0) return;
+
+    const remaining = MAX_TRIBUTE_IMAGES - imageCount;
+    if (remaining <= 0) {
       setUploadError(`You can add up to ${MAX_TRIBUTE_IMAGES} images per memory.`);
       e.target.value = "";
       return;
     }
 
+    const batch = picked.slice(0, remaining);
+    const trimmedCount = picked.length - batch.length;
+
     setUploading(true);
-    setUploadError(null);
+    setUploadError(
+      trimmedCount > 0
+        ? `Only ${remaining} more image(s) can be added (max ${MAX_TRIBUTE_IMAGES} per memory).`
+        : null
+    );
     try {
-      const { fileKey, uploadUrl } = await api.tributes.presignImage(memorialId, {
-        contentType: file.type,
-        fileSize: file.size,
-        fileExtension: fileExtension(file.name),
-      });
+      for (const file of batch) {
+        const contentType = (file.type || "").split(";")[0].trim() || "image/jpeg";
+        const { fileKey, uploadUrl } = await api.tributes.presignImage(memorialId, {
+          contentType,
+          fileSize: file.size,
+          fileExtension: fileExtension(file.name),
+        });
 
-      const uploadRes = await fetch(uploadUrl, {
-        method: "PUT",
-        body: file,
-        headers: { "Content-Type": file.type },
-      });
-      if (!uploadRes.ok) throw new Error("Image upload failed");
+        const uploadRes = await fetch(uploadUrl, {
+          method: "PUT",
+          body: file,
+          headers: { "Content-Type": contentType },
+        });
+        if (!uploadRes.ok) throw new Error("Image upload failed");
 
-      const { imageUrl } = await api.tributes.confirmImage(memorialId, fileKey);
-      urlToKeyRef.current.set(imageUrl, fileKey);
+        const { imageUrl } = await api.tributes.confirmImage(memorialId, fileKey);
+        urlToKeyRef.current.set(imageUrl, fileKey);
 
-      editorRef.current?.focus();
-      document.execCommand("insertImage", false, imageUrl);
-      syncValue();
+        editorRef.current?.focus();
+        document.execCommand("insertImage", false, imageUrl);
+        syncValue();
+      }
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : "Could not upload image");
     } finally {
@@ -255,12 +314,50 @@ export function RichTextEditor({
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
+              multiple
               className="hidden"
               disabled={uploading || imageCount >= MAX_TRIBUTE_IMAGES}
               onChange={handleImageUpload}
             />
           </label>
         </div>
+
+        {selectedImgWidth !== null && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 bg-maroon-50/60 px-2.5 py-1.5 text-xs text-maroon-900">
+            <span className="font-medium">Image size:</span>
+            {[30, 50, 75, 100].map((pct) => (
+              <button
+                key={pct}
+                type="button"
+                onClick={() => resizeSelectedImage(pct)}
+                className={`rounded border px-2 py-0.5 ${
+                  selectedImgWidth === pct
+                    ? "border-maroon-700 bg-maroon-700 text-white"
+                    : "border-stone-300 bg-white text-stone-700 hover:bg-stone-50"
+                }`}
+              >
+                {pct}%
+              </button>
+            ))}
+            <input
+              type="range"
+              min={20}
+              max={100}
+              value={selectedImgWidth}
+              onChange={(e) => resizeSelectedImage(Number(e.target.value))}
+              aria-label="Image width percentage"
+              className="w-24 accent-maroon-700"
+            />
+            <span className="w-9 text-right text-stone-600">{selectedImgWidth}%</span>
+            <button
+              type="button"
+              onClick={removeSelectedImage}
+              className="ml-auto rounded border border-red-200 bg-white px-2 py-0.5 text-red-700 hover:bg-red-50"
+            >
+              Remove
+            </button>
+          </div>
+        )}
 
         <div
           ref={editorRef}
@@ -270,6 +367,7 @@ export function RichTextEditor({
           aria-required={required}
           data-placeholder={placeholder}
           className="rich-text-editor min-h-[180px] px-3 py-3 text-sm leading-relaxed text-stone-700 outline-none"
+          onClick={handleEditorClick}
           onInput={handleEditorInput}
           onBlur={syncValue}
           suppressContentEditableWarning
