@@ -11,7 +11,7 @@ import type { MediaItem, Memorial } from "@/lib/types";
 export default function DeathNoticePage() {
   const { slug } = useParams<{ slug: string }>();
   const [memorial, setMemorial] = useState<Memorial | null>(null);
-  const [noticeImageUrls, setNoticeImageUrls] = useState<string[]>([]);
+  const [noticeFiles, setNoticeFiles] = useState<{ url: string; isPdf: boolean }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -31,10 +31,16 @@ export default function DeathNoticePage() {
           const media = await api.media
             .listPublic(m.memorialId)
             .catch(() => [] as MediaItem[]);
-          const urls = imgIds
-            .map((mid) => media.find((x) => x.mediaId === mid)?.fileUrl)
-            .filter((u): u is string => Boolean(u));
-          setNoticeImageUrls(urls);
+          const resolved = imgIds
+            .map((mid) => media.find((x) => x.mediaId === mid))
+            .filter((x): x is MediaItem => Boolean(x?.fileUrl))
+            .map((x) => ({
+              url: x.fileUrl!,
+              isPdf:
+                x.mediaType === "document" ||
+                /\.pdf(\?|$)/i.test(x.fileKey || x.fileUrl || ""),
+            }));
+          setNoticeFiles(resolved);
         }
       })
       .catch(() => setError("Death notice not found."));
@@ -157,18 +163,38 @@ export default function DeathNoticePage() {
                 )}
               </div>
 
-              {noticeImageUrls.length > 0 && (
-                <div className="mt-6 space-y-4">
-                  {noticeImageUrls.map((url, idx) => (
-                    <div key={`${url}-${idx}`} className="flex justify-center">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={url}
-                        alt={`Death notice ${idx + 1}`}
-                        className="max-h-[42rem] w-auto rounded-xl border border-stone-200 object-contain shadow-sm"
-                      />
-                    </div>
-                  ))}
+              {noticeFiles.length > 0 && (
+                <div className="mt-6 space-y-5">
+                  {noticeFiles.map((file, idx) =>
+                    file.isPdf ? (
+                      <div key={`${file.url}-${idx}`} className="space-y-2">
+                        <iframe
+                          src={file.url}
+                          title={`Death notice PDF ${idx + 1}`}
+                          className="h-[46rem] w-full rounded-xl border border-stone-200 bg-white shadow-sm"
+                        />
+                        <div className="no-print text-center">
+                          <a
+                            href={file.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-block rounded-lg border border-maroon-300 bg-white px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-50"
+                          >
+                            Open / Download PDF ↗
+                          </a>
+                        </div>
+                      </div>
+                    ) : (
+                      <div key={`${file.url}-${idx}`} className="flex justify-center">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={file.url}
+                          alt={`Death notice ${idx + 1}`}
+                          className="max-h-[42rem] w-auto rounded-xl border border-stone-200 object-contain shadow-sm"
+                        />
+                      </div>
+                    )
+                  )}
                 </div>
               )}
 
@@ -176,7 +202,7 @@ export default function DeathNoticePage() {
                 <div className="mt-6 whitespace-pre-wrap text-sm leading-relaxed text-stone-800 sm:text-base">
                   {notice.body}
                 </div>
-              ) : noticeImageUrls.length === 0 ? (
+              ) : noticeFiles.length === 0 ? (
                 <p className="mt-6 text-center text-sm text-stone-500">
                   The family has not added the death notice text or media image
                   yet.
@@ -199,7 +225,9 @@ export default function DeathNoticePage() {
               </div>
             </article>
 
-            <OtherKalvettuStrip excludeSlug={slug} />
+            {notice?.showOtherKalvettu !== false && (
+              <OtherKalvettuStrip excludeSlug={slug} />
+            )}
           </>
         ) : null}
       </div>

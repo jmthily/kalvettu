@@ -810,6 +810,20 @@ export default function EditMemorialPage() {
             </label>
             {deathNotice.enabled && (
               <div className="space-y-3 pt-1">
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-stone-700">
+                  <input
+                    type="checkbox"
+                    checked={deathNotice.showOtherKalvettu !== false}
+                    onChange={(e) =>
+                      setDeathNotice((prev) => ({
+                        ...prev,
+                        showOtherKalvettu: e.target.checked,
+                      }))
+                    }
+                    className="rounded border-stone-300 text-maroon-700"
+                  />
+                  Show other Kalvettu memorial pages (rotating links at bottom of Death Notice)
+                </label>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <label className="block text-xs text-stone-700">
                     Heading — Tamil
@@ -895,10 +909,10 @@ export default function EditMemorialPage() {
                     <label className="inline-flex cursor-pointer items-center rounded-lg border border-maroon-300 bg-white px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-50">
                       {deathNoticeUploading
                         ? "Uploading…"
-                        : "Upload media notice image(s)"}
+                        : "Upload media notice image(s) or PDF"}
                       <input
                         type="file"
-                        accept="image/jpeg,image/png,image/webp"
+                        accept="image/jpeg,image/png,image/webp,application/pdf"
                         multiple
                         className="hidden"
                         disabled={deathNoticeUploading}
@@ -912,12 +926,16 @@ export default function EditMemorialPage() {
                             const uploadedIds: string[] = [];
                             for (const file of files) {
                               const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-                              const contentType = (file.type || "").split(";")[0].trim() || "image/jpeg";
+                              const isPdf = file.type === "application/pdf" || ext === "pdf";
+                              const contentType = isPdf
+                                ? "application/pdf"
+                                : (file.type || "").split(";")[0].trim() || "image/jpeg";
+                              const mediaType = isPdf ? "document" : "photo";
                               const { mediaId, fileKey, uploadUrl } = await api.media.presign(id, {
-                                mediaType: "photo",
+                                mediaType,
                                 contentType,
                                 fileSize: file.size,
-                                fileExtension: ext,
+                                fileExtension: isPdf ? "pdf" : ext,
                               });
                               const put = await fetch(uploadUrl, {
                                 method: "PUT",
@@ -928,10 +946,10 @@ export default function EditMemorialPage() {
                               const saved = await api.media.confirm(id, {
                                 mediaId,
                                 fileKey,
-                                mediaType: "photo",
+                                mediaType,
                                 contentType,
                                 fileSize: file.size,
-                                fileExtension: ext,
+                                fileExtension: isPdf ? "pdf" : ext,
                                 caption: `${KALVETTU_ASSET_CAPTION_PREFIX}Death notice`,
                                 privacyLevel: "public",
                               });

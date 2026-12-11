@@ -246,6 +246,8 @@ export interface DeathNoticeConfig {
   imageMediaId?: string;
   /** Multiple uploaded media/newspaper death notice image IDs. */
   imageMediaIds?: string[];
+  /** Show rotating links to other public Kalvettu pages on the Death Notice page (defaults to true). */
+  showOtherKalvettu?: boolean;
 }
 
 export interface FuneralVideoItem {
