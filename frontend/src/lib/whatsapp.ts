@@ -21,6 +21,24 @@ export function buildEventWhatsAppShare(opts: EventWhatsAppOptions): string {
   return `https://wa.me/?text=${encodeURIComponent(buildEventWhatsAppText(opts))}`;
 }
 
+function supportsFileShare(): boolean {
+  if (
+    typeof navigator === "undefined" ||
+    typeof navigator.share !== "function" ||
+    typeof navigator.canShare !== "function" ||
+    typeof File === "undefined"
+  ) {
+    return false;
+  }
+  try {
+    return navigator.canShare({
+      files: [new File([new Uint8Array(1)], "photo.jpg", { type: "image/jpeg" })],
+    });
+  } catch {
+    return false;
+  }
+}
+
 async function fetchImageFiles(urls: string[]): Promise<File[]> {
   const files: File[] = [];
   for (let i = 0; i < urls.length; i++) {
@@ -48,7 +66,6 @@ async function copyImageToClipboard(file: File): Promise<boolean> {
     return false;
   }
   try {
-    // Most desktop browsers require image/png for ClipboardItem
     let pngBlob: Blob = file;
     if (file.type !== "image/png" && typeof createImageBitmap === "function") {
       const bmp = await createImageBitmap(file);
@@ -85,12 +102,12 @@ function triggerFileDownload(file: File) {
 
 /**
  * Shares an event invitation to WhatsApp.
- * When `attachImages` is true and `photoUrls` are provided:
- * 1. On mobile / browsers supporting Web Share with files, opens the native share sheet
- *    (pick WhatsApp) with the actual image files attached alongside the invite text.
- * 2. On desktop browsers where `wa.me` cannot auto-attach binary files, copies the event
- *    image to the clipboard (or downloads it) so the user can press Cmd+V / Ctrl+V right
- *    inside WhatsApp Web, and opens WhatsApp with the invite text & RSVP link.
+ *
+ * IMPORTANT: Browsers block `window.open()` if called after an `await` (popup blocker).
+ * So on desktop (where `navigator.canShare({ files })` is false), we open WhatsApp
+ * synchronously during the click gesture, and copy/download the photo(s) alongside it.
+ * On mobile (where `navigator.canShare({ files })` is true), we share the actual files
+ * via the native share sheet and fall back to navigating directly if needed.
  */
 export async function shareEventOnWhatsApp(
   opts: EventWhatsAppOptions & {
@@ -99,52 +116,69 @@ export async function shareEventOnWhatsApp(
   }
 ): Promise<{ mode: "native-files" | "wa-link" | "cancelled"; note?: string }> {
   const text = buildEventWhatsAppText(opts);
-  const wantImages = Boolean(opts.attachImages && opts.photoUrls && opts.photoUrls.length > 0);
-  const files = wantImages ? await fetchImageFiles(opts.photoUrls!) : [];
-
-  if (
-    wantImages &&
-    files.length > 0 &&
-    typeof navigator !== "undefined" &&
-    typeof navigator.share === "function" &&
-    typeof navigator.canShare === "function" &&
-    navigator.canShare({ files })
-  ) {
-    try {
-      await navigator.share({
-        title: opts.title,
-        text,
-        files,
-      });
-      return { mode: "native-files" };
-    } catch (err) {
-      if (err instanceof Error && err.name === "AbortError") {
-        return { mode: "cancelled" };
-      }
-      // Fall through to desktop WhatsApp Web flow
-    }
-  }
-
-  let desktopNote: string | undefined;
-  if (wantImages) {
-    if (files.length > 0) {
-      const copied = await copyImageToClipboard(files[0]);
-      if (copied) {
-        desktopNote =
-          "Event photo copied to your clipboard — press Cmd+V / Ctrl+V inside WhatsApp to attach it with the message.";
-      } else {
-        files.forEach(triggerFileDownload);
-        desktopNote =
-          "Event photo downloaded — drag it into WhatsApp to attach it with the message.";
-      }
-    } else {
-      desktopNote =
-        "Opened WhatsApp with the invite link (WhatsApp Web cannot auto-attach remote images from desktop).";
-    }
-  }
-
   const url = buildEventWhatsAppShare(opts);
-  window.open(url, "_blank", "noopener,noreferrer");
+  const wantImages = Boolean(opts.attachImages && opts.photoUrls && opts.photoUrls.length > 0);
+
+  // Fast path: no image attachment requested -> open WhatsApp synchronously.
+  if (!wantImages) {
+    window.open(url, "_blank", "noopener,noreferrer");
+    return { mode: "wa-link" };
+  }
+
+  // Mobile / browsers supporting Web Share API with files:
+  if (supportsFileShare()) {
+    const files = await fetchImageFiles(opts.photoUrls!);
+    if (files.length > 0) {
+      try {
+        await navigator.share({
+          title: opts.title,
+          text,
+          files,
+        });
+        return { mode: "native-files" };
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          return { mode: "cancelled" };
+        }
+        // Fallback if gesture expired or share failed: open WhatsApp directly
+        window.location.href = url;
+        return {
+          mode: "wa-link",
+          note: "Opened WhatsApp with the invite message.",
+        };
+      }
+    }
+    // Photos couldn't be fetched (e.g. CORS) -> still open WhatsApp immediately
+    window.location.href = url;
+    return {
+      mode: "wa-link",
+      note: "Opened WhatsApp with the invite message.",
+    };
+  }
+
+  // Desktop browsers: open WhatsApp SYNCHRONOUSLY before any await so popup blockers never block it!
+  const popup = window.open(url, "_blank", "noopener,noreferrer");
+  if (!popup) {
+    window.location.href = url;
+  }
+
+  const files = await fetchImageFiles(opts.photoUrls!);
+  let desktopNote: string | undefined;
+  if (files.length > 0) {
+    const copied = await copyImageToClipboard(files[0]);
+    if (copied) {
+      desktopNote =
+        "WhatsApp opened & event photo copied to clipboard — press Cmd+V / Ctrl+V in WhatsApp to attach it.";
+    } else {
+      files.forEach(triggerFileDownload);
+      desktopNote =
+        "WhatsApp opened & event photo downloaded — drag it into WhatsApp to attach it.";
+    }
+  } else {
+    desktopNote =
+      "Opened WhatsApp with the invite message & RSVP link.";
+  }
+
   return {
     mode: "wa-link",
     note: desktopNote,
