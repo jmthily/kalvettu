@@ -223,6 +223,7 @@ function MemorialContent({
             burstGesture={burstGesture}
             burstNonce={burstKey}
             size={memorial.portraitSize}
+            scalePct={memorial.bookConfig?.portraitScalePct}
             shape={memorial.portraitShape}
             frameStyle={memorial.portraitFrameStyle}
             garland={memorial.portraitGarland}
@@ -1391,6 +1392,7 @@ function BookMemorial({
                     name={memorial.fullName}
                     care={[]}
                     size={innerCfg.photoSize ?? "lg"}
+                    scalePct={innerCfg.photoScalePct}
                     shape={innerShape}
                     frameStyle={innerFrameStyle}
                     garland={innerGarlandStyle !== "none"}

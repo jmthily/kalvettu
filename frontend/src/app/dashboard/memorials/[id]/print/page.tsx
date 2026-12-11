@@ -657,6 +657,7 @@ export default function MemorialKalvettuPage() {
                     <option value="circle">Circle (வட்டம்)</option>
                     <option value="oval">Oval (நீள்வட்டம்)</option>
                     <option value="square">Square (சதுரம்)</option>
+                    <option value="rectangle">Rectangle (செவ்வகம்)</option>
                   </select>
                 </label>
 
@@ -716,10 +717,29 @@ export default function MemorialKalvettuPage() {
                     }}
                     className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
                   >
-                    <option value="sm">Small</option>
-                    <option value="md">Medium</option>
-                    <option value="lg">Large</option>
+                    <option value="sm">Small (~5 cm)</option>
+                    <option value="md">Medium (~7 cm)</option>
+                    <option value="lg">Large (~9 cm)</option>
                   </select>
+                </label>
+
+                <label className="flex flex-col gap-1 text-xs font-medium text-stone-700">
+                  Fine-tune size ({innerCover.photoScalePct ?? 100}%)
+                  <input
+                    type="range"
+                    min={50}
+                    max={130}
+                    step={5}
+                    value={innerCover.photoScalePct ?? 100}
+                    onChange={(e) => {
+                      setInnerCover((p) => ({
+                        ...p,
+                        photoScalePct: Number(e.target.value),
+                      }));
+                      markDirty();
+                    }}
+                    className="mt-1.5 w-32 accent-maroon-700"
+                  />
                 </label>
 
                 <label className="flex items-center gap-2 self-end rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-700">
@@ -944,6 +964,7 @@ export default function MemorialKalvettuPage() {
                         name={memorial.fullName}
                         care={[]}
                         size={innerCover.photoSize ?? "lg"}
+                        scalePct={innerCover.photoScalePct}
                         shape={innerCover.shape ?? "oval"}
                         frameStyle={innerCover.frameStyle ?? "ornate"}
                         garland={(innerCover.garlandStyle ?? "thick") !== "none"}

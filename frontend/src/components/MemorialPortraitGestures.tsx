@@ -329,6 +329,7 @@ export function MemorialPortraitGestures({
   burstGesture,
   burstNonce = 0,
   size,
+  scalePct,
   shape,
   frameStyle,
   garland,
@@ -343,6 +344,7 @@ export function MemorialPortraitGestures({
   burstGesture?: CareGestureKind | null;
   burstNonce?: number;
   size?: PortraitSize | string | null;
+  scalePct?: number;
   shape?: PortraitShape | string | null;
   frameStyle?: PortraitFrameStyle | string | null;
   garland?: boolean | string | null;
@@ -357,7 +359,11 @@ export function MemorialPortraitGestures({
   const [rotationOrder, setRotationOrder] = useState<CareGesture[]>([]);
 
   const preset = normalizePortraitSize(size);
-  const cm = portraitSizeCm(preset);
+  const clampedScale =
+    typeof scalePct === "number" && Number.isFinite(scalePct)
+      ? Math.max(50, Math.min(130, scalePct)) / 100
+      : 1;
+  const cm = Number((portraitSizeCm(preset) * clampedScale).toFixed(2));
   const ratio = cm / 21;
   const coverShape = normalizePortraitShape(shape);
   const frame = normalizePortraitFrameStyle(frameStyle);
@@ -365,7 +371,7 @@ export function MemorialPortraitGestures({
   const showGarland = style !== "none";
   const placement = normalizePortraitGesturePlacement(gesturePlacement);
   const useRichDecor = normalizePortraitRichDecor(richDecor);
-  const isSquare = coverShape === "square";
+  const isSquare = coverShape === "square" || coverShape === "rectangle";
   const useTray = placement === "tray";
   const showOrnateChrome = frame === "ornate";
 

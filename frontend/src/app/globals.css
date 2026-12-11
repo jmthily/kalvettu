@@ -1759,8 +1759,42 @@ html {
 }
 
 .memorial-portrait--circle.memorial-portrait--gestures-tray
+  .memorial-portrait__photo-shell,
+.memorial-portrait--oval.memorial-portrait--gestures-tray
   .memorial-portrait__photo-shell {
   transform: none;
+}
+
+/* True vertical oval (distinct from 1:1 circle), centered cleanly inside its stage */
+.memorial-portrait--oval .memorial-altar__stage {
+  align-items: center;
+  min-height: calc(var(--portrait-display-size) * 1.32);
+}
+
+.memorial-portrait--oval .memorial-altar__frame-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--portrait-display-size) * 1.32);
+  padding-block: 0.5rem;
+}
+
+.memorial-portrait--oval .memorial-portrait__photo-shell {
+  position: relative;
+  left: auto;
+  top: auto;
+  transform: none;
+  width: var(--portrait-display-size);
+  height: calc(var(--portrait-display-size) * 1.25);
+}
+
+.memorial-portrait--oval .memorial-portrait__photo--circle {
+  border-radius: 50%;
+}
+
+/* Rectangle frame keeps the tall 5:6 portrait aspect ratio */
+.memorial-portrait--rectangle .memorial-altar__frame {
+  aspect-ratio: 5 / 6;
 }
 
 .memorial-portrait__photo {
@@ -1852,6 +1886,19 @@ html {
       #a16207 92%,
       #e8c547 100%
     );
+}
+
+/* True 1:1 square frame with balanced padding so portrait photos never look squashed */
+.memorial-portrait--square .memorial-altar__frame {
+  aspect-ratio: 1 / 1;
+}
+
+.memorial-portrait--square .memorial-altar__frame--ornate {
+  padding: clamp(0.5rem, 5%, 0.85rem);
+}
+
+.memorial-portrait--square .memorial-altar__frame--medium {
+  padding: clamp(0.3rem, 3%, 0.45rem);
 }
 
 /* Decorative thick ≈ 1 cm */

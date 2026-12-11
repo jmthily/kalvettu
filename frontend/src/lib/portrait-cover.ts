@@ -1,6 +1,6 @@
 /** Public memorial cover / portrait presentation options. */
 
-export type PortraitShape = "circle" | "square";
+export type PortraitShape = "circle" | "oval" | "square" | "rectangle";
 export type PortraitGesturePlacement = "around" | "tray";
 export type PortraitBackdrop = "maroon" | "black";
 /** none = off; thin = rim U (face clear); thick = fuller mala. */
@@ -15,9 +15,19 @@ export const PORTRAIT_SHAPE_OPTIONS = [
     hint: "Classic round memorial photo",
   },
   {
+    value: "oval" as const,
+    label: "Oval",
+    hint: "Tall portrait oval frame",
+  },
+  {
     value: "square" as const,
     label: "Square frame",
-    hint: "Rectangular gold frame with side lamps",
+    hint: "Equal 1:1 square gold frame with side lamps",
+  },
+  {
+    value: "rectangle" as const,
+    label: "Rectangle frame",
+    hint: "Tall 5:6 portrait gold frame with side lamps",
   },
 ] as const;
 
@@ -127,7 +137,10 @@ function asBool(
 export function normalizePortraitShape(
   raw?: string | null
 ): PortraitShape {
-  return raw === "square" ? "square" : DEFAULT_PORTRAIT_SHAPE;
+  if (raw === "oval" || raw === "square" || raw === "rectangle" || raw === "circle") {
+    return raw;
+  }
+  return DEFAULT_PORTRAIT_SHAPE;
 }
 
 export function normalizePortraitFrameStyle(

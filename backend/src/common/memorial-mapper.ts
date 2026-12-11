@@ -39,7 +39,7 @@ export interface MemorialDto {
   bookNanriNavilal?: string;
   bookConfig?: Record<string, unknown>;
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
-  portraitShape?: 'circle' | 'square';
+  portraitShape?: 'circle' | 'oval' | 'square' | 'rectangle';
   portraitFrameStyle?: 'ornate' | 'medium' | 'plain';
   portraitGarland?: boolean;
   portraitGarlandStyle?: 'none' | 'thin' | 'thick' | 'exact';

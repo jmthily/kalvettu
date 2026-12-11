@@ -132,8 +132,10 @@ export interface BookCoverDesign {
 }
 
 export interface InnerCoverConfig {
-  shape?: "circle" | "oval" | "square";
+  shape?: "circle" | "oval" | "square" | "rectangle";
   photoSize?: "sm" | "md" | "lg";
+  /** Fine-grained portrait size percentage (50–130%, default 100). */
+  photoScalePct?: number;
   frameStyle?: "ornate" | "medium" | "plain";
   garlandStyle?: "none" | "thin" | "thick" | "classic";
   bottomFlowers?: boolean;
@@ -276,6 +278,8 @@ export interface KalvettuBookConfig {
   funeralVideos?: FuneralVideoItem[];
   /** Show a decorative bunch of flowers at the bottom rim of the memorial portrait frame. */
   portraitBottomFlowers?: boolean;
+  /** Fine-grained portrait size percentage (50–130%, default 100) on the public memorial page. */
+  portraitScalePct?: number;
   frontCover?: BookCoverDesign;
   backCover?: BookCoverDesign;
   innerCover?: InnerCoverConfig;

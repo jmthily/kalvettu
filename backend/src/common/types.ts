@@ -75,7 +75,7 @@ export interface ProfileRecord {
   /** Public memorial portrait size preset: sm | md | lg | xl. */
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
   /** Circle (classic) or square framed cover. */
-  portraitShape?: 'circle' | 'square';
+  portraitShape?: 'circle' | 'oval' | 'square' | 'rectangle';
   /** ornate (~1cm) | medium (~0.5cm) | plain (~0.25cm). */
   portraitFrameStyle?: 'ornate' | 'medium' | 'plain';
   /** Drape a flower garland over the portrait (legacy; prefer portraitGarlandStyle). */

@@ -126,8 +126,8 @@ export class UpdateMemorialDto {
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
 
   @IsOptional()
-  @IsIn(['circle', 'square'])
-  portraitShape?: 'circle' | 'square';
+  @IsIn(['circle', 'oval', 'square', 'rectangle'])
+  portraitShape?: 'circle' | 'oval' | 'square' | 'rectangle';
 
   @IsOptional()
   @IsIn(['ornate', 'medium', 'plain'])

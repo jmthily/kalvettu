@@ -80,6 +80,7 @@ export default function EditMemorialPage() {
   const [deathNoticeUploading, setDeathNoticeUploading] = useState(false);
   const [funeralVideos, setFuneralVideos] = useState<FuneralVideoItem[]>([]);
   const [portraitBottomFlowers, setPortraitBottomFlowers] = useState(false);
+  const [portraitScalePct, setPortraitScalePct] = useState(100);
   const [portraitSize, setPortraitSize] =
     useState<PortraitSize>(DEFAULT_PORTRAIT_SIZE);
   const [portraitShape, setPortraitShape] =
@@ -115,6 +116,7 @@ export default function EditMemorialPage() {
         setDeathNotice(m.bookConfig?.deathNotice ?? {});
         setFuneralVideos(m.bookConfig?.funeralVideos ?? []);
         setPortraitBottomFlowers(Boolean(m.bookConfig?.portraitBottomFlowers));
+        setPortraitScalePct(m.bookConfig?.portraitScalePct ?? 100);
         setPortraitSize(normalizePortraitSize(m.portraitSize));
         setPortraitShape(normalizePortraitShape(m.portraitShape));
         setPortraitFrameStyle(
@@ -333,6 +335,7 @@ export default function EditMemorialPage() {
           deathNotice,
           funeralVideos: funeralVideos.filter((v) => v.url.trim().length > 0),
           portraitBottomFlowers,
+          portraitScalePct,
         },
         portraitSize,
         portraitShape,
@@ -629,6 +632,32 @@ export default function EditMemorialPage() {
                   className="rounded border-stone-300 text-maroon-700"
                 />
                 Show bunch of flowers at bottom of frame
+              </label>
+              <label className="mt-3 block text-xs text-stone-700">
+                Fine-tune portrait size ({portraitScalePct}%)
+                <div className="mt-1 flex items-center gap-3">
+                  <input
+                    type="range"
+                    min={50}
+                    max={130}
+                    step={5}
+                    value={portraitScalePct}
+                    onChange={(e) => setPortraitScalePct(Number(e.target.value))}
+                    className="w-48 accent-maroon-700"
+                  />
+                  <span className="text-xs font-medium text-maroon-900">
+                    {portraitScalePct}%
+                  </span>
+                  {portraitScalePct !== 100 && (
+                    <button
+                      type="button"
+                      onClick={() => setPortraitScalePct(100)}
+                      className="text-xs text-stone-500 underline"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
               </label>
             </div>
           </div>
