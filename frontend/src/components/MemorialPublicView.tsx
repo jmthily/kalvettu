@@ -242,7 +242,7 @@ function MemorialContent({
           {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
         </p>
         {memorial.village && <p className="mt-1 text-sm text-gold-200">{memorial.village}</p>}
-        <div className="mt-5 sm:mt-6">
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2 sm:mt-6">
           <Link
             href={
               view === "classic"
@@ -254,6 +254,14 @@ function MemorialContent({
           >
             {view === "classic" ? "📖 View as book" : "↩ Back to classic view"}
           </Link>
+          {memorial.bookConfig?.deathNotice?.enabled && (
+            <Link
+              href={`/memorial/${slug}/death-notice`}
+              className="inline-block rounded-lg border border-gold-200 bg-maroon-900/20 px-4 py-2.5 text-sm text-white hover:bg-maroon-900/35 sm:px-5"
+            >
+              Death Notice
+            </Link>
+          )}
         </div>
       </header>
 

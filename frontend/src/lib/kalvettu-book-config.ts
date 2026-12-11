@@ -232,6 +232,15 @@ export interface CustomBookPage {
   style: SectionPageStyle;
 }
 
+export interface DeathNoticeConfig {
+  enabled?: boolean;
+  heading?: string;
+  mediaOutlet?: string;
+  publishedDate?: string;
+  body?: string;
+  imageMediaId?: string;
+}
+
 export interface KalvettuBookConfig {
   /** Per-section display checklist (defaults to true when omitted). */
   visibility?: Partial<Record<KalvettuSectionId, boolean>>;
@@ -241,6 +250,8 @@ export interface KalvettuBookConfig {
   customPages?: CustomBookPage[];
   /** Per-section default expanded (true) or collapsed (false) state on the public memorial view page. */
   sectionExpanded?: Partial<Record<string, boolean>>;
+  /** Optional Death Notice (மரண அறிவித்தல்) page sent to media. */
+  deathNotice?: DeathNoticeConfig;
   frontCover?: BookCoverDesign;
   backCover?: BookCoverDesign;
   innerCover?: InnerCoverConfig;

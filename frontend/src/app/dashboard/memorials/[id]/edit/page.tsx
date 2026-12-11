@@ -9,6 +9,8 @@ import { FormInput, TextAreaInput } from "@/components/FormInput";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import type { MediaItem, Memorial } from "@/lib/types";
+import type { DeathNoticeConfig } from "@/lib/kalvettu-book-config";
+import { KALVETTU_ASSET_CAPTION_PREFIX } from "@/lib/book-cover";
 import {
   DEFAULT_MEMORIAL_SECTION_EXPANDED,
   MEMORIAL_SECTION_LABELS,
@@ -74,6 +76,8 @@ export default function EditMemorialPage() {
   const [sectionExpanded, setSectionExpanded] = useState<
     Record<MemorialSectionKey, boolean>
   >(DEFAULT_MEMORIAL_SECTION_EXPANDED);
+  const [deathNotice, setDeathNotice] = useState<DeathNoticeConfig>({});
+  const [deathNoticeUploading, setDeathNoticeUploading] = useState(false);
   const [portraitSize, setPortraitSize] =
     useState<PortraitSize>(DEFAULT_PORTRAIT_SIZE);
   const [portraitShape, setPortraitShape] =
@@ -106,6 +110,7 @@ export default function EditMemorialPage() {
         setSectionExpanded(
           normalizeSectionExpanded(m.bookConfig?.sectionExpanded)
         );
+        setDeathNotice(m.bookConfig?.deathNotice ?? {});
         setPortraitSize(normalizePortraitSize(m.portraitSize));
         setPortraitShape(normalizePortraitShape(m.portraitShape));
         setPortraitFrameStyle(
@@ -307,6 +312,7 @@ export default function EditMemorialPage() {
         bookConfig: {
           ...(memorial?.bookConfig ?? {}),
           sectionExpanded,
+          deathNotice,
         },
         portraitSize,
         portraitShape,
@@ -991,6 +997,159 @@ export default function EditMemorialPage() {
                 </li>
               ))}
             </ol>
+          </div>
+
+          <div className="rounded-xl border border-stone-200 bg-cream-50/80 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-medium text-stone-800">
+                  Death Notice Page (மரண அறிவித்தல்)
+                </p>
+                <p className="mt-0.5 text-xs text-stone-500">
+                  Display the death notice sent to newspapers or media on a dedicated shareable page.
+                </p>
+              </div>
+              {memorial?.slug && (
+                <Link
+                  href={`/memorial/${memorial.slug}/death-notice`}
+                  target="_blank"
+                  className="rounded-lg border border-maroon-300 bg-white px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-50"
+                >
+                  Open Death Notice page ↗
+                </Link>
+              )}
+            </div>
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-700">
+              <input
+                type="checkbox"
+                checked={Boolean(deathNotice.enabled)}
+                onChange={(e) =>
+                  setDeathNotice((prev) => ({
+                    ...prev,
+                    enabled: e.target.checked,
+                  }))
+                }
+                className="rounded border-stone-300 text-maroon-700"
+              />
+              Enable public Death Notice page
+            </label>
+            {deathNotice.enabled && (
+              <div className="space-y-3 pt-1">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="block text-xs text-stone-700">
+                    Heading
+                    <input
+                      type="text"
+                      value={deathNotice.heading ?? ""}
+                      onChange={(e) =>
+                        setDeathNotice((prev) => ({
+                          ...prev,
+                          heading: e.target.value,
+                        }))
+                      }
+                      placeholder="மரண அறிவித்தல் · Death Notice"
+                      className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
+                    />
+                  </label>
+                  <label className="block text-xs text-stone-700">
+                    Media / Newspaper name (optional)
+                    <input
+                      type="text"
+                      value={deathNotice.mediaOutlet ?? ""}
+                      onChange={(e) =>
+                        setDeathNotice((prev) => ({
+                          ...prev,
+                          mediaOutlet: e.target.value,
+                        }))
+                      }
+                      placeholder="e.g. Virakesari, TamilMirror, Lankasri"
+                      className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
+                    />
+                  </label>
+                </div>
+                <label className="block text-xs text-stone-700">
+                  Death notice text (Tamil / English)
+                  <textarea
+                    rows={5}
+                    value={deathNotice.body ?? ""}
+                    onChange={(e) =>
+                      setDeathNotice((prev) => ({
+                        ...prev,
+                        body: e.target.value,
+                      }))
+                    }
+                    placeholder="Paste the death notice text sent to media…"
+                    className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
+                  />
+                </label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex cursor-pointer items-center rounded-lg border border-maroon-300 bg-white px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-50">
+                    {deathNoticeUploading
+                      ? "Uploading…"
+                      : deathNotice.imageMediaId
+                        ? "Replace notice image"
+                        : "Upload media notice image (optional)"}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      disabled={deathNoticeUploading}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        setDeathNoticeUploading(true);
+                        setError(null);
+                        try {
+                          const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+                          const contentType = (file.type || "").split(";")[0].trim() || "image/jpeg";
+                          const { mediaId, fileKey, uploadUrl } = await api.media.presign(id, {
+                            mediaType: "photo",
+                            contentType,
+                            fileSize: file.size,
+                            fileExtension: ext,
+                          });
+                          const put = await fetch(uploadUrl, {
+                            method: "PUT",
+                            body: file,
+                            headers: { "Content-Type": contentType },
+                          });
+                          if (!put.ok) throw new Error("Upload failed");
+                          const saved = await api.media.confirm(id, {
+                            mediaId,
+                            fileKey,
+                            mediaType: "photo",
+                            contentType,
+                            fileSize: file.size,
+                            fileExtension: ext,
+                            caption: `${KALVETTU_ASSET_CAPTION_PREFIX}Death notice`,
+                            privacyLevel: "public",
+                          });
+                          const finalId = saved.mediaId || mediaId;
+                          await api.media.approve(id, finalId, true).catch(() => {});
+                          setDeathNotice((prev) => ({ ...prev, imageMediaId: finalId }));
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : "Could not upload notice image");
+                        } finally {
+                          setDeathNoticeUploading(false);
+                        }
+                      }}
+                    />
+                  </label>
+                  {deathNotice.imageMediaId && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDeathNotice((prev) => ({ ...prev, imageMediaId: undefined }))
+                      }
+                      className="text-xs text-red-600 underline"
+                    >
+                      Remove image
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {error && <p className="text-sm text-red-600">{error}</p>}

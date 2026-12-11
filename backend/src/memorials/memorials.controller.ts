@@ -59,6 +59,21 @@ export class MemorialsController {
     return toMemorial(await this.resolveProfilePhoto(profile));
   }
 
+  @Get('public')
+  async listPublic() {
+    const profiles = await this.profiles.listAll();
+    const publicMemorials = profiles
+      .filter(
+        (p) =>
+          p.profileType === 'memorial' &&
+          (p.privacyLevel ?? 'public') === 'public',
+      )
+      .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+    return Promise.all(
+      publicMemorials.map((p) => this.toMemorialResponse(p)),
+    );
+  }
+
   @Get('public/:slug')
   async getPublic(@Param('slug') slug: string) {
     const profile = await this.profiles.findBySlug(slug);

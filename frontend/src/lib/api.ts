@@ -157,6 +157,8 @@ export const api = {
     get: (id: string) => apiFetch<Memorial>(`/memorials/${id}`),
     getPublic: (slug: string) =>
       apiFetch<Memorial>(`/memorials/public/${slug}`, {}, false),
+    listPublic: () =>
+      apiFetch<Memorial[]>("/memorials/public", {}, false),
     create: (body: Record<string, unknown>) =>
       apiFetch<Memorial>("/memorials", {
         method: "POST",
