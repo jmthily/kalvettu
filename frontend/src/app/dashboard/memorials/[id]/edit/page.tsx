@@ -330,7 +330,6 @@ export default function EditMemorialPage() {
         lifeHistory: fd.get("life_history") || undefined,
         bookSectionOrder: sectionOrder,
         bookConfig: {
-          ...(memorial?.bookConfig ?? {}),
           sectionExpanded,
           deathNotice,
           funeralVideos: funeralVideos.filter((v) => v.url.trim().length > 0),

@@ -389,18 +389,19 @@ export default function MemorialKalvettuPage() {
     setError(null);
     setMessage(null);
     try {
-      const nextBookConfig: KalvettuBookConfig = {
+      // Only the keys this page owns. Null (not undefined) so clearing a cover persists under the server merge.
+      const nextBookConfig = {
         visibility,
         sectionStyles,
         customPages,
-        frontCover: frontCover ?? undefined,
+        frontCover: frontCover ?? null,
         backCover,
         innerCover,
         thothiram,
         nanriNavilalTamil,
         acknowledgementsEnglish,
         oorchirappu,
-      };
+      } as unknown as Record<string, unknown>;
       const panchapuranamText = thothiram.panchapuranam?.text ?? "";
       const sivapuranamText = thothiram.thiruvasagamSivapuranam?.text ?? "";
 
@@ -408,10 +409,9 @@ export default function MemorialKalvettuPage() {
         bookSamarpanam: samarpanam,
         bookPanchapuranam: panchapuranamText,
         bookSivapuranam: sivapuranamText,
-        biography: biography,
         bookMudivurai: mudivurai,
         bookNanriNavilal: nanriNavilalTamil,
-        bookConfig: nextBookConfig as unknown as Record<string, unknown>,
+        bookConfig: nextBookConfig,
         bookTributeMode: tributeMode,
         bookTributeIds: selectedTributeIds,
         bookPhotoMode: photoMode,
@@ -1107,7 +1107,7 @@ export default function MemorialKalvettuPage() {
         <KalvettuSectionEditor
           title="5. Biography / Life Story"
           pageHeading="Biography"
-          subtitle="Life story — appears before Memories & Tributes."
+          subtitle="Life story — appears before Memories & Tributes. Text is edited in Edit Memorial."
           placeholder="Write the biography…"
           value={biography}
           style={styleOf("biography")}
@@ -1118,14 +1118,12 @@ export default function MemorialKalvettuPage() {
           media={allMedia}
           onUploadImage={uploadKalvettuImage}
           rows={6}
+          readOnlyText
+          readOnlyNote="Biography text is edited in Edit Memorial only. Here you can toggle visibility in the book, style the page, or add a section image."
           onToggleVisible={(v) => setVis("biography", v)}
-          onChangeText={(v) => {
-            setBiography(v);
-            markDirty();
-          }}
+          onChangeText={() => {}}
           onChangeStyle={(next) => setStyleOf("biography", next)}
           onClear={() => {
-            setBiography("");
             setStyleOf("biography", {});
             markDirty();
           }}

@@ -286,6 +286,8 @@ export function KalvettuSectionEditor({
   onChangeStyle,
   onUploadImage,
   onClear,
+  readOnlyText = false,
+  readOnlyNote,
 }: {
   title: string;
   pageHeading: string;
@@ -304,6 +306,8 @@ export function KalvettuSectionEditor({
   onChangeStyle: (next: SectionPageStyle) => void;
   onUploadImage?: (file: File) => Promise<string | null>;
   onClear: () => void;
+  readOnlyText?: boolean;
+  readOnlyNote?: string;
 }) {
   const hasContent = Boolean(
     value.trim() ||
@@ -736,29 +740,54 @@ export function KalvettuSectionEditor({
                   </label>
                 </div>
 
-                {/* ContentEditable Rich Text Area */}
-                <div className="relative">
-                  <div
-                    ref={editorRef}
-                    contentEditable
-                    suppressContentEditableWarning
-                    lang={lang}
-                    onInput={syncFromEditor}
-                    onKeyUp={saveSelection}
-                    onMouseUp={saveSelection}
-                    onBlur={saveSelection}
-                    style={{
-                      minHeight: minEditorHeight,
-                      fontFamily: resolveKalvettuFontFamily(style.fontFamily),
-                    }}
-                    className="w-full rounded-lg border border-stone-300 bg-cream-50/40 px-3 py-2 text-sm leading-relaxed text-stone-800 focus:border-maroon-500 focus:outline-none [&_div]:min-h-[1.25em]"
-                  />
-                  {!value.trim() && !style.richHtml?.trim() && (
-                    <span className="pointer-events-none absolute left-3 top-2 text-sm text-stone-400">
-                      {placeholder}
-                    </span>
-                  )}
-                </div>
+                {/* ContentEditable Rich Text Area (or read-only preview when edited elsewhere) */}
+                {readOnlyText ? (
+                  <div className="space-y-1.5">
+                    {readOnlyNote && (
+                      <p className="rounded-md border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-xs text-amber-900">
+                        {readOnlyNote}
+                      </p>
+                    )}
+                    <div
+                      style={{
+                        minHeight: "5rem",
+                        fontFamily: resolveKalvettuFontFamily(style.fontFamily),
+                      }}
+                      className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm leading-relaxed text-stone-700"
+                    >
+                      {value.trim() ? (
+                        value
+                      ) : (
+                        <span className="italic text-stone-400">
+                          No biography written yet. Add it in Edit Memorial.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="relative">
+                    <div
+                      ref={editorRef}
+                      contentEditable
+                      suppressContentEditableWarning
+                      lang={lang}
+                      onInput={syncFromEditor}
+                      onKeyUp={saveSelection}
+                      onMouseUp={saveSelection}
+                      onBlur={saveSelection}
+                      style={{
+                        minHeight: minEditorHeight,
+                        fontFamily: resolveKalvettuFontFamily(style.fontFamily),
+                      }}
+                      className="w-full rounded-lg border border-stone-300 bg-cream-50/40 px-3 py-2 text-sm leading-relaxed text-stone-800 focus:border-maroon-500 focus:outline-none [&_div]:min-h-[1.25em]"
+                    />
+                    {!value.trim() && !style.richHtml?.trim() && (
+                      <span className="pointer-events-none absolute left-3 top-2 text-sm text-stone-400">
+                        {placeholder}
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 {/* Image picker, direct upload & positioning */}
                 <div className="space-y-2 rounded-lg border border-stone-200 bg-white p-2.5 text-xs">
@@ -795,7 +824,7 @@ export function KalvettuSectionEditor({
                       onChange={(e) =>
                         onChangeStyle({ ...style, imageRef: e.target.value })
                       }
-                      className="min-w-[160px] flex-1 rounded border border-stone-300 bg-white px-2 py-1 text-xs"
+                      className="min-w-0 max-w-full flex-1 truncate rounded border border-stone-300 bg-white px-2 py-1 text-xs"
                     >
                       <option value="">No image</option>
                       <option value="lamp">Brass Kuthu Vilakku Lamp</option>
@@ -808,11 +837,15 @@ export function KalvettuSectionEditor({
                       </optgroup>
                       {media.length > 0 && (
                         <optgroup label="Uploaded Memorial Photos">
-                          {media.map((m, idx) => (
-                            <option key={m.mediaId} value={`media:${m.mediaId}`}>
-                              {m.caption?.trim() || `Photo ${idx + 1}`}
-                            </option>
-                          ))}
+                          {media.map((m, idx) => {
+                            const raw = (m.caption?.trim() || `Photo ${idx + 1}`).replace(/^\[kalvettu-book\]\s*/i, "");
+                            const short = raw.length > 34 ? `${raw.slice(0, 32)}…` : raw;
+                            return (
+                              <option key={m.mediaId} value={`media:${m.mediaId}`}>
+                                {short}
+                              </option>
+                            );
+                          })}
                         </optgroup>
                       )}
                     </select>

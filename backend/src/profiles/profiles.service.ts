@@ -91,9 +91,19 @@ export class ProfilesService {
     const existing = await this.findById(profileId);
     if (!existing) throw new NotFoundException('Profile not found');
 
+    const patch = omitUndefined(dto as Record<string, unknown>);
+    // bookConfig is written by several admin pages (Edit Memorial, Print Kalvettu).
+    // Merge key-by-key so one page's save never wipes another page's settings.
+    if (patch.bookConfig && typeof patch.bookConfig === 'object') {
+      patch.bookConfig = {
+        ...((existing.bookConfig as Record<string, unknown> | undefined) ?? {}),
+        ...(patch.bookConfig as Record<string, unknown>),
+      };
+    }
+
     const updated: ProfileRecord = {
       ...existing,
-      ...omitUndefined(dto as Record<string, unknown>),
+      ...patch,
       updatedAt: isoNow(),
     } as ProfileRecord;
     await this.db.put(this.table(), updated);

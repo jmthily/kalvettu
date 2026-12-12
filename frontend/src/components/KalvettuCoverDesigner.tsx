@@ -822,11 +822,15 @@ export function KalvettuCoverDesigner({
                         </optgroup>
                         {media.length > 0 && (
                           <optgroup label="Uploaded Memorial Photos">
-                            {media.map((m, idx) => (
-                              <option key={m.mediaId} value={`media:${m.mediaId}`}>
-                                {m.caption?.trim() || `Photo ${idx + 1}`}
-                              </option>
-                            ))}
+                            {media.map((m, idx) => {
+                              const raw = (m.caption?.trim() || `Photo ${idx + 1}`).replace(/^\[kalvettu-book\]\s*/i, "");
+                              const short = raw.length > 34 ? `${raw.slice(0, 32)}…` : raw;
+                              return (
+                                <option key={m.mediaId} value={`media:${m.mediaId}`}>
+                                  {short}
+                                </option>
+                              );
+                            })}
                           </optgroup>
                         )}
                       </select>
