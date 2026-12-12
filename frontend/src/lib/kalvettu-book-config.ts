@@ -131,7 +131,24 @@ export interface BookCoverDesign {
   elements: CoverElement[];
 }
 
+/**
+ * Page 3 layout:
+ * - classic — framed memorial portrait + birth/passing labels + திதி வெண்பா
+ * - other values — same guided modes as other Kalvettu sections (full image, words, etc.)
+ */
+export type InnerCoverContentMode =
+  | "classic"
+  | "text"
+  | "image"
+  | "combination"
+  | "headingOnImage";
+
 export interface InnerCoverConfig {
+  /**
+   * How to fill Page 3. Default / omitted = classic portrait layout.
+   * Use image / text / combination / headingOnImage for flexible section layouts.
+   */
+  contentMode?: InnerCoverContentMode;
   shape?: "circle" | "oval" | "square" | "rectangle";
   photoSize?: "sm" | "md" | "lg";
   /** Fine-grained portrait size percentage (50–130%, default 100). */
@@ -146,6 +163,12 @@ export interface InnerCoverConfig {
   rightDate?: string;
   thithiVenba?: string;
   fontFamily?: KalvettuFontKey;
+  /**
+   * Body text when contentMode is not classic (defaults to thithiVenba if empty).
+   */
+  pageText?: string;
+  /** Formatting for non-classic Page 3 layouts (image + words, heading on picture, …). */
+  formatting?: SectionPageStyle;
 }
 
 /** Extra book pages for a long hymn (e.g. சிவபுராணம் page 2 with a second image). */
@@ -221,6 +244,45 @@ export const SECTION_CONTENT_MODE_OPTIONS: {
     step: 5,
     label: "Heading on page picture",
     hint: "Half-page picture with the title locked on the top of the image; words below",
+  },
+];
+
+/** Guided Page 3 content choices (classic portrait + shared section modes). */
+export const INNER_COVER_CONTENT_MODE_OPTIONS: {
+  value: InnerCoverContentMode;
+  step: number;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    value: "classic",
+    step: 1,
+    label: "Classic portrait",
+    hint: "Framed profile photo, lamps, birth/passing labels, and திதி வெண்பா",
+  },
+  {
+    value: "image",
+    step: 2,
+    label: "Full-page image",
+    hint: "Replace the whole page with one image",
+  },
+  {
+    value: "text",
+    step: 3,
+    label: "Words only",
+    hint: "Write திதி வெண்பா or other text with the word editor — no page picture",
+  },
+  {
+    value: "combination",
+    step: 4,
+    label: "Image + words",
+    hint: "Page picture with words below, beside, or between",
+  },
+  {
+    value: "headingOnImage",
+    step: 5,
+    label: "Heading on page picture",
+    hint: "Half-page picture with the name locked on top; words below",
   },
 ];
 

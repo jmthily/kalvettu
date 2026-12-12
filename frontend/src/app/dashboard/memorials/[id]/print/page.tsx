@@ -17,6 +17,7 @@ import { formatDate } from "@/lib/utils";
 import type { MediaItem, Memorial, Tribute } from "@/lib/types";
 import {
   CUSTOM_PAGE_PLACEMENT_OPTIONS,
+  INNER_COVER_CONTENT_MODE_OPTIONS,
   KALVETTU_FONT_OPTIONS,
   KALVETTU_PAGE_FRAME_OPTIONS,
   LEFT_BIRTH_LABEL_OPTIONS,
@@ -30,6 +31,7 @@ import {
   type CustomBookPage,
   type CustomBookPagePlacement,
   type InnerCoverConfig,
+  type InnerCoverContentMode,
   type KalvettuBookConfig,
   type KalvettuFontKey,
   type KalvettuPageFrameId,
@@ -48,7 +50,10 @@ import {
   KalvettuCoverDesigner,
   resolveCoverImageSrc,
 } from "@/components/KalvettuCoverDesigner";
-import { KalvettuSectionEditor } from "@/components/KalvettuSectionDesigner";
+import {
+  KalvettuSectionEditor,
+  KalvettuSectionPageView,
+} from "@/components/KalvettuSectionDesigner";
 import { MemorialPortraitGestures } from "@/components/MemorialPortraitGestures";
 
 type TributeMode = "all" | "selected";
@@ -160,6 +165,7 @@ export default function MemorialKalvettuPage() {
         setSectionExtraPages(cfg.sectionExtraPages ?? {});
         const passDisplay = m.dateOfPassing ? formatDate(m.dateOfPassing) : "";
         setInnerCover({
+          contentMode: cfg.innerCover?.contentMode ?? "classic",
           shape:
             cfg.innerCover?.shape ??
             (m.portraitShape === "square"
@@ -185,6 +191,11 @@ export default function MemorialKalvettuPage() {
           rightDate: cfg.innerCover?.rightDate ?? passDisplay,
           thithiVenba: cfg.innerCover?.thithiVenba ?? "",
           fontFamily: cfg.innerCover?.fontFamily ?? "serif",
+          photoSize: cfg.innerCover?.photoSize,
+          photoScalePct: cfg.innerCover?.photoScalePct,
+          bottomFlowers: cfg.innerCover?.bottomFlowers,
+          pageText: cfg.innerCover?.pageText,
+          formatting: cfg.innerCover?.formatting,
         });
 
         setThothiram(
@@ -1044,9 +1055,9 @@ export default function MemorialKalvettuPage() {
                 </h2>
               </div>
               <p className="mt-0.5 text-xs text-stone-500">
-                Customize photo frame (circle / oval / square), flower garland,
-                side brass lamps, left/right birth &amp; passing labels, and
-                திதி வெண்பா.
+                Classic framed portrait, or replace the page with a full image,
+                words, image + words, or heading on a page picture — same options
+                as other Kalvettu sections.
               </p>
             </div>
             <button
@@ -1059,7 +1070,169 @@ export default function MemorialKalvettuPage() {
           </div>
 
           {openInnerCover && (
-          <div className="grid gap-4 border-t border-stone-100 pt-3 md:grid-cols-[1fr_240px]">
+          <div className="space-y-3 border-t border-stone-100 pt-3">
+            {/* Page 3 content mode — classic portrait or flexible layouts */}
+            <div className="space-y-2 rounded-lg border border-maroon-200/70 bg-maroon-50/40 p-3 text-xs">
+              <p className="font-medium text-maroon-900">
+                How do you want to fill Page 3?
+              </p>
+              <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                {INNER_COVER_CONTENT_MODE_OPTIONS.map((mode) => {
+                  const selected =
+                    (innerCover.contentMode ?? "classic") === mode.value;
+                  return (
+                    <button
+                      key={mode.value}
+                      type="button"
+                      title={mode.hint}
+                      onClick={() => {
+                        const nextMode = mode.value as InnerCoverContentMode;
+                        setInnerCover((p) => {
+                          const next: InnerCoverConfig = {
+                            ...p,
+                            contentMode: nextMode,
+                          };
+                          if (nextMode === "classic") {
+                            return next;
+                          }
+                          const baseText =
+                            p.pageText?.trim() ||
+                            p.thithiVenba?.trim() ||
+                            "";
+                          const formatting: SectionPageStyle = {
+                            ...(p.formatting ?? {}),
+                            layoutMode: nextMode,
+                            showHeading: nextMode !== "image",
+                            headingText:
+                              p.formatting?.headingText ??
+                              memorial?.fullName ??
+                              "நினைவு",
+                          };
+                          if (nextMode === "headingOnImage") {
+                            formatting.imagePosition = "top";
+                            formatting.imageHeightPct = 50;
+                            formatting.headingOnImage = true;
+                            formatting.headingOnImageTopPct =
+                              formatting.headingOnImageTopPct ?? 9;
+                          } else if (nextMode === "image") {
+                            formatting.imageHeightPct = 100;
+                            formatting.showHeading = false;
+                            formatting.headingOnImage = false;
+                          } else if (nextMode === "text") {
+                            formatting.imageRef = undefined;
+                            formatting.headingOnImage = false;
+                          } else {
+                            formatting.headingOnImage = false;
+                            if ((formatting.imageHeightPct ?? 0) >= 90) {
+                              formatting.imageHeightPct = 28;
+                            }
+                          }
+                          return {
+                            ...next,
+                            pageText: baseText,
+                            formatting,
+                          };
+                        });
+                        markDirty();
+                      }}
+                      className={`rounded-lg border px-2.5 py-2 text-left transition ${
+                        selected
+                          ? "border-maroon-600 bg-white text-maroon-950 shadow-sm ring-1 ring-maroon-600/30"
+                          : "border-stone-200 bg-white/80 text-stone-700 hover:border-maroon-300"
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <span
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${
+                            selected
+                              ? "bg-maroon-700 text-white"
+                              : "bg-stone-200 text-stone-600"
+                          }`}
+                        >
+                          {mode.step}
+                        </span>
+                        <span className="font-medium">{mode.label}</span>
+                      </span>
+                      <span className="mt-1 block text-[11px] leading-snug text-stone-500">
+                        {mode.hint}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {(innerCover.contentMode ?? "classic") !== "classic" ? (
+              <KalvettuSectionEditor
+                title="Page 3 — custom layout"
+                pageHeading={
+                  innerCover.formatting?.headingText ??
+                  memorial?.fullName ??
+                  "நினைவு"
+                }
+                subtitle="Upload a full-page image, write words, or combine image + திதி வெண்பா."
+                placeholder="Write திதி வெண்பா or other text for this page…"
+                value={
+                  innerCover.pageText ?? innerCover.thithiVenba ?? ""
+                }
+                style={{
+                  ...(innerCover.formatting ?? {}),
+                  layoutMode:
+                    innerCover.contentMode === "classic"
+                      ? "combination"
+                      : innerCover.contentMode,
+                }}
+                visible={isVis("innerCover")}
+                lang="ta"
+                bookPageFrame={pageFrame}
+                coverTopUrl={coverTopUrl}
+                coverBottomUrl={coverBottomUrl}
+                media={allMedia}
+                onUploadImage={uploadKalvettuImage}
+                rows={5}
+                startExpanded
+                hideChrome
+                onToggleVisible={(v) => setVis("innerCover", v)}
+                onChangeText={(v) => {
+                  setInnerCover((p) => ({
+                    ...p,
+                    pageText: v,
+                    thithiVenba: p.thithiVenba || v,
+                  }));
+                  markDirty();
+                }}
+                onChangeStyle={(nextStyle) => {
+                  setInnerCover((p) => {
+                    const fromStyle = nextStyle.layoutMode;
+                    const mode: InnerCoverContentMode =
+                      fromStyle === "image" ||
+                      fromStyle === "text" ||
+                      fromStyle === "combination" ||
+                      fromStyle === "headingOnImage"
+                        ? fromStyle
+                        : p.contentMode && p.contentMode !== "classic"
+                          ? p.contentMode
+                          : "combination";
+                    return {
+                      ...p,
+                      contentMode: mode,
+                      formatting: nextStyle,
+                    };
+                  });
+                  markDirty();
+                }}
+                onClear={() => {
+                  setInnerCover((p) => ({
+                    ...p,
+                    pageText: "",
+                    formatting: {},
+                    contentMode: "classic",
+                  }));
+                  markDirty();
+                }}
+              />
+            ) : (
+          <div className="grid gap-4 md:grid-cols-[1fr_240px]">
             <div className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1 text-xs">
@@ -1442,6 +1615,8 @@ export default function MemorialKalvettuPage() {
                 </div>
               </div>
             </div>
+          </div>
+            )}
           </div>
           )}
         </section>

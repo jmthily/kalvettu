@@ -543,6 +543,8 @@ export function KalvettuSectionEditor({
   onClear,
   readOnlyText = false,
   readOnlyNote,
+  startExpanded = false,
+  hideChrome = false,
 }: {
   title: string;
   pageHeading: string;
@@ -571,6 +573,10 @@ export function KalvettuSectionEditor({
   onClear: () => void;
   readOnlyText?: boolean;
   readOnlyNote?: string;
+  /** Open the editor panel immediately (e.g. nested inside Page 3). */
+  startExpanded?: boolean;
+  /** Hide outer Display/title chrome when embedded in another section. */
+  hideChrome?: boolean;
 }) {
   const hasContent = Boolean(
     value.trim() ||
@@ -578,7 +584,7 @@ export function KalvettuSectionEditor({
       style.imageRef ||
       style.customCanvas?.useCustom
   );
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(startExpanded);
   const [uploadingImg, setUploadingImg] = useState(false);
   const [insertingInlineImg, setInsertingInlineImg] = useState(false);
   const [selectionColor, setSelectionColor] = useState("#6b1d2f");
@@ -906,11 +912,14 @@ export function KalvettuSectionEditor({
   return (
     <section
       className={`rounded-xl border p-4 transition ${
-        visible
-          ? "border-stone-200 bg-white"
-          : "border-stone-200/80 bg-stone-50/80 opacity-80"
+        hideChrome
+          ? "border-transparent bg-transparent p-0 shadow-none"
+          : visible
+            ? "border-stone-200 bg-white"
+            : "border-stone-200/80 bg-stone-50/80 opacity-80"
       }`}
     >
+      {!hideChrome && (
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -952,6 +961,7 @@ export function KalvettuSectionEditor({
           )}
         </div>
       </div>
+      )}
 
       {expanded && (
         <div className="mt-4 space-y-3 border-t border-stone-100 pt-3">
@@ -1013,7 +1023,8 @@ export function KalvettuSectionEditor({
             <div className="grid gap-4 md:grid-cols-[1fr_240px]">
               {/* Left: Editable Heading + Selection-based Rich Editor + Toolbar + Image Controls */}
               <div className="space-y-2.5">
-                {/* Four clear ways to fill this page */}
+                {/* Content modes — skipped when parent (e.g. Page 3) already shows them */}
+                {!hideChrome && (
                 <div className="space-y-2 rounded-lg border border-maroon-200/70 bg-maroon-50/40 p-3 text-xs">
                   <div>
                     <p className="font-medium text-maroon-900">
@@ -1083,6 +1094,7 @@ export function KalvettuSectionEditor({
                     </p>
                   )}
                 </div>
+                )}
 
                 {/* Ornamental page frame (book default or override) */}
                 <div className="space-y-1.5 rounded-lg border border-stone-200 bg-white p-2.5 text-xs">

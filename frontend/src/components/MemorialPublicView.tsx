@@ -1358,6 +1358,7 @@ function BookMemorial({
     };
 
     const innerCfg = bookCfg.innerCover ?? {};
+    const innerContentMode = innerCfg.contentMode ?? "classic";
     const innerShape = innerCfg.shape ?? memorial.portraitShape;
     const innerFrameStyle = innerCfg.frameStyle ?? memorial.portraitFrameStyle;
     const innerGarlandStyle =
@@ -1376,119 +1377,163 @@ function BookMemorial({
       innerCfg.rightDate ??
       (memorial.dateOfPassing ? formatDate(memorial.dateOfPassing) : "");
     const thithiVenba = innerCfg.thithiVenba?.trim() ?? "";
-
-    const innerCoverPage: BookPage = {
-      id: "memorial-cover",
-      title: "Memorial Cover",
-      render: () => (
-        <div
-          className="kalvettu-cover flex h-full flex-col items-center justify-between gap-1.5 py-1 text-center"
-          style={
-            innerCfg.fontFamily
-              ? { fontFamily: resolveKalvettuFontFamily(innerCfg.fontFamily) }
-              : undefined
+    const innerPageText =
+      innerCfg.pageText?.trim() || thithiVenba || "";
+    const innerFlexStyle: SectionPageStyle | undefined =
+      innerContentMode !== "classic"
+        ? {
+            ...(innerCfg.formatting ?? {}),
+            layoutMode: innerContentMode,
           }
-        >
-          {/* Portrait with garlands & optional side brass lamps */}
-          {memorial.profilePhotoUrl && (
-            <div className="w-full flex-[3] min-h-0">
-              <AutoFitScaleBox>
-                <div className="flex items-center justify-center gap-3">
-                  {showInnerLamps && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={PORTRAIT_LAMP_SRC}
-                      alt=""
-                      aria-hidden
-                      className="h-44 w-auto shrink-0 object-contain drop-shadow sm:h-52"
-                    />
+        : undefined;
+
+    const innerCoverPage: BookPage =
+      innerContentMode !== "classic" && innerFlexStyle
+        ? {
+            id: "memorial-cover",
+            title: resolvedTitle(
+              innerFlexStyle.headingText?.trim() ||
+                memorial.fullName ||
+                "நினைவு",
+              innerFlexStyle
+            ),
+            hideHeader: shouldHideHeader(innerFlexStyle),
+            pageFrame: frameFor(innerFlexStyle),
+            render: () => (
+              <KalvettuSectionPageView
+                heading={
+                  innerFlexStyle.headingText?.trim() ||
+                  memorial.fullName ||
+                  "நினைவு"
+                }
+                text={innerPageText}
+                style={innerFlexStyle}
+                lang="ta"
+                coverTopUrl={coverImageUrl}
+                coverBottomUrl={coverBottomImageUrl}
+                media={coverPhotos}
+                showHeading={false}
+              />
+            ),
+          }
+        : {
+            id: "memorial-cover",
+            title: "Memorial Cover",
+            render: () => (
+              <div
+                className="kalvettu-cover flex h-full flex-col items-center justify-between gap-1.5 py-1 text-center"
+                style={
+                  innerCfg.fontFamily
+                    ? {
+                        fontFamily: resolveKalvettuFontFamily(
+                          innerCfg.fontFamily
+                        ),
+                      }
+                    : undefined
+                }
+              >
+                {/* Portrait with garlands & optional side brass lamps */}
+                {memorial.profilePhotoUrl && (
+                  <div className="w-full flex-[3] min-h-0">
+                    <AutoFitScaleBox>
+                      <div className="flex items-center justify-center gap-3">
+                        {showInnerLamps && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={PORTRAIT_LAMP_SRC}
+                            alt=""
+                            aria-hidden
+                            className="h-44 w-auto shrink-0 object-contain drop-shadow sm:h-52"
+                          />
+                        )}
+                        <MemorialPortraitGestures
+                          photoUrl={memorial.profilePhotoUrl}
+                          name={memorial.fullName}
+                          care={[]}
+                          size={innerCfg.photoSize ?? "lg"}
+                          scalePct={innerCfg.photoScalePct}
+                          shape={innerShape}
+                          frameStyle={innerFrameStyle}
+                          garland={innerGarlandStyle !== "none"}
+                          garlandStyle={innerGarlandStyle}
+                          bottomFlowers={Boolean(innerCfg.bottomFlowers)}
+                          gesturePlacement="around"
+                          richDecor={memorial.portraitRichDecor}
+                        />
+                        {showInnerLamps && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={PORTRAIT_LAMP_SRC}
+                            alt=""
+                            aria-hidden
+                            className="h-44 w-auto shrink-0 object-contain drop-shadow sm:h-52"
+                          />
+                        )}
+                      </div>
+                    </AutoFitScaleBox>
+                  </div>
+                )}
+
+                {/* Left (மண்ணில்) & Right (விண்ணில்) */}
+                {(leftBirthDate || rightPassDate) && (
+                  <div className="grid w-full max-w-sm shrink-0 grid-cols-2 gap-2 border-y border-gold-300/70 py-1 text-center">
+                    <div>
+                      <p
+                        className="font-serif text-xs font-semibold text-maroon-800"
+                        lang="ta"
+                      >
+                        {leftBirthLabel}
+                      </p>
+                      {leftBirthDate && (
+                        <p className="text-[11px] font-medium text-stone-700">
+                          {leftBirthDate}
+                        </p>
+                      )}
+                    </div>
+                    <div className="border-l border-gold-300/60">
+                      <p
+                        className="font-serif text-xs font-semibold text-maroon-800"
+                        lang="ta"
+                      >
+                        {rightPassLabel}
+                      </p>
+                      {rightPassDate && (
+                        <p className="text-[11px] font-medium text-stone-700">
+                          {rightPassDate}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Name & optional திதி வெண்பா */}
+                <div className="flex shrink-0 flex-col items-center justify-center space-y-0.5">
+                  <h2 className="font-serif text-lg font-semibold text-maroon-800 sm:text-xl">
+                    {memorial.fullName}
+                  </h2>
+                  {memorial.tamilName && (
+                    <p className="text-xs text-stone-700 sm:text-sm" lang="ta">
+                      {memorial.tamilName}
+                    </p>
                   )}
-                  <MemorialPortraitGestures
-                    photoUrl={memorial.profilePhotoUrl}
-                    name={memorial.fullName}
-                    care={[]}
-                    size={innerCfg.photoSize ?? "lg"}
-                    scalePct={innerCfg.photoScalePct}
-                    shape={innerShape}
-                    frameStyle={innerFrameStyle}
-                    garland={innerGarlandStyle !== "none"}
-                    garlandStyle={innerGarlandStyle}
-                    bottomFlowers={Boolean(innerCfg.bottomFlowers)}
-                    gesturePlacement="around"
-                    richDecor={memorial.portraitRichDecor}
-                  />
-                  {showInnerLamps && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={PORTRAIT_LAMP_SRC}
-                      alt=""
-                      aria-hidden
-                      className="h-44 w-auto shrink-0 object-contain drop-shadow sm:h-52"
-                    />
+                  {thithiVenba ? (
+                    <p
+                      className="mt-1 max-w-sm whitespace-pre-wrap font-serif text-[11px] leading-snug text-stone-700 sm:text-xs"
+                      lang="ta"
+                    >
+                      {thithiVenba}
+                    </p>
+                  ) : (
+                    memorial.village && (
+                      <p className="text-xs text-stone-500">
+                        {memorial.village}
+                      </p>
+                    )
                   )}
                 </div>
-              </AutoFitScaleBox>
-            </div>
-          )}
-
-          {/* Left (மண்ணில் / தாயின் மடியில்) & Right (விண்ணில் / இறைவன் மடியில்) */}
-          {(leftBirthDate || rightPassDate) && (
-            <div className="grid w-full max-w-sm shrink-0 grid-cols-2 gap-2 border-y border-gold-300/70 py-1 text-center">
-              <div>
-                <p
-                  className="font-serif text-xs font-semibold text-maroon-800"
-                  lang="ta"
-                >
-                  {leftBirthLabel}
-                </p>
-                {leftBirthDate && (
-                  <p className="text-[11px] font-medium text-stone-700">
-                    {leftBirthDate}
-                  </p>
-                )}
               </div>
-              <div className="border-l border-gold-300/60">
-                <p
-                  className="font-serif text-xs font-semibold text-maroon-800"
-                  lang="ta"
-                >
-                  {rightPassLabel}
-                </p>
-                {rightPassDate && (
-                  <p className="text-[11px] font-medium text-stone-700">
-                    {rightPassDate}
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Name & optional திதி வெண்பா */}
-          <div className="flex shrink-0 flex-col items-center justify-center space-y-0.5">
-            <h2 className="font-serif text-lg font-semibold text-maroon-800 sm:text-xl">
-              {memorial.fullName}
-            </h2>
-            {memorial.tamilName && (
-              <p className="text-xs text-stone-700 sm:text-sm" lang="ta">
-                {memorial.tamilName}
-              </p>
-            )}
-            {thithiVenba ? (
-              <p
-                className="mt-1 max-w-sm whitespace-pre-wrap font-serif text-[11px] leading-snug text-stone-700 sm:text-xs"
-                lang="ta"
-              >
-                {thithiVenba}
-              </p>
-            ) : (
-              memorial.village && (
-                <p className="text-xs text-stone-500">{memorial.village}</p>
-              )
-            )}
-          </div>
-        </div>
-      ),
-    };
+            ),
+          };
 
     const pushCustomPages = (placement: CustomBookPagePlacement) => {
       const list = (bookCfg.customPages ?? []).filter(
