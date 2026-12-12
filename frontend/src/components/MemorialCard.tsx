@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Memorial } from "@/lib/types";
 import { formatLifeDates } from "@/lib/utils";
+import { getPlan, planHasFeature } from "@/lib/plans";
 
 const linkClass =
   "block w-full py-1.5 text-sm text-maroon-700 underline underline-offset-2 hover:text-maroon-800";
@@ -14,6 +15,8 @@ export function MemorialCard({
   permissions?: string[];
 }) {
   const can = (p: string) => !permissions || permissions.includes(p);
+  const plan = memorial.plan;
+  const planDef = getPlan(plan);
   return (
     <div className="rounded-xl border border-stone-200 bg-cream-50 p-4 shadow-sm transition hover:border-maroon-200 hover:shadow-md sm:p-5">
       <div className="flex items-start gap-3 sm:gap-4">
@@ -41,7 +44,20 @@ export function MemorialCard({
           <p className="mt-1 text-sm text-stone-600">
             {formatLifeDates(memorial.dateOfBirth, memorial.dateOfPassing)}
           </p>
-          <p className="mt-2 text-xs capitalize text-stone-400">{memorial.privacyLevel}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-stone-400">
+            <span className="capitalize">{memorial.privacyLevel}</span>
+            <span
+              className="rounded-full border border-maroon-200 bg-maroon-50 px-2 py-0.5 font-medium text-maroon-800"
+              title={
+                memorial.planStatus === "pending_payment"
+                  ? "Payment pending"
+                  : "Plan"
+              }
+            >
+              {planDef.name}
+              {memorial.planStatus === "pending_payment" ? " · pending pay" : ""}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -68,7 +84,7 @@ export function MemorialCard({
             Family tree
           </Link>
         )}
-        {can("memorial") && (
+        {can("memorial") && planHasFeature(plan, "events") && (
           <Link
             href={`/dashboard/memorials/${memorial.memorialId}/events`}
             className={linkClass}
@@ -100,7 +116,8 @@ export function MemorialCard({
             Media
           </Link>
         )}
-        {(can("memorial") || can("print")) && (
+        {(can("memorial") || can("print")) &&
+          planHasFeature(plan, "kalvettuBook") && (
           <Link
             href={`/dashboard/memorials/${memorial.memorialId}/print`}
             className={linkClass}
@@ -111,12 +128,14 @@ export function MemorialCard({
         <Link href={`/memorial/${memorial.slug}#media`} className={linkClass}>
           View media
         </Link>
-        <Link
-          href={`/dashboard/memorials/${memorial.memorialId}/history`}
-          className={linkClass}
-        >
-          History
-        </Link>
+        {planHasFeature(plan, "history") && (
+          <Link
+            href={`/dashboard/memorials/${memorial.memorialId}/history`}
+            className={linkClass}
+          >
+            History
+          </Link>
+        )}
       </nav>
     </div>
   );

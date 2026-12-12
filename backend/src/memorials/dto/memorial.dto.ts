@@ -39,6 +39,16 @@ export class CreateMemorialDto {
   siblingOrder?: number;
   @IsOptional() @IsEnum(['private', 'family', 'invited', 'public'])
   privacyLevel?: string;
+
+  @IsOptional() @IsIn(['free', 'family', 'kalvettu', 'legacy'])
+  plan?: 'free' | 'family' | 'kalvettu' | 'legacy';
+
+  @IsOptional()
+  @IsIn(['active', 'pending_payment', 'past_due', 'cancelled'])
+  planStatus?: 'active' | 'pending_payment' | 'past_due' | 'cancelled';
+
+  @IsOptional() @IsIn(['free', 'bank_transfer', 'card_manual'])
+  paymentMethod?: 'free' | 'bank_transfer' | 'card_manual';
 }
 
 export class UpdateMemorialDto {
@@ -154,4 +164,14 @@ export class UpdateMemorialDto {
   @IsOptional()
   @IsIn(['maroon', 'black'])
   portraitBackdrop?: 'maroon' | 'black';
+
+  @IsOptional() @IsIn(['free', 'family', 'kalvettu', 'legacy'])
+  plan?: 'free' | 'family' | 'kalvettu' | 'legacy';
+
+  @IsOptional()
+  @IsIn(['active', 'pending_payment', 'past_due', 'cancelled'])
+  planStatus?: 'active' | 'pending_payment' | 'past_due' | 'cancelled';
+
+  @IsOptional() @IsIn(['free', 'bank_transfer', 'card_manual'])
+  paymentMethod?: 'free' | 'bank_transfer' | 'card_manual';
 }

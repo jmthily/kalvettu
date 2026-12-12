@@ -22,6 +22,13 @@ export type StoryType =
   | 'migration_story'
   | 'care';
 export type MediaType = 'photo' | 'video' | 'audio' | 'document';
+export type MemorialPlan = 'free' | 'family' | 'kalvettu' | 'legacy';
+export type MemorialPlanStatus =
+  | 'active'
+  | 'pending_payment'
+  | 'past_due'
+  | 'cancelled';
+export type MemorialPaymentMethod = 'free' | 'bank_transfer' | 'card_manual';
 
 export interface ProfileRecord {
   profileId: string;
@@ -88,6 +95,12 @@ export interface ProfileRecord {
   portraitRichDecor?: boolean;
   /** Header/cover backdrop behind the portrait. */
   portraitBackdrop?: 'maroon' | 'black';
+  /** Paid / free plan for this memorial (entitlements). */
+  plan?: MemorialPlan;
+  planStatus?: MemorialPlanStatus;
+  paymentMethod?: MemorialPaymentMethod;
+  planSelectedAt?: string;
+  planActivatedAt?: string;
   createdAt: string;
   updatedAt: string;
 }

@@ -173,7 +173,8 @@ export function KalvettuSectionPageView({
     media,
   });
   const imgPos = style?.imagePosition ?? "top";
-  const imgHeightPct = style?.imageHeightPct ?? 24;
+  const imgHeightPct = Math.max(5, Math.min(100, style?.imageHeightPct ?? 24));
+  const imgFit = style?.imageFit === "cover" ? "cover" : "contain";
   const baseFont = style?.fontSize ?? 13;
   const computedFont = Math.max(8, baseFont * scale);
   const textAlign = style?.align ?? "left";
@@ -185,26 +186,45 @@ export function KalvettuSectionPageView({
     style?.showHeading !== false &&
     Boolean(effectiveHeading.trim());
 
+  const hasTextContent = Boolean(text.trim() || style?.richHtml?.trim());
+  // Near-full height with no text → fill the A5 frame (e.g. Samarpanam dedication image).
   const fullPageImageOnly =
     Boolean(imgSrc) &&
-    imgHeightPct >= 95 &&
-    !text.trim() &&
-    !style?.richHtml?.trim();
+    imgHeightPct >= 90 &&
+    !hasTextContent;
+
+  // A5 height at the current stage scale (width base 360 → height 360 * 210/148).
+  const a5HeightPx = Math.round(360 * (210 / 148) * scale);
+  const imageBoxHeightPx = Math.max(
+    40,
+    Math.round(a5HeightPx * (imgHeightPct / 100))
+  );
 
   const imageBlock = imgSrc ? (
     <div
       className={
         fullPageImageOnly
-          ? "flex h-full w-full flex-1 items-center justify-center"
-          : "my-1.5 flex w-full shrink-0 items-center justify-center"
+          ? "flex h-full w-full min-h-0 flex-1 items-center justify-center"
+          : "mb-2 flex w-full shrink-0 items-center justify-center overflow-hidden"
       }
-      style={fullPageImageOnly ? undefined : { height: `${imgHeightPct}%` }}
+      style={
+        fullPageImageOnly
+          ? undefined
+          : {
+              height: imageBoxHeightPx,
+              maxHeight: imageBoxHeightPx,
+            }
+      }
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={imgSrc}
         alt={effectiveHeading || heading}
-        className="h-full max-h-full max-w-full rounded object-contain"
+        className={`rounded ${
+          imgFit === "cover"
+            ? "h-full w-full object-cover"
+            : "h-full max-h-full w-full max-w-full object-contain"
+        }`}
       />
     </div>
   ) : null;
@@ -234,15 +254,55 @@ export function KalvettuSectionPageView({
     />
   ) : null;
 
+  // Text/body only (section image at "top" is rendered above the heading so it
+  // truly sits at the top of the A5 page).
   let bodyNode: React.ReactNode = null;
   if (hasRich) {
-    bodyNode = (
-      <>
-        {imgPos === "top" && imageBlock}
-        {richContentNode}
-        {(imgPos === "bottom" || imgPos === "middle") && imageBlock}
-      </>
-    );
+    if (imgPos === "middle" && imageBlock) {
+      // Best-effort: put image after the first block of rich HTML.
+      const html = sanitizeSectionHtml(
+        resolveSectionRichHtml(style!.richHtml!, media)
+      );
+      const splitAt = html.search(/<\/(?:div|p|h[1-3])>/i);
+      if (splitAt > 0) {
+        const end = html.indexOf(">", splitAt) + 1;
+        const first = html.slice(0, end);
+        const rest = html.slice(end);
+        bodyNode = (
+          <>
+            <div
+              className="break-words [&_div]:min-h-[1em] [&_p]:mb-1.5"
+              style={textStyle}
+              lang={lang}
+              dangerouslySetInnerHTML={{ __html: first }}
+            />
+            {imageBlock}
+            {rest.trim() ? (
+              <div
+                className="break-words [&_div]:min-h-[1em] [&_p]:mb-1.5"
+                style={textStyle}
+                lang={lang}
+                dangerouslySetInnerHTML={{ __html: rest }}
+              />
+            ) : null}
+          </>
+        );
+      } else {
+        bodyNode = (
+          <>
+            {richContentNode}
+            {imageBlock}
+          </>
+        );
+      }
+    } else {
+      bodyNode = (
+        <>
+          {richContentNode}
+          {imgPos === "bottom" && imageBlock}
+        </>
+      );
+    }
   } else if (imgPos === "middle" && text.trim() && imageBlock) {
     const paras = text.split(/\n\s*\n/);
     const mid = Math.max(1, Math.ceil(paras.length / 2));
@@ -264,7 +324,6 @@ export function KalvettuSectionPageView({
   } else {
     bodyNode = (
       <>
-        {imgPos === "top" && imageBlock}
         {text.trim() ? (
           <p className="whitespace-pre-wrap" style={textStyle} lang={lang}>
             {text}
@@ -279,6 +338,9 @@ export function KalvettuSectionPageView({
     );
   }
 
+  const pinContentToTop =
+    imgPos === "top" || Boolean(imageBlock && imgPos !== "bottom");
+
   return (
     <div
       ref={stageRef}
@@ -287,24 +349,36 @@ export function KalvettuSectionPageView({
           ? `relative flex aspect-[148/210] w-full flex-col overflow-hidden rounded-lg border border-stone-300 bg-gradient-to-b from-[#fffdf8] to-[#faf5ea] shadow-sm ${
               fullPageImageOnly && !shouldShowHeading ? "p-1" : "p-4"
             }`
-          : "flex h-full w-full flex-1 flex-col justify-start overflow-hidden px-1"
+          : "relative flex h-full w-full min-h-0 flex-1 flex-col justify-start overflow-hidden px-1"
       }
     >
-      {shouldShowHeading && (
-        <p
-          className="mb-2 shrink-0 border-b border-gold-300/60 pb-1 text-center font-serif font-semibold text-maroon-800"
-          style={{
-            fontFamily: fontFamilyCss,
-            fontSize: `${Math.max(10, 14 * scale)}px`,
-          }}
-          lang={lang}
-        >
-          {effectiveHeading}
-        </p>
+      {fullPageImageOnly ? (
+        imageBlock
+      ) : (
+        <>
+          {/* Top image sits above the heading so Position=Top is truly at the page top */}
+          {imgPos === "top" && imageBlock}
+          {shouldShowHeading && (
+            <p
+              className="mb-2 shrink-0 border-b border-gold-300/60 pb-1 text-center font-serif font-semibold text-maroon-800"
+              style={{
+                fontFamily: fontFamilyCss,
+                fontSize: `${Math.max(10, 14 * scale)}px`,
+              }}
+              lang={lang}
+            >
+              {effectiveHeading}
+            </p>
+          )}
+          <div
+            className={`flex min-h-0 flex-1 flex-col overflow-hidden ${
+              pinContentToTop ? "justify-start" : "justify-center"
+            }`}
+          >
+            {bodyNode}
+          </div>
+        </>
       )}
-      <div className="flex h-full min-h-0 flex-1 flex-col justify-center overflow-hidden">
-        {fullPageImageOnly ? imageBlock : bodyNode}
-      </div>
     </div>
   );
 }
@@ -469,7 +543,12 @@ export function KalvettuSectionEditor({
     try {
       const ref = await onUploadImage(file);
       if (ref) {
-        onChangeStyle({ ...style, imageRef: ref });
+        onChangeStyle({
+          ...style,
+          imageRef: ref,
+          // Default newly uploaded section images to the top of the page.
+          imagePosition: style.imagePosition ?? "top",
+        });
       }
     } finally {
       setUploadingImg(false);
@@ -1031,20 +1110,34 @@ export function KalvettuSectionEditor({
                       <span className="text-[11px] text-stone-500">
                         Position:
                       </span>
-                      {(["top", "middle", "bottom"] as const).map((pos) => (
+                      {(
+                        [
+                          { value: "top", label: "Top of page" },
+                          { value: "middle", label: "Middle" },
+                          { value: "bottom", label: "Bottom" },
+                        ] as const
+                      ).map((pos) => (
                         <button
-                          key={pos}
+                          key={pos.value}
                           type="button"
                           onClick={() =>
-                            onChangeStyle({ ...style, imagePosition: pos })
+                            onChangeStyle({
+                              ...style,
+                              imagePosition: pos.value,
+                            })
                           }
-                          className={`rounded border px-2 py-0.5 capitalize ${
-                            (style.imagePosition ?? "top") === pos
+                          className={`rounded border px-2 py-0.5 ${
+                            (style.imagePosition ?? "top") === pos.value
                               ? "border-maroon-600 bg-maroon-50 text-maroon-900"
                               : "border-stone-300 text-stone-600"
                           }`}
+                          title={
+                            pos.value === "top"
+                              ? "Image above the section heading"
+                              : undefined
+                          }
                         >
-                          {pos}
+                          {pos.label}
                         </button>
                       ))}
                     </div>
@@ -1096,24 +1189,58 @@ export function KalvettuSectionEditor({
                     )}
 
                     {style.imageRef && (
-                      <label className="flex items-center gap-1.5">
-                        <span className="text-[11px] text-stone-500">
-                          Height ({style.imageHeightPct ?? 24}%)
-                        </span>
-                        <input
-                          type="range"
-                          min={5}
-                          max={100}
-                          value={style.imageHeightPct ?? 24}
-                          onChange={(e) =>
+                      <div className="flex w-full flex-wrap items-center gap-2">
+                        <label className="flex items-center gap-1.5">
+                          <span className="text-[11px] text-stone-500">
+                            Height ({style.imageHeightPct ?? 24}% of page)
+                          </span>
+                          <input
+                            type="range"
+                            min={5}
+                            max={100}
+                            value={style.imageHeightPct ?? 24}
+                            onChange={(e) =>
+                              onChangeStyle({
+                                ...style,
+                                imageHeightPct: Number(e.target.value),
+                              })
+                            }
+                            className="w-28"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() =>
                             onChangeStyle({
                               ...style,
-                              imageHeightPct: Number(e.target.value),
+                              imageHeightPct: 100,
+                              imagePosition: "top",
+                              showHeading: false,
+                              imageFit: style.imageFit ?? "contain",
                             })
                           }
-                          className="w-24"
-                        />
-                      </label>
+                          className="rounded border border-maroon-300 bg-maroon-50 px-2 py-0.5 text-[11px] font-medium text-maroon-800 hover:bg-maroon-100"
+                          title="Fill the full A5 frame (hides heading). Best for Samarpanam dedication images."
+                        >
+                          Fill full page
+                        </button>
+                        <label className="flex items-center gap-1.5">
+                          <span className="text-[11px] text-stone-500">Fit</span>
+                          <select
+                            value={style.imageFit ?? "contain"}
+                            onChange={(e) =>
+                              onChangeStyle({
+                                ...style,
+                                imageFit: e.target.value as "contain" | "cover",
+                              })
+                            }
+                            className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-xs"
+                          >
+                            <option value="contain">Fit whole image</option>
+                            <option value="cover">Fill frame (may crop)</option>
+                          </select>
+                        </label>
+                      </div>
                     )}
                   </div>
                 </div>

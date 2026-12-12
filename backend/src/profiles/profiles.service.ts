@@ -53,6 +53,13 @@ export class ProfilesService {
       blessings: dto.blessings,
       profilePhotoUrl: dto.profilePhotoUrl,
       privacyLevel,
+      plan: dto.plan,
+      planStatus: dto.planStatus,
+      paymentMethod: dto.paymentMethod,
+      planSelectedAt: dto.planSelectedAt ?? (dto.plan ? now : undefined),
+      planActivatedAt:
+        dto.planActivatedAt ??
+        (dto.planStatus === 'active' ? now : undefined),
       createdAt: now,
       updatedAt: now,
     };

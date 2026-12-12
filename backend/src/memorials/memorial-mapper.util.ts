@@ -16,6 +16,9 @@ export function memorialToCreateProfile(dto: CreateMemorialDto): CreateProfileDt
     gender: dto.gender,
     siblingOrder: dto.siblingOrder,
     privacyLevel: dto.privacyLevel ?? 'public',
+    plan: dto.plan,
+    planStatus: dto.planStatus,
+    paymentMethod: dto.paymentMethod,
   };
 }
 
@@ -55,5 +58,8 @@ export function memorialToUpdateProfile(dto: UpdateMemorialDto): UpdateProfileDt
     portraitGesturePlacement: dto.portraitGesturePlacement,
     portraitRichDecor: dto.portraitRichDecor,
     portraitBackdrop: dto.portraitBackdrop,
+    plan: dto.plan,
+    planStatus: dto.planStatus,
+    paymentMethod: dto.paymentMethod,
   };
 }

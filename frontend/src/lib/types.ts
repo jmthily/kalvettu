@@ -56,6 +56,12 @@ export interface Memorial {
   portraitRichDecor?: boolean | null;
   /** Header/cover backdrop behind the portrait. */
   portraitBackdrop?: "maroon" | "black" | null;
+  /** Billing plan for entitlements. Missing = grandfathered Kalvettu access. */
+  plan?: "free" | "family" | "kalvettu" | "legacy" | null;
+  planStatus?: "active" | "pending_payment" | "past_due" | "cancelled" | null;
+  paymentMethod?: "free" | "bank_transfer" | "card_manual" | null;
+  planSelectedAt?: string | null;
+  planActivatedAt?: string | null;
 }
 
 export interface FamilyMember {

@@ -1875,8 +1875,10 @@ export default function MemorialKalvettuPage() {
               </h2>
               <p className="text-xs text-stone-500">
                 Add any extra A5 page — insert uploaded images or diagrams,
-                format text, or design freely on the A5 canvas, and choose where
-                it appears in the book.
+                format text, or design freely on the A5 canvas. Use Place to put
+                it at the beginning (after front cover), near the end (before
+                back cover), or between chapters. Use ↑ Earlier / ↓ Later to
+                reorder pages that share the same place.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1965,6 +1967,67 @@ export default function MemorialKalvettuPage() {
                         ))}
                       </select>
                     </label>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label="Move custom page earlier in list"
+                        disabled={idx === 0}
+                        onClick={() => {
+                          setCustomPages((prev) => {
+                            if (idx <= 0) return prev;
+                            const next = [...prev];
+                            const tmp = next[idx - 1];
+                            next[idx - 1] = next[idx];
+                            next[idx] = tmp;
+                            return next;
+                          });
+                          markDirty();
+                        }}
+                        className="rounded border border-stone-300 px-2 py-0.5 text-xs text-stone-700 hover:bg-stone-50 disabled:opacity-30"
+                      >
+                        ↑ Earlier
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Move custom page later in list"
+                        disabled={idx === customPages.length - 1}
+                        onClick={() => {
+                          setCustomPages((prev) => {
+                            if (idx >= prev.length - 1) return prev;
+                            const next = [...prev];
+                            const tmp = next[idx + 1];
+                            next[idx + 1] = next[idx];
+                            next[idx] = tmp;
+                            return next;
+                          });
+                          markDirty();
+                        }}
+                        className="rounded border border-stone-300 px-2 py-0.5 text-xs text-stone-700 hover:bg-stone-50 disabled:opacity-30"
+                      >
+                        ↓ Later
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete custom page ${cp.title || idx + 1}`}
+                        onClick={() => {
+                          const label = cp.title?.trim() || `Custom Page ${idx + 1}`;
+                          if (
+                            !window.confirm(
+                              `Delete “${label}”? This removes it from the Kalvettu book. Save Kalvettu to keep the change.`
+                            )
+                          ) {
+                            return;
+                          }
+                          setCustomPages((prev) =>
+                            prev.filter((p) => p.id !== cp.id)
+                          );
+                          markDirty();
+                        }}
+                        className="rounded border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-800 hover:bg-red-100"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
 
                   <KalvettuSectionEditor

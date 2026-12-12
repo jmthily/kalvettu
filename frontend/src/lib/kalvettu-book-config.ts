@@ -172,7 +172,10 @@ export interface SectionPageStyle {
   align?: "left" | "center" | "right";
   imageRef?: string;
   imagePosition?: "top" | "middle" | "bottom";
-  imageHeightPct?: number; // 10..55 (% of A5 height)
+  /** Section image height as % of the A5 page (5–100). Use ~100 for a full-page image (e.g. Samarpanam). */
+  imageHeightPct?: number;
+  /** How the section image fills its box: contain (whole image) or cover (fill frame). */
+  imageFit?: "contain" | "cover";
   /** When `useCustom` is true, renders full draggable A5 canvas instead of simple flow layout. */
   customCanvas?: BookCoverDesign;
 }
@@ -206,7 +209,9 @@ export type ThothiramKey =
   | "sakalakalavalliMalai";
 
 export type CustomBookPagePlacement =
+  | "after-front-cover"
   | "after-samarpanam"
+  | "after-inner-cover"
   | "after-thothiram"
   | "after-biography"
   | "after-tributes"
@@ -218,13 +223,21 @@ export const CUSTOM_PAGE_PLACEMENT_OPTIONS: {
   value: CustomBookPagePlacement;
   label: string;
 }[] = [
+  {
+    value: "after-front-cover",
+    label: "Beginning — after 1. Front Cover",
+  },
   { value: "after-samarpanam", label: "After 2. சமர்ப்பணம்" },
+  { value: "after-inner-cover", label: "After 3. Memorial portrait / திதி" },
   { value: "after-thothiram", label: "After 4. தோத்திரப் பாடல்கள்" },
   { value: "after-biography", label: "After 5. Biography" },
   { value: "after-tributes", label: "After 5. Tributes" },
   { value: "after-photos", label: "After 6. Photos" },
   { value: "after-oorchirappu", label: "After 8. ஊர்ச்சிறப்பு" },
-  { value: "before-back-cover", label: "Before 10. Back Cover (கீதாசாரம்)" },
+  {
+    value: "before-back-cover",
+    label: "Near end — before 10. Back Cover (கீதாசாரம்)",
+  },
 ];
 
 export interface CustomBookPage {

@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { planHasFeature, type PlanFeature } from "@/lib/plans";
 
 type TabKey =
   | "edit"
@@ -10,26 +13,49 @@ type TabKey =
   | "print"
   | "history";
 
-const tabs: { key: TabKey; label: string; path: (id: string) => string }[] = [
+const tabs: {
+  key: TabKey;
+  label: string;
+  path: (id: string) => string;
+  feature?: PlanFeature;
+}[] = [
   { key: "edit", label: "Edit", path: (id) => `/dashboard/memorials/${id}/edit` },
   { key: "family", label: "Family", path: (id) => `/dashboard/memorials/${id}/family` },
-  { key: "events", label: "Events", path: (id) => `/dashboard/memorials/${id}/events` },
+  {
+    key: "events",
+    label: "Events",
+    path: (id) => `/dashboard/memorials/${id}/events`,
+    feature: "events",
+  },
   { key: "tributes", label: "Tributes", path: (id) => `/dashboard/memorials/${id}/tributes` },
   { key: "care", label: "Care", path: (id) => `/dashboard/memorials/${id}/care` },
   { key: "photos", label: "Media", path: (id) => `/dashboard/memorials/${id}/photos` },
-  { key: "print", label: "Kalvettu", path: (id) => `/dashboard/memorials/${id}/print` },
-  { key: "history", label: "History", path: (id) => `/dashboard/memorials/${id}/history` },
+  {
+    key: "print",
+    label: "Kalvettu",
+    path: (id) => `/dashboard/memorials/${id}/print`,
+    feature: "kalvettuBook",
+  },
+  {
+    key: "history",
+    label: "History",
+    path: (id) => `/dashboard/memorials/${id}/history`,
+    feature: "history",
+  },
 ];
 
 export function MemorialAdminTabs({
   memorialId,
   active,
   placeholder = false,
+  plan,
 }: {
   memorialId?: string;
   active: TabKey;
   /** Placeholder mode for pages before a memorial ID exists (e.g. create flow). */
   placeholder?: boolean;
+  /** Memorial plan — locks Events / Kalvettu / History for lower tiers. */
+  plan?: string | null;
 }) {
   const tabClass = (isActive: boolean, enabled: boolean) => {
     if (!enabled) {
@@ -47,6 +73,8 @@ export function MemorialAdminTabs({
       <div className="flex w-max min-w-full flex-nowrap items-center gap-1.5 rounded-xl border border-stone-200 bg-white p-2 sm:gap-2">
         {tabs.map((tab) => {
           const isActive = tab.key === active;
+          const locked =
+            Boolean(tab.feature) && !planHasFeature(plan, tab.feature!);
           if (placeholder || !memorialId) {
             return (
               <span
@@ -56,6 +84,18 @@ export function MemorialAdminTabs({
               >
                 {tab.label}
               </span>
+            );
+          }
+          if (locked) {
+            return (
+              <Link
+                key={tab.key}
+                href={`/dashboard/memorials/${memorialId}/edit#plan`}
+                className={tabClass(false, false)}
+                title="Upgrade plan to unlock"
+              >
+                {tab.label} 🔒
+              </Link>
             );
           }
           return (

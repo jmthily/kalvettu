@@ -8,9 +8,18 @@ import { api } from "@/lib/api";
 import { FormInput, TextAreaInput } from "@/components/FormInput";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
+import { PlanPicker } from "@/components/PlanPicker";
 import type { MediaItem, Memorial } from "@/lib/types";
 import type { DeathNoticeConfig, FuneralVideoItem } from "@/lib/kalvettu-book-config";
 import { KALVETTU_ASSET_CAPTION_PREFIX } from "@/lib/book-cover";
+import {
+  bankPaymentDetails,
+  getPlan,
+  planHasFeature,
+  resolvePlanId,
+  type PaymentMethod,
+  type PlanId,
+} from "@/lib/plans";
 import {
   DEFAULT_MEMORIAL_SECTION_EXPANDED,
   MEMORIAL_SECTION_LABELS,
@@ -65,6 +74,11 @@ export default function EditMemorialPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [memorial, setMemorial] = useState<Memorial | null>(null);
+  const [selectedPlan, setSelectedPlan] = useState<PlanId>("kalvettu");
+  const [paymentMethod, setPaymentMethod] =
+    useState<PaymentMethod>("bank_transfer");
+  const [planSaving, setPlanSaving] = useState(false);
+  const [planMessage, setPlanMessage] = useState<string | null>(null);
   const [galleryPhotos, setGalleryPhotos] = useState<MediaItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -109,6 +123,11 @@ export default function EditMemorialPage() {
     ])
       .then(([m, media]) => {
         setMemorial(m);
+        setSelectedPlan(resolvePlanId(m.plan, { grandfather: !m.plan }));
+        setPaymentMethod(
+          (m.paymentMethod as PaymentMethod | null) ||
+            (m.plan === "free" ? "free" : "bank_transfer")
+        );
         setSectionOrder(normalizeSectionOrder(m.bookSectionOrder));
         setSectionExpanded(
           normalizeSectionExpanded(m.bookConfig?.sectionExpanded)
@@ -389,6 +408,46 @@ export default function EditMemorialPage() {
     return <p className="p-6 text-stone-500">Loading…</p>;
   }
 
+  async function handleSavePlan() {
+    setPlanSaving(true);
+    setPlanMessage(null);
+    setError(null);
+    try {
+      const planStatus =
+        selectedPlan === "free"
+          ? "active"
+          : paymentMethod === "bank_transfer" || paymentMethod === "card_manual"
+            ? memorial?.plan === selectedPlan &&
+              memorial?.planStatus === "active"
+              ? "active"
+              : "pending_payment"
+            : "active";
+      const updated = await api.memorials.update(id, {
+        plan: selectedPlan,
+        planStatus,
+        paymentMethod: selectedPlan === "free" ? "free" : paymentMethod,
+      });
+      setMemorial(updated);
+      setPlanMessage(
+        planStatus === "pending_payment"
+          ? `${getPlan(selectedPlan).name} plan saved. Features unlocked — payment marked pending.`
+          : `${getPlan(selectedPlan).name} plan saved and active.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save plan");
+    } finally {
+      setPlanSaving(false);
+    }
+  }
+
+  const canDeathNotice = planHasFeature(memorial?.plan, "deathNotice");
+  const canFuneralVideos = planHasFeature(memorial?.plan, "funeralVideos");
+  const canPortraitDecor = planHasFeature(memorial?.plan, "portraitDecor");
+  const canSectionDefaults = planHasFeature(
+    memorial?.plan,
+    "sectionExpandDefaults"
+  );
+
   return (
     <div className="mx-auto max-w-xl p-4 sm:p-6">
       <Link
@@ -398,18 +457,87 @@ export default function EditMemorialPage() {
         ← Back to memorials
       </Link>
 
-      <MemorialAdminTabs memorialId={id} active="edit" />
+      <MemorialAdminTabs memorialId={id} active="edit" plan={memorial?.plan} />
 
       <SectionTitle
         title="Edit memorial"
         subtitle={memorial?.fullName ?? "Update details and profile photo"}
       />
 
+      {memorial?.planStatus === "pending_payment" && (
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <p className="font-medium">Payment pending</p>
+          <p className="mt-1">
+            Your <strong>{getPlan(memorial.plan).name}</strong> features are available now.
+            Complete bank transfer / card payment when ready (see Plan &amp; billing below).
+          </p>
+        </div>
+      )}
+
       {memorial && (
         <form
           onSubmit={handleSubmit}
           className="mt-6 space-y-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6"
         >
+          <div
+            id="plan"
+            className="scroll-mt-20 space-y-3 rounded-xl border border-maroon-200 bg-maroon-50/30 p-4"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p className="text-sm font-medium text-maroon-900">
+                  Plan &amp; billing
+                </p>
+                <p className="text-xs text-stone-600">
+                  Current: <strong>{getPlan(memorial.plan).name}</strong>
+                  {memorial.planStatus
+                    ? ` · ${memorial.planStatus.replace("_", " ")}`
+                    : ""}
+                  . Changing plan updates which admin features are available.
+                </p>
+              </div>
+            </div>
+            <PlanPicker
+              plan={selectedPlan}
+              paymentMethod={paymentMethod}
+              onPlanChange={setSelectedPlan}
+              onPaymentMethodChange={setPaymentMethod}
+              compact
+            />
+            {selectedPlan !== "free" && paymentMethod === "bank_transfer" && (
+              <div className="rounded-lg border border-stone-200 bg-white p-3 text-xs text-stone-700">
+                {(() => {
+                  const bank = bankPaymentDetails();
+                  return (
+                    <>
+                      <p className="font-medium text-stone-800">
+                        Pay {getPlan(selectedPlan).priceLabel} — bank / PayID
+                      </p>
+                      <p className="mt-1">
+                        {bank.bankName} · BSB {bank.bsb} · Acc {bank.account} ·
+                        PayID {bank.payId}
+                      </p>
+                      <p className="mt-1">
+                        Reference: {bank.referencePrefix}-
+                        {memorial.fullName.replace(/\s+/g, "").slice(0, 18)}
+                      </p>
+                    </>
+                  );
+                })()}
+              </div>
+            )}
+            {planMessage && (
+              <p className="text-sm text-emerald-800">{planMessage}</p>
+            )}
+            <button
+              type="button"
+              disabled={planSaving}
+              onClick={() => void handleSavePlan()}
+              className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
+            >
+              {planSaving ? "Saving plan…" : "Save plan"}
+            </button>
+          </div>
           <div className="space-y-4 border-b border-stone-100 pb-5">
             <p className="text-sm font-medium text-stone-700">Profile photo</p>
             <div className="flex items-center gap-4">
@@ -831,7 +959,15 @@ export default function EditMemorialPage() {
                   Display the death notice sent to newspapers or media on a dedicated shareable page.
                 </p>
               </div>
-              {memorial?.slug && (
+              {!canDeathNotice && (
+                <a
+                  href="#plan"
+                  className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900"
+                >
+                  Needs Kalvettu plan ↑
+                </a>
+              )}
+              {canDeathNotice && memorial?.slug && (
                 <Link
                   href={`/memorial/${memorial.slug}/death-notice`}
                   target="_blank"
@@ -841,6 +977,12 @@ export default function EditMemorialPage() {
                 </Link>
               )}
             </div>
+            {!canDeathNotice ? (
+              <p className="text-xs text-stone-500">
+                Upgrade to the Kalvettu or Legacy plan to configure Death Notice.
+              </p>
+            ) : (
+              <>
             <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-700">
               <input
                 type="checkbox"
@@ -1074,6 +1216,8 @@ export default function EditMemorialPage() {
                 </div>
               </div>
             )}
+              </>
+            )}
           </div>
 
           <div className="rounded-xl border border-stone-200 bg-cream-50/80 p-4 space-y-3">
@@ -1086,26 +1230,42 @@ export default function EditMemorialPage() {
                   Paste a YouTube Live link for the funeral service or add past recorded videos so family and friends can watch directly on the memorial page or on YouTube.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setFuneralVideos((prev) => [
-                    ...prev,
-                    {
-                      id: `vid-${Date.now()}`,
-                      title: prev.length === 0 ? "Funeral Service Live Stream" : "Recorded Service Video",
-                      url: "",
-                      kind: prev.length === 0 ? "livestream" : "recording",
-                    },
-                  ])
-                }
-                className="rounded-lg border border-maroon-300 bg-white px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-50"
-              >
-                + Add Live Stream / Video
-              </button>
+              {!canFuneralVideos ? (
+                <a
+                  href="#plan"
+                  className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900"
+                >
+                  Needs Kalvettu plan ↑
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFuneralVideos((prev) => [
+                      ...prev,
+                      {
+                        id: `vid-${Date.now()}`,
+                        title:
+                          prev.length === 0
+                            ? "Funeral Service Live Stream"
+                            : "Recorded Service Video",
+                        url: "",
+                        kind: prev.length === 0 ? "livestream" : "recording",
+                      },
+                    ])
+                  }
+                  className="rounded-lg border border-maroon-300 bg-white px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-50"
+                >
+                  + Add Live Stream / Video
+                </button>
+              )}
             </div>
 
-            {funeralVideos.length === 0 ? (
+            {!canFuneralVideos ? (
+              <p className="text-xs text-stone-500">
+                Upgrade to the Kalvettu or Legacy plan to add live streams and recorded videos.
+              </p>
+            ) : funeralVideos.length === 0 ? (
               <p className="text-xs text-stone-500">
                 No live stream or video links added yet.
               </p>

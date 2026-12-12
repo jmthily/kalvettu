@@ -46,6 +46,11 @@ export interface MemorialDto {
   portraitGesturePlacement?: 'around' | 'tray';
   portraitRichDecor?: boolean;
   portraitBackdrop?: 'maroon' | 'black';
+  plan?: 'free' | 'family' | 'kalvettu' | 'legacy';
+  planStatus?: 'active' | 'pending_payment' | 'past_due' | 'cancelled';
+  paymentMethod?: 'free' | 'bank_transfer' | 'card_manual';
+  planSelectedAt?: string;
+  planActivatedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -207,6 +212,11 @@ export function toMemorial(p: ProfileRecord): MemorialDto {
     portraitGesturePlacement: p.portraitGesturePlacement,
     portraitRichDecor: p.portraitRichDecor,
     portraitBackdrop: p.portraitBackdrop,
+    plan: p.plan,
+    planStatus: p.planStatus,
+    paymentMethod: p.paymentMethod,
+    planSelectedAt: p.planSelectedAt,
+    planActivatedAt: p.planActivatedAt,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
   };

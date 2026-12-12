@@ -1510,9 +1510,11 @@ function BookMemorial({
     // Page 1: Cover, Page 2: சமர்ப்பணம், Page 3: Memorial person with garlands & திதி வெண்பா.
     const result: BookPage[] = [];
     if (isSectionVisible(bookCfg, "frontCover")) result.push(frontCoverPage);
+    pushCustomPages("after-front-cover");
     if (isSectionVisible(bookCfg, "samarpanam")) result.push(samarpanamPage);
     pushCustomPages("after-samarpanam");
     if (isSectionVisible(bookCfg, "innerCover")) result.push(innerCoverPage);
+    pushCustomPages("after-inner-cover");
 
     // 4. தோத்திரப் பாடல்கள் (4.1 - 4.6) with optional deity/uploaded images & formatting
     const thothiramCfg = bookCfg.thothiram ?? {};
