@@ -54,10 +54,57 @@ function sanitizeSectionHtml(html: string): string {
       "ul",
       "ol",
       "li",
+      "img",
     ],
-    ALLOWED_ATTR: ["style", "color", "face", "size", "align", "lang"],
+    ALLOWED_ATTR: [
+      "style",
+      "color",
+      "face",
+      "size",
+      "align",
+      "lang",
+      "src",
+      "alt",
+      "width",
+      "height",
+      "class",
+      "data-media-ref",
+    ],
   });
 }
+
+/** Resolve `data-media-ref="media:<id>"` (and bare `media:` src) to live URLs for display. */
+function resolveSectionRichHtml(
+  html: string,
+  media?: MediaItem[]
+): string {
+  if (!html || typeof window === "undefined") return html;
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("img").forEach((img) => {
+    const ref =
+      img.getAttribute("data-media-ref") ||
+      (img.getAttribute("src")?.startsWith("media:")
+        ? img.getAttribute("src")
+        : null);
+    if (!ref?.startsWith("media:")) return;
+    const id = ref.slice("media:".length);
+    const url = media?.find((m) => m.mediaId === id)?.fileUrl;
+    if (url) {
+      img.setAttribute("src", url);
+      img.setAttribute("data-media-ref", ref);
+    }
+  });
+  return doc.body.innerHTML;
+}
+
+const INLINE_IMAGE_SIZES = [
+  { value: "sm", label: "Small", widthPx: 48 },
+  { value: "md", label: "Medium", widthPx: 80 },
+  { value: "lg", label: "Large", widthPx: 120 },
+] as const;
+
+type InlineImageSize = (typeof INLINE_IMAGE_SIZES)[number]["value"];
+type InlineImageAlign = "left" | "right" | "inline";
 
 /**
  * Exact A5 page renderer for any formatted or freeform-canvas Kalvettu section.
@@ -176,11 +223,13 @@ export function KalvettuSectionPageView({
   const hasRich = Boolean(style?.richHtml?.trim());
   const richContentNode = hasRich ? (
     <div
-      className="break-words [&_div]:min-h-[1em] [&_p]:mb-1.5"
+      className="break-words [&_div]:min-h-[1em] [&_p]:mb-1.5 [&_img]:max-w-full [&_img.kalvettu-inline-img]:align-middle [&_img.kalvettu-inline-img--left]:float-left [&_img.kalvettu-inline-img--left]:mr-2 [&_img.kalvettu-inline-img--left]:mb-1 [&_img.kalvettu-inline-img--right]:float-right [&_img.kalvettu-inline-img--right]:ml-2 [&_img.kalvettu-inline-img--right]:mb-1"
       style={textStyle}
       lang={lang}
       dangerouslySetInnerHTML={{
-        __html: sanitizeSectionHtml(style!.richHtml!),
+        __html: sanitizeSectionHtml(
+          resolveSectionRichHtml(style!.richHtml!, media)
+        ),
       }}
     />
   ) : null;
@@ -317,7 +366,13 @@ export function KalvettuSectionEditor({
   );
   const [expanded, setExpanded] = useState(false);
   const [uploadingImg, setUploadingImg] = useState(false);
+  const [insertingInlineImg, setInsertingInlineImg] = useState(false);
   const [selectionColor, setSelectionColor] = useState("#6b1d2f");
+  const [inlineImageSize, setInlineImageSize] =
+    useState<InlineImageSize>("sm");
+  const [inlineImageAlign, setInlineImageAlign] =
+    useState<InlineImageAlign>("inline");
+  const inlineImageInputRef = useRef<HTMLInputElement>(null);
 
   const editorRef = useRef<HTMLDivElement>(null);
   const savedRangeRef = useRef<Range | null>(null);
@@ -330,12 +385,13 @@ export function KalvettuSectionEditor({
     if (!expanded || isFreeform) return;
     const el = editorRef.current;
     if (!el) return;
-    const desired = style.richHtml ?? plainTextToHtml(value);
+    const raw = style.richHtml ?? plainTextToHtml(value);
+    const desired = resolveSectionRichHtml(raw, media);
     if (el.innerHTML !== desired && lastSyncedHtmlRef.current !== desired) {
       el.innerHTML = desired;
       lastSyncedHtmlRef.current = desired;
     }
-  }, [expanded, isFreeform, style.richHtml, value]);
+  }, [expanded, isFreeform, style.richHtml, value, media]);
 
   function saveSelection() {
     const sel = window.getSelection();
@@ -418,6 +474,107 @@ export function KalvettuSectionEditor({
     } finally {
       setUploadingImg(false);
     }
+  }
+
+  function insertInlineImageAtCursor(opts: {
+    src: string;
+    mediaRef?: string;
+    size?: InlineImageSize;
+    align?: InlineImageAlign;
+  }) {
+    const el = editorRef.current;
+    if (!el) return;
+    el.focus();
+    restoreSelection();
+
+    const size =
+      INLINE_IMAGE_SIZES.find((s) => s.value === (opts.size ?? inlineImageSize)) ??
+      INLINE_IMAGE_SIZES[0];
+    const align = opts.align ?? inlineImageAlign;
+
+    const img = document.createElement("img");
+    img.src = opts.src;
+    if (opts.mediaRef) img.setAttribute("data-media-ref", opts.mediaRef);
+    img.alt = "";
+    img.width = size.widthPx;
+    img.className =
+      align === "left"
+        ? "kalvettu-inline-img kalvettu-inline-img--left"
+        : align === "right"
+          ? "kalvettu-inline-img kalvettu-inline-img--right"
+          : "kalvettu-inline-img";
+    img.style.width = `${size.widthPx}px`;
+    img.style.height = "auto";
+    img.style.maxWidth = "40%";
+    img.style.borderRadius = "4px";
+    img.style.objectFit = "cover";
+    if (align === "left") {
+      img.style.float = "left";
+      img.style.margin = "0 0.5em 0.25em 0";
+    } else if (align === "right") {
+      img.style.float = "right";
+      img.style.margin = "0 0 0.25em 0.5em";
+    } else {
+      img.style.display = "inline-block";
+      img.style.verticalAlign = "middle";
+      img.style.margin = "0 0.35em";
+    }
+
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      if (el.contains(range.commonAncestorContainer)) {
+        range.deleteContents();
+        range.insertNode(img);
+        // Place caret after the image
+        range.setStartAfter(img);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+        savedRangeRef.current = range.cloneRange();
+      } else {
+        el.appendChild(img);
+      }
+    } else {
+      el.appendChild(img);
+    }
+    syncFromEditor();
+  }
+
+  async function handleInlineImageUpload(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !onUploadImage) return;
+    setInsertingInlineImg(true);
+    try {
+      const ref = await onUploadImage(file);
+      if (!ref) return;
+      const src =
+        resolveCoverImageSrc(ref, {
+          coverTopUrl,
+          coverBottomUrl,
+          media,
+        }) ?? "";
+      if (!src) return;
+      insertInlineImageAtCursor({
+        src,
+        mediaRef: ref.startsWith("media:") ? ref : undefined,
+      });
+    } finally {
+      setInsertingInlineImg(false);
+    }
+  }
+
+  function handlePickInlineFromMedia(mediaId: string) {
+    if (!mediaId) return;
+    const item = media.find((m) => m.mediaId === mediaId);
+    if (!item?.fileUrl) return;
+    insertInlineImageAtCursor({
+      src: item.fileUrl,
+      mediaRef: `media:${mediaId}`,
+    });
   }
 
   function openFreeformCanvas() {
@@ -717,6 +874,78 @@ export function KalvettuSectionEditor({
                     />
                   </label>
 
+                  {/* Insert inline image at cursor (e.g. small singer photo in Thevaram) */}
+                  <div className="flex w-full flex-wrap items-center gap-1.5 border-t border-stone-200 pt-1.5 sm:w-auto sm:border-t-0 sm:border-l sm:pl-1.5 sm:pt-0">
+                    <span className="text-[11px] font-medium text-stone-600">
+                      Insert image
+                    </span>
+                    <select
+                      value={inlineImageSize}
+                      onChange={(e) =>
+                        setInlineImageSize(e.target.value as InlineImageSize)
+                      }
+                      className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-xs text-stone-700"
+                      title="Image size at cursor"
+                    >
+                      {INLINE_IMAGE_SIZES.map((s) => (
+                        <option key={s.value} value={s.value}>
+                          {s.label} ({s.widthPx}px)
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={inlineImageAlign}
+                      onChange={(e) =>
+                        setInlineImageAlign(e.target.value as InlineImageAlign)
+                      }
+                      className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-xs text-stone-700"
+                      title="Place image left, right, or inline with text"
+                    >
+                      <option value="inline">Inline</option>
+                      <option value="left">Start of line</option>
+                      <option value="right">End of line</option>
+                    </select>
+                    <select
+                      defaultValue=""
+                      onChange={(e) => {
+                        const id = e.target.value;
+                        e.target.value = "";
+                        if (id) handlePickInlineFromMedia(id);
+                      }}
+                      className="min-w-0 max-w-[140px] truncate rounded border border-stone-300 bg-white px-1.5 py-0.5 text-xs text-stone-700"
+                      title="Pick an uploaded image to insert at the cursor"
+                    >
+                      <option value="">Pick uploaded…</option>
+                      {media
+                        .filter((m) => m.mediaType === "photo" && m.fileUrl)
+                        .map((m) => {
+                          const raw = (m.caption || "Photo")
+                            .replace(/^\[kalvettu-book\]\s*/i, "")
+                            .trim();
+                          const label =
+                            raw.length > 28 ? `${raw.slice(0, 25)}…` : raw;
+                          return (
+                            <option key={m.mediaId} value={m.mediaId}>
+                              {label}
+                            </option>
+                          );
+                        })}
+                    </select>
+                    {onUploadImage && (
+                      <label className="inline-flex cursor-pointer items-center rounded border border-maroon-300 bg-maroon-50 px-2 py-0.5 text-xs font-medium text-maroon-800 hover:bg-maroon-100">
+                        {insertingInlineImg ? "Uploading…" : "+ Upload & insert"}
+                        <input
+                          ref={inlineImageInputRef}
+                          type="file"
+                          accept="image/*"
+                          disabled={insertingInlineImg}
+                          className="hidden"
+                          onChange={(e) => void handleInlineImageUpload(e)}
+                        />
+                      </label>
+                    )}
+                  </div>
+
                   {/* Base page font size */}
                   <label
                     className="ml-auto flex items-center gap-1 text-[11px] text-stone-500"
@@ -739,6 +968,9 @@ export function KalvettuSectionEditor({
                     />
                   </label>
                 </div>
+                <p className="text-[11px] text-stone-500">
+                  Tip: place the cursor at the start or end of a verse, choose Small + Start/End of line, then upload or pick a photo (e.g. the person who sang).
+                </p>
 
                 {/* ContentEditable Rich Text Area (or read-only preview when edited elsewhere) */}
                 {readOnlyText ? (
