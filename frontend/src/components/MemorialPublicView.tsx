@@ -1571,6 +1571,40 @@ function BookMemorial({
           />
         ),
       });
+
+      // Extra pages for long hymns (e.g. Sivapuranam with a second image).
+      const continuations = saved?.continuationPages ?? [];
+      continuations.forEach((cont, contIdx) => {
+        const contStyle: SectionPageStyle = { ...(cont.formatting ?? {}) };
+        const contText = cont.text?.trim() ?? "";
+        if (
+          !contText &&
+          !contStyle.imageRef &&
+          !contStyle.customCanvas?.useCustom
+        ) {
+          return;
+        }
+        const contHeading =
+          cont.title?.trim() ||
+          `${sec.tamilTitle} (தொடர்ச்சி ${contIdx + 2})`;
+        result.push({
+          id: `thothiram-${sec.key}-cont-${cont.id}`,
+          title: resolvedTitle(contHeading, contStyle),
+          hideHeader: shouldHideHeader(contStyle),
+          render: () => (
+            <KalvettuSectionPageView
+              heading={contHeading}
+              text={contText}
+              style={{ align: "center", ...contStyle }}
+              lang="ta"
+              coverTopUrl={coverImageUrl}
+              coverBottomUrl={coverBottomImageUrl}
+              media={coverPhotos}
+              showHeading={false}
+            />
+          ),
+        });
+      });
     }
 
     const bioText = [memorial.biography?.trim(), memorial.lifeHistory?.trim()]

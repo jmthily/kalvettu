@@ -148,6 +148,15 @@ export interface InnerCoverConfig {
   fontFamily?: KalvettuFontKey;
 }
 
+/** Extra book pages for a long hymn (e.g. சிவபுராணம் page 2 with a second image). */
+export interface ThothiramContinuationPage {
+  id: string;
+  /** Optional page title override (defaults to hymn title + page number). */
+  title?: string;
+  text: string;
+  formatting?: SectionPageStyle;
+}
+
 export interface ThothiramSectionData {
   text: string;
   /** Static `/kalvettu/deities/...` path or `media:<mediaId>`. */
@@ -155,6 +164,11 @@ export interface ThothiramSectionData {
   imagePosition?: "top" | "middle" | "bottom";
   /** Optional rich formatting & freeform canvas override. */
   formatting?: SectionPageStyle;
+  /**
+   * Additional A5 pages after the main hymn page — each can have its own
+   * text and section image (e.g. Sivapuranam image 1 on page 1, image 2 on page 2).
+   */
+  continuationPages?: ThothiramContinuationPage[];
 }
 
 export interface SectionPageStyle {

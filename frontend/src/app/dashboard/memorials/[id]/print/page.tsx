@@ -33,6 +33,7 @@ import {
   type KalvettuFontKey,
   type KalvettuSectionId,
   type SectionPageStyle,
+  type ThothiramContinuationPage,
   type ThothiramKey,
   type ThothiramSectionData,
 } from "@/lib/kalvettu-book-config";
@@ -503,6 +504,7 @@ export default function MemorialKalvettuPage() {
         deityImage: prev[key]?.deityImage,
         imagePosition: prev[key]?.imagePosition ?? "top",
         formatting: prev[key]?.formatting,
+        continuationPages: prev[key]?.continuationPages,
         ...patch,
       },
     }));
@@ -1315,6 +1317,7 @@ export default function MemorialKalvettuPage() {
             THOTHIRAM_SECTIONS.map((sec) => {
             const secId = `thothiram.${sec.key}` as KalvettuSectionId;
             const data = thothiram[sec.key];
+            const continuations = data?.continuationPages ?? [];
             const mergedStyle: SectionPageStyle = {
               ...(data?.formatting ?? {}),
               ...(styleOf(secId) ?? {}),
@@ -1329,41 +1332,135 @@ export default function MemorialKalvettuPage() {
                 "top",
             };
             return (
-              <KalvettuSectionEditor
-                key={sec.key}
-                title={`${sec.code} ${sec.title}`}
-                pageHeading={sec.tamilTitle}
-                subtitle={sec.subtitle}
-                placeholder={sec.placeholder}
-                value={data?.text ?? ""}
-                style={mergedStyle}
-                visible={isVis(secId)}
-                lang="ta"
-                coverTopUrl={coverTopUrl}
-                coverBottomUrl={coverBottomUrl}
-                media={allMedia}
-                onUploadImage={uploadKalvettuImage}
-                rows={5}
-                onToggleVisible={(v) => setVis(secId, v)}
-                onChangeText={(v) => updateThothiram(sec.key, { text: v })}
-                onChangeStyle={(nextStyle) => {
-                  setStyleOf(secId, nextStyle);
-                  updateThothiram(sec.key, {
-                    deityImage: nextStyle.imageRef,
-                    imagePosition: nextStyle.imagePosition,
-                    formatting: nextStyle,
-                  });
-                }}
-                onClear={() => {
-                  setThothiram((prev) => {
-                    const next = { ...prev };
-                    delete next[sec.key];
-                    return next;
-                  });
-                  setStyleOf(secId, {});
-                  markDirty();
-                }}
-              />
+              <div key={sec.key} className="space-y-2">
+                <KalvettuSectionEditor
+                  title={`${sec.code} ${sec.title} — Page 1`}
+                  pageHeading={sec.tamilTitle}
+                  subtitle={`${sec.subtitle} Upload image 1 here for the first page.`}
+                  placeholder={sec.placeholder}
+                  value={data?.text ?? ""}
+                  style={mergedStyle}
+                  visible={isVis(secId)}
+                  lang="ta"
+                  coverTopUrl={coverTopUrl}
+                  coverBottomUrl={coverBottomUrl}
+                  media={allMedia}
+                  onUploadImage={uploadKalvettuImage}
+                  rows={5}
+                  onToggleVisible={(v) => setVis(secId, v)}
+                  onChangeText={(v) => updateThothiram(sec.key, { text: v })}
+                  onChangeStyle={(nextStyle) => {
+                    setStyleOf(secId, nextStyle);
+                    updateThothiram(sec.key, {
+                      deityImage: nextStyle.imageRef,
+                      imagePosition: nextStyle.imagePosition,
+                      formatting: nextStyle,
+                    });
+                  }}
+                  onClear={() => {
+                    setThothiram((prev) => {
+                      const next = { ...prev };
+                      delete next[sec.key];
+                      return next;
+                    });
+                    setStyleOf(secId, {});
+                    markDirty();
+                  }}
+                />
+
+                {continuations.map((cont, contIdx) => (
+                  <div key={cont.id} className="relative pl-2 sm:pl-4">
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-medium text-maroon-800">
+                        {sec.code} continuation — Page {contIdx + 2}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            !window.confirm(
+                              `Delete page ${contIdx + 2} of ${sec.tamilTitle}?`
+                            )
+                          ) {
+                            return;
+                          }
+                          updateThothiram(sec.key, {
+                            continuationPages: continuations.filter(
+                              (p) => p.id !== cont.id
+                            ),
+                          });
+                        }}
+                        className="rounded border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-800 hover:bg-red-100"
+                      >
+                        Delete page
+                      </button>
+                    </div>
+                    <KalvettuSectionEditor
+                      title={`${sec.code} ${sec.tamilTitle} — Page ${contIdx + 2}`}
+                      pageHeading={
+                        cont.title?.trim() ||
+                        `${sec.tamilTitle} (தொடர்ச்சி ${contIdx + 2})`
+                      }
+                      subtitle="Upload image 2 (or more) and paste the next verses for this page."
+                      placeholder="Continue verses on this page…"
+                      value={cont.text}
+                      style={cont.formatting ?? {}}
+                      visible={isVis(secId)}
+                      lang="ta"
+                      coverTopUrl={coverTopUrl}
+                      coverBottomUrl={coverBottomUrl}
+                      media={allMedia}
+                      onUploadImage={uploadKalvettuImage}
+                      rows={5}
+                      onToggleVisible={(v) => setVis(secId, v)}
+                      onChangeText={(v) => {
+                        updateThothiram(sec.key, {
+                          continuationPages: continuations.map((p) =>
+                            p.id === cont.id ? { ...p, text: v } : p
+                          ),
+                        });
+                      }}
+                      onChangeStyle={(nextStyle) => {
+                        updateThothiram(sec.key, {
+                          continuationPages: continuations.map((p) =>
+                            p.id === cont.id
+                              ? { ...p, formatting: nextStyle }
+                              : p
+                          ),
+                        });
+                      }}
+                      onClear={() => {
+                        updateThothiram(sec.key, {
+                          continuationPages: continuations.map((p) =>
+                            p.id === cont.id
+                              ? { ...p, text: "", formatting: {} }
+                              : p
+                          ),
+                        });
+                      }}
+                    />
+                  </div>
+                ))}
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextPage: ThothiramContinuationPage = {
+                        id: `cont-${Date.now()}`,
+                        text: "",
+                        formatting: {},
+                      };
+                      updateThothiram(sec.key, {
+                        continuationPages: [...continuations, nextPage],
+                      });
+                    }}
+                    className="rounded-lg border border-maroon-300 bg-white px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-50"
+                  >
+                    + Add another page for {sec.tamilTitle}
+                  </button>
+                </div>
+              </div>
             );
           })}
         </div>
