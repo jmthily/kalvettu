@@ -177,8 +177,14 @@ export interface ThothiramSectionData {
  * 2. image — full-frame page image only
  * 3. text — words only (rich word editor)
  * 4. combination — words + page image and/or images inside the writing
+ * 5. headingOnImage — half-page picture with title locked on top of the image
  */
-export type SectionLayoutMode = "default" | "text" | "image" | "combination";
+export type SectionLayoutMode =
+  | "default"
+  | "text"
+  | "image"
+  | "combination"
+  | "headingOnImage";
 
 export const SECTION_CONTENT_MODE_OPTIONS: {
   value: SectionLayoutMode;
@@ -209,6 +215,12 @@ export const SECTION_CONTENT_MODE_OPTIONS: {
     step: 4,
     label: "Image + words",
     hint: "Page picture above/beside/between text, or pictures inside your writing",
+  },
+  {
+    value: "headingOnImage",
+    step: 5,
+    label: "Heading on page picture",
+    hint: "Half-page picture with the title locked on the top of the image; words below",
   },
 ];
 
@@ -245,8 +257,15 @@ export interface SectionPageStyle {
   headingText?: string;
   /** Toggle page heading on/off (defaults to true). */
   showHeading?: boolean;
-  /** default | image | text | combination — see SECTION_CONTENT_MODE_OPTIONS. */
+  /** default | image | text | combination | headingOnImage — see SECTION_CONTENT_MODE_OPTIONS. */
   layoutMode?: SectionLayoutMode;
+  /**
+   * When true (or layoutMode is headingOnImage), the page heading is drawn on
+   * top of the page picture (e.g. decorative banner templates).
+   */
+  headingOnImage?: boolean;
+  /** Vertical position of overlay heading as % from the top of the page picture (default ~9). */
+  headingOnImageTopPct?: number;
   /** Optional selection-formatted HTML (per-paragraph alignment, colors, fonts, bold, italic, sizes). */
   richHtml?: string;
   fontFamily?: KalvettuFontKey;

@@ -1299,6 +1299,8 @@ function BookMemorial({
         s?.showHeading === false ||
           s?.customCanvas?.useCustom ||
           s?.layoutMode === "image" ||
+          s?.layoutMode === "headingOnImage" ||
+          s?.headingOnImage ||
           (s?.headingText !== undefined && !s.headingText.trim())
       );
 

@@ -118,13 +118,14 @@ const PAGE_IMAGE_SIZE_PRESETS = [
 type InlineImageSize = (typeof INLINE_IMAGE_SIZES)[number]["value"];
 type InlineImageAlign = "left" | "right" | "inline";
 
-/** Resolve stored layout for rendering (default behaves like image+words when a picture exists). */
+/** Resolve stored layout for rendering (default / headingOnImage → flow layout). */
 function resolveRenderLayoutMode(
   mode: SectionLayoutMode | undefined,
   hasPageImage: boolean
-): Exclude<SectionLayoutMode, "default"> {
+): "text" | "image" | "combination" {
   if (mode === "image") return "image";
   if (mode === "text") return "text";
+  if (mode === "headingOnImage") return "combination";
   if (mode === "default") return hasPageImage ? "combination" : "text";
   return "combination";
 }
@@ -207,8 +208,19 @@ export function KalvettuSectionPageView({
     Boolean(provisionalImg)
   );
   const imgSrc = layoutMode === "text" ? null : provisionalImg;
-  const imgPos = style?.imagePosition ?? "top";
-  const imgHeightPct = Math.max(5, Math.min(100, style?.imageHeightPct ?? 24));
+  const headingOnImage =
+    Boolean(imgSrc) &&
+    (storedLayout === "headingOnImage" || Boolean(style?.headingOnImage));
+  const imgPos = headingOnImage ? "top" : (style?.imagePosition ?? "top");
+  const imgHeightPct = Math.max(
+    5,
+    Math.min(
+      100,
+      headingOnImage
+        ? (style?.imageHeightPct ?? 50)
+        : (style?.imageHeightPct ?? 24)
+    )
+  );
   const imgFit = style?.imageFit === "cover" ? "cover" : "contain";
   const baseFont = style?.fontSize ?? 13;
   const computedFont = Math.max(8, baseFont * scale);
@@ -216,11 +228,21 @@ export function KalvettuSectionPageView({
   const color = style?.color ?? "#44403c";
   const effectiveHeading =
     style?.headingText !== undefined ? style.headingText : heading;
+  const headingOnImageTopPct = Math.max(
+    2,
+    Math.min(40, style?.headingOnImageTopPct ?? 9)
+  );
   const shouldShowHeading =
     showHeading &&
     style?.showHeading !== false &&
     Boolean(effectiveHeading.trim()) &&
-    layoutMode !== "image";
+    layoutMode !== "image" &&
+    !headingOnImage;
+  const shouldShowHeadingOnImage =
+    showHeading &&
+    style?.showHeading !== false &&
+    Boolean(effectiveHeading.trim()) &&
+    headingOnImage;
 
   const hasTextContent =
     layoutMode !== "image" &&
@@ -228,6 +250,7 @@ export function KalvettuSectionPageView({
   // Full-frame image mode, or near-full height with no text.
   const fullPageImageOnly =
     Boolean(imgSrc) &&
+    !headingOnImage &&
     (layoutMode === "image" || (imgHeightPct >= 90 && !hasTextContent));
 
   // A5 height at the current stage scale (width base 360 → height 360 * 210/148).
@@ -262,8 +285,8 @@ export function KalvettuSectionPageView({
       <div
         className={
           fullPageImageOnly
-            ? "flex h-full w-full min-h-0 flex-1 items-center justify-center"
-            : "mb-2 flex w-full shrink-0 items-center justify-center overflow-hidden"
+            ? "relative flex h-full w-full min-h-0 flex-1 items-center justify-center"
+            : "relative mb-2 flex w-full shrink-0 items-center justify-center overflow-hidden"
         }
         style={
           fullPageImageOnly
@@ -284,6 +307,22 @@ export function KalvettuSectionPageView({
               : "h-full max-h-full w-full max-w-full object-contain"
           }`}
         />
+        {shouldShowHeadingOnImage && (
+          <p
+            className="pointer-events-none absolute left-1/2 z-[1] w-[78%] -translate-x-1/2 text-center font-serif font-semibold leading-snug"
+            style={{
+              top: `${headingOnImageTopPct}%`,
+              fontFamily: resolveKalvettuFontFamily(style?.fontFamily),
+              fontSize: `${Math.max(11, 15 * scale)}px`,
+              color: "#fff8e7",
+              textShadow:
+                "0 1px 2px rgba(60, 16, 24, 0.85), 0 0 1px rgba(60, 16, 24, 0.9)",
+            }}
+            lang={lang}
+          >
+            {effectiveHeading}
+          </p>
+        )}
       </div>
     ) : null;
 
@@ -563,12 +602,14 @@ export function KalvettuSectionEditor({
   const showSectionImageControls =
     layoutMode === "image" ||
     layoutMode === "combination" ||
-    layoutMode === "default";
+    layoutMode === "default" ||
+    layoutMode === "headingOnImage";
   const showTextEditor = layoutMode !== "image";
   const showInlineImageTools =
     layoutMode === "combination" ||
     layoutMode === "text" ||
-    layoutMode === "default";
+    layoutMode === "default" ||
+    layoutMode === "headingOnImage";
 
   function applyContentMode(mode: SectionLayoutMode) {
     if (mode === "default") {
@@ -584,6 +625,7 @@ export function KalvettuSectionEditor({
       onChangeStyle({
         ...style,
         layoutMode: "default",
+        headingOnImage: false,
         richHtml: undefined,
         customCanvas: style.customCanvas
           ? { ...style.customCanvas, useCustom: false }
@@ -602,6 +644,7 @@ export function KalvettuSectionEditor({
     const next: SectionPageStyle = {
       ...style,
       layoutMode: mode,
+      headingOnImage: mode === "headingOnImage",
       customCanvas: style.customCanvas
         ? { ...style.customCanvas, useCustom: false }
         : undefined,
@@ -612,15 +655,24 @@ export function KalvettuSectionEditor({
       next.imagePosition = "top";
       next.imageFit = style.imageFit ?? "contain";
     } else if (mode === "text") {
-      // Words only — keep any prior page image reference cleared from layout
-      // but do not delete the file; clear imageRef so preview matches mode.
       next.imageRef = undefined;
+      next.headingOnImage = false;
       if (style.showHeading === false) next.showHeading = true;
     } else if (mode === "combination") {
+      next.headingOnImage = false;
       if ((style.imageHeightPct ?? 0) >= 90) {
         next.imageHeightPct = 28;
       }
       if (style.showHeading === false) next.showHeading = true;
+    } else if (mode === "headingOnImage") {
+      next.showHeading = true;
+      next.imagePosition = "top";
+      next.imageHeightPct = 50;
+      next.imageFit = style.imageFit ?? "contain";
+      next.headingOnImageTopPct = style.headingOnImageTopPct ?? 9;
+      if (!next.imageRef && defaultImageRef) {
+        next.imageRef = defaultImageRef;
+      }
     }
     onChangeStyle(next);
   }
@@ -1022,6 +1074,14 @@ export function KalvettuSectionEditor({
                       writing</strong> with the word-editor toolbar.
                     </p>
                   )}
+                  {layoutMode === "headingOnImage" && (
+                    <p className="rounded-md border border-amber-200 bg-amber-50/80 px-2 py-1.5 text-[11px] text-amber-950">
+                      Upload a decorative page picture (e.g. Ganesha parchment).
+                      The heading sits on the top of the image; verses go in the
+                      word editor below. Adjust “Heading height on picture” if
+                      the title needs to sit in a banner.
+                    </p>
+                  )}
                 </div>
 
                 {/* Ornamental page frame (book default or override) */}
@@ -1401,12 +1461,16 @@ export function KalvettuSectionEditor({
                     <p className="font-medium text-stone-800">
                       {layoutMode === "image"
                         ? "Full-page image"
-                        : "Page picture"}
+                        : layoutMode === "headingOnImage"
+                          ? "Page picture (heading on top)"
+                          : "Page picture"}
                     </p>
                     <p className="mt-0.5 text-[11px] text-stone-500">
                       {layoutMode === "image"
                         ? "Choose or upload one image that fills the A5 leaf."
-                        : "Optional picture for the page layout (above, between, or beside the words). Separate from pictures inserted inside the writing."}
+                        : layoutMode === "headingOnImage"
+                          ? "Upload your decorative template. Title locks onto the top of this picture; body text stays below."
+                          : "Optional picture for the page layout (above, between, or beside the words). Separate from pictures inserted inside the writing."}
                     </p>
                   </div>
 
@@ -1490,6 +1554,86 @@ export function KalvettuSectionEditor({
                         <option value="cover">Fill page (may crop)</option>
                       </select>
                     </label>
+                  )}
+
+                  {style.imageRef && layoutMode === "headingOnImage" && (
+                    <div className="space-y-2 border-t border-stone-100 pt-2">
+                      <p className="text-[11px] text-stone-600">
+                        Picture stays in the top half; the heading is drawn on
+                        the image (for banner templates like Ganesha parchment).
+                      </p>
+                      <div>
+                        <p className="text-[11px] font-medium text-stone-700">
+                          Picture size
+                        </p>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {PAGE_IMAGE_SIZE_PRESETS.map((preset) => {
+                            const active =
+                              Math.abs(
+                                (style.imageHeightPct ?? 50) - preset.pct
+                              ) <= 3;
+                            return (
+                              <button
+                                key={preset.label}
+                                type="button"
+                                title={preset.hint}
+                                onClick={() =>
+                                  onChangeStyle({
+                                    ...style,
+                                    imageHeightPct: preset.pct,
+                                    imagePosition: "top",
+                                    headingOnImage: true,
+                                  })
+                                }
+                                className={`rounded border px-2 py-1 ${
+                                  active
+                                    ? "border-maroon-600 bg-maroon-50 text-maroon-900"
+                                    : "border-stone-300 text-stone-600"
+                                }`}
+                              >
+                                {preset.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      <label className="flex flex-wrap items-center gap-2 text-[11px] text-stone-600">
+                        <span>Heading height on picture</span>
+                        <input
+                          type="range"
+                          min={4}
+                          max={28}
+                          value={style.headingOnImageTopPct ?? 9}
+                          onChange={(e) =>
+                            onChangeStyle({
+                              ...style,
+                              headingOnImageTopPct: Number(e.target.value),
+                              headingOnImage: true,
+                            })
+                          }
+                          className="w-28"
+                        />
+                        <span>{style.headingOnImageTopPct ?? 9}%</span>
+                      </label>
+                      <label className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] text-stone-600">
+                          How it fits its box
+                        </span>
+                        <select
+                          value={style.imageFit ?? "contain"}
+                          onChange={(e) =>
+                            onChangeStyle({
+                              ...style,
+                              imageFit: e.target.value as "contain" | "cover",
+                            })
+                          }
+                          className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-xs"
+                        >
+                          <option value="contain">Show whole image</option>
+                          <option value="cover">Fill box (may crop)</option>
+                        </select>
+                      </label>
+                    </div>
                   )}
 
                   {style.imageRef &&
