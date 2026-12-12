@@ -62,6 +62,8 @@ export interface Memorial {
   plan?: "free" | "family" | "kalvettu" | "legacy" | null;
   planStatus?: "active" | "pending_payment" | "past_due" | "cancelled" | null;
   paymentMethod?: "free" | "bank_transfer" | "card_manual" | null;
+  /** annual = once-a-year subscription; one_time = fixed-term package. */
+  billingInterval?: "annual" | "one_time" | null;
   planSelectedAt?: string | null;
   planActivatedAt?: string | null;
   planCatalogueVersion?: string | null;

@@ -20,6 +20,7 @@ export function memorialToCreateProfile(dto: CreateMemorialDto): CreateProfileDt
     plan: dto.plan,
     planStatus: dto.planStatus,
     paymentMethod: dto.paymentMethod,
+    billingInterval: dto.billingInterval,
   };
 }
 
@@ -63,5 +64,6 @@ export function memorialToUpdateProfile(dto: UpdateMemorialDto): UpdateProfileDt
     plan: dto.plan,
     planStatus: dto.planStatus,
     paymentMethod: dto.paymentMethod,
+    billingInterval: dto.billingInterval,
   };
 }

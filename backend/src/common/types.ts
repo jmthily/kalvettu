@@ -29,6 +29,7 @@ export type MemorialPlanStatus =
   | 'past_due'
   | 'cancelled';
 export type MemorialPaymentMethod = 'free' | 'bank_transfer' | 'card_manual';
+export type MemorialBillingInterval = 'annual' | 'one_time';
 
 export interface ProfileRecord {
   profileId: string;
@@ -105,6 +106,8 @@ export interface ProfileRecord {
   plan?: MemorialPlan;
   planStatus?: MemorialPlanStatus;
   paymentMethod?: MemorialPaymentMethod;
+  /** annual = once-a-year; one_time = fixed-term package. */
+  billingInterval?: MemorialBillingInterval;
   planSelectedAt?: string;
   planActivatedAt?: string;
   /** Catalogue version of the entitlement snapshot (e.g. v1). */

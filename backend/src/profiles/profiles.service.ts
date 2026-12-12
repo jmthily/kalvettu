@@ -57,6 +57,10 @@ export class ProfilesService {
       plan: dto.plan,
       planStatus: dto.planStatus,
       paymentMethod: dto.paymentMethod,
+      billingInterval:
+        dto.plan && dto.plan !== 'free'
+          ? (dto.billingInterval ?? 'one_time')
+          : undefined,
       planSelectedAt: dto.planSelectedAt ?? (dto.plan ? now : undefined),
       planActivatedAt:
         dto.planActivatedAt ??

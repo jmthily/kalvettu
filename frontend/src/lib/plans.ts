@@ -359,7 +359,28 @@ export function formatPriceMinor(priceMinor: number, currency = "USD"): string {
   return currency === "USD" ? `USD ${formatted}` : `${currency} ${formatted}`;
 }
 
-/** @deprecated use priceAnnualUsd / priceOneTimeUsd */
-export function priceAudCompat(plan: PlanDefinition): number {
-  return plan.priceOneTimeUsd;
+export function planPriceLabel(
+  plan: PlanId | PlanDefinition,
+  interval: BillingInterval = "one_time"
+): string {
+  const def = typeof plan === "string" ? getPlan(plan) : plan;
+  if (def.id === "free") return def.priceLabelOneTime;
+  return interval === "annual"
+    ? def.priceLabelAnnual
+    : def.priceLabelOneTime;
+}
+
+export function planBillingNote(
+  plan: PlanId | PlanDefinition,
+  interval: BillingInterval = "one_time"
+): string {
+  const def = typeof plan === "string" ? getPlan(plan) : plan;
+  if (def.id === "free") return def.billingNoteOneTime;
+  return interval === "annual"
+    ? def.billingNoteAnnual
+    : def.billingNoteOneTime;
+}
+
+export function isBillingInterval(value: unknown): value is BillingInterval {
+  return value === "annual" || value === "one_time";
 }

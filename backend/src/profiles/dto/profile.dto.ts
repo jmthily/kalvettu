@@ -65,6 +65,9 @@ export class CreateProfileDto {
   @IsOptional() @IsIn(['free', 'bank_transfer', 'card_manual'])
   paymentMethod?: 'free' | 'bank_transfer' | 'card_manual';
 
+  @IsOptional() @IsIn(['annual', 'one_time'])
+  billingInterval?: 'annual' | 'one_time';
+
   @IsOptional() @IsString() planSelectedAt?: string;
   @IsOptional() @IsString() planActivatedAt?: string;
 }
@@ -200,6 +203,9 @@ export class UpdateProfileDto {
 
   @IsOptional() @IsIn(['free', 'bank_transfer', 'card_manual'])
   paymentMethod?: 'free' | 'bank_transfer' | 'card_manual';
+
+  @IsOptional() @IsIn(['annual', 'one_time'])
+  billingInterval?: 'annual' | 'one_time';
 
   @IsOptional() @IsString() planSelectedAt?: string;
   @IsOptional() @IsString() planActivatedAt?: string;

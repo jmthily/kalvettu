@@ -10,6 +10,8 @@ import { PlanPicker } from "@/components/PlanPicker";
 import {
   bankPaymentDetails,
   getPlan,
+  planPriceLabel,
+  type BillingInterval,
   type PaymentMethod,
   type PlanId,
 } from "@/lib/plans";
@@ -20,12 +22,15 @@ export default function NewMemorialPage() {
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState<"details" | "plan">("details");
   const [plan, setPlan] = useState<PlanId>("kalvettu");
+  const [billingInterval, setBillingInterval] =
+    useState<BillingInterval>("annual");
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>("bank_transfer");
   const [draft, setDraft] = useState<Record<string, string>>({});
 
   const bank = useMemo(() => bankPaymentDetails(), []);
   const selectedPlan = getPlan(plan);
+  const priceLabel = planPriceLabel(selectedPlan, billingInterval);
 
   async function handleDetails(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -73,6 +78,7 @@ export default function NewMemorialPage() {
         plan,
         planStatus,
         paymentMethod: plan === "free" ? "free" : paymentMethod,
+        billingInterval: plan === "free" ? undefined : billingInterval,
       });
 
       if (planStatus === "pending_payment") {
@@ -141,15 +147,18 @@ export default function NewMemorialPage() {
             <PlanPicker
               plan={plan}
               paymentMethod={paymentMethod}
+              billingInterval={billingInterval}
               onPlanChange={setPlan}
               onPaymentMethodChange={setPaymentMethod}
+              onBillingIntervalChange={setBillingInterval}
             />
           </div>
 
           {plan !== "free" && paymentMethod === "bank_transfer" && (
             <div className="rounded-xl border border-maroon-200 bg-maroon-50/40 p-4 text-sm text-stone-800">
               <p className="font-medium text-maroon-900">
-                Bank transfer details ({selectedPlan.priceLabelOneTime})
+                Bank transfer details ({priceLabel}
+                {billingInterval === "annual" ? " / year" : " once"})
               </p>
               <dl className="mt-2 grid gap-1 sm:grid-cols-2">
                 <div>
@@ -176,8 +185,10 @@ export default function NewMemorialPage() {
                 </div>
               </dl>
               <p className="mt-2 text-xs text-stone-600">
-                Features for <strong>{selectedPlan.name}</strong> unlock as soon as you create the memorial.
-                Payment status stays &quot;pending&quot; until we confirm the transfer. Update bank details via env vars when ready for production.
+                Features for <strong>{selectedPlan.name}</strong> (
+                {billingInterval === "annual" ? "annual" : "one-time"}) unlock as
+                soon as you create the memorial. Payment status stays
+                &quot;pending&quot; until we confirm the transfer.
               </p>
             </div>
           )}
@@ -210,7 +221,7 @@ export default function NewMemorialPage() {
                 ? "Creating…"
                 : plan === "free"
                   ? "Create Free memorial"
-                  : `Create with ${selectedPlan.name} plan`}
+                  : `Create with ${selectedPlan.name} (${priceLabel})`}
             </button>
           </div>
         </div>

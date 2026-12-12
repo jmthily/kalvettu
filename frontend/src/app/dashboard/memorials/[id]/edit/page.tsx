@@ -15,8 +15,11 @@ import { KALVETTU_ASSET_CAPTION_PREFIX } from "@/lib/book-cover";
 import {
   bankPaymentDetails,
   getPlan,
+  isBillingInterval,
   planHasFeature,
+  planPriceLabel,
   resolvePlanId,
+  type BillingInterval,
   type PaymentMethod,
   type PlanId,
 } from "@/lib/plans";
@@ -79,6 +82,8 @@ export default function EditMemorialPage() {
   const router = useRouter();
   const [memorial, setMemorial] = useState<Memorial | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<PlanId>("kalvettu");
+  const [billingInterval, setBillingInterval] =
+    useState<BillingInterval>("annual");
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>("bank_transfer");
   const [planSaving, setPlanSaving] = useState(false);
@@ -128,6 +133,9 @@ export default function EditMemorialPage() {
       .then(([m, media]) => {
         setMemorial(m);
         setSelectedPlan(resolvePlanId(m.plan, { grandfather: !m.plan }));
+        setBillingInterval(
+          isBillingInterval(m.billingInterval) ? m.billingInterval : "annual"
+        );
         setPaymentMethod(
           (m.paymentMethod as PaymentMethod | null) ||
             (m.plan === "free" ? "free" : "bank_transfer")
@@ -424,6 +432,7 @@ export default function EditMemorialPage() {
           ? "active"
           : paymentMethod === "bank_transfer" || paymentMethod === "card_manual"
             ? memorial?.plan === selectedPlan &&
+              memorial?.billingInterval === billingInterval &&
               memorial?.planStatus === "active"
               ? "active"
               : "pending_payment"
@@ -432,12 +441,15 @@ export default function EditMemorialPage() {
         plan: selectedPlan,
         planStatus,
         paymentMethod: selectedPlan === "free" ? "free" : paymentMethod,
+        billingInterval:
+          selectedPlan === "free" ? undefined : billingInterval,
       });
       setMemorial(updated);
+      const price = planPriceLabel(selectedPlan, billingInterval);
       setPlanMessage(
         planStatus === "pending_payment"
-          ? `${getPlan(selectedPlan).name} plan saved. Features unlocked — payment marked pending.`
-          : `${getPlan(selectedPlan).name} plan saved and active.`
+          ? `${getPlan(selectedPlan).name} (${price}) saved. Features unlocked — payment marked pending.`
+          : `${getPlan(selectedPlan).name} (${price}) saved and active.`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save plan");
@@ -496,6 +508,9 @@ export default function EditMemorialPage() {
                 </p>
                 <p className="text-xs text-stone-600">
                   Current: <strong>{getPlan(memorial.plan).name}</strong>
+                  {memorial.billingInterval
+                    ? ` · ${memorial.billingInterval === "annual" ? "annual" : "one-time"}`
+                    : ""}
                   {memorial.planStatus
                     ? ` · ${memorial.planStatus.replace("_", " ")}`
                     : ""}
@@ -506,18 +521,23 @@ export default function EditMemorialPage() {
             <PlanPicker
               plan={selectedPlan}
               paymentMethod={paymentMethod}
+              billingInterval={billingInterval}
               onPlanChange={setSelectedPlan}
               onPaymentMethodChange={setPaymentMethod}
+              onBillingIntervalChange={setBillingInterval}
               compact
             />
             {selectedPlan !== "free" && paymentMethod === "bank_transfer" && (
               <div className="rounded-lg border border-stone-200 bg-white p-3 text-xs text-stone-700">
                 {(() => {
                   const bank = bankPaymentDetails();
+                  const price = planPriceLabel(selectedPlan, billingInterval);
                   return (
                     <>
                       <p className="font-medium text-stone-800">
-                        Pay {getPlan(selectedPlan).priceLabelOneTime} — bank / PayID
+                        Pay {price}
+                        {billingInterval === "annual" ? " / year" : " once"} — bank
+                        / PayID
                       </p>
                       <p className="mt-1">
                         {bank.bankName} · BSB {bank.bsb} · Acc {bank.account} ·

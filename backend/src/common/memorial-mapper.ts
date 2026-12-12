@@ -50,6 +50,7 @@ export interface MemorialDto {
   plan?: 'free' | 'family' | 'kalvettu' | 'legacy';
   planStatus?: 'active' | 'pending_payment' | 'past_due' | 'cancelled';
   paymentMethod?: 'free' | 'bank_transfer' | 'card_manual';
+  billingInterval?: 'annual' | 'one_time';
   planSelectedAt?: string;
   planActivatedAt?: string;
   planCatalogueVersion?: string;
@@ -225,6 +226,7 @@ export function toMemorial(p: ProfileRecord): MemorialDto {
     plan: p.plan,
     planStatus: p.planStatus,
     paymentMethod: p.paymentMethod,
+    billingInterval: p.billingInterval,
     planSelectedAt: p.planSelectedAt,
     planActivatedAt: p.planActivatedAt,
     planCatalogueVersion: p.planCatalogueVersion,

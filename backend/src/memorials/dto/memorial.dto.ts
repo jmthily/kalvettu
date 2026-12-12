@@ -51,6 +51,9 @@ export class CreateMemorialDto {
 
   @IsOptional() @IsIn(['free', 'bank_transfer', 'card_manual'])
   paymentMethod?: 'free' | 'bank_transfer' | 'card_manual';
+
+  @IsOptional() @IsIn(['annual', 'one_time'])
+  billingInterval?: 'annual' | 'one_time';
 }
 
 export class UpdateMemorialDto {
@@ -178,4 +181,7 @@ export class UpdateMemorialDto {
 
   @IsOptional() @IsIn(['free', 'bank_transfer', 'card_manual'])
   paymentMethod?: 'free' | 'bank_transfer' | 'card_manual';
+
+  @IsOptional() @IsIn(['annual', 'one_time'])
+  billingInterval?: 'annual' | 'one_time';
 }
