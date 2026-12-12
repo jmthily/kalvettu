@@ -399,7 +399,11 @@ export function KalvettuSectionPageView({
     imgPos === "right" ||
     Boolean(imageBlock && imgPos !== "bottom");
 
-  const frameClass = `kalvettu-page-frame kalvettu-page-frame--${pageFrame}`;
+  // Frame chrome belongs on the book sheet (online / print). Only draw it here
+  // in Admin A5 preview (`fitFrame`) so we don't nest a second border inside the leaf.
+  const frameClass = fitFrame
+    ? `kalvettu-page-frame kalvettu-page-frame--${pageFrame}`
+    : "";
 
   return (
     <div
@@ -409,7 +413,7 @@ export function KalvettuSectionPageView({
           ? `relative flex aspect-[148/210] w-full flex-col overflow-hidden rounded-lg ${frameClass} ${
               fullPageImageOnly && !shouldShowHeading ? "p-1" : "p-4"
             }`
-          : `relative flex h-full w-full min-h-0 flex-1 flex-col justify-start overflow-hidden px-1 ${frameClass}`
+          : "relative flex h-full w-full min-h-0 flex-1 flex-col justify-start overflow-hidden px-1"
       }
     >
       {fullPageImageOnly ? (

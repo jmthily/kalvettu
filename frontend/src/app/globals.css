@@ -581,51 +581,71 @@ html {
   backface-visibility: hidden;
 }
 
-/* Unified A5 ornamental frames (book-wide default or per-section) */
+/* When a chosen page frame is on the sheet, drop the default inset so borders don't double-up */
+.kalvettu-sheet.kalvettu-page-frame {
+  /* frame variant rules below supply border + inset shadows */
+}
+
+/* Unified A5 ornamental frames — applied once on the leaf sheet (not nested inside content). */
 .kalvettu-page-frame {
   background: linear-gradient(180deg, #fffdf8 0%, #faf5ea 100%);
 }
 
+.book-scroll__sheet.kalvettu-page-frame--classic,
+.book-print-page__sheet.kalvettu-page-frame--classic,
 .kalvettu-page-frame--classic {
   border: 1px solid rgb(180 83 9 / 0.45);
   box-shadow:
+    0 12px 32px rgb(28 25 23 / 0.1),
     inset 0 0 0 5px #fffdf8,
     inset 0 0 0 6px rgb(212 168 67 / 0.55),
     inset 0 0 0 8px rgb(120 53 15 / 0.2),
-    0 4px 14px rgb(28 25 23 / 0.08);
+    inset 4px 0 0 rgb(212 168 67 / 0.35);
 }
 
+.book-scroll__sheet.kalvettu-page-frame--temple,
+.book-print-page__sheet.kalvettu-page-frame--temple,
 .kalvettu-page-frame--temple {
   border: 2px solid rgb(107 29 47 / 0.85);
   box-shadow:
+    0 12px 32px rgb(28 25 23 / 0.1),
     inset 0 0 0 4px #fff8f5,
     inset 0 0 0 6px rgb(127 29 29 / 0.35),
-    inset 0 0 0 10px rgb(212 168 67 / 0.35),
-    0 4px 14px rgb(28 25 23 / 0.1);
-  background:
-    linear-gradient(180deg, #fffaf7 0%, #f7ebe4 100%);
+    inset 0 0 0 10px rgb(212 168 67 / 0.35);
+  background: linear-gradient(180deg, #fffaf7 0%, #f7ebe4 100%);
 }
 
 .kalvettu-page-frame--temple::before {
   content: "";
   pointer-events: none;
   position: absolute;
-  inset: 8px;
-  border: 1px solid rgb(127 29 29 / 0.25);
+  inset: 10px;
+  border: 1px solid rgb(127 29 29 / 0.22);
   border-radius: 2px;
+  z-index: 1;
 }
 
+.book-scroll__sheet.kalvettu-page-frame--lotus,
+.book-print-page__sheet.kalvettu-page-frame--lotus,
 .kalvettu-page-frame--lotus {
   border: 1px solid rgb(136 84 108 / 0.4);
   box-shadow:
+    0 12px 32px rgb(28 25 23 / 0.1),
     inset 0 0 0 5px #fffcf9,
     inset 0 0 0 7px rgb(190 140 160 / 0.35),
-    inset 0 0 0 11px rgb(212 168 67 / 0.25),
-    0 4px 14px rgb(28 25 23 / 0.08);
+    inset 0 0 0 11px rgb(212 168 67 / 0.25);
   background:
     radial-gradient(ellipse at 50% 0%, rgb(253 242 248 / 0.7), transparent 55%),
     radial-gradient(ellipse at 50% 100%, rgb(253 242 248 / 0.55), transparent 50%),
     linear-gradient(180deg, #fffdfb 0%, #faf3ee 100%);
+}
+
+/* Keep folio above frame chrome; avoid a second ghost page number */
+.book-scroll__sheet.kalvettu-page-frame .book-scroll__folio {
+  position: relative;
+  z-index: 2;
+  margin-top: 0.35rem;
+  margin-bottom: 0.15rem;
 }
 
 .book-scroll__page--cover .kalvettu-sheet {

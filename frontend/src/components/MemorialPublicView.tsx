@@ -45,6 +45,7 @@ import {
   resolveKalvettuFontFamily,
   resolvePageFrame,
   type CustomBookPagePlacement,
+  type KalvettuPageFrameId,
   type KalvettuSectionId,
   type SectionPageStyle,
   type ThothiramContinuationPage,
@@ -70,6 +71,8 @@ type BookPage = {
   id: string;
   title: string;
   hideHeader?: boolean;
+  /** Ornamental A5 frame for this leaf (defaults to book-wide). */
+  pageFrame?: KalvettuPageFrameId;
   /** Factory so screen + print each get their own element tree. */
   render: () => ReactNode;
 };
@@ -1322,6 +1325,7 @@ function BookMemorial({
       id: "samarpanam",
       title: resolvedTitle("சமர்ப்பணம்", samarpanamStyle),
       hideHeader: shouldHideHeader(samarpanamStyle),
+      pageFrame: frameFor(samarpanamStyle),
       render: () =>
         hasCustomStyle(samarpanamStyle) ? (
           <KalvettuSectionPageView
@@ -1329,7 +1333,6 @@ function BookMemorial({
             text={memorial.bookSamarpanam ?? ""}
             style={samarpanamStyle}
             lang="ta"
-            pageFrame={frameFor(samarpanamStyle)}
             coverTopUrl={coverImageUrl}
             coverBottomUrl={coverBottomImageUrl}
             media={coverPhotos}
@@ -1499,13 +1502,13 @@ function BookMemorial({
           id: `custom-${cp.id}`,
           title: resolvedTitle(cp.title || "Custom Page", cp.style),
           hideHeader: shouldHideHeader(cp.style),
+          pageFrame: frameFor(cp.style),
           render: () => (
             <KalvettuSectionPageView
               heading={cp.title || "Custom Page"}
               text={cp.text}
               style={cp.style}
               lang="ta"
-              pageFrame={frameFor(cp.style)}
               coverTopUrl={coverImageUrl}
               coverBottomUrl={coverBottomImageUrl}
               media={coverPhotos}
@@ -1542,13 +1545,13 @@ function BookMemorial({
           id: `extra-${sectionKey}-${cont.id}`,
           title: resolvedTitle(contHeading, contStyle),
           hideHeader: shouldHideHeader(contStyle),
+          pageFrame: frameFor(contStyle),
           render: () => (
             <KalvettuSectionPageView
               heading={contHeading}
               text={contText}
               style={contStyle}
               lang={lang}
-              pageFrame={frameFor(contStyle)}
               coverTopUrl={coverImageUrl}
               coverBottomUrl={coverBottomImageUrl}
               media={coverPhotos}
@@ -1606,13 +1609,13 @@ function BookMemorial({
           id: `thothiram-${sec.key}`,
           title: resolvedTitle(sec.tamilTitle, mergedStyle),
           hideHeader: shouldHideHeader(mergedStyle),
+          pageFrame: frameFor(mergedStyle),
           render: () => (
             <KalvettuSectionPageView
               heading={sec.tamilTitle}
               text={text}
               style={{ align: "center", ...mergedStyle }}
               lang="ta"
-              pageFrame={frameFor(mergedStyle)}
               coverTopUrl={coverImageUrl}
               coverBottomUrl={coverBottomImageUrl}
               media={coverPhotos}
@@ -1640,13 +1643,13 @@ function BookMemorial({
             id: `thothiram-${sec.key}-cont-${cont.id}`,
             title: resolvedTitle(contHeading, contStyle),
             hideHeader: shouldHideHeader(contStyle),
+            pageFrame: frameFor(contStyle),
             render: () => (
               <KalvettuSectionPageView
                 heading={contHeading}
                 text={contText}
                 style={{ align: "center", ...contStyle }}
                 lang="ta"
-                pageFrame={frameFor(contStyle)}
                 coverTopUrl={coverImageUrl}
                 coverBottomUrl={coverBottomImageUrl}
                 media={coverPhotos}
@@ -1673,6 +1676,7 @@ function BookMemorial({
         id: "bio",
         title: resolvedTitle("Biography", bioStyle),
         hideHeader: shouldHideHeader(bioStyle),
+        pageFrame: frameFor(bioStyle),
         render: () =>
           hasCustomStyle(bioStyle) ? (
             <KalvettuSectionPageView
@@ -1680,7 +1684,6 @@ function BookMemorial({
               text={bioText}
               style={bioStyle}
               lang="en"
-              pageFrame={frameFor(bioStyle)}
               coverTopUrl={coverImageUrl}
               coverBottomUrl={coverBottomImageUrl}
               media={coverPhotos}
@@ -1844,6 +1847,7 @@ function BookMemorial({
         id: "nanri-navilal-ta",
         title: resolvedTitle("நன்றி நவிலல்", nanriStyle),
         hideHeader: shouldHideHeader(nanriStyle),
+        pageFrame: frameFor(nanriStyle),
         render: () =>
           hasCustomStyle(nanriStyle) ? (
             <KalvettuSectionPageView
@@ -1851,7 +1855,6 @@ function BookMemorial({
               text={nanriTamil}
               style={nanriStyle}
               lang="ta"
-              pageFrame={frameFor(nanriStyle)}
               coverTopUrl={coverImageUrl}
               coverBottomUrl={coverBottomImageUrl}
               media={coverPhotos}
@@ -1877,6 +1880,7 @@ function BookMemorial({
         id: "acknowledgements-en",
         title: resolvedTitle("Acknowledgements", ackStyle),
         hideHeader: shouldHideHeader(ackStyle),
+        pageFrame: frameFor(ackStyle),
         render: () =>
           hasCustomStyle(ackStyle) ? (
             <KalvettuSectionPageView
@@ -1884,7 +1888,6 @@ function BookMemorial({
               text={ackEnglish}
               style={ackStyle}
               lang="en"
-              pageFrame={frameFor(ackStyle)}
               coverTopUrl={coverImageUrl}
               coverBottomUrl={coverBottomImageUrl}
               media={coverPhotos}
@@ -1916,13 +1919,13 @@ function BookMemorial({
         id: "oorchirappu",
         title: resolvedTitle("ஊர்ச்சிறப்பு", oorchirappuStyle),
         hideHeader: shouldHideHeader(oorchirappuStyle),
+        pageFrame: frameFor(oorchirappuStyle),
         render: () => (
           <KalvettuSectionPageView
             heading="ஊர்ச்சிறப்பு"
             text={oorchirappuText}
             style={oorchirappuStyle}
             lang="ta"
-            pageFrame={frameFor(oorchirappuStyle)}
             coverTopUrl={coverImageUrl}
             coverBottomUrl={coverBottomImageUrl}
             media={coverPhotos}
@@ -1947,13 +1950,13 @@ function BookMemorial({
         id: "mudivurai",
         title: resolvedTitle("முடிவுரை", mudivuraiStyle),
         hideHeader: shouldHideHeader(mudivuraiStyle),
+        pageFrame: frameFor(mudivuraiStyle),
         render: () => (
           <KalvettuSectionPageView
             heading="முடிவுரை"
             text={mudivuraiText}
             style={mudivuraiStyle}
             lang="ta"
-            pageFrame={frameFor(mudivuraiStyle)}
             coverTopUrl={coverImageUrl}
             coverBottomUrl={coverBottomImageUrl}
             media={coverPhotos}
@@ -2569,9 +2572,13 @@ function BookMemorial({
             }${current.id.startsWith("tribute-") ? " book-scroll__page--tribute" : ""}`}
           >
             <div
-              className={`book-scroll__sheet kalvettu-sheet relative overflow-hidden${
-                turnDir === "next" ? " kalvettu-sheet--turn-next" : ""
-              }${turnDir === "prev" ? " kalvettu-sheet--turn-prev" : ""}`}
+              className={`book-scroll__sheet kalvettu-sheet relative overflow-hidden kalvettu-page-frame kalvettu-page-frame--${
+                current.pageFrame ??
+                memorial.bookConfig?.pageFrame ??
+                "classic"
+              }${turnDir === "next" ? " kalvettu-sheet--turn-next" : ""}${
+                turnDir === "prev" ? " kalvettu-sheet--turn-prev" : ""
+              }`}
               style={
                 applyPageBg && pageBg?.color
                   ? { backgroundColor: pageBg.color }
@@ -2692,7 +2699,11 @@ function BookMemorial({
                 style={{ opacity: pageBg?.imageOpacity ?? 0.25 }}
               />
             )}
-            <div className="book-print-page__sheet relative z-10">
+            <div
+              className={`book-print-page__sheet relative z-10 kalvettu-page-frame kalvettu-page-frame--${
+                p.pageFrame ?? memorial.bookConfig?.pageFrame ?? "classic"
+              }`}
+            >
               <div className="book-print-page__fit">
                 {!familyOnlyPrint &&
                   p.id !== "cover" &&
