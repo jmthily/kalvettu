@@ -41,6 +41,7 @@ export class ProfilesService {
       countryOfBirth: dto.countryOfBirth ?? 'Sri Lanka',
       dateOfBirth: dto.dateOfBirth,
       dateOfPassing: dto.dateOfPassing,
+      timezone: dto.timezone,
       shortBio: dto.shortBio,
       lifeHistory: dto.lifeHistory,
       migrationStory: dto.migrationStory,

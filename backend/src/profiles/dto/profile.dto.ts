@@ -36,6 +36,7 @@ export class CreateProfileDto {
   @IsOptional() @IsString() countryOfBirth?: string;
   @IsOptional() @IsString() dateOfBirth?: string;
   @IsOptional() @IsString() dateOfPassing?: string;
+  @IsOptional() @IsString() timezone?: string;
   @IsOptional() @IsString() shortBio?: string;
   @IsOptional() @IsString() lifeHistory?: string;
   @IsOptional() @IsString() migrationStory?: string;
@@ -78,6 +79,7 @@ export class UpdateProfileDto {
   @IsOptional() @IsString() countryOfBirth?: string;
   @IsOptional() @IsString() dateOfBirth?: string;
   @IsOptional() @IsString() dateOfPassing?: string;
+  @IsOptional() @IsString() timezone?: string;
   @IsOptional() @IsString() shortBio?: string;
   @IsOptional() @IsString() lifeHistory?: string;
   @IsOptional() @IsString() migrationStory?: string;

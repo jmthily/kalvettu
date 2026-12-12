@@ -17,6 +17,7 @@ export interface MemorialDto {
   village?: string;
   dateOfBirth?: string;
   dateOfPassing?: string;
+  timezone?: string;
   biography?: string;
   lifeHistory?: string;
   profilePhotoUrl?: string;
@@ -184,6 +185,7 @@ export function toMemorial(p: ProfileRecord): MemorialDto {
     village: p.village,
     dateOfBirth: p.dateOfBirth,
     dateOfPassing: p.dateOfPassing,
+    timezone: p.timezone,
     biography: p.shortBio,
     lifeHistory: p.lifeHistory,
     profilePhotoUrl: p.profilePhotoUrl,

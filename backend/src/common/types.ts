@@ -44,6 +44,12 @@ export interface ProfileRecord {
   countryOfBirth?: string;
   dateOfBirth?: string;
   dateOfPassing?: string;
+  /**
+   * IANA timezone for this memorial (e.g. Australia/Sydney).
+   * Calendar dates (birth/passing) are stored as YYYY-MM-DD and must not shift;
+   * this zone is used for timestamps / event wall-clock display.
+   */
+  timezone?: string;
   shortBio?: string;
   lifeHistory?: string;
   migrationStory?: string;

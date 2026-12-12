@@ -590,7 +590,10 @@ export const DEFAULT_KEETHASARAM_TEXT = `எது நடந்ததோ, அத
 export function buildDefaultFrontCover(memorial: Memorial): BookCoverDesign {
   const tamilDisplayName = memorial.tamilName?.trim() || memorial.fullName;
   const passingYear = memorial.dateOfPassing
-    ? String(new Date(memorial.dateOfPassing).getFullYear())
+    ? (() => {
+        const m = /^(\d{4})/.exec(memorial.dateOfPassing.trim());
+        return m?.[1] ?? "";
+      })()
     : "";
   const honorific =
     memorial.gender === "female"

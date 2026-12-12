@@ -9,6 +9,8 @@ export interface Memorial {
   village?: string | null;
   dateOfBirth?: string | null;
   dateOfPassing?: string | null;
+  /** IANA timezone (e.g. Australia/Sydney) — calendar dates stay stable worldwide. */
+  timezone?: string | null;
   biography?: string | null;
   lifeHistory?: string | null;
   profilePhotoUrl?: string | null;

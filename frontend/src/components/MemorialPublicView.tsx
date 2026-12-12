@@ -17,7 +17,7 @@ import { MediaGallery } from "@/components/MediaGallery";
 import { SiteHeader, SiteFooter } from "@/components/home/HomeChrome";
 import { SectionTitle } from "@/components/SectionTitle";
 import { FormInput, TextAreaInput } from "@/components/FormInput";
-import { formatDate, formatLifeDates } from "@/lib/utils";
+import { calendarYear, formatDate, formatLifeDates } from "@/lib/utils";
 import { formatGender } from "@/lib/gender";
 import { buildEventWhatsAppShare } from "@/lib/whatsapp";
 import type {
@@ -1146,9 +1146,7 @@ function BookMemorial({
         : memorial.gender === "female"
           ? "Late Mrs."
           : "Late";
-    const passingYear = memorial.dateOfPassing
-      ? String(new Date(memorial.dateOfPassing).getFullYear())
-      : "";
+    const passingYear = calendarYear(memorial.dateOfPassing);
     const tamilDisplayName = memorial.tamilName?.trim() || memorial.fullName;
 
     const bookCfg = memorial.bookConfig ?? {};

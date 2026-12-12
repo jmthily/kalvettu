@@ -33,6 +33,8 @@ export class CreateMemorialDto {
   @IsOptional() @IsString() biography?: string;
   @IsOptional() @IsString() lifeHistory?: string;
   @IsOptional() @IsString() profilePhotoUrl?: string;
+  /** IANA timezone e.g. Australia/Sydney — keeps calendar dates consistent worldwide. */
+  @IsOptional() @IsString() timezone?: string;
   @IsOptional() @IsEnum(['male', 'female', 'other'])
   gender?: 'male' | 'female' | 'other';
   @IsOptional() @Type(() => Number) @IsNumber()
@@ -61,6 +63,8 @@ export class UpdateMemorialDto {
   @IsOptional() @IsString() biography?: string;
   @IsOptional() @IsString() lifeHistory?: string;
   @IsOptional() @IsString() profilePhotoUrl?: string;
+  /** IANA timezone e.g. Australia/Sydney. */
+  @IsOptional() @IsString() timezone?: string;
   @IsOptional() @IsEnum(['male', 'female', 'other'])
   gender?: 'male' | 'female' | 'other';
   @IsOptional() @Type(() => Number) @IsNumber()

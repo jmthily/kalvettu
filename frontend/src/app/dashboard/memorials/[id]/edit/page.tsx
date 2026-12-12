@@ -21,6 +21,10 @@ import {
   type PlanId,
 } from "@/lib/plans";
 import {
+  MEMORIAL_TIMEZONE_OPTIONS,
+  toDateInputValue,
+} from "@/lib/utils";
+import {
   DEFAULT_MEMORIAL_SECTION_EXPANDED,
   MEMORIAL_SECTION_LABELS,
   normalizeSectionExpanded,
@@ -349,8 +353,10 @@ export default function EditMemorialPage() {
           : undefined,
         privacyLevel: (fd.get("privacy_level") as string) || undefined,
         village: fd.get("village") || undefined,
-        dateOfBirth: fd.get("date_of_birth") || undefined,
-        dateOfPassing: fd.get("date_of_passing") || undefined,
+        dateOfBirth: toDateInputValue(String(fd.get("date_of_birth") || "")) || undefined,
+        dateOfPassing:
+          toDateInputValue(String(fd.get("date_of_passing") || "")) || undefined,
+        timezone: (fd.get("timezone") as string) || undefined,
         biography: fd.get("biography") || undefined,
         lifeHistory: fd.get("life_history") || undefined,
         bookSectionOrder: sectionOrder,
@@ -868,14 +874,47 @@ export default function EditMemorialPage() {
             label="Date of birth"
             name="date_of_birth"
             type="date"
-            defaultValue={memorial.dateOfBirth ?? ""}
+            defaultValue={toDateInputValue(memorial.dateOfBirth)}
           />
           <FormInput
             label="Date of passing"
             name="date_of_passing"
             type="date"
-            defaultValue={memorial.dateOfPassing ?? ""}
+            defaultValue={toDateInputValue(memorial.dateOfPassing)}
           />
+          <div className="space-y-1.5">
+            <label
+              htmlFor="timezone"
+              className="block text-sm font-medium text-stone-700"
+            >
+              Memorial timezone
+            </label>
+            <select
+              id="timezone"
+              name="timezone"
+              defaultValue={memorial.timezone ?? "Australia/Sydney"}
+              className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-stone-900"
+            >
+              {(["Australia", "Canada", "Asia", "Europe", "Pacific", "Other"] as const).map(
+                (group) => (
+                  <optgroup key={group} label={group}>
+                    {MEMORIAL_TIMEZONE_OPTIONS.filter((o) => o.group === group).map(
+                      (o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      )
+                    )}
+                  </optgroup>
+                )
+              )}
+            </select>
+            <p className="text-xs text-stone-500">
+              Birth and passing dates are calendar days — they show the same date
+              worldwide (e.g. 26 November in Australia and Canada). Timezone is
+              kept for event times and timestamps.
+            </p>
+          </div>
           <TextAreaInput
             label="Biography"
             name="biography"
