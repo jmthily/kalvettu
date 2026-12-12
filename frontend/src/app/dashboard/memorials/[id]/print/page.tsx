@@ -25,6 +25,7 @@ import {
   buildDefaultFrontCover,
   resolveKalvettuFontFamily,
   type BookCoverDesign,
+  type BookPageBackgroundConfig,
   type CustomBookPage,
   type CustomBookPagePlacement,
   type InnerCoverConfig,
@@ -35,7 +36,10 @@ import {
   type ThothiramKey,
   type ThothiramSectionData,
 } from "@/lib/kalvettu-book-config";
-import { KalvettuCoverDesigner } from "@/components/KalvettuCoverDesigner";
+import {
+  KalvettuCoverDesigner,
+  resolveCoverImageSrc,
+} from "@/components/KalvettuCoverDesigner";
 import { KalvettuSectionEditor } from "@/components/KalvettuSectionDesigner";
 import { MemorialPortraitGestures } from "@/components/MemorialPortraitGestures";
 
@@ -58,6 +62,8 @@ export default function MemorialKalvettuPage() {
   const [biography, setBiography] = useState("");
   const [mudivurai, setMudivurai] = useState("");
   const [frontCover, setFrontCover] = useState<BookCoverDesign | null>(null);
+  const [pageBackground, setPageBackground] = useState<BookPageBackgroundConfig>({});
+  const [bgUploading, setBgUploading] = useState(false);
   const [backCover, setBackCover] = useState<BookCoverDesign>(() =>
     buildDefaultBackCover()
   );
@@ -137,6 +143,7 @@ export default function MemorialKalvettuPage() {
         setBackCover(cfg.backCover ?? buildDefaultBackCover());
 
         const birthDisplay = m.dateOfBirth ? formatDate(m.dateOfBirth) : "";
+        setPageBackground(cfg.pageBackground ?? {});
         const passDisplay = m.dateOfPassing ? formatDate(m.dateOfPassing) : "";
         setInnerCover({
           shape:
@@ -389,8 +396,15 @@ export default function MemorialKalvettuPage() {
     setError(null);
     setMessage(null);
     try {
-      // Only the keys this page owns. Null (not undefined) so clearing a cover persists under the server merge.
+      // Fetch latest memorial first so we preserve Edit Memorial keys (deathNotice, funeralVideos, sectionExpanded, etc.)
+      // even if Edit Memorial was saved in another tab or the backend is an older deploy.
+      const latest = await api.memorials.get(id).catch(() => memorial);
+      const existingBookConfig = (latest?.bookConfig ??
+        memorial?.bookConfig ??
+        {}) as Record<string, unknown>;
       const nextBookConfig = {
+        ...existingBookConfig,
+        pageBackground,
         visibility,
         sectionStyles,
         customPages,
@@ -550,6 +564,257 @@ export default function MemorialKalvettuPage() {
       )}
 
       <div className="space-y-4">
+        {/* Page Background (Colour or Uploaded Image) */}
+        <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="font-serif text-base text-maroon-800">
+                Kalvettu Page Background (Colour or Image)
+              </h2>
+              <p className="text-xs text-stone-500">
+                Choose a paper colour or upload a background image for your Kalvettu book pages (applies to online Book View and Print).
+              </p>
+            </div>
+            {(pageBackground.color || pageBackground.imageRef) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPageBackground({});
+                  markDirty();
+                }}
+                className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs text-stone-600 hover:bg-stone-50"
+              >
+                Reset to default
+              </button>
+            )}
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-[1fr_170px]">
+            <div className="space-y-3 text-xs">
+              {/* Preset paper colours + custom colour picker */}
+              <div className="space-y-1.5">
+                <span className="block font-medium text-stone-700">
+                  Page colour
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {[
+                    { label: "Default", hex: "" },
+                    { label: "Warm Cream", hex: "#fffdf8" },
+                    { label: "Ivory", hex: "#fdf6e7" },
+                    { label: "Soft Gold", hex: "#fbf2d8" },
+                    { label: "Pale Rose", hex: "#fdf2f2" },
+                    { label: "Sage Mist", hex: "#f3f7f2" },
+                    { label: "Pure White", hex: "#ffffff" },
+                  ].map((swatch) => {
+                    const active = (pageBackground.color ?? "") === swatch.hex;
+                    return (
+                      <button
+                        key={swatch.label}
+                        type="button"
+                        onClick={() => {
+                          setPageBackground((prev) => ({
+                            ...prev,
+                            color: swatch.hex || undefined,
+                          }));
+                          markDirty();
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition ${
+                          active
+                            ? "border-maroon-600 bg-maroon-50 font-medium text-maroon-900"
+                            : "border-stone-300 bg-white text-stone-700 hover:border-stone-400"
+                        }`}
+                      >
+                        <span
+                          className="h-3.5 w-3.5 rounded-full border border-stone-300"
+                          style={{ backgroundColor: swatch.hex || "#fffdf8" }}
+                        />
+                        {swatch.label}
+                      </button>
+                    );
+                  })}
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-300 bg-white px-2.5 py-1 text-xs text-stone-700">
+                    <span>Custom:</span>
+                    <input
+                      type="color"
+                      value={pageBackground.color || "#fffdf8"}
+                      onChange={(e) => {
+                        setPageBackground((prev) => ({
+                          ...prev,
+                          color: e.target.value,
+                        }));
+                        markDirty();
+                      }}
+                      className="h-4 w-6 cursor-pointer border-0 bg-transparent p-0"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Background image upload or select */}
+              <div className="space-y-1.5">
+                <span className="block font-medium text-stone-700">
+                  Background image (optional)
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={pageBackground.imageRef ?? ""}
+                    onChange={(e) => {
+                      setPageBackground((prev) => ({
+                        ...prev,
+                        imageRef: e.target.value || undefined,
+                      }));
+                      markDirty();
+                    }}
+                    className="min-w-0 max-w-full flex-1 truncate rounded border border-stone-300 bg-white px-2 py-1.5 text-xs"
+                  >
+                    <option value="">No background image</option>
+                    {allMedia
+                      .filter((m) => m.mediaType === "photo" && m.fileUrl)
+                      .map((m) => {
+                        const raw = (m.caption || "Uploaded photo")
+                          .replace(/^\[kalvettu-book\]\s*/i, "")
+                          .trim();
+                        const label =
+                          raw.length > 34 ? `${raw.slice(0, 31)}…` : raw;
+                        return (
+                          <option key={m.mediaId} value={`media:${m.mediaId}`}>
+                            {label}
+                          </option>
+                        );
+                      })}
+                  </select>
+                  <label className="inline-flex cursor-pointer items-center rounded border border-maroon-300 bg-maroon-50 px-2.5 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-100">
+                    {bgUploading ? "Uploading…" : "+ Upload image"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={bgUploading}
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!f) return;
+                        setBgUploading(true);
+                        try {
+                          const ref = await uploadKalvettuImage(f);
+                          if (ref) {
+                            setPageBackground((prev) => ({
+                              ...prev,
+                              imageRef: ref,
+                              imageOpacity: prev.imageOpacity ?? 0.25,
+                            }));
+                            markDirty();
+                          }
+                        } finally {
+                          setBgUploading(false);
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+
+                {pageBackground.imageRef && (
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <label className="inline-flex items-center gap-1.5 text-stone-700">
+                      <span>Fit:</span>
+                      <select
+                        value={pageBackground.imageFit ?? "cover"}
+                        onChange={(e) => {
+                          setPageBackground((prev) => ({
+                            ...prev,
+                            imageFit: e.target.value as "cover" | "contain",
+                          }));
+                          markDirty();
+                        }}
+                        className="rounded border border-stone-300 bg-white px-2 py-1 text-xs"
+                      >
+                        <option value="cover">Fill page</option>
+                        <option value="contain">Fit inside</option>
+                      </select>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 text-stone-700">
+                      <span>
+                        Opacity ({Math.round((pageBackground.imageOpacity ?? 0.25) * 100)}%)
+                      </span>
+                      <input
+                        type="range"
+                        min={5}
+                        max={100}
+                        step={5}
+                        value={Math.round((pageBackground.imageOpacity ?? 0.25) * 100)}
+                        onChange={(e) => {
+                          setPageBackground((prev) => ({
+                            ...prev,
+                            imageOpacity: Number(e.target.value) / 100,
+                          }));
+                          markDirty();
+                        }}
+                        className="w-24"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPageBackground((prev) => ({
+                          ...prev,
+                          imageRef: undefined,
+                        }));
+                        markDirty();
+                      }}
+                      className="text-xs text-red-700 underline hover:text-red-800"
+                    >
+                      Remove image
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Live mini A5 preview */}
+            <div className="flex flex-col items-center">
+              <div
+                className="relative flex aspect-[148/210] w-full max-w-[150px] flex-col items-center justify-center overflow-hidden rounded-lg border border-stone-300 p-3 text-center shadow-sm"
+                style={{
+                  backgroundColor: pageBackground.color || "#fffdf8",
+                }}
+              >
+                {pageBackground.imageRef &&
+                  (() => {
+                    const bgSrc = resolveCoverImageSrc(pageBackground.imageRef, {
+                      coverTopUrl,
+                      coverBottomUrl,
+                      media: allMedia,
+                    });
+                    return bgSrc ? (
+                      <img
+                        src={bgSrc}
+                        alt=""
+                        aria-hidden
+                        className={`pointer-events-none absolute inset-0 h-full w-full ${
+                          pageBackground.imageFit === "contain"
+                            ? "object-contain"
+                            : "object-cover"
+                        }`}
+                        style={{ opacity: pageBackground.imageOpacity ?? 0.25 }}
+                      />
+                    ) : null;
+                  })()}
+                <div className="relative z-10 space-y-1">
+                  <p className="font-serif text-xs font-semibold text-maroon-800">
+                    கல்வெட்டு
+                  </p>
+                  <p className="text-[10px] leading-snug text-stone-700">
+                    Sample page text preview
+                  </p>
+                </div>
+              </div>
+              <span className="mt-1 text-[10px] text-stone-400">
+                A5 page preview
+              </span>
+            </div>
+          </div>
+        </section>
+
         {/* 1. Front Cover Page Designer */}
         {memorial && frontCover && (
           <KalvettuCoverDesigner

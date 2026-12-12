@@ -263,7 +263,20 @@ export interface FuneralVideoItem {
   note?: string;
 }
 
+export interface BookPageBackgroundConfig {
+  /** Page background color (hex, e.g. "#fffdf8", "#fef7ec"). */
+  color?: string;
+  /** Optional uploaded background image (`media:<mediaId>` or static path). */
+  imageRef?: string;
+  /** How the background image fits: "cover" (fill page) or "contain" (fit inside). */
+  imageFit?: "cover" | "contain";
+  /** Background image opacity (0.05..1, default 0.25) so text stays readable. */
+  imageOpacity?: number;
+}
+
 export interface KalvettuBookConfig {
+  /** Page background colour or uploaded background image applied to Kalvettu book pages. */
+  pageBackground?: BookPageBackgroundConfig;
   /** Per-section display checklist (defaults to true when omitted). */
   visibility?: Partial<Record<KalvettuSectionId, boolean>>;
   /** Per-section formatting, image & optional freeform A5 canvas. */

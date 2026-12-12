@@ -47,7 +47,10 @@ import {
   type KalvettuSectionId,
   type SectionPageStyle,
 } from "@/lib/kalvettu-book-config";
-import { KalvettuCoverCanvas } from "@/components/KalvettuCoverDesigner";
+import {
+  KalvettuCoverCanvas,
+  resolveCoverImageSrc,
+} from "@/components/KalvettuCoverDesigner";
 import { KalvettuSectionPageView } from "@/components/KalvettuSectionDesigner";
 import { isBookCoverPhoto } from "@/lib/book-cover";
 import { parseVideoUrl } from "@/lib/video-embed";
@@ -2339,7 +2342,17 @@ function BookMemorial({
         className="book-scroll book-stage no-print"
         aria-label="Memorial book pages"
       >
-        {current && (
+        {current && (() => {
+          const pageBg = memorial.bookConfig?.pageBackground;
+          const applyPageBg =
+            current.id !== "cover" &&
+            current.id !== "back-cover" &&
+            Boolean(pageBg?.color || pageBg?.imageRef);
+          const pageBgSrc =
+            applyPageBg && pageBg?.imageRef
+              ? resolveCoverImageSrc(pageBg.imageRef, { media: coverPhotos })
+              : null;
+          return (
           <article
             key={current.id}
             data-book-page={page}
@@ -2356,11 +2369,29 @@ function BookMemorial({
             }${current.id.startsWith("tribute-") ? " book-scroll__page--tribute" : ""}`}
           >
             <div
-              className={`book-scroll__sheet kalvettu-sheet${
+              className={`book-scroll__sheet kalvettu-sheet relative overflow-hidden${
                 turnDir === "next" ? " kalvettu-sheet--turn-next" : ""
               }${turnDir === "prev" ? " kalvettu-sheet--turn-prev" : ""}`}
+              style={
+                applyPageBg && pageBg?.color
+                  ? { backgroundColor: pageBg.color }
+                  : undefined
+              }
             >
-              <div className="book-scroll__body">
+              {pageBgSrc && (
+                <img
+                  src={pageBgSrc}
+                  alt=""
+                  aria-hidden
+                  className={`pointer-events-none absolute inset-0 z-0 h-full w-full ${
+                    pageBg?.imageFit === "contain"
+                      ? "object-contain"
+                      : "object-cover"
+                  }`}
+                  style={{ opacity: pageBg?.imageOpacity ?? 0.25 }}
+                />
+              )}
+              <div className="book-scroll__body relative z-10">
                 {current.id !== "cover" &&
                   current.id !== "memorial-cover" &&
                   current.id !== "back-cover" &&
@@ -2372,12 +2403,13 @@ function BookMemorial({
                   )}
                 {current.render()}
               </div>
-              <p className="book-scroll__folio">
+              <p className="book-scroll__folio relative z-10">
                 {String(page + 1).padStart(2, "0")}
               </p>
             </div>
           </article>
-        )}
+          );
+        })()}
       </div>
 
       <div className="no-print mt-4 flex flex-col gap-2 sm:flex-row sm:justify-between">
@@ -2423,24 +2455,59 @@ function BookMemorial({
             </p>
           </header>
         )}
-        {printPages.map((p) => (
+        {printPages.map((p) => {
+          const pageBg = memorial.bookConfig?.pageBackground;
+          const applyPageBg =
+            p.id !== "cover" &&
+            p.id !== "back-cover" &&
+            Boolean(pageBg?.color || pageBg?.imageRef);
+          const pageBgSrc =
+            applyPageBg && pageBg?.imageRef
+              ? resolveCoverImageSrc(pageBg.imageRef, { media: coverPhotos })
+              : null;
+          return (
           <article
             key={p.id}
-            className={`book-print-page${p.id === "family" ? " book-print-page--family" : ""}`}
+            className={`book-print-page relative overflow-hidden${p.id === "family" ? " book-print-page--family" : ""}`}
+            style={
+              applyPageBg && pageBg?.color
+                ? {
+                    backgroundColor: pageBg.color,
+                    WebkitPrintColorAdjust: "exact",
+                    printColorAdjust: "exact",
+                  }
+                : undefined
+            }
           >
-            {!familyOnlyPrint &&
-              p.id !== "cover" &&
-              p.id !== "memorial-cover" &&
-              p.id !== "back-cover" &&
-              !p.hideHeader &&
-              Boolean(p.title.trim()) && (
-              <h2 className="mb-4 font-serif text-2xl text-maroon-800">
-                {p.title}
-              </h2>
+            {pageBgSrc && (
+              <img
+                src={pageBgSrc}
+                alt=""
+                aria-hidden
+                className={`pointer-events-none absolute inset-0 z-0 h-full w-full ${
+                  pageBg?.imageFit === "contain"
+                    ? "object-contain"
+                    : "object-cover"
+                }`}
+                style={{ opacity: pageBg?.imageOpacity ?? 0.25 }}
+              />
             )}
-            {p.render()}
+            <div className="relative z-10">
+              {!familyOnlyPrint &&
+                p.id !== "cover" &&
+                p.id !== "memorial-cover" &&
+                p.id !== "back-cover" &&
+                !p.hideHeader &&
+                Boolean(p.title.trim()) && (
+                <h2 className="mb-4 font-serif text-2xl text-maroon-800">
+                  {p.title}
+                </h2>
+              )}
+              {p.render()}
+            </div>
           </article>
-        ))}
+          );
+        })}
       </div>
     </section>
   );

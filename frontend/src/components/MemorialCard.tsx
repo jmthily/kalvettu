@@ -77,20 +77,20 @@ export function MemorialCard({
           </Link>
         )}
         {can("tributes") && (
-          <>
-            <Link
-              href={`/dashboard/memorials/${memorial.memorialId}/tributes`}
-              className={linkClass}
-            >
-              Review tributes
-            </Link>
-            <Link
-              href={`/dashboard/memorials/${memorial.memorialId}/care`}
-              className={linkClass}
-            >
-              Review care
-            </Link>
-          </>
+          <Link
+            href={`/dashboard/memorials/${memorial.memorialId}/tributes`}
+            className={linkClass}
+          >
+            Review tributes
+          </Link>
+        )}
+        {(can("tributes") || can("care")) && (
+          <Link
+            href={`/dashboard/memorials/${memorial.memorialId}/care`}
+            className={linkClass}
+          >
+            Review care
+          </Link>
         )}
         {can("media") && (
           <Link
@@ -98,6 +98,14 @@ export function MemorialCard({
             className={linkClass}
           >
             Media
+          </Link>
+        )}
+        {(can("memorial") || can("print")) && (
+          <Link
+            href={`/dashboard/memorials/${memorial.memorialId}/print`}
+            className={linkClass}
+          >
+            Kalvettu
           </Link>
         )}
         <Link href={`/memorial/${memorial.slug}#media`} className={linkClass}>
