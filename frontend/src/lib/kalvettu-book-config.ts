@@ -141,7 +141,8 @@ export type InnerCoverContentMode =
   | "text"
   | "image"
   | "combination"
-  | "headingOnImage";
+  | "headingOnImage"
+  | "parchment";
 
 export interface InnerCoverConfig {
   /**
@@ -201,13 +202,15 @@ export interface ThothiramSectionData {
  * 3. text — words only (rich word editor)
  * 4. combination — words + page image and/or images inside the writing
  * 5. headingOnImage — half-page picture with title locked on top of the image
+ * 6. parchment — reusable ornate frame + optional deity overlay + banner title + words
  */
 export type SectionLayoutMode =
   | "default"
   | "text"
   | "image"
   | "combination"
-  | "headingOnImage";
+  | "headingOnImage"
+  | "parchment";
 
 export const SECTION_CONTENT_MODE_OPTIONS: {
   value: SectionLayoutMode;
@@ -245,7 +248,87 @@ export const SECTION_CONTENT_MODE_OPTIONS: {
     label: "Heading on page picture",
     hint: "Half-page picture with the title locked on the top of the image; words below",
   },
+  {
+    value: "parchment",
+    step: 6,
+    label: "Parchment + deity",
+    hint: "Neutral ornate frame for any section — swap the god image and title; write verses below",
+  },
 ];
+
+/** Neutral reusable ornate cream frame (empty red banner). */
+export const ORNATE_PARCHMENT_NEUTRAL =
+  "/kalvettu/frames/ornate-parchment-neutral.jpg";
+
+/** Where the deity sits on the neutral parchment. */
+export type DeityOverlayPlacement = "aboveBanner" | "belowBanner";
+
+export interface ParchmentFrameOption {
+  id: string;
+  label: string;
+  hint: string;
+  src: string;
+  /** Empty banner — pair with deity overlay + heading text. */
+  neutral: boolean;
+  /** Suggested Tamil title when applying a ready-made (baked) template. */
+  bakedHeading?: string;
+}
+
+/**
+ * Decorative A5 frames shared across every Kalvettu section.
+ * Prefer the neutral frame + deity overlay; ready-mades are one-click baked pages.
+ */
+export const PARCHMENT_FRAME_GALLERY: ParchmentFrameOption[] = [
+  {
+    id: "ornate-neutral",
+    label: "Ornate parchment (neutral)",
+    hint: "Reusable cream frame — add any deity and write the title in the red banner",
+    src: ORNATE_PARCHMENT_NEUTRAL,
+    neutral: true,
+  },
+  {
+    id: "skanda-ready",
+    label: "Skanda Sashti (ready-made)",
+    hint: "Murugan + ஸ்கந்த சஷ்டி கவசம் already painted in — use as a full leaf",
+    src: "/kalvettu/frames/skanda-sashti-ready.jpg",
+    neutral: false,
+    bakedHeading: "ஸ்கந்த சஷ்டி கவசம்",
+  },
+  {
+    id: "sakalakala-ready",
+    label: "Sakalakala Valli (ready-made)",
+    hint: "Saraswati already painted in — use as a full leaf",
+    src: "/kalvettu/frames/sakalakala-valli-ready.jpg",
+    neutral: false,
+    bakedHeading: "சகலகலாவல்லி மாலை",
+  },
+  {
+    id: "ganesha-ready",
+    label: "Vinayagar parchment (ready-made)",
+    hint: "Ganesha parchment with banner — use as a full leaf or heading template",
+    src: "/kalvettu/frames/ganesha-parchment-ready.jpg",
+    neutral: false,
+    bakedHeading: "விநாயகர் துதி",
+  },
+];
+
+/** Calibrated layout slots for the neutral ornate parchment (768×1024). */
+export const PARCHMENT_LAYOUT = {
+  /** Red banner vertical center for overlay title. */
+  bannerTopPct: 10.5,
+  /** Deity above the red banner (Skanda-style). */
+  deityAbove: { topPct: 1.2, widthPct: 24 },
+  /** Deity below the red banner (Saraswati-style). */
+  deityBelow: { topPct: 16.5, widthPct: 36 },
+  /** Body text insets (% of page). */
+  content: {
+    sidePct: 9,
+    topPctNoDeity: 20,
+    topPctAboveBanner: 20,
+    topPctBelowBanner: 42,
+    bottomPct: 13,
+  },
+} as const;
 
 /** Guided Page 3 content choices (classic portrait + shared section modes). */
 export const INNER_COVER_CONTENT_MODE_OPTIONS: {
@@ -283,6 +366,12 @@ export const INNER_COVER_CONTENT_MODE_OPTIONS: {
     step: 5,
     label: "Heading on page picture",
     hint: "Half-page picture with the name locked on top; words below",
+  },
+  {
+    value: "parchment",
+    step: 6,
+    label: "Parchment + deity",
+    hint: "Neutral ornate frame — add a god image and title, then திதி வெண்பா below",
   },
 ];
 
@@ -345,6 +434,19 @@ export interface SectionPageStyle {
   imageFit?: "contain" | "cover";
   /** Override the book-wide ornamental frame for this leaf only. */
   pageFrame?: KalvettuPageFrameId;
+  /**
+   * Full-page decorative parchment / frame under content (layoutMode `parchment`).
+   * Prefer the neutral ornate frame, then layer `deityOverlayRef` + banner title.
+   */
+  pageTemplateRef?: string;
+  /** Deity / god art layered on the parchment (static path or `media:<id>`). */
+  deityOverlayRef?: string;
+  /** Skanda-style (above banner) or Saraswati-style (below banner). */
+  deityOverlayPlacement?: DeityOverlayPlacement;
+  /** Deity width as % of page width (default from PARCHMENT_LAYOUT). */
+  deityOverlayWidthPct?: number;
+  /** Optional fine-tune of deity top position (% from page top). */
+  deityOverlayTopPct?: number;
   /** When `useCustom` is true, renders full draggable A5 canvas instead of simple flow layout. */
   customCanvas?: BookCoverDesign;
 }

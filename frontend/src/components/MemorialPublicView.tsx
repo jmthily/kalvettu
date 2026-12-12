@@ -1300,6 +1300,8 @@ function BookMemorial({
           s?.customCanvas?.useCustom ||
           s?.layoutMode === "image" ||
           s?.layoutMode === "headingOnImage" ||
+          s?.layoutMode === "parchment" ||
+          s?.pageTemplateRef ||
           s?.headingOnImage ||
           (s?.headingText !== undefined && !s.headingText.trim())
       );
@@ -1313,6 +1315,8 @@ function BookMemorial({
             s.showHeading === false ||
             s.layoutMode ||
             s.pageFrame ||
+            s.pageTemplateRef ||
+            s.deityOverlayRef ||
             s.imageRef ||
             s.fontFamily ||
             s.fontSize ||
@@ -1632,22 +1636,34 @@ function BookMemorial({
       const hymnVisible = isSectionVisible(bookCfg, secId);
       const saved = thothiramCfg[sec.key];
       const text = saved?.text?.trim() ?? "";
+      const sectionOverride = styleOfSection(secId);
+      const baseFmt = saved?.formatting ?? {};
+      const isParchment =
+        (sectionOverride?.layoutMode ?? baseFmt.layoutMode) === "parchment" ||
+        Boolean(sectionOverride?.pageTemplateRef || baseFmt.pageTemplateRef);
       const mergedStyle: SectionPageStyle = {
-        ...(saved?.formatting ?? {}),
-        ...(styleOfSection(secId) ?? {}),
-        imageRef:
-          styleOfSection(secId)?.imageRef ??
-          saved?.formatting?.imageRef ??
-          saved?.deityImage,
+        ...baseFmt,
+        ...(sectionOverride ?? {}),
+        imageRef: isParchment
+          ? sectionOverride?.imageRef ?? baseFmt.imageRef
+          : sectionOverride?.imageRef ??
+            baseFmt.imageRef ??
+            saved?.deityImage,
         imagePosition:
-          styleOfSection(secId)?.imagePosition ??
-          saved?.formatting?.imagePosition ??
+          sectionOverride?.imagePosition ??
+          baseFmt.imagePosition ??
           saved?.imagePosition ??
           "top",
+        deityOverlayRef:
+          sectionOverride?.deityOverlayRef ??
+          baseFmt.deityOverlayRef ??
+          (isParchment ? saved?.deityImage : undefined),
       };
       const hasHymnContent = Boolean(
         text ||
           mergedStyle.imageRef ||
+          mergedStyle.pageTemplateRef ||
+          mergedStyle.deityOverlayRef ||
           mergedStyle.customCanvas?.useCustom
       );
 

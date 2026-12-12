@@ -4,9 +4,13 @@
  * public-domain liturgical verses (opening / representative portions).
  */
 
-import type {
-  ThothiramKey,
-  ThothiramSectionData,
+import {
+  ORNATE_PARCHMENT_NEUTRAL,
+  PARCHMENT_LAYOUT,
+  type DeityOverlayPlacement,
+  type SectionLayoutMode,
+  type ThothiramKey,
+  type ThothiramSectionData,
 } from "@/lib/kalvettu-book-config";
 
 export type HymnDefaultPage = {
@@ -16,6 +20,12 @@ export type HymnDefaultPage = {
   showHeading?: boolean;
   align?: "left" | "center" | "right";
   fontSize?: number;
+  /** Prefer parchment + deity overlay for ornate hymn openers. */
+  layoutMode?: SectionLayoutMode;
+  headingText?: string;
+  pageTemplateRef?: string;
+  deityOverlayRef?: string;
+  deityOverlayPlacement?: DeityOverlayPlacement;
 };
 
 export type HymnDefault = {
@@ -187,7 +197,11 @@ export const THOTHIRAM_HYMN_DEFAULTS: Record<ThothiramKey, HymnDefault> = {
     pages: [
       {
         text: SAKALAKALAVALLI,
-        imageRef: "/kalvettu/deities/saraswathi-veena.svg",
+        layoutMode: "parchment",
+        pageTemplateRef: ORNATE_PARCHMENT_NEUTRAL,
+        deityOverlayRef: "/kalvettu/deities/saraswathi-veena.svg",
+        deityOverlayPlacement: "belowBanner",
+        headingText: "சகலகலாவல்லி மாலை",
         align: "center",
         fontSize: 13,
       },
@@ -197,13 +211,21 @@ export const THOTHIRAM_HYMN_DEFAULTS: Record<ThothiramKey, HymnDefault> = {
     pages: [
       {
         text: SKANDA_SASHTI_P1,
-        imageRef: "/kalvettu/deities/murugan-vel.svg",
+        layoutMode: "parchment",
+        pageTemplateRef: ORNATE_PARCHMENT_NEUTRAL,
+        deityOverlayRef: "/kalvettu/deities/murugan-vel.svg",
+        deityOverlayPlacement: "aboveBanner",
+        headingText: "ஸ்கந்த சஷ்டி கவசம்",
         align: "center",
         fontSize: 13,
       },
       {
         text: SKANDA_SASHTI_P2,
-        imageRef: "/kalvettu/deities/murugan-vel.svg",
+        layoutMode: "parchment",
+        pageTemplateRef: ORNATE_PARCHMENT_NEUTRAL,
+        deityOverlayRef: "/kalvettu/deities/murugan-vel.svg",
+        deityOverlayPlacement: "aboveBanner",
+        headingText: "ஸ்கந்த சஷ்டி கவசம்",
         align: "center",
         fontSize: 13,
       },
@@ -211,36 +233,50 @@ export const THOTHIRAM_HYMN_DEFAULTS: Record<ThothiramKey, HymnDefault> = {
   },
 };
 
+function formattingFromHymnPage(page: HymnDefaultPage) {
+  if (page.layoutMode === "parchment") {
+    return {
+      layoutMode: "parchment" as const,
+      align: page.align ?? ("center" as const),
+      fontSize: page.fontSize ?? 13,
+      showHeading: page.showHeading !== false,
+      headingText: page.headingText,
+      pageTemplateRef: page.pageTemplateRef ?? ORNATE_PARCHMENT_NEUTRAL,
+      deityOverlayRef: page.deityOverlayRef ?? page.imageRef,
+      deityOverlayPlacement: page.deityOverlayPlacement ?? "belowBanner",
+      headingOnImageTopPct: PARCHMENT_LAYOUT.bannerTopPct,
+      headingOnImage: false,
+      imageRef: undefined,
+    };
+  }
+  return {
+    layoutMode: (page.layoutMode ?? "default") as SectionLayoutMode,
+    align: page.align ?? ("center" as const),
+    fontSize: page.fontSize ?? 13,
+    imageRef: page.imageRef,
+    imagePosition: "top" as const,
+    imageHeightPct: 22,
+    showHeading: page.showHeading !== false,
+    headingText: page.headingText,
+  };
+}
+
 /** Build a full thothiram section (page 1 + continuation pages) from hymn defaults. */
 export function buildThothiramSectionFromDefaults(
   key: ThothiramKey
 ): ThothiramSectionData {
   const def = THOTHIRAM_HYMN_DEFAULTS[key];
   const [first, ...rest] = def.pages;
+  const firstFmt = formattingFromHymnPage(first);
   return {
     text: first.text,
-    deityImage: first.imageRef,
+    deityImage: first.deityOverlayRef ?? first.imageRef,
     imagePosition: "top",
-    formatting: {
-      layoutMode: "default",
-      align: first.align ?? "center",
-      fontSize: first.fontSize ?? 13,
-      imageRef: first.imageRef,
-      imagePosition: "top",
-      imageHeightPct: 22,
-      showHeading: first.showHeading !== false,
-    },
+    formatting: firstFmt,
     continuationPages: rest.map((page, i) => ({
       id: `default-${key}-p${i + 2}`,
       text: page.text,
-      formatting: {
-        layoutMode: "default",
-        align: page.align ?? "center",
-        fontSize: page.fontSize ?? 13,
-        imageRef: page.imageRef,
-        imagePosition: "top" as const,
-        imageHeightPct: 22,
-      },
+      formatting: formattingFromHymnPage(page),
     })),
   };
 }
@@ -251,6 +287,8 @@ function hymnHasUserContent(data?: ThothiramSectionData): boolean {
     data.text?.trim() ||
       data.deityImage ||
       data.formatting?.imageRef ||
+      data.formatting?.pageTemplateRef ||
+      data.formatting?.deityOverlayRef ||
       data.formatting?.richHtml?.trim() ||
       data.formatting?.customCanvas?.useCustom ||
       (data.continuationPages && data.continuationPages.length > 0)

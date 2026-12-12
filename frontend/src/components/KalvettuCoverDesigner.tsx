@@ -9,6 +9,7 @@ import {
   type CoverElement,
   type KalvettuFontKey,
 } from "@/lib/kalvettu-book-config";
+import { NumberStepper } from "@/components/NumberStepper";
 import type { MediaItem } from "@/lib/types";
 
 const LAMP_IMAGE_SRC = "/memorial/kuthu-vilakku.svg";
@@ -184,7 +185,7 @@ export function KalvettuCoverCanvas({
 
         if (!interactive && !el.text?.trim()) return null;
 
-        const scaledFont = Math.max(6, (el.fontSize ?? 13) * scale);
+        const scaledFont = Math.max(3, (el.fontSize ?? 13) * scale);
         return (
           <div
             key={el.id}
@@ -725,23 +726,17 @@ export function KalvettuCoverDesigner({
                       </select>
                     </label>
                     <div className="grid grid-cols-2 gap-2">
-                      <label className="flex flex-col gap-1">
-                        <span className="text-[11px] text-stone-500">
-                          Font size ({selected.fontSize ?? 13}px)
-                        </span>
-                        <input
-                          type="range"
-                          min={7}
-                          max={36}
-                          step={0.5}
-                          value={selected.fontSize ?? 13}
-                          onChange={(e) =>
-                            updateElement(selected.id, {
-                              fontSize: Number(e.target.value),
-                            })
-                          }
-                        />
-                      </label>
+                      <NumberStepper
+                        label="Font size"
+                        suffix="px"
+                        value={selected.fontSize ?? 13}
+                        min={4}
+                        max={48}
+                        step={0.5}
+                        onChange={(fontSize) =>
+                          updateElement(selected.id, { fontSize })
+                        }
+                      />
                       <label className="flex flex-col gap-1">
                         <span className="text-[11px] text-stone-500">Color</span>
                         <input
@@ -865,22 +860,15 @@ export function KalvettuCoverDesigner({
                       </div>
                     )}
                     <div className="grid grid-cols-2 gap-2">
-                      <label className="flex flex-col gap-1">
-                        <span className="text-[11px] text-stone-500">
-                          Height ({Math.round(selected.h ?? 25)}%)
-                        </span>
-                        <input
-                          type="range"
-                          min={5}
-                          max={100}
-                          value={selected.h ?? 25}
-                          onChange={(e) =>
-                            updateElement(selected.id, {
-                              h: Number(e.target.value),
-                            })
-                          }
-                        />
-                      </label>
+                      <NumberStepper
+                        label="Height"
+                        suffix="%"
+                        value={selected.h ?? 25}
+                        min={5}
+                        max={100}
+                        step={1}
+                        onChange={(h) => updateElement(selected.id, { h })}
+                      />
                       <label className="flex flex-col gap-1">
                         <span className="text-[11px] text-stone-500">Fit</span>
                         <select
@@ -900,50 +888,35 @@ export function KalvettuCoverDesigner({
                   </>
                 )}
 
-                {/* Position & width sliders (shared) */}
+                {/* Position & size — type a value or use − / + */}
                 <div className="grid grid-cols-3 gap-2 pt-1">
-                  <label className="flex flex-col gap-0.5">
-                    <span className="text-[10px] text-stone-500">
-                      X ({Math.round(selected.x)}%)
-                    </span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={95}
-                      value={selected.x}
-                      onChange={(e) =>
-                        updateElement(selected.id, { x: Number(e.target.value) })
-                      }
-                    />
-                  </label>
-                  <label className="flex flex-col gap-0.5">
-                    <span className="text-[10px] text-stone-500">
-                      Y ({Math.round(selected.y)}%)
-                    </span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={95}
-                      value={selected.y}
-                      onChange={(e) =>
-                        updateElement(selected.id, { y: Number(e.target.value) })
-                      }
-                    />
-                  </label>
-                  <label className="flex flex-col gap-0.5">
-                    <span className="text-[10px] text-stone-500">
-                      Width ({Math.round(selected.w)}%)
-                    </span>
-                    <input
-                      type="range"
-                      min={8}
-                      max={100}
-                      value={selected.w}
-                      onChange={(e) =>
-                        updateElement(selected.id, { w: Number(e.target.value) })
-                      }
-                    />
-                  </label>
+                  <NumberStepper
+                    label="X"
+                    suffix="%"
+                    value={selected.x}
+                    min={0}
+                    max={95}
+                    step={1}
+                    onChange={(x) => updateElement(selected.id, { x })}
+                  />
+                  <NumberStepper
+                    label="Y"
+                    suffix="%"
+                    value={selected.y}
+                    min={0}
+                    max={95}
+                    step={1}
+                    onChange={(y) => updateElement(selected.id, { y })}
+                  />
+                  <NumberStepper
+                    label="Width"
+                    suffix="%"
+                    value={selected.w}
+                    min={8}
+                    max={100}
+                    step={1}
+                    onChange={(w) => updateElement(selected.id, { w })}
+                  />
                 </div>
               </div>
             ) : (

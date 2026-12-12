@@ -50,6 +50,7 @@ import {
   KalvettuCoverDesigner,
   resolveCoverImageSrc,
 } from "@/components/KalvettuCoverDesigner";
+import { NumberStepper } from "@/components/NumberStepper";
 import {
   KalvettuSectionEditor,
   KalvettuSectionPageView,
@@ -856,26 +857,25 @@ export default function MemorialKalvettuPage() {
                         <option value="contain">Fit inside</option>
                       </select>
                     </label>
-                    <label className="inline-flex items-center gap-1.5 text-stone-700">
-                      <span>
-                        Opacity ({Math.round((pageBackground.imageOpacity ?? 0.25) * 100)}%)
-                      </span>
-                      <input
-                        type="range"
+                    <div className="w-[9.5rem]">
+                      <NumberStepper
+                        label="Opacity"
+                        suffix="%"
+                        value={Math.round(
+                          (pageBackground.imageOpacity ?? 0.25) * 100
+                        )}
                         min={5}
                         max={100}
                         step={5}
-                        value={Math.round((pageBackground.imageOpacity ?? 0.25) * 100)}
-                        onChange={(e) => {
+                        onChange={(pct) => {
                           setPageBackground((prev) => ({
                             ...prev,
-                            imageOpacity: Number(e.target.value) / 100,
+                            imageOpacity: pct / 100,
                           }));
                           markDirty();
                         }}
-                        className="w-24"
                       />
-                    </label>
+                    </div>
                     <button
                       type="button"
                       onClick={() => {
@@ -1114,15 +1114,33 @@ export default function MemorialKalvettuPage() {
                             formatting.headingOnImage = true;
                             formatting.headingOnImageTopPct =
                               formatting.headingOnImageTopPct ?? 9;
+                            formatting.pageTemplateRef = undefined;
+                            formatting.deityOverlayRef = undefined;
+                          } else if (nextMode === "parchment") {
+                            formatting.headingOnImage = false;
+                            formatting.imageRef = undefined;
+                            formatting.pageTemplateRef =
+                              formatting.pageTemplateRef ||
+                              "/kalvettu/frames/ornate-parchment-neutral.jpg";
+                            formatting.deityOverlayPlacement =
+                              formatting.deityOverlayPlacement ?? "belowBanner";
+                            formatting.headingOnImageTopPct =
+                              formatting.headingOnImageTopPct ?? 10.5;
                           } else if (nextMode === "image") {
                             formatting.imageHeightPct = 100;
                             formatting.showHeading = false;
                             formatting.headingOnImage = false;
+                            formatting.pageTemplateRef = undefined;
+                            formatting.deityOverlayRef = undefined;
                           } else if (nextMode === "text") {
                             formatting.imageRef = undefined;
                             formatting.headingOnImage = false;
+                            formatting.pageTemplateRef = undefined;
+                            formatting.deityOverlayRef = undefined;
                           } else {
                             formatting.headingOnImage = false;
+                            formatting.pageTemplateRef = undefined;
+                            formatting.deityOverlayRef = undefined;
                             if ((formatting.imageHeightPct ?? 0) >= 90) {
                               formatting.imageHeightPct = 28;
                             }
@@ -1208,7 +1226,8 @@ export default function MemorialKalvettuPage() {
                       fromStyle === "image" ||
                       fromStyle === "text" ||
                       fromStyle === "combination" ||
-                      fromStyle === "headingOnImage"
+                      fromStyle === "headingOnImage" ||
+                      fromStyle === "parchment"
                         ? fromStyle
                         : p.contentMode && p.contentMode !== "classic"
                           ? p.contentMode
@@ -1317,24 +1336,20 @@ export default function MemorialKalvettuPage() {
                   </select>
                 </label>
 
-                <label className="flex flex-col gap-1 text-xs font-medium text-stone-700">
-                  Fine-tune size ({innerCover.photoScalePct ?? 100}%)
-                  <input
-                    type="range"
+                <div className="w-[10rem]">
+                  <NumberStepper
+                    label="Fine-tune size"
+                    suffix="%"
+                    value={innerCover.photoScalePct ?? 100}
                     min={50}
                     max={130}
                     step={5}
-                    value={innerCover.photoScalePct ?? 100}
-                    onChange={(e) => {
-                      setInnerCover((p) => ({
-                        ...p,
-                        photoScalePct: Number(e.target.value),
-                      }));
+                    onChange={(photoScalePct) => {
+                      setInnerCover((p) => ({ ...p, photoScalePct }));
                       markDirty();
                     }}
-                    className="mt-1.5 w-32 accent-maroon-700"
                   />
-                </label>
+                </div>
 
                 <label className="flex items-center gap-2 self-end rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-700">
                   <input

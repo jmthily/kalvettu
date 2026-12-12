@@ -6,8 +6,12 @@ import {
   DEITY_ART_GALLERY,
   KALVETTU_FONT_OPTIONS,
   KALVETTU_PAGE_FRAME_OPTIONS,
+  ORNATE_PARCHMENT_NEUTRAL,
+  PARCHMENT_FRAME_GALLERY,
+  PARCHMENT_LAYOUT,
   buildSectionDefaultCanvas,
   resolveKalvettuFontFamily,
+  type DeityOverlayPlacement,
   type KalvettuFontKey,
   type KalvettuPageFrameId,
   SECTION_CONTENT_MODE_OPTIONS,
@@ -19,6 +23,7 @@ import {
   KalvettuCoverDesigner,
   resolveCoverImageSrc,
 } from "@/components/KalvettuCoverDesigner";
+import { NumberStepper } from "@/components/NumberStepper";
 import type { MediaItem } from "@/lib/types";
 
 function escapeHtml(s: string): string {
@@ -126,8 +131,15 @@ function resolveRenderLayoutMode(
   if (mode === "image") return "image";
   if (mode === "text") return "text";
   if (mode === "headingOnImage") return "combination";
+  if (mode === "parchment") return "combination";
   if (mode === "default") return hasPageImage ? "combination" : "text";
   return "combination";
+}
+
+function isParchmentLayout(style?: SectionPageStyle): boolean {
+  return (
+    style?.layoutMode === "parchment" || Boolean(style?.pageTemplateRef)
+  );
 }
 
 /**
@@ -194,15 +206,165 @@ export function KalvettuSectionPageView({
     );
   }
 
+  const resolveOpts = {
+    coverTopUrl,
+    coverBottomUrl,
+    media,
+  };
+  const baseFont = style?.fontSize ?? 13;
+  const computedFont = Math.max(4, baseFont * scale);
+  const textAlign = style?.align ?? "left";
+  const color = style?.color ?? "#44403c";
+  const effectiveHeading =
+    style?.headingText !== undefined ? style.headingText : heading;
+  const fontFamilyCss = resolveKalvettuFontFamily(style?.fontFamily);
+  const textStyle: React.CSSProperties = {
+    fontFamily: fontFamilyCss,
+    fontSize: `${computedFont}px`,
+    lineHeight: computedFont <= 11 ? 1.35 : 1.5,
+    color,
+    fontWeight: style?.bold ? 700 : 400,
+    fontStyle: style?.italic ? "italic" : "normal",
+    textAlign,
+  };
+  const hasRichEarly = Boolean(style?.richHtml?.trim());
+  const hasTextEarly = Boolean(text.trim() || style?.richHtml?.trim());
+
+  // —— Ornate parchment: neutral frame + optional deity + banner title + body ——
+  if (isParchmentLayout(style)) {
+    const templateRef =
+      style?.pageTemplateRef || ORNATE_PARCHMENT_NEUTRAL;
+    const templateSrc = resolveCoverImageSrc(templateRef, resolveOpts);
+    const frameMeta = PARCHMENT_FRAME_GALLERY.find(
+      (f) => f.src === templateRef
+    );
+    const isNeutral = frameMeta?.neutral !== false;
+    const deitySrc =
+      isNeutral && style?.deityOverlayRef
+        ? resolveCoverImageSrc(style.deityOverlayRef, resolveOpts)
+        : null;
+    const placement: DeityOverlayPlacement =
+      style?.deityOverlayPlacement ?? "belowBanner";
+    const deityDefaults =
+      placement === "aboveBanner"
+        ? PARCHMENT_LAYOUT.deityAbove
+        : PARCHMENT_LAYOUT.deityBelow;
+    const deityTop =
+      style?.deityOverlayTopPct ?? deityDefaults.topPct;
+    const deityWidth =
+      style?.deityOverlayWidthPct ?? deityDefaults.widthPct;
+    const bannerTop = Math.max(
+      4,
+      Math.min(
+        28,
+        style?.headingOnImageTopPct ?? PARCHMENT_LAYOUT.bannerTopPct
+      )
+    );
+    const contentTop = !deitySrc
+      ? PARCHMENT_LAYOUT.content.topPctNoDeity
+      : placement === "aboveBanner"
+        ? PARCHMENT_LAYOUT.content.topPctAboveBanner
+        : PARCHMENT_LAYOUT.content.topPctBelowBanner;
+    const showBannerHeading =
+      showHeading &&
+      style?.showHeading !== false &&
+      isNeutral &&
+      Boolean(effectiveHeading.trim());
+    // Parchment art already includes its own border — skip ornamental chrome.
+    const frameClass = "";
+
+    const parchmentBody =
+      hasRichEarly && style?.richHtml ? (
+        <div
+          className="break-words [&_div]:min-h-[1em] [&_p]:mb-1.5 [&_img]:max-w-full"
+          style={textStyle}
+          lang={lang}
+          dangerouslySetInnerHTML={{
+            __html: sanitizeSectionHtml(
+              resolveSectionRichHtml(style.richHtml, media)
+            ),
+          }}
+        />
+      ) : text.trim() ? (
+        <p className="whitespace-pre-wrap" style={textStyle} lang={lang}>
+          {text}
+        </p>
+      ) : (
+        <p className="text-center text-xs italic text-stone-400">
+          No text yet — start typing to preview on the A5 page.
+        </p>
+      );
+
+    return (
+      <div
+        ref={stageRef}
+        className={
+          fitFrame
+            ? `relative flex aspect-[148/210] w-full flex-col overflow-hidden rounded-lg ${frameClass}`
+            : "relative flex h-full w-full min-h-0 flex-1 flex-col overflow-hidden"
+        }
+      >
+        {templateSrc && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={templateSrc}
+            alt=""
+            aria-hidden
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+          />
+        )}
+        {deitySrc && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={deitySrc}
+            alt=""
+            aria-hidden
+            className="pointer-events-none absolute left-1/2 z-[1] -translate-x-1/2 object-contain drop-shadow"
+            style={{
+              top: `${deityTop}%`,
+              width: `${deityWidth}%`,
+              maxHeight: placement === "aboveBanner" ? "9%" : "24%",
+            }}
+          />
+        )}
+        {showBannerHeading && (
+          <p
+            className="pointer-events-none absolute left-1/2 z-[2] w-[72%] -translate-x-1/2 -translate-y-1/2 text-center font-serif font-semibold leading-snug"
+            style={{
+              top: `${bannerTop}%`,
+              fontFamily: fontFamilyCss,
+              fontSize: `${Math.max(10, 13 * scale)}px`,
+              color: "#fff8e7",
+              textShadow:
+                "0 1px 2px rgba(60, 16, 24, 0.85), 0 0 1px rgba(60, 16, 24, 0.9)",
+            }}
+            lang={lang}
+          >
+            {effectiveHeading}
+          </p>
+        )}
+        {hasTextEarly && (
+          <div
+            className="absolute z-[2] overflow-hidden"
+            style={{
+              top: `${contentTop}%`,
+              bottom: `${PARCHMENT_LAYOUT.content.bottomPct}%`,
+              left: `${PARCHMENT_LAYOUT.content.sidePct}%`,
+              right: `${PARCHMENT_LAYOUT.content.sidePct}%`,
+            }}
+          >
+            {parchmentBody}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   const storedLayout = style?.layoutMode ?? "combination";
   const provisionalImg =
     storedLayout === "text"
       ? null
-      : resolveCoverImageSrc(style?.imageRef, {
-          coverTopUrl,
-          coverBottomUrl,
-          media,
-        });
+      : resolveCoverImageSrc(style?.imageRef, resolveOpts);
   const layoutMode = resolveRenderLayoutMode(
     storedLayout,
     Boolean(provisionalImg)
@@ -222,12 +384,6 @@ export function KalvettuSectionPageView({
     )
   );
   const imgFit = style?.imageFit === "cover" ? "cover" : "contain";
-  const baseFont = style?.fontSize ?? 13;
-  const computedFont = Math.max(8, baseFont * scale);
-  const textAlign = style?.align ?? "left";
-  const color = style?.color ?? "#44403c";
-  const effectiveHeading =
-    style?.headingText !== undefined ? style.headingText : heading;
   const headingOnImageTopPct = Math.max(
     2,
     Math.min(40, style?.headingOnImageTopPct ?? 9)
@@ -325,17 +481,6 @@ export function KalvettuSectionPageView({
         )}
       </div>
     ) : null;
-
-  const fontFamilyCss = resolveKalvettuFontFamily(style?.fontFamily);
-  const textStyle: React.CSSProperties = {
-    fontFamily: fontFamilyCss,
-    fontSize: `${computedFont}px`,
-    lineHeight: computedFont <= 11 ? 1.35 : 1.5,
-    color,
-    fontWeight: style?.bold ? 700 : 400,
-    fontStyle: style?.italic ? "italic" : "normal",
-    textAlign,
-  };
 
   const hasRich = Boolean(style?.richHtml?.trim());
   const richContentNode = hasRich ? (
@@ -582,6 +727,8 @@ export function KalvettuSectionEditor({
     value.trim() ||
       style.richHtml?.trim() ||
       style.imageRef ||
+      style.pageTemplateRef ||
+      style.deityOverlayRef ||
       style.customCanvas?.useCustom
   );
   const [expanded, setExpanded] = useState(startExpanded);
@@ -610,6 +757,7 @@ export function KalvettuSectionEditor({
     layoutMode === "combination" ||
     layoutMode === "default" ||
     layoutMode === "headingOnImage";
+  const showParchmentControls = layoutMode === "parchment";
   const showTextEditor = layoutMode !== "image";
   const showInlineImageTools =
     layoutMode === "combination" ||
@@ -632,6 +780,8 @@ export function KalvettuSectionEditor({
         ...style,
         layoutMode: "default",
         headingOnImage: false,
+        pageTemplateRef: undefined,
+        deityOverlayRef: undefined,
         richHtml: undefined,
         customCanvas: style.customCanvas
           ? { ...style.customCanvas, useCustom: false }
@@ -660,12 +810,18 @@ export function KalvettuSectionEditor({
       next.showHeading = false;
       next.imagePosition = "top";
       next.imageFit = style.imageFit ?? "contain";
+      next.pageTemplateRef = undefined;
+      next.deityOverlayRef = undefined;
     } else if (mode === "text") {
       next.imageRef = undefined;
       next.headingOnImage = false;
+      next.pageTemplateRef = undefined;
+      next.deityOverlayRef = undefined;
       if (style.showHeading === false) next.showHeading = true;
     } else if (mode === "combination") {
       next.headingOnImage = false;
+      next.pageTemplateRef = undefined;
+      next.deityOverlayRef = undefined;
       if ((style.imageHeightPct ?? 0) >= 90) {
         next.imageHeightPct = 28;
       }
@@ -676,11 +832,62 @@ export function KalvettuSectionEditor({
       next.imageHeightPct = 50;
       next.imageFit = style.imageFit ?? "contain";
       next.headingOnImageTopPct = style.headingOnImageTopPct ?? 9;
+      next.pageTemplateRef = undefined;
+      next.deityOverlayRef = undefined;
       if (!next.imageRef && defaultImageRef) {
         next.imageRef = defaultImageRef;
       }
+    } else if (mode === "parchment") {
+      next.showHeading = true;
+      next.headingOnImage = false;
+      next.imageRef = undefined;
+      next.pageTemplateRef =
+        style.pageTemplateRef || ORNATE_PARCHMENT_NEUTRAL;
+      next.deityOverlayRef =
+        style.deityOverlayRef || defaultImageRef || undefined;
+      next.deityOverlayPlacement =
+        style.deityOverlayPlacement ?? "belowBanner";
+      next.headingOnImageTopPct =
+        style.headingOnImageTopPct ?? PARCHMENT_LAYOUT.bannerTopPct;
+      next.pageFrame = "classic";
     }
     onChangeStyle(next);
+  }
+
+  function applyParchmentFrame(src: string) {
+    const frame = PARCHMENT_FRAME_GALLERY.find((f) => f.src === src);
+    if (!frame) return;
+    if (frame.neutral) {
+      onChangeStyle({
+        ...style,
+        layoutMode: "parchment",
+        pageTemplateRef: frame.src,
+        showHeading: true,
+        headingOnImage: false,
+        imageRef: undefined,
+        headingOnImageTopPct:
+          style.headingOnImageTopPct ?? PARCHMENT_LAYOUT.bannerTopPct,
+        deityOverlayRef:
+          style.deityOverlayRef || defaultImageRef || undefined,
+        deityOverlayPlacement:
+          style.deityOverlayPlacement ?? "belowBanner",
+        headingText:
+          style.headingText ??
+          (pageHeading.trim() ? pageHeading : undefined),
+      });
+      return;
+    }
+    // Ready-made baked template — use as full leaf; hide overlay heading/deity.
+    onChangeStyle({
+      ...style,
+      layoutMode: "parchment",
+      pageTemplateRef: frame.src,
+      deityOverlayRef: undefined,
+      showHeading: false,
+      headingOnImage: false,
+      imageRef: undefined,
+      headingText: frame.bakedHeading ?? style.headingText,
+    });
   }
 
   // Sync external value / richHtml into contentEditable when opened or changed externally.
@@ -1093,10 +1300,20 @@ export function KalvettuSectionEditor({
                       the title needs to sit in a banner.
                     </p>
                   )}
+                  {layoutMode === "parchment" && (
+                    <p className="rounded-md border border-amber-200 bg-amber-50/80 px-2 py-1.5 text-[11px] text-amber-950">
+                      Use the <strong>neutral ornate frame</strong>, then pick
+                      any deity to sit above or below the red banner. The
+                      section title fills the banner; verses go in the cream
+                      area. Ready-made frames (Skanda / Sakalakala) already have
+                      the god painted in.
+                    </p>
+                  )}
                 </div>
                 )}
 
-                {/* Ornamental page frame (book default or override) */}
+                {/* Ornamental page frame (book default or override) — not used on parchment art */}
+                {layoutMode !== "parchment" && (
                 <div className="space-y-1.5 rounded-lg border border-stone-200 bg-white p-2.5 text-xs">
                   <span className="font-medium text-stone-700">
                     Page frame
@@ -1136,6 +1353,7 @@ export function KalvettuSectionEditor({
                     ))}
                   </div>
                 </div>
+                )}
 
                 {/* Editable page heading (pre-filled from default, can be customized or hidden) */}
                 <div className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs">
@@ -1152,7 +1370,7 @@ export function KalvettuSectionEditor({
                       }
                       className="accent-maroon-700"
                     />
-                    Heading:
+                    {layoutMode === "parchment" ? "Banner title:" : "Heading:"}
                   </label>
                   <input
                     type="text"
@@ -1251,6 +1469,8 @@ export function KalvettuSectionEditor({
                     title="Resize selected text"
                   >
                     <option value="">Size…</option>
+                    <option value="0.55em">Tiny</option>
+                    <option value="0.7em">Extra small</option>
                     <option value="0.82em">Small</option>
                     <option value="1em">Normal</option>
                     <option value="1.2em">Medium</option>
@@ -1305,27 +1525,20 @@ export function KalvettuSectionEditor({
                     />
                   </label>
 
-                  {/* Base page font size */}
-                  <label
-                    className="ml-auto flex items-center gap-1 text-[11px] text-stone-500"
-                    title="Base page font size"
-                  >
-                    <span>Text size ({style.fontSize ?? 13}px)</span>
-                    <input
-                      type="range"
-                      min={8.5}
-                      max={20}
-                      step={0.5}
+                  {/* Base page font size — allows small hymn / venba sizes */}
+                  <div className="ml-auto w-[9.5rem]">
+                    <NumberStepper
+                      label="Text size"
+                      suffix="px"
                       value={style.fontSize ?? 13}
-                      onChange={(e) =>
-                        onChangeStyle({
-                          ...style,
-                          fontSize: Number(e.target.value),
-                        })
+                      min={4}
+                      max={24}
+                      step={0.5}
+                      onChange={(fontSize) =>
+                        onChangeStyle({ ...style, fontSize })
                       }
-                      className="w-16"
                     />
-                  </label>
+                  </div>
                 </div>
                 <p className="text-[11px] text-stone-500">
                   Word editor: select any words to bold, colour, or resize them —
@@ -1464,6 +1677,274 @@ export function KalvettuSectionEditor({
                 )}
 
                 </>
+                )}
+
+                {/* Parchment + deity — reusable neutral frame for any section */}
+                {showParchmentControls && (
+                <div className="space-y-2.5 rounded-lg border border-maroon-200/70 bg-maroon-50/30 p-3 text-xs">
+                  <div>
+                    <p className="font-medium text-maroon-900">
+                      Parchment frame
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-stone-600">
+                      Start from the neutral frame, then swap the deity. Or pick
+                      a ready-made leaf (god already painted in).
+                    </p>
+                  </div>
+
+                  <div className="grid gap-1.5 sm:grid-cols-2">
+                    {PARCHMENT_FRAME_GALLERY.map((frame) => {
+                      const selected =
+                        (style.pageTemplateRef || ORNATE_PARCHMENT_NEUTRAL) ===
+                        frame.src;
+                      return (
+                        <button
+                          key={frame.id}
+                          type="button"
+                          title={frame.hint}
+                          onClick={() => applyParchmentFrame(frame.src)}
+                          className={`rounded-lg border px-2 py-1.5 text-left transition ${
+                            selected
+                              ? "border-maroon-600 bg-white shadow-sm ring-1 ring-maroon-600/30"
+                              : "border-stone-200 bg-white/80 hover:border-maroon-300"
+                          }`}
+                        >
+                          <span className="font-medium text-stone-800">
+                            {frame.label}
+                          </span>
+                          <span className="mt-0.5 block text-[10px] leading-snug text-stone-500">
+                            {frame.hint}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {PARCHMENT_FRAME_GALLERY.find(
+                    (f) =>
+                      f.src ===
+                      (style.pageTemplateRef || ORNATE_PARCHMENT_NEUTRAL)
+                  )?.neutral !== false && (
+                    <div className="space-y-2 border-t border-maroon-100 pt-2">
+                      <p className="font-medium text-stone-800">
+                        Deity on the parchment
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onChangeStyle({
+                              ...style,
+                              deityOverlayRef: undefined,
+                            })
+                          }
+                          className={`rounded border px-2 py-1 ${
+                            !style.deityOverlayRef
+                              ? "border-maroon-600 bg-maroon-50 text-maroon-900"
+                              : "border-stone-300 text-stone-600"
+                          }`}
+                        >
+                          None
+                        </button>
+                        {DEITY_ART_GALLERY.map((art) => {
+                          const active = style.deityOverlayRef === art.src;
+                          return (
+                            <button
+                              key={art.id}
+                              type="button"
+                              title={art.label}
+                              onClick={() =>
+                                onChangeStyle({
+                                  ...style,
+                                  layoutMode: "parchment",
+                                  pageTemplateRef:
+                                    style.pageTemplateRef ||
+                                    ORNATE_PARCHMENT_NEUTRAL,
+                                  deityOverlayRef: art.src,
+                                })
+                              }
+                              className={`inline-flex items-center gap-1 rounded border px-2 py-1 ${
+                                active
+                                  ? "border-maroon-600 bg-maroon-50 text-maroon-900"
+                                  : "border-stone-300 text-stone-600"
+                              }`}
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={art.src}
+                                alt=""
+                                className="h-5 w-5 object-contain"
+                              />
+                              {art.tamilLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {media.some((m) => m.mediaType === "photo") && (
+                        <label className="flex flex-col gap-1">
+                          <span className="text-[11px] text-stone-600">
+                            Or use a memorial photo as the deity
+                          </span>
+                          <select
+                            value={
+                              style.deityOverlayRef?.startsWith("media:")
+                                ? style.deityOverlayRef
+                                : ""
+                            }
+                            onChange={(e) =>
+                              onChangeStyle({
+                                ...style,
+                                deityOverlayRef: e.target.value || undefined,
+                              })
+                            }
+                            className="rounded border border-stone-300 bg-white px-2 py-1.5 text-xs"
+                          >
+                            <option value="">Gallery deity / none</option>
+                            {media
+                              .filter((m) => m.mediaType === "photo")
+                              .map((m, idx) => (
+                                <option
+                                  key={m.mediaId}
+                                  value={`media:${m.mediaId}`}
+                                >
+                                  {(m.caption?.trim() || `Photo ${idx + 1}`).replace(
+                                    /^\[kalvettu-book\]\s*/i,
+                                    ""
+                                  )}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                      )}
+
+                      {onUploadImage && (
+                        <label className="inline-flex cursor-pointer rounded border border-maroon-300 bg-maroon-50 px-2.5 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-100">
+                          {uploadingImg ? "Uploading…" : "Upload custom deity"}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploadingImg}
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = "";
+                              if (!file || !onUploadImage) return;
+                              setUploadingImg(true);
+                              try {
+                                const ref = await onUploadImage(file);
+                                if (ref) {
+                                  onChangeStyle({
+                                    ...style,
+                                    layoutMode: "parchment",
+                                    pageTemplateRef:
+                                      style.pageTemplateRef ||
+                                      ORNATE_PARCHMENT_NEUTRAL,
+                                    deityOverlayRef: ref,
+                                  });
+                                }
+                              } finally {
+                                setUploadingImg(false);
+                              }
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+                      )}
+
+                      {style.deityOverlayRef && (
+                        <div className="space-y-2">
+                          <p className="text-[11px] font-medium text-stone-700">
+                            Deity placement
+                          </p>
+                          <div className="flex flex-wrap gap-1">
+                            {(
+                              [
+                                {
+                                  value: "aboveBanner" as const,
+                                  label: "Above banner",
+                                  hint: "Like Skanda Sashti — god sits over the red title",
+                                },
+                                {
+                                  value: "belowBanner" as const,
+                                  label: "Below banner",
+                                  hint: "Like Sakalakala Valli — god sits under the title",
+                                },
+                              ] as const
+                            ).map((opt) => {
+                              const active =
+                                (style.deityOverlayPlacement ??
+                                  "belowBanner") === opt.value;
+                              return (
+                                <button
+                                  key={opt.value}
+                                  type="button"
+                                  title={opt.hint}
+                                  onClick={() =>
+                                    onChangeStyle({
+                                      ...style,
+                                      deityOverlayPlacement: opt.value,
+                                      deityOverlayTopPct: undefined,
+                                      deityOverlayWidthPct: undefined,
+                                    })
+                                  }
+                                  className={`rounded border px-2 py-1 ${
+                                    active
+                                      ? "border-maroon-600 bg-maroon-50 text-maroon-900"
+                                      : "border-stone-300 text-stone-600"
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <div className="max-w-[11rem]">
+                            <NumberStepper
+                              label="Deity size"
+                              suffix="%"
+                              value={
+                                style.deityOverlayWidthPct ??
+                                ((style.deityOverlayPlacement ??
+                                  "belowBanner") === "aboveBanner"
+                                  ? PARCHMENT_LAYOUT.deityAbove.widthPct
+                                  : PARCHMENT_LAYOUT.deityBelow.widthPct)
+                              }
+                              min={16}
+                              max={48}
+                              step={1}
+                              onChange={(deityOverlayWidthPct) =>
+                                onChangeStyle({
+                                  ...style,
+                                  deityOverlayWidthPct,
+                                })
+                              }
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="max-w-[11rem]">
+                        <NumberStepper
+                          label="Title height in red banner"
+                          suffix="%"
+                          value={
+                            style.headingOnImageTopPct ??
+                            PARCHMENT_LAYOUT.bannerTopPct
+                          }
+                          min={6}
+                          max={18}
+                          step={0.5}
+                          onChange={(headingOnImageTopPct) =>
+                            onChangeStyle({
+                              ...style,
+                              headingOnImageTopPct,
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
                 )}
 
                 {/* Page picture — one clear place (not mixed with in-text inserts) */}
@@ -1609,24 +2090,23 @@ export function KalvettuSectionEditor({
                           })}
                         </div>
                       </div>
-                      <label className="flex flex-wrap items-center gap-2 text-[11px] text-stone-600">
-                        <span>Heading height on picture</span>
-                        <input
-                          type="range"
+                      <div className="max-w-[11rem]">
+                        <NumberStepper
+                          label="Heading height on picture"
+                          suffix="%"
+                          value={style.headingOnImageTopPct ?? 9}
                           min={4}
                           max={28}
-                          value={style.headingOnImageTopPct ?? 9}
-                          onChange={(e) =>
+                          step={0.5}
+                          onChange={(headingOnImageTopPct) =>
                             onChangeStyle({
                               ...style,
-                              headingOnImageTopPct: Number(e.target.value),
+                              headingOnImageTopPct,
                               headingOnImage: true,
                             })
                           }
-                          className="w-28"
                         />
-                        <span>{style.headingOnImageTopPct ?? 9}%</span>
-                      </label>
+                      </div>
                       <label className="flex flex-wrap items-center gap-2">
                         <span className="text-[11px] text-stone-600">
                           How it fits its box
@@ -1734,26 +2214,22 @@ export function KalvettuSectionEditor({
                               );
                             })}
                           </div>
-                          <label className="mt-2 flex items-center gap-2 text-[11px] text-stone-500">
-                            <span>Fine-tune</span>
-                            <input
-                              type="range"
-                              min={12}
-                              max={55}
+                          <div className="mt-2 max-w-[11rem]">
+                            <NumberStepper
+                              label="Fine-tune size"
+                              suffix="%"
                               value={Math.min(
                                 55,
                                 Math.max(12, style.imageHeightPct ?? 28)
                               )}
-                              onChange={(e) =>
-                                onChangeStyle({
-                                  ...style,
-                                  imageHeightPct: Number(e.target.value),
-                                })
+                              min={12}
+                              max={55}
+                              step={1}
+                              onChange={(imageHeightPct) =>
+                                onChangeStyle({ ...style, imageHeightPct })
                               }
-                              className="w-28"
                             />
-                            <span>{style.imageHeightPct ?? 28}%</span>
-                          </label>
+                          </div>
                         </div>
 
                         <label className="flex flex-wrap items-center gap-2">
