@@ -157,30 +157,62 @@ html {
     pointer-events: auto !important;
   }
 
+  /*
+   * One Kalvettu leaf = one printed page.
+   * Use only break-after (not before+after) to avoid blank interstitial pages.
+   */
   .book-print-page {
-    break-before: page;
-    page-break-before: always;
     break-after: page;
     page-break-after: always;
     break-inside: avoid;
     page-break-inside: avoid;
+    break-before: auto;
+    page-break-before: auto;
+    width: 148mm;
+    height: 210mm;
     max-width: 148mm;
-    max-height: 204mm;
+    max-height: 210mm;
     margin: 0 auto;
-    padding: 0.35in 0.25in;
+    padding: 0;
     overflow: hidden;
     box-sizing: border-box;
+    position: relative;
+  }
+
+  .book-print-page__sheet {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    padding: 8mm 9mm 10mm;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .book-print-page__fit {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+    transform-origin: top center;
   }
 
   .book-print-page--family {
+    width: auto;
+    height: auto;
     max-width: none;
     max-height: none;
     overflow: visible;
   }
 
-  .book-print-page:first-child {
-    break-before: auto;
-    page-break-before: auto;
+  .book-print-page--family .book-print-page__sheet {
+    height: auto;
+    overflow: visible;
+    padding: 0.35in 0.25in;
+  }
+
+  .book-print-page--family .book-print-page__fit {
+    overflow: visible;
   }
 
   .book-print-page:last-child {
@@ -190,6 +222,17 @@ html {
 
   body {
     background: white !important;
+  }
+
+  /* Full Kalvettu book PDF: exact A5, no browser default margins eating the leaf */
+  body.print-kalvettu-a5 {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body.print-kalvettu-a5 .book-print-page {
+    width: 148mm;
+    height: 210mm;
   }
 
   /* Dedicated family-tree print: use landscape paper */
@@ -269,6 +312,15 @@ html {
 
   @page {
     margin: 0.5in;
+  }
+
+  body.print-kalvettu-a5 {
+    /* Overridden by injected @page in runPrint; keep fallback here */
+  }
+
+  @page kalvettu-a5 {
+    size: A5 portrait;
+    margin: 0;
   }
 
   /* Family tree: fit within printable page width */
@@ -405,6 +457,37 @@ html {
   visibility: hidden;
   pointer-events: none;
   z-index: -1;
+}
+
+/* Match print A5 leaf size while measuring so scale-to-fit is accurate */
+.book-print-only.book-print-only--measure .book-print-page:not(.book-print-page--family) {
+  width: 148mm;
+  height: 210mm;
+  max-width: 148mm;
+  max-height: 210mm;
+  box-sizing: border-box;
+  overflow: hidden;
+  margin: 0 0 12px;
+  padding: 0;
+  background: #fffdf8;
+}
+
+.book-print-only.book-print-only--measure .book-print-page__sheet {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 8mm 9mm 10mm;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.book-print-only.book-print-only--measure .book-print-page__fit {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  transform-origin: top center;
 }
 
 /* Book view: single-leaf physical A5 page stage — exact A5 (148×210) portrait proportions, 3D turn */

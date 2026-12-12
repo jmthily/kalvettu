@@ -226,6 +226,8 @@ export type CustomBookPagePlacement =
   | "after-front-cover"
   | "after-samarpanam"
   | "after-inner-cover"
+  /** After a specific hymn inside section 4 (e.g. after-thothiram.panchapuranam). */
+  | `after-thothiram.${ThothiramKey}`
   | "after-thothiram"
   | "after-biography"
   | "after-tributes"
@@ -243,7 +245,34 @@ export const CUSTOM_PAGE_PLACEMENT_OPTIONS: {
   },
   { value: "after-samarpanam", label: "After 2. சமர்ப்பணம்" },
   { value: "after-inner-cover", label: "After 3. Memorial portrait / திதி" },
-  { value: "after-thothiram", label: "After 4. தோத்திரப் பாடல்கள்" },
+  {
+    value: "after-thothiram.vinayagarThuthi",
+    label: "Within 4. After 4.1 விநாயகர் துதி",
+  },
+  {
+    value: "after-thothiram.panchapuranam",
+    label: "Within 4. After 4.2 பஞ்சபுராணம்",
+  },
+  {
+    value: "after-thothiram.vinayagarAgaval",
+    label: "Within 4. After 4.3 விநாயகர் அகவல்",
+  },
+  {
+    value: "after-thothiram.thiruvasagamSivapuranam",
+    label: "Within 4. After 4.4 திருவாசகம் · சிவபுராணம்",
+  },
+  {
+    value: "after-thothiram.thirumurugatruppadai",
+    label: "Within 4. After 4.5 திருமுருகாற்றுப்படை",
+  },
+  {
+    value: "after-thothiram.sakalakalavalliMalai",
+    label: "Within 4. After 4.6 சகலகலாவல்லி மாலை",
+  },
+  {
+    value: "after-thothiram",
+    label: "After all of 4. தோத்திரப் பாடல்கள்",
+  },
   { value: "after-biography", label: "After 5. Biography" },
   { value: "after-tributes", label: "After 5. Tributes" },
   { value: "after-photos", label: "After 6. Photos" },

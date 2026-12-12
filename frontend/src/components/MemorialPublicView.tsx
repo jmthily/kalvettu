@@ -1520,7 +1520,7 @@ function BookMemorial({
     const thothiramCfg = bookCfg.thothiram ?? {};
     for (const sec of THOTHIRAM_SECTIONS) {
       const secId = `thothiram.${sec.key}` as KalvettuSectionId;
-      if (!isSectionVisible(bookCfg, secId)) continue;
+      const hymnVisible = isSectionVisible(bookCfg, secId);
       const saved = thothiramCfg[sec.key];
       let text = saved?.text?.trim() ?? "";
       if (!text && sec.key === "panchapuranam" && memorial.bookPanchapuranam?.trim()) {
@@ -1546,56 +1546,22 @@ function BookMemorial({
           saved?.imagePosition ??
           "top",
       };
-      if (
-        !text &&
-        !mergedStyle.imageRef &&
-        !mergedStyle.customCanvas?.useCustom
-      ) {
-        continue;
-      }
+      const hasHymnContent = Boolean(
+        text ||
+          mergedStyle.imageRef ||
+          mergedStyle.customCanvas?.useCustom
+      );
 
-      result.push({
-        id: `thothiram-${sec.key}`,
-        title: resolvedTitle(sec.tamilTitle, mergedStyle),
-        hideHeader: shouldHideHeader(mergedStyle),
-        render: () => (
-          <KalvettuSectionPageView
-            heading={sec.tamilTitle}
-            text={text}
-            style={{ align: "center", ...mergedStyle }}
-            lang="ta"
-            coverTopUrl={coverImageUrl}
-            coverBottomUrl={coverBottomImageUrl}
-            media={coverPhotos}
-            showHeading={false}
-          />
-        ),
-      });
-
-      // Extra pages for long hymns (e.g. Sivapuranam with a second image).
-      const continuations = saved?.continuationPages ?? [];
-      continuations.forEach((cont, contIdx) => {
-        const contStyle: SectionPageStyle = { ...(cont.formatting ?? {}) };
-        const contText = cont.text?.trim() ?? "";
-        if (
-          !contText &&
-          !contStyle.imageRef &&
-          !contStyle.customCanvas?.useCustom
-        ) {
-          return;
-        }
-        const contHeading =
-          cont.title?.trim() ||
-          `${sec.tamilTitle} (தொடர்ச்சி ${contIdx + 2})`;
+      if (hymnVisible && hasHymnContent) {
         result.push({
-          id: `thothiram-${sec.key}-cont-${cont.id}`,
-          title: resolvedTitle(contHeading, contStyle),
-          hideHeader: shouldHideHeader(contStyle),
+          id: `thothiram-${sec.key}`,
+          title: resolvedTitle(sec.tamilTitle, mergedStyle),
+          hideHeader: shouldHideHeader(mergedStyle),
           render: () => (
             <KalvettuSectionPageView
-              heading={contHeading}
-              text={contText}
-              style={{ align: "center", ...contStyle }}
+              heading={sec.tamilTitle}
+              text={text}
+              style={{ align: "center", ...mergedStyle }}
               lang="ta"
               coverTopUrl={coverImageUrl}
               coverBottomUrl={coverBottomImageUrl}
@@ -1604,7 +1570,44 @@ function BookMemorial({
             />
           ),
         });
-      });
+
+        // Extra pages for long hymns (e.g. Sivapuranam with a second image).
+        const continuations = saved?.continuationPages ?? [];
+        continuations.forEach((cont, contIdx) => {
+          const contStyle: SectionPageStyle = { ...(cont.formatting ?? {}) };
+          const contText = cont.text?.trim() ?? "";
+          if (
+            !contText &&
+            !contStyle.imageRef &&
+            !contStyle.customCanvas?.useCustom
+          ) {
+            return;
+          }
+          const contHeading =
+            cont.title?.trim() ||
+            `${sec.tamilTitle} (தொடர்ச்சி ${contIdx + 2})`;
+          result.push({
+            id: `thothiram-${sec.key}-cont-${cont.id}`,
+            title: resolvedTitle(contHeading, contStyle),
+            hideHeader: shouldHideHeader(contStyle),
+            render: () => (
+              <KalvettuSectionPageView
+                heading={contHeading}
+                text={contText}
+                style={{ align: "center", ...contStyle }}
+                lang="ta"
+                coverTopUrl={coverImageUrl}
+                coverBottomUrl={coverBottomImageUrl}
+                media={coverPhotos}
+                showHeading={false}
+              />
+            ),
+          });
+        });
+      }
+
+      // Custom pages after this hymn slot (even if the hymn itself is empty/hidden).
+      pushCustomPages(`after-thothiram.${sec.key}`);
     }
 
     const bioText = [memorial.biography?.trim(), memorial.lifeHistory?.trim()]
@@ -2184,6 +2187,72 @@ function BookMemorial({
     });
   }
 
+  function clearPrintBookPageScales() {
+    const root = printRootRef.current;
+    if (!root) return;
+    root
+      .querySelectorAll<HTMLElement>(".book-print-page__fit")
+      .forEach((el) => {
+        el.style.transform = "";
+        el.style.transformOrigin = "";
+        el.style.zoom = "";
+        el.style.width = "";
+        el.style.height = "";
+      });
+  }
+
+  /**
+   * Scale each non-family print leaf so its content fits inside one A5 page
+   * (no spill onto a second sheet / no vertical "scroll" in the PDF).
+   */
+  function scalePrintBookPages() {
+    const root = printRootRef.current;
+    if (!root) return;
+
+    // Measure at true A5 CSS size so scale math matches print output.
+    root.classList.add("book-print-only--measure");
+    root.style.width = "148mm";
+    void root.offsetWidth;
+
+    root
+      .querySelectorAll<HTMLElement>(
+        ".book-print-page:not(.book-print-page--family)"
+      )
+      .forEach((page) => {
+        const fit = page.querySelector<HTMLElement>(".book-print-page__fit");
+        const sheet = page.querySelector<HTMLElement>(".book-print-page__sheet");
+        if (!fit || !sheet) return;
+
+        fit.style.transform = "";
+        fit.style.zoom = "";
+        fit.style.width = "";
+        void fit.offsetHeight;
+
+        const availH = sheet.clientHeight || page.clientHeight;
+        const availW = sheet.clientWidth || page.clientWidth;
+        const contentH = Math.max(fit.scrollHeight, fit.offsetHeight, 1);
+        const contentW = Math.max(fit.scrollWidth, fit.offsetWidth, 1);
+        if (!availH || !availW) return;
+
+        // Small safety margin so ornate edges / headings don't clip.
+        const scale = Math.min(
+          1,
+          (availH * 0.98) / contentH,
+          (availW * 0.98) / contentW
+        );
+        if (scale >= 0.995) return;
+
+        const supportsZoom = typeof fit.style.zoom === "string";
+        if (supportsZoom) {
+          fit.style.zoom = String(Math.max(0.35, scale));
+        } else {
+          fit.style.transformOrigin = "top center";
+          fit.style.transform = `scale(${Math.max(0.35, scale)})`;
+          fit.style.width = `${100 / Math.max(0.35, scale)}%`;
+        }
+      });
+  }
+
   function runPrint(opts: { familyOnly: boolean }) {
     const landscape = opts.familyOnly;
     stopReading();
@@ -2194,44 +2263,64 @@ function BookMemorial({
       setFamilyOnlyPrint(opts.familyOnly);
     });
 
-    const pageStyleId = "kalvettu-family-print-page";
+    const pageStyleId = "kalvettu-print-page-size";
     document.getElementById(pageStyleId)?.remove();
+    document.body.classList.remove("print-family-landscape", "print-kalvettu-a5");
+
+    const style = document.createElement("style");
+    style.id = pageStyleId;
     if (landscape) {
       document.body.classList.add("print-family-landscape");
-      const style = document.createElement("style");
-      style.id = pageStyleId;
       // Slightly tighter margins to fit wide partner-sibling rows.
-      style.textContent =
-        "@page { size: A4 landscape; margin: 0.3in; }";
-      document.head.appendChild(style);
+      style.textContent = "@page { size: A4 landscape; margin: 0.3in; }";
     } else {
-      document.body.classList.remove("print-family-landscape");
+      document.body.classList.add("print-kalvettu-a5");
+      // Exact A5 leaf — one book page per printed page, no extra browser margins.
+      style.textContent = "@page { size: A5 portrait; margin: 0; }";
     }
+    document.head.appendChild(style);
 
     const cleanup = () => {
       resetPrintFamilyTrees();
-      document.body.classList.remove("print-family-landscape");
+      clearPrintBookPageScales();
+      document.body.classList.remove(
+        "print-family-landscape",
+        "print-kalvettu-a5"
+      );
       document.getElementById(pageStyleId)?.remove();
       setFamilyOnlyPrint(false);
       window.removeEventListener("afterprint", cleanup);
     };
     window.addEventListener("afterprint", cleanup);
 
-    // Mount at full width (rails measure) → then zoom → print.
+    // Mount → measure → scale → print.
     window.setTimeout(() => {
       const root = printRootRef.current;
-      if (root) {
-        root.classList.add("book-print-only--measure");
-        root.style.width = "3200px";
-        void root.offsetWidth;
-      }
-      // Let PedigreeKidsRow / descent join measure unzoomed first.
-      window.requestAnimationFrame(() => {
+      if (landscape) {
+        if (root) {
+          root.classList.add("book-print-only--measure");
+          root.style.width = "3200px";
+          void root.offsetWidth;
+        }
         window.requestAnimationFrame(() => {
-          scalePrintFamilyTrees(landscape);
-          window.setTimeout(() => window.print(), 100);
+          window.requestAnimationFrame(() => {
+            scalePrintFamilyTrees(landscape);
+            window.setTimeout(() => window.print(), 100);
+          });
         });
-      });
+      } else {
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            scalePrintBookPages();
+            // Keep measure class through print so layout matches PDF; print CSS
+            // forces visibility. Clear width override so A5 CSS sizes apply.
+            if (root) {
+              root.style.width = "";
+            }
+            window.setTimeout(() => window.print(), 120);
+          });
+        });
+      }
     }, 120);
   }
 
@@ -2528,18 +2617,20 @@ function BookMemorial({
                 style={{ opacity: pageBg?.imageOpacity ?? 0.25 }}
               />
             )}
-            <div className="relative z-10">
-              {!familyOnlyPrint &&
-                p.id !== "cover" &&
-                p.id !== "memorial-cover" &&
-                p.id !== "back-cover" &&
-                !p.hideHeader &&
-                Boolean(p.title.trim()) && (
-                <h2 className="mb-4 font-serif text-2xl text-maroon-800">
-                  {p.title}
-                </h2>
-              )}
-              {p.render()}
+            <div className="book-print-page__sheet relative z-10">
+              <div className="book-print-page__fit">
+                {!familyOnlyPrint &&
+                  p.id !== "cover" &&
+                  p.id !== "memorial-cover" &&
+                  p.id !== "back-cover" &&
+                  !p.hideHeader &&
+                  Boolean(p.title.trim()) && (
+                  <h2 className="mb-3 text-center font-serif text-xl text-maroon-800 sm:text-2xl">
+                    {p.title}
+                  </h2>
+                )}
+                {p.render()}
+              </div>
             </div>
           </article>
           );
