@@ -43,10 +43,13 @@ import {
   buildDefaultBackCover,
   isSectionVisible,
   resolveKalvettuFontFamily,
+  resolvePageFrame,
   type CustomBookPagePlacement,
   type KalvettuSectionId,
   type SectionPageStyle,
+  type ThothiramContinuationPage,
 } from "@/lib/kalvettu-book-config";
+import { mergeEmptyThothiramWithDefaults } from "@/lib/kalvettu-hymn-defaults";
 import {
   KalvettuCoverCanvas,
   resolveCoverImageSrc,
@@ -1280,6 +1283,9 @@ function BookMemorial({
     const styleOfSection = (secId: KalvettuSectionId): SectionPageStyle | undefined =>
       bookCfg.sectionStyles?.[secId];
 
+    const frameFor = (s?: SectionPageStyle | null) =>
+      resolvePageFrame(bookCfg, s);
+
     const resolvedTitle = (
       fallback: string,
       s?: SectionPageStyle
@@ -1289,6 +1295,7 @@ function BookMemorial({
       Boolean(
         s?.showHeading === false ||
           s?.customCanvas?.useCustom ||
+          s?.layoutMode === "image" ||
           (s?.headingText !== undefined && !s.headingText.trim())
       );
 
@@ -1299,6 +1306,8 @@ function BookMemorial({
             s.richHtml ||
             s.headingText !== undefined ||
             s.showHeading === false ||
+            s.layoutMode ||
+            s.pageFrame ||
             s.imageRef ||
             s.fontFamily ||
             s.fontSize ||
@@ -1320,6 +1329,7 @@ function BookMemorial({
             text={memorial.bookSamarpanam ?? ""}
             style={samarpanamStyle}
             lang="ta"
+            pageFrame={frameFor(samarpanamStyle)}
             coverTopUrl={coverImageUrl}
             coverBottomUrl={coverBottomImageUrl}
             media={coverPhotos}
@@ -1495,6 +1505,7 @@ function BookMemorial({
               text={cp.text}
               style={cp.style}
               lang="ta"
+              pageFrame={frameFor(cp.style)}
               coverTopUrl={coverImageUrl}
               coverBottomUrl={coverBottomImageUrl}
               media={coverPhotos}
@@ -1507,30 +1518,70 @@ function BookMemorial({
 
     // Page 1: Cover, Page 2: சமர்ப்பணம், Page 3: Memorial person with garlands & திதி வெண்பா.
     const result: BookPage[] = [];
+
+    const pushExtraSectionPages = (
+      sectionKey: string,
+      defaultHeading: string,
+      lang: "ta" | "en"
+    ) => {
+      const extras = bookCfg.sectionExtraPages?.[sectionKey] ?? [];
+      extras.forEach((cont: ThothiramContinuationPage, contIdx: number) => {
+        const contStyle: SectionPageStyle = { ...(cont.formatting ?? {}) };
+        const contText = cont.text?.trim() ?? "";
+        if (
+          !contText &&
+          !contStyle.imageRef &&
+          !contStyle.customCanvas?.useCustom
+        ) {
+          return;
+        }
+        const contHeading =
+          cont.title?.trim() ||
+          `${defaultHeading} (தொடர்ச்சி ${contIdx + 2})`;
+        result.push({
+          id: `extra-${sectionKey}-${cont.id}`,
+          title: resolvedTitle(contHeading, contStyle),
+          hideHeader: shouldHideHeader(contStyle),
+          render: () => (
+            <KalvettuSectionPageView
+              heading={contHeading}
+              text={contText}
+              style={contStyle}
+              lang={lang}
+              pageFrame={frameFor(contStyle)}
+              coverTopUrl={coverImageUrl}
+              coverBottomUrl={coverBottomImageUrl}
+              media={coverPhotos}
+              showHeading={false}
+            />
+          ),
+        });
+      });
+    };
+
     if (isSectionVisible(bookCfg, "frontCover")) result.push(frontCoverPage);
     pushCustomPages("after-front-cover");
-    if (isSectionVisible(bookCfg, "samarpanam")) result.push(samarpanamPage);
+    if (isSectionVisible(bookCfg, "samarpanam")) {
+      result.push(samarpanamPage);
+      pushExtraSectionPages("samarpanam", "சமர்ப்பணம்", "ta");
+    }
     pushCustomPages("after-samarpanam");
     if (isSectionVisible(bookCfg, "innerCover")) result.push(innerCoverPage);
     pushCustomPages("after-inner-cover");
 
-    // 4. தோத்திரப் பாடல்கள் (4.1 - 4.6) with optional deity/uploaded images & formatting
-    const thothiramCfg = bookCfg.thothiram ?? {};
+    // 4. தோத்திரப் பாடல்கள் (4.1 - 4.7) with defaults, deity/uploaded images & formatting
+    const thothiramCfg = mergeEmptyThothiramWithDefaults(
+      bookCfg.thothiram ?? {},
+      {
+        panchapuranam: memorial.bookPanchapuranam ?? undefined,
+        sivapuranam: memorial.bookSivapuranam ?? undefined,
+      }
+    );
     for (const sec of THOTHIRAM_SECTIONS) {
       const secId = `thothiram.${sec.key}` as KalvettuSectionId;
       const hymnVisible = isSectionVisible(bookCfg, secId);
       const saved = thothiramCfg[sec.key];
-      let text = saved?.text?.trim() ?? "";
-      if (!text && sec.key === "panchapuranam" && memorial.bookPanchapuranam?.trim()) {
-        text = memorial.bookPanchapuranam.trim();
-      }
-      if (
-        !text &&
-        sec.key === "thiruvasagamSivapuranam" &&
-        memorial.bookSivapuranam?.trim()
-      ) {
-        text = memorial.bookSivapuranam.trim();
-      }
+      const text = saved?.text?.trim() ?? "";
       const mergedStyle: SectionPageStyle = {
         ...(saved?.formatting ?? {}),
         ...(styleOfSection(secId) ?? {}),
@@ -1561,6 +1612,7 @@ function BookMemorial({
               text={text}
               style={{ align: "center", ...mergedStyle }}
               lang="ta"
+              pageFrame={frameFor(mergedStyle)}
               coverTopUrl={coverImageUrl}
               coverBottomUrl={coverBottomImageUrl}
               media={coverPhotos}
@@ -1594,6 +1646,7 @@ function BookMemorial({
                 text={contText}
                 style={{ align: "center", ...contStyle }}
                 lang="ta"
+                pageFrame={frameFor(contStyle)}
                 coverTopUrl={coverImageUrl}
                 coverBottomUrl={coverBottomImageUrl}
                 media={coverPhotos}
@@ -1627,6 +1680,7 @@ function BookMemorial({
               text={bioText}
               style={bioStyle}
               lang="en"
+              pageFrame={frameFor(bioStyle)}
               coverTopUrl={coverImageUrl}
               coverBottomUrl={coverBottomImageUrl}
               media={coverPhotos}
@@ -1647,6 +1701,9 @@ function BookMemorial({
             </div>
           ),
       });
+    }
+    if (isSectionVisible(bookCfg, "biography")) {
+      pushExtraSectionPages("biography", "Biography", "en");
     }
 
     for (const sectionKey of sectionOrder) {
@@ -1794,6 +1851,7 @@ function BookMemorial({
               text={nanriTamil}
               style={nanriStyle}
               lang="ta"
+              pageFrame={frameFor(nanriStyle)}
               coverTopUrl={coverImageUrl}
               coverBottomUrl={coverBottomImageUrl}
               media={coverPhotos}
@@ -1803,6 +1861,9 @@ function BookMemorial({
             <AutoFitBookText text={nanriTamil} lang="ta" />
           ),
       });
+    }
+    if (isSectionVisible(bookCfg, "nanriNavilalTamil")) {
+      pushExtraSectionPages("nanriNavilalTamil", "நன்றி நவிலல்", "ta");
     }
 
     // 7.2 Acknowledgements (English)
@@ -1823,6 +1884,7 @@ function BookMemorial({
               text={ackEnglish}
               style={ackStyle}
               lang="en"
+              pageFrame={frameFor(ackStyle)}
               coverTopUrl={coverImageUrl}
               coverBottomUrl={coverBottomImageUrl}
               media={coverPhotos}
@@ -1832,6 +1894,13 @@ function BookMemorial({
             <AutoFitBookText text={ackEnglish} lang="en" />
           ),
       });
+    }
+    if (isSectionVisible(bookCfg, "acknowledgementsEnglish")) {
+      pushExtraSectionPages(
+        "acknowledgementsEnglish",
+        "Acknowledgements",
+        "en"
+      );
     }
 
     // 8. ஊர்ச்சிறப்பு (Oorchirappu)
@@ -1853,6 +1922,7 @@ function BookMemorial({
             text={oorchirappuText}
             style={oorchirappuStyle}
             lang="ta"
+            pageFrame={frameFor(oorchirappuStyle)}
             coverTopUrl={coverImageUrl}
             coverBottomUrl={coverBottomImageUrl}
             media={coverPhotos}
@@ -1860,6 +1930,9 @@ function BookMemorial({
           />
         ),
       });
+    }
+    if (isSectionVisible(bookCfg, "oorchirappu")) {
+      pushExtraSectionPages("oorchirappu", "ஊர்ச்சிறப்பு", "ta");
     }
 
     const mudivuraiText = memorial.bookMudivurai?.trim() || "";
@@ -1880,6 +1953,7 @@ function BookMemorial({
             text={mudivuraiText}
             style={mudivuraiStyle}
             lang="ta"
+            pageFrame={frameFor(mudivuraiStyle)}
             coverTopUrl={coverImageUrl}
             coverBottomUrl={coverBottomImageUrl}
             media={coverPhotos}
@@ -1887,6 +1961,9 @@ function BookMemorial({
           />
         ),
       });
+    }
+    if (isSectionVisible(bookCfg, "mudivurai")) {
+      pushExtraSectionPages("mudivurai", "முடிவுரை", "ta");
     }
 
     // 9. வம்சாவளி / Family Tree

@@ -161,7 +161,7 @@ export interface ThothiramSectionData {
   text: string;
   /** Static `/kalvettu/deities/...` path or `media:<mediaId>`. */
   deityImage?: string;
-  imagePosition?: "top" | "middle" | "bottom";
+  imagePosition?: "top" | "middle" | "bottom" | "left" | "right";
   /** Optional rich formatting & freeform canvas override. */
   formatting?: SectionPageStyle;
   /**
@@ -171,11 +171,44 @@ export interface ThothiramSectionData {
   continuationPages?: ThothiramContinuationPage[];
 }
 
+/** Unified section content mode for every Kalvettu leaf. */
+export type SectionLayoutMode = "text" | "image" | "combination";
+
+/**
+ * Ornamental A5 page frames — book-wide default, overridable per section.
+ * classic = gold double border · temple = maroon temple arch · lotus = soft lotus band
+ */
+export type KalvettuPageFrameId = "classic" | "temple" | "lotus";
+
+export const KALVETTU_PAGE_FRAME_OPTIONS: {
+  value: KalvettuPageFrameId;
+  label: string;
+  description: string;
+}[] = [
+  {
+    value: "classic",
+    label: "Classic gold",
+    description: "Warm cream leaf with gold double frame (default Kalvettu look).",
+  },
+  {
+    value: "temple",
+    label: "Temple maroon",
+    description: "Deep maroon border with temple-pillar corners.",
+  },
+  {
+    value: "lotus",
+    label: "Lotus band",
+    description: "Soft floral / lotus band framing the page.",
+  },
+];
+
 export interface SectionPageStyle {
   /** Custom page heading override (defaults to the section's default title). */
   headingText?: string;
   /** Toggle page heading on/off (defaults to true). */
   showHeading?: boolean;
+  /** text = words only · image = full-frame image · combination = text + images. */
+  layoutMode?: SectionLayoutMode;
   /** Optional selection-formatted HTML (per-paragraph alignment, colors, fonts, bold, italic, sizes). */
   richHtml?: string;
   fontFamily?: KalvettuFontKey;
@@ -185,11 +218,14 @@ export interface SectionPageStyle {
   italic?: boolean;
   align?: "left" | "center" | "right";
   imageRef?: string;
-  imagePosition?: "top" | "middle" | "bottom";
+  /** Section image placement on the A5 leaf (inline images still go anywhere in the text). */
+  imagePosition?: "top" | "middle" | "bottom" | "left" | "right";
   /** Section image height as % of the A5 page (5–100). Use ~100 for a full-page image (e.g. Samarpanam). */
   imageHeightPct?: number;
   /** How the section image fills its box: contain (whole image) or cover (fill frame). */
   imageFit?: "contain" | "cover";
+  /** Override the book-wide ornamental frame for this leaf only. */
+  pageFrame?: KalvettuPageFrameId;
   /** When `useCustom` is true, renders full draggable A5 canvas instead of simple flow layout. */
   customCanvas?: BookCoverDesign;
 }
@@ -204,6 +240,7 @@ export type KalvettuSectionId =
   | "thothiram.thiruvasagamSivapuranam"
   | "thothiram.thirumurugatruppadai"
   | "thothiram.sakalakalavalliMalai"
+  | "thothiram.skanthaSashtiKavasam"
   | "biography"
   | "tributes"
   | "photos"
@@ -220,7 +257,8 @@ export type ThothiramKey =
   | "vinayagarAgaval"
   | "thiruvasagamSivapuranam"
   | "thirumurugatruppadai"
-  | "sakalakalavalliMalai";
+  | "sakalakalavalliMalai"
+  | "skanthaSashtiKavasam";
 
 export type CustomBookPagePlacement =
   | "after-front-cover"
@@ -268,6 +306,10 @@ export const CUSTOM_PAGE_PLACEMENT_OPTIONS: {
   {
     value: "after-thothiram.sakalakalavalliMalai",
     label: "Within 4. After 4.6 சகலகலாவல்லி மாலை",
+  },
+  {
+    value: "after-thothiram.skanthaSashtiKavasam",
+    label: "Within 4. After 4.7 ஸ்கந்த சஷ்டி கவசம்",
   },
   {
     value: "after-thothiram",
@@ -333,10 +375,20 @@ export interface BookPageBackgroundConfig {
 export interface KalvettuBookConfig {
   /** Page background colour or uploaded background image applied to Kalvettu book pages. */
   pageBackground?: BookPageBackgroundConfig;
+  /**
+   * Default ornamental frame for every inner Kalvettu leaf.
+   * Individual sections may override via sectionStyles[].pageFrame.
+   */
+  pageFrame?: KalvettuPageFrameId;
   /** Per-section display checklist (defaults to true when omitted). */
   visibility?: Partial<Record<KalvettuSectionId, boolean>>;
   /** Per-section formatting, image & optional freeform A5 canvas. */
   sectionStyles?: Partial<Record<KalvettuSectionId, SectionPageStyle>>;
+  /**
+   * Extra A5 pages for any chapter section (samarpanam, biography, nanri, etc.).
+   * Thothiram hymns also use thothiram[key].continuationPages (kept for compatibility).
+   */
+  sectionExtraPages?: Partial<Record<string, ThothiramContinuationPage[]>>;
   /** User-created custom A5 pages (images, diagrams, formatted text, freeform canvas). */
   customPages?: CustomBookPage[];
   /** Per-section default expanded (true) or collapsed (false) state on the public memorial view page. */
@@ -356,6 +408,13 @@ export interface KalvettuBookConfig {
   nanriNavilalTamil?: string;
   acknowledgementsEnglish?: string;
   oorchirappu?: string;
+}
+
+export function resolvePageFrame(
+  cfg: KalvettuBookConfig | null | undefined,
+  style?: SectionPageStyle | null
+): KalvettuPageFrameId {
+  return style?.pageFrame ?? cfg?.pageFrame ?? "classic";
 }
 
 export function isSectionVisible(
@@ -554,6 +613,15 @@ export const THOTHIRAM_SECTIONS: {
     subtitle: "Kumaraguruparar's hymn to Goddess Saraswathi.",
     defaultDeity: "/kalvettu/deities/saraswathi-veena.svg",
     placeholder: "வெண்தாமரைக் கன்றி நின்பதம் தாங்க என் வெள்ளையுள்ளத்…",
+  },
+  {
+    key: "skanthaSashtiKavasam",
+    code: "4.7",
+    title: "ஸ்கந்த சஷ்டி கவசம் (Skanda Sashti Kavasam)",
+    tamilTitle: "ஸ்கந்த சஷ்டி கவசம்",
+    subtitle: "Devaraya Swamigal's protective hymn to Lord Murugan — default text included (2 pages).",
+    defaultDeity: "/kalvettu/deities/murugan-vel.svg",
+    placeholder: "துயில் எழுந்தருளாயோ சண்முகா…",
   },
 ];
 

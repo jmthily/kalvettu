@@ -5,9 +5,12 @@ import DOMPurify from "dompurify";
 import {
   DEITY_ART_GALLERY,
   KALVETTU_FONT_OPTIONS,
+  KALVETTU_PAGE_FRAME_OPTIONS,
   buildSectionDefaultCanvas,
   resolveKalvettuFontFamily,
   type KalvettuFontKey,
+  type KalvettuPageFrameId,
+  type SectionLayoutMode,
   type SectionPageStyle,
 } from "@/lib/kalvettu-book-config";
 import {
@@ -120,6 +123,7 @@ export function KalvettuSectionPageView({
   media,
   showHeading = true,
   fitFrame = false,
+  pageFrame = "classic",
 }: {
   heading: string;
   text: string;
@@ -132,6 +136,8 @@ export function KalvettuSectionPageView({
   showHeading?: boolean;
   /** When true, constrains strictly inside an A5 148/210 box (Admin preview & print). */
   fitFrame?: boolean;
+  /** Ornamental A5 frame (book-wide default or per-section override). */
+  pageFrame?: KalvettuPageFrameId;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
@@ -167,11 +173,15 @@ export function KalvettuSectionPageView({
     );
   }
 
-  const imgSrc = resolveCoverImageSrc(style?.imageRef, {
-    coverTopUrl,
-    coverBottomUrl,
-    media,
-  });
+  const layoutMode = style?.layoutMode ?? "combination";
+  const imgSrc =
+    layoutMode === "text"
+      ? null
+      : resolveCoverImageSrc(style?.imageRef, {
+          coverTopUrl,
+          coverBottomUrl,
+          media,
+        });
   const imgPos = style?.imagePosition ?? "top";
   const imgHeightPct = Math.max(5, Math.min(100, style?.imageHeightPct ?? 24));
   const imgFit = style?.imageFit === "cover" ? "cover" : "contain";
@@ -184,14 +194,16 @@ export function KalvettuSectionPageView({
   const shouldShowHeading =
     showHeading &&
     style?.showHeading !== false &&
-    Boolean(effectiveHeading.trim());
+    Boolean(effectiveHeading.trim()) &&
+    layoutMode !== "image";
 
-  const hasTextContent = Boolean(text.trim() || style?.richHtml?.trim());
-  // Near-full height with no text → fill the A5 frame (e.g. Samarpanam dedication image).
+  const hasTextContent =
+    layoutMode !== "image" &&
+    Boolean(text.trim() || style?.richHtml?.trim());
+  // Full-frame image mode, or near-full height with no text.
   const fullPageImageOnly =
     Boolean(imgSrc) &&
-    imgHeightPct >= 90 &&
-    !hasTextContent;
+    (layoutMode === "image" || (imgHeightPct >= 90 && !hasTextContent));
 
   // A5 height at the current stage scale (width base 360 → height 360 * 210/148).
   const a5HeightPx = Math.round(360 * (210 / 148) * scale);
@@ -200,34 +212,55 @@ export function KalvettuSectionPageView({
     Math.round(a5HeightPx * (imgHeightPct / 100))
   );
 
-  const imageBlock = imgSrc ? (
-    <div
-      className={
-        fullPageImageOnly
-          ? "flex h-full w-full min-h-0 flex-1 items-center justify-center"
-          : "mb-2 flex w-full shrink-0 items-center justify-center overflow-hidden"
-      }
-      style={
-        fullPageImageOnly
-          ? undefined
-          : {
-              height: imageBoxHeightPx,
-              maxHeight: imageBoxHeightPx,
-            }
-      }
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={imgSrc}
-        alt={effectiveHeading || heading}
-        className={`rounded ${
-          imgFit === "cover"
-            ? "h-full w-full object-cover"
-            : "h-full max-h-full w-full max-w-full object-contain"
-        }`}
-      />
-    </div>
-  ) : null;
+  const sideImage =
+    imgSrc && (imgPos === "left" || imgPos === "right") ? (
+      <div
+        className="flex shrink-0 items-start justify-center overflow-hidden"
+        style={{
+          width: "38%",
+          maxHeight: Math.round(a5HeightPx * 0.72),
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={imgSrc}
+          alt={effectiveHeading || heading}
+          className={`max-h-full max-w-full rounded ${
+            imgFit === "cover" ? "h-full w-full object-cover" : "object-contain"
+          }`}
+        />
+      </div>
+    ) : null;
+
+  const imageBlock =
+    imgSrc && imgPos !== "left" && imgPos !== "right" ? (
+      <div
+        className={
+          fullPageImageOnly
+            ? "flex h-full w-full min-h-0 flex-1 items-center justify-center"
+            : "mb-2 flex w-full shrink-0 items-center justify-center overflow-hidden"
+        }
+        style={
+          fullPageImageOnly
+            ? undefined
+            : {
+                height: imageBoxHeightPx,
+                maxHeight: imageBoxHeightPx,
+              }
+        }
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={imgSrc}
+          alt={effectiveHeading || heading}
+          className={`rounded ${
+            imgFit === "cover"
+              ? "h-full w-full object-cover"
+              : "h-full max-h-full w-full max-w-full object-contain"
+          }`}
+        />
+      </div>
+    ) : null;
 
   const fontFamilyCss = resolveKalvettuFontFamily(style?.fontFamily);
   const textStyle: React.CSSProperties = {
@@ -257,7 +290,29 @@ export function KalvettuSectionPageView({
   // Text/body only (section image at "top" is rendered above the heading so it
   // truly sits at the top of the A5 page).
   let bodyNode: React.ReactNode = null;
-  if (hasRich) {
+  if (sideImage && hasTextContent) {
+    const plainOrEmpty = text.trim() ? (
+      <p className="whitespace-pre-wrap" style={textStyle} lang={lang}>
+        {text}
+      </p>
+    ) : (
+      <p className="text-center text-xs italic text-stone-400">
+        No text yet — start typing to preview on the A5 page.
+      </p>
+    );
+    bodyNode = (
+      <div
+        className={`flex min-h-0 flex-1 gap-2 ${
+          imgPos === "right" ? "flex-row-reverse" : "flex-row"
+        }`}
+      >
+        {sideImage}
+        <div className="min-w-0 flex-1 overflow-hidden">
+          {hasRich ? richContentNode : plainOrEmpty}
+        </div>
+      </div>
+    );
+  } else if (hasRich) {
     if (imgPos === "middle" && imageBlock) {
       // Best-effort: put image after the first block of rich HTML.
       const html = sanitizeSectionHtml(
@@ -339,17 +394,22 @@ export function KalvettuSectionPageView({
   }
 
   const pinContentToTop =
-    imgPos === "top" || Boolean(imageBlock && imgPos !== "bottom");
+    imgPos === "top" ||
+    imgPos === "left" ||
+    imgPos === "right" ||
+    Boolean(imageBlock && imgPos !== "bottom");
+
+  const frameClass = `kalvettu-page-frame kalvettu-page-frame--${pageFrame}`;
 
   return (
     <div
       ref={stageRef}
       className={
         fitFrame
-          ? `relative flex aspect-[148/210] w-full flex-col overflow-hidden rounded-lg border border-stone-300 bg-gradient-to-b from-[#fffdf8] to-[#faf5ea] shadow-sm ${
+          ? `relative flex aspect-[148/210] w-full flex-col overflow-hidden rounded-lg ${frameClass} ${
               fullPageImageOnly && !shouldShowHeading ? "p-1" : "p-4"
             }`
-          : "relative flex h-full w-full min-h-0 flex-1 flex-col justify-start overflow-hidden px-1"
+          : `relative flex h-full w-full min-h-0 flex-1 flex-col justify-start overflow-hidden px-1 ${frameClass}`
       }
     >
       {fullPageImageOnly ? (
@@ -404,6 +464,7 @@ export function KalvettuSectionEditor({
   coverBottomUrl,
   media,
   rows = 5,
+  bookPageFrame = "classic",
   onToggleVisible,
   onChangeText,
   onChangeStyle,
@@ -424,6 +485,8 @@ export function KalvettuSectionEditor({
   coverBottomUrl?: string | null;
   media: MediaItem[];
   rows?: number;
+  /** Book-wide ornamental frame (section may override via style.pageFrame). */
+  bookPageFrame?: KalvettuPageFrameId;
   onToggleVisible: (next: boolean) => void;
   onChangeText: (next: string) => void;
   onChangeStyle: (next: SectionPageStyle) => void;
@@ -453,6 +516,11 @@ export function KalvettuSectionEditor({
   const lastSyncedHtmlRef = useRef<string>("");
 
   const isFreeform = Boolean(style.customCanvas?.useCustom);
+  const layoutMode: SectionLayoutMode = style.layoutMode ?? "combination";
+  const resolvedPageFrame: KalvettuPageFrameId =
+    style.pageFrame ?? bookPageFrame ?? "classic";
+  const showSectionImageControls = layoutMode !== "text";
+  const showTextEditor = layoutMode !== "image";
 
   // Sync external value / richHtml into contentEditable when opened or changed externally.
   useEffect(() => {
@@ -788,12 +856,121 @@ export function KalvettuSectionEditor({
             <div className="grid gap-4 md:grid-cols-[1fr_240px]">
               {/* Left: Editable Heading + Selection-based Rich Editor + Toolbar + Image Controls */}
               <div className="space-y-2.5">
+                {/* Unified layout mode: words / full image / combination */}
+                <div className="space-y-1.5 rounded-lg border border-stone-200 bg-white p-2.5 text-xs">
+                  <span className="font-medium text-stone-700">
+                    Page content mode
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        {
+                          value: "text" as const,
+                          label: "Words only",
+                          hint: "Tamil or English text — no section image",
+                        },
+                        {
+                          value: "image" as const,
+                          label: "Full-frame image",
+                          hint: "Image fills the A5 leaf",
+                        },
+                        {
+                          value: "combination" as const,
+                          label: "Combination",
+                          hint: "Text + section image + inline images",
+                        },
+                      ] as const
+                    ).map((mode) => (
+                      <button
+                        key={mode.value}
+                        type="button"
+                        title={mode.hint}
+                        onClick={() => {
+                          const next: SectionPageStyle = {
+                            ...style,
+                            layoutMode: mode.value,
+                          };
+                          if (mode.value === "image") {
+                            next.imageHeightPct = 100;
+                            next.showHeading = false;
+                            next.imagePosition = "top";
+                            next.imageFit = style.imageFit ?? "contain";
+                          } else if (
+                            mode.value === "combination" &&
+                            (style.imageHeightPct ?? 0) >= 90
+                          ) {
+                            next.imageHeightPct = 24;
+                            if (style.showHeading === false) {
+                              next.showHeading = true;
+                            }
+                          }
+                          onChangeStyle(next);
+                        }}
+                        className={`rounded border px-2.5 py-1 font-medium ${
+                          layoutMode === mode.value
+                            ? "border-maroon-600 bg-maroon-50 text-maroon-900"
+                            : "border-stone-300 text-stone-600 hover:border-stone-400"
+                        }`}
+                      >
+                        {mode.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-stone-500">
+                    Type in Tamil or English. In Combination, insert images
+                    inline anywhere in a paragraph (toolbar), or place a section
+                    image top / middle / bottom / left / right.
+                  </p>
+                </div>
+
+                {/* Ornamental page frame (book default or override) */}
+                <div className="space-y-1.5 rounded-lg border border-stone-200 bg-white p-2.5 text-xs">
+                  <span className="font-medium text-stone-700">
+                    Page frame
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = { ...style };
+                        delete next.pageFrame;
+                        onChangeStyle(next);
+                      }}
+                      className={`rounded border px-2 py-0.5 ${
+                        !style.pageFrame
+                          ? "border-maroon-600 bg-maroon-50 text-maroon-900"
+                          : "border-stone-300 text-stone-600"
+                      }`}
+                    >
+                      Book default
+                    </button>
+                    {KALVETTU_PAGE_FRAME_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        title={opt.description}
+                        onClick={() =>
+                          onChangeStyle({ ...style, pageFrame: opt.value })
+                        }
+                        className={`rounded border px-2 py-0.5 ${
+                          style.pageFrame === opt.value
+                            ? "border-maroon-600 bg-maroon-50 text-maroon-900"
+                            : "border-stone-300 text-stone-600"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 {/* Editable page heading (pre-filled from default, can be customized or hidden) */}
                 <div className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs">
                   <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-stone-700">
                     <input
                       type="checkbox"
                       checked={style.showHeading !== false}
+                      disabled={layoutMode === "image"}
                       onChange={(e) =>
                         onChangeStyle({
                           ...style,
@@ -832,6 +1009,8 @@ export function KalvettuSectionEditor({
                     )}
                 </div>
 
+                {showTextEditor && (
+                <>
                 {/* Selection formatting toolbar */}
                 <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-stone-200 bg-cream-50/70 p-2 text-xs">
                   {/* Bold / Italic / Underline on selected text */}
@@ -1100,21 +1279,30 @@ export function KalvettuSectionEditor({
                   </div>
                 )}
 
+                </>
+                )}
+
                 {/* Image picker, direct upload & positioning */}
+                {showSectionImageControls && (
                 <div className="space-y-2 rounded-lg border border-stone-200 bg-white p-2.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium text-stone-700">
-                      Section image (optional)
+                      {layoutMode === "image"
+                        ? "Full-frame image"
+                        : "Section image (optional)"}
                     </span>
+                    {layoutMode === "combination" && (
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-[11px] text-stone-500">
                         Position:
                       </span>
                       {(
                         [
-                          { value: "top", label: "Top of page" },
+                          { value: "top", label: "Top" },
                           { value: "middle", label: "Middle" },
                           { value: "bottom", label: "Bottom" },
+                          { value: "left", label: "Left" },
+                          { value: "right", label: "Right" },
                         ] as const
                       ).map((pos) => (
                         <button
@@ -1134,13 +1322,16 @@ export function KalvettuSectionEditor({
                           title={
                             pos.value === "top"
                               ? "Image above the section heading"
-                              : undefined
+                              : pos.value === "left" || pos.value === "right"
+                                ? `Image beside text (${pos.value})`
+                                : undefined
                           }
                         >
                           {pos.label}
                         </button>
                       ))}
                     </div>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -1244,6 +1435,7 @@ export function KalvettuSectionEditor({
                     )}
                   </div>
                 </div>
+                )}
               </div>
 
               {/* Right: Live A5 Preview */}
@@ -1256,6 +1448,7 @@ export function KalvettuSectionEditor({
                     heading={pageHeading}
                     text={value}
                     style={style}
+                    pageFrame={resolvedPageFrame}
                     lang={lang}
                     coverTopUrl={coverTopUrl}
                     coverBottomUrl={coverBottomUrl}

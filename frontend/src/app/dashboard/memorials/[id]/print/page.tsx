@@ -18,6 +18,7 @@ import type { MediaItem, Memorial, Tribute } from "@/lib/types";
 import {
   CUSTOM_PAGE_PLACEMENT_OPTIONS,
   KALVETTU_FONT_OPTIONS,
+  KALVETTU_PAGE_FRAME_OPTIONS,
   LEFT_BIRTH_LABEL_OPTIONS,
   RIGHT_PASSING_LABEL_OPTIONS,
   THOTHIRAM_SECTIONS,
@@ -31,12 +32,14 @@ import {
   type InnerCoverConfig,
   type KalvettuBookConfig,
   type KalvettuFontKey,
+  type KalvettuPageFrameId,
   type KalvettuSectionId,
   type SectionPageStyle,
   type ThothiramContinuationPage,
   type ThothiramKey,
   type ThothiramSectionData,
 } from "@/lib/kalvettu-book-config";
+import { mergeEmptyThothiramWithDefaults } from "@/lib/kalvettu-hymn-defaults";
 import {
   KalvettuCoverDesigner,
   resolveCoverImageSrc,
@@ -64,6 +67,10 @@ export default function MemorialKalvettuPage() {
   const [mudivurai, setMudivurai] = useState("");
   const [frontCover, setFrontCover] = useState<BookCoverDesign | null>(null);
   const [pageBackground, setPageBackground] = useState<BookPageBackgroundConfig>({});
+  const [pageFrame, setPageFrame] = useState<KalvettuPageFrameId>("classic");
+  const [sectionExtraPages, setSectionExtraPages] = useState<
+    Partial<Record<string, ThothiramContinuationPage[]>>
+  >({});
   const [bgUploading, setBgUploading] = useState(false);
   const [backCover, setBackCover] = useState<BookCoverDesign>(() =>
     buildDefaultBackCover()
@@ -145,6 +152,8 @@ export default function MemorialKalvettuPage() {
 
         const birthDisplay = m.dateOfBirth ? formatDate(m.dateOfBirth) : "";
         setPageBackground(cfg.pageBackground ?? {});
+        setPageFrame(cfg.pageFrame ?? "classic");
+        setSectionExtraPages(cfg.sectionExtraPages ?? {});
         const passDisplay = m.dateOfPassing ? formatDate(m.dateOfPassing) : "";
         setInnerCover({
           shape:
@@ -174,27 +183,12 @@ export default function MemorialKalvettuPage() {
           fontFamily: cfg.innerCover?.fontFamily ?? "serif",
         });
 
-        const nextThothiram: Partial<Record<ThothiramKey, ThothiramSectionData>> =
-          { ...(cfg.thothiram ?? {}) };
-        if (!nextThothiram.panchapuranam?.text && m.bookPanchapuranam?.trim()) {
-          nextThothiram.panchapuranam = {
-            text: m.bookPanchapuranam,
-            deityImage: nextThothiram.panchapuranam?.deityImage,
-            imagePosition: nextThothiram.panchapuranam?.imagePosition ?? "top",
-          };
-        }
-        if (
-          !nextThothiram.thiruvasagamSivapuranam?.text &&
-          m.bookSivapuranam?.trim()
-        ) {
-          nextThothiram.thiruvasagamSivapuranam = {
-            text: m.bookSivapuranam,
-            deityImage: nextThothiram.thiruvasagamSivapuranam?.deityImage,
-            imagePosition:
-              nextThothiram.thiruvasagamSivapuranam?.imagePosition ?? "top",
-          };
-        }
-        setThothiram(nextThothiram);
+        setThothiram(
+          mergeEmptyThothiramWithDefaults(cfg.thothiram ?? {}, {
+            panchapuranam: m.bookPanchapuranam ?? undefined,
+            sivapuranam: m.bookSivapuranam ?? undefined,
+          })
+        );
 
         setNanriNavilalTamil(
           cfg.nanriNavilalTamil ?? m.bookNanriNavilal ?? ""
@@ -406,8 +400,10 @@ export default function MemorialKalvettuPage() {
       const nextBookConfig = {
         ...existingBookConfig,
         pageBackground,
+        pageFrame,
         visibility,
         sectionStyles,
+        sectionExtraPages,
         customPages,
         frontCover: frontCover ?? null,
         backCover,
@@ -509,6 +505,117 @@ export default function MemorialKalvettuPage() {
       },
     }));
     markDirty();
+  }
+
+  function extraPagesOf(sectionKey: string): ThothiramContinuationPage[] {
+    return sectionExtraPages[sectionKey] ?? [];
+  }
+
+  function setExtraPagesOf(
+    sectionKey: string,
+    pages: ThothiramContinuationPage[]
+  ) {
+    setSectionExtraPages((prev) => ({ ...prev, [sectionKey]: pages }));
+    markDirty();
+  }
+
+  function renderSectionExtraPages(
+    sectionKey: string,
+    pageHeading: string,
+    lang: "ta" | "en" = "ta"
+  ) {
+    const pages = extraPagesOf(sectionKey);
+    return (
+      <div className="space-y-2">
+        {pages.map((cont, contIdx) => (
+          <div key={cont.id} className="relative pl-2 sm:pl-4">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-medium text-maroon-800">
+                Extra page {contIdx + 2} · {pageHeading}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  if (
+                    !window.confirm(
+                      `Delete extra page ${contIdx + 2} for ${pageHeading}?`
+                    )
+                  ) {
+                    return;
+                  }
+                  setExtraPagesOf(
+                    sectionKey,
+                    pages.filter((p) => p.id !== cont.id)
+                  );
+                }}
+                className="rounded border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-800 hover:bg-red-100"
+              >
+                Delete page
+              </button>
+            </div>
+            <KalvettuSectionEditor
+              title={`${pageHeading} — Page ${contIdx + 2}`}
+              pageHeading={
+                cont.title?.trim() || `${pageHeading} (தொடர்ச்சி ${contIdx + 2})`
+              }
+              subtitle="Additional A5 leaf for this section — words, full-frame image, or combination."
+              placeholder="Continue content on this page…"
+              value={cont.text}
+              style={cont.formatting ?? {}}
+              visible
+              lang={lang}
+              bookPageFrame={pageFrame}
+              coverTopUrl={coverTopUrl}
+              coverBottomUrl={coverBottomUrl}
+              media={allMedia}
+              onUploadImage={uploadKalvettuImage}
+              rows={5}
+              onToggleVisible={() => {}}
+              onChangeText={(v) => {
+                setExtraPagesOf(
+                  sectionKey,
+                  pages.map((p) => (p.id === cont.id ? { ...p, text: v } : p))
+                );
+              }}
+              onChangeStyle={(nextStyle) => {
+                setExtraPagesOf(
+                  sectionKey,
+                  pages.map((p) =>
+                    p.id === cont.id ? { ...p, formatting: nextStyle } : p
+                  )
+                );
+              }}
+              onClear={() => {
+                setExtraPagesOf(
+                  sectionKey,
+                  pages.map((p) =>
+                    p.id === cont.id
+                      ? { ...p, text: "", formatting: {} }
+                      : p
+                  )
+                );
+              }}
+            />
+          </div>
+        ))}
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              const nextPage: ThothiramContinuationPage = {
+                id: `extra-${sectionKey}-${Date.now()}`,
+                text: "",
+                formatting: {},
+              };
+              setExtraPagesOf(sectionKey, [...pages, nextPage]);
+            }}
+            className="rounded-lg border border-maroon-300 bg-white px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-50"
+          >
+            + Add another page for {pageHeading}
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -837,16 +944,58 @@ export default function MemorialKalvettuPage() {
           />
         )}
 
+        {/* Book-wide ornamental page frame (carried to every leaf; overridable per section) */}
+        <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-4">
+          <div>
+            <h2 className="font-serif text-base text-maroon-800">
+              Kalvettu Page Frame (default for every page)
+            </h2>
+            <p className="text-xs text-stone-500">
+              Choose one ornamental frame for the whole book. Any section can
+              still override it in its editor.
+            </p>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {KALVETTU_PAGE_FRAME_OPTIONS.map((opt) => {
+              const active = pageFrame === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    setPageFrame(opt.value);
+                    markDirty();
+                  }}
+                  className={`rounded-xl border p-3 text-left transition ${
+                    active
+                      ? "border-maroon-600 bg-maroon-50 shadow-sm"
+                      : "border-stone-200 bg-cream-50/40 hover:border-stone-300"
+                  }`}
+                >
+                  <div
+                    className={`kalvettu-page-frame kalvettu-page-frame--${opt.value} mb-2 aspect-[148/210] w-full max-w-[88px] rounded`}
+                  />
+                  <p className="text-xs font-medium text-maroon-900">
+                    {opt.label}
+                  </p>
+                  <p className="text-[11px] text-stone-500">{opt.description}</p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         {/* 2. Samarpanam — full formatting, image positioning, live A5 preview & freeform canvas */}
         <KalvettuSectionEditor
           title="2. சமர்ப்பணம் (Samarpanam)"
           pageHeading="சமர்ப்பணம்"
-          subtitle="Page 2 — family dedication. Format font size, bold, color, add/position images, or switch to Freeform A5 Canvas."
+          subtitle="Page 2 — family dedication. Words only, full-frame image, or combination — Tamil or English."
           placeholder="Write or paste the சமர்ப்பணம் dedication…"
           value={samarpanam}
           style={styleOf("samarpanam")}
           visible={isVis("samarpanam")}
           lang="ta"
+          bookPageFrame={pageFrame}
           coverTopUrl={coverTopUrl}
           coverBottomUrl={coverBottomUrl}
           media={allMedia}
@@ -864,6 +1013,7 @@ export default function MemorialKalvettuPage() {
             markDirty();
           }}
         />
+        {renderSectionExtraPages("samarpanam", "சமர்ப்பணம்", "ta")}
 
         {/* 3. Memorial Profile Photo with திதி வெண்பா + Live A5 Preview */}
         <section
@@ -1292,16 +1442,17 @@ export default function MemorialKalvettuPage() {
           )}
         </section>
 
-        {/* 4. தோத்திரப் பாடல்கள் (4.1 - 4.6) — each with live A5 preview, formatting, deity/uploaded image & Display toggle */}
+        {/* 4. தோத்திரப் பாடல்கள் (4.1 - 4.7) — unified editors + default hymn contents */}
         <div className="space-y-3 rounded-xl border border-gold-300/70 bg-cream-50/40 p-3">
           <div className="flex flex-wrap items-start justify-between gap-2 px-1">
             <div>
               <h2 className="font-medium text-maroon-900">
-                4. தோத்திரப் பாடல்கள் (Thothirappadalkal · 6 hymns)
+                4. தோத்திரப் பாடல்கள் (Thothirappadalkal · 7 hymns)
               </h2>
               <p className="text-xs text-stone-500">
-                Choose which hymns to display, format text, insert deity or
-                uploaded images, and preview every A5 page live.
+                Defaults included for 4.1–4.7 (multi-page where noted). Edit
+                freely — words, full-frame image, or combination with Tamil /
+                English. Add another page next to any hymn.
               </p>
             </div>
             <button
@@ -1336,12 +1487,13 @@ export default function MemorialKalvettuPage() {
                 <KalvettuSectionEditor
                   title={`${sec.code} ${sec.title} — Page 1`}
                   pageHeading={sec.tamilTitle}
-                  subtitle={`${sec.subtitle} Upload image 1 here for the first page.`}
+                  subtitle={`${sec.subtitle} Words, full-frame image, or combination.`}
                   placeholder={sec.placeholder}
                   value={data?.text ?? ""}
                   style={mergedStyle}
                   visible={isVis(secId)}
                   lang="ta"
+                  bookPageFrame={pageFrame}
                   coverTopUrl={coverTopUrl}
                   coverBottomUrl={coverBottomUrl}
                   media={allMedia}
@@ -1401,12 +1553,13 @@ export default function MemorialKalvettuPage() {
                         cont.title?.trim() ||
                         `${sec.tamilTitle} (தொடர்ச்சி ${contIdx + 2})`
                       }
-                      subtitle="Upload image 2 (or more) and paste the next verses for this page."
+                      subtitle="Continue verses — words, full-frame image, or combination."
                       placeholder="Continue verses on this page…"
                       value={cont.text}
                       style={cont.formatting ?? {}}
                       visible={isVis(secId)}
                       lang="ta"
+                      bookPageFrame={pageFrame}
                       coverTopUrl={coverTopUrl}
                       coverBottomUrl={coverBottomUrl}
                       media={allMedia}
@@ -1475,6 +1628,7 @@ export default function MemorialKalvettuPage() {
           style={styleOf("biography")}
           visible={isVis("biography")}
           lang="en"
+          bookPageFrame={pageFrame}
           coverTopUrl={coverTopUrl}
           coverBottomUrl={coverBottomUrl}
           media={allMedia}
@@ -1490,6 +1644,7 @@ export default function MemorialKalvettuPage() {
             markDirty();
           }}
         />
+        {renderSectionExtraPages("biography", "Biography", "en")}
 
         {/* Tributes section */}
         <section
@@ -1828,6 +1983,7 @@ export default function MemorialKalvettuPage() {
           style={styleOf("nanriNavilalTamil")}
           visible={isVis("nanriNavilalTamil")}
           lang="ta"
+          bookPageFrame={pageFrame}
           coverTopUrl={coverTopUrl}
           coverBottomUrl={coverBottomUrl}
           media={allMedia}
@@ -1845,6 +2001,7 @@ export default function MemorialKalvettuPage() {
             markDirty();
           }}
         />
+        {renderSectionExtraPages("nanriNavilalTamil", "நன்றி நவிலல்", "ta")}
 
         <KalvettuSectionEditor
           title="7.2 Acknowledgements (English)"
@@ -1855,6 +2012,7 @@ export default function MemorialKalvettuPage() {
           style={styleOf("acknowledgementsEnglish")}
           visible={isVis("acknowledgementsEnglish")}
           lang="en"
+          bookPageFrame={pageFrame}
           coverTopUrl={coverTopUrl}
           coverBottomUrl={coverBottomUrl}
           media={allMedia}
@@ -1872,6 +2030,11 @@ export default function MemorialKalvettuPage() {
             markDirty();
           }}
         />
+        {renderSectionExtraPages(
+          "acknowledgementsEnglish",
+          "Acknowledgements",
+          "en"
+        )}
 
         {/* 8. Oorchirappu */}
         <KalvettuSectionEditor
@@ -1883,6 +2046,7 @@ export default function MemorialKalvettuPage() {
           style={styleOf("oorchirappu")}
           visible={isVis("oorchirappu")}
           lang="ta"
+          bookPageFrame={pageFrame}
           coverTopUrl={coverTopUrl}
           coverBottomUrl={coverBottomUrl}
           media={allMedia}
@@ -1900,6 +2064,7 @@ export default function MemorialKalvettuPage() {
             markDirty();
           }}
         />
+        {renderSectionExtraPages("oorchirappu", "ஊர்ச்சிறப்பு", "ta")}
 
         {/* Optional Mudivurai + 9. Vamsavali / Family Tree */}
         <KalvettuSectionEditor
@@ -1911,6 +2076,7 @@ export default function MemorialKalvettuPage() {
           style={styleOf("mudivurai")}
           visible={isVis("mudivurai")}
           lang="ta"
+          bookPageFrame={pageFrame}
           coverTopUrl={coverTopUrl}
           coverBottomUrl={coverBottomUrl}
           media={allMedia}
@@ -1928,6 +2094,7 @@ export default function MemorialKalvettuPage() {
             markDirty();
           }}
         />
+        {renderSectionExtraPages("mudivurai", "முடிவுரை", "ta")}
 
         <section
           className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-4 transition ${
@@ -2136,6 +2303,7 @@ export default function MemorialKalvettuPage() {
                     style={cp.style}
                     visible={cp.visible}
                     lang="ta"
+                    bookPageFrame={pageFrame}
                     coverTopUrl={coverTopUrl}
                     coverBottomUrl={coverBottomUrl}
                     media={allMedia}
