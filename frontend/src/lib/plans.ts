@@ -1,6 +1,6 @@
 /**
- * Kalvettu plan entitlements — keep in sync with docs/kalvettu-pricing-features.md
- * and backend plan field validation.
+ * Kalvettu plan helpers — aligned with docs/billing/ and backend catalogue v2 (USD).
+ * Backend `/api/billing/catalogue` is authoritative; this mirror is for UX offline/fallback.
  */
 
 export type PlanId = "free" | "family" | "kalvettu" | "legacy";
@@ -13,6 +13,9 @@ export type PlanStatus =
 
 export type PaymentMethod = "free" | "bank_transfer" | "card_manual";
 
+export type BillingInterval = "annual" | "one_time";
+
+/** Feature keys kept for existing UI gates (map onto catalogue features). */
 export type PlanFeature =
   | "events"
   | "venueSignIn"
@@ -32,24 +35,38 @@ export type PlanFeature =
   | "mediaBatchUpload"
   | "multiAdmin"
   | "history"
-  | "multipleMemorials";
+  | "multipleMemorials"
+  | "bookPreviewBasic"
+  | "dataExport"
+  | "photoGallery";
 
 export interface PlanDefinition {
   id: PlanId;
   name: string;
+  nameTa: string;
   tagline: string;
-  /** Display price, AUD per memorial / year (Legacy is per year for up to N). */
-  priceAud: number;
-  priceLabel: string;
-  billingNote: string;
+  /** USD major units — annual. */
+  priceAnnualUsd: number;
+  /** USD major units — one-time fixed term. */
+  priceOneTimeUsd: number;
+  priceLabelAnnual: string;
+  priceLabelOneTime: string;
+  billingNoteAnnual: string;
+  billingNoteOneTime: string;
+  /** One-time hosting years (0 = forever). */
+  hostingYears: number;
   maxMemorials: number;
   maxAdmins: number;
   maxMediaPhotos: number;
   maxTributeImages: number;
+  maxFamilyTreeMembers: number;
+  storageLabel: string;
   mediaBatchLimit: number;
   features: PlanFeature[];
   highlights: string[];
   recommended?: boolean;
+  comingSoon?: boolean;
+  active: boolean;
 }
 
 export const PLAN_ORDER: PlanId[] = ["free", "family", "kalvettu", "legacy"];
@@ -57,40 +74,62 @@ export const PLAN_ORDER: PlanId[] = ["free", "family", "kalvettu", "legacy"];
 /** Existing memorials with no plan field are treated as full Kalvettu (grandfathered). */
 export const DEFAULT_PLAN_FOR_EXISTING: PlanId = "kalvettu";
 
+export const BILLING_FEATURE_FLAGS = {
+  legacyPlanEnabled: false,
+  stripeCheckoutEnabled: false,
+};
+
 export const PLANS: Record<PlanId, PlanDefinition> = {
   free: {
     id: "free",
     name: "Free",
-    tagline: "Simple remembrance page",
-    priceAud: 0,
-    priceLabel: "Free",
-    billingNote: "1 memorial · forever",
+    nameTa: "இலவசம்",
+    tagline: "Basic remembrance — free forever",
+    priceAnnualUsd: 0,
+    priceOneTimeUsd: 0,
+    priceLabelAnnual: "Free",
+    priceLabelOneTime: "Free",
+    billingNoteAnnual: "Free forever while Kalvettu operates",
+    billingNoteOneTime: "Free forever while Kalvettu operates",
+    hostingYears: 0,
     maxMemorials: 1,
     maxAdmins: 1,
-    maxMediaPhotos: 20,
-    maxTributeImages: 1,
-    mediaBatchLimit: 5,
-    features: ["careReview", "multiChildAdd"],
+    maxMediaPhotos: 0,
+    maxTributeImages: 0,
+    maxFamilyTreeMembers: 10,
+    storageLabel: "Portrait only",
+    mediaBatchLimit: 1,
+    active: true,
+    features: ["careReview", "multiChildAdd", "bookPreviewBasic", "dataExport"],
     highlights: [
       "Public memorial page",
       "Biography & profile photo",
-      "Family tree (basic)",
-      "Tributes (text + 1 image)",
+      "Written tributes",
+      "Basic family tree (up to 10)",
       "Care gestures",
+      "Privacy settings & permanent URL",
     ],
   },
   family: {
     id: "family",
     name: "Family",
-    tagline: "Active memorial for one family",
-    priceAud: 149,
-    priceLabel: "A$149 / year",
-    billingNote: "Per memorial · billed yearly",
+    nameTa: "குடும்பம்",
+    tagline: "Active family memorial",
+    priceAnnualUsd: 19,
+    priceOneTimeUsd: 79,
+    priceLabelAnnual: "USD 19 / year",
+    priceLabelOneTime: "USD 79 once",
+    billingNoteAnnual: "Annual · renews until cancelled",
+    billingNoteOneTime: "One-time · 10 years hosting · 1 memorial",
+    hostingYears: 10,
     maxMemorials: 1,
-    maxAdmins: 3,
+    maxAdmins: 4,
     maxMediaPhotos: 200,
     maxTributeImages: 3,
+    maxFamilyTreeMembers: 250,
+    storageLabel: "1 GB",
     mediaBatchLimit: 20,
+    active: true,
     features: [
       "events",
       "venueSignIn",
@@ -101,32 +140,42 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
       "portraitDecor",
       "sectionExpandDefaults",
       "tributeMediaFull",
+      "photoGallery",
       "mediaBatchUpload",
       "multiAdmin",
       "history",
+      "bookPreviewBasic",
+      "dataExport",
     ],
     highlights: [
       "Everything in Free",
-      "Events, RSVP & WhatsApp invites",
-      "Venue QR sign-in",
-      "Full media gallery & voice/video tributes",
-      "Portrait décor & section defaults",
-      "Up to 3 admins",
+      "Photo gallery & AV tributes",
+      "Events, RSVP & venue QR",
+      "Up to 3 extra admins",
+      "1 GB storage",
     ],
   },
   kalvettu: {
     id: "kalvettu",
     name: "Kalvettu",
-    tagline: "Digital கல்வெட்டு book & print",
-    priceAud: 349,
-    priceLabel: "A$349 / year",
-    billingNote: "Per memorial · billed yearly",
-    maxMemorials: 2,
-    maxAdmins: 10,
+    nameTa: "கல்வெட்டு",
+    tagline: "Complete digital கல்வெட்டு book",
+    priceAnnualUsd: 39,
+    priceOneTimeUsd: 149,
+    priceLabelAnnual: "USD 39 / year",
+    priceLabelOneTime: "USD 149 once",
+    billingNoteAnnual: "Annual · renews until cancelled",
+    billingNoteOneTime: "One-time · 10 years hosting · 1 memorial",
+    hostingYears: 10,
+    maxMemorials: 1,
+    maxAdmins: 11,
     maxMediaPhotos: 500,
     maxTributeImages: 3,
+    maxFamilyTreeMembers: 1000,
+    storageLabel: "3 GB",
     mediaBatchLimit: 20,
     recommended: true,
+    active: true,
     features: [
       "events",
       "venueSignIn",
@@ -143,32 +192,42 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
       "pageBackground",
       "inlineSectionImages",
       "tributeMediaFull",
+      "photoGallery",
       "mediaBatchUpload",
       "multiAdmin",
       "history",
-      "multipleMemorials",
+      "bookPreviewBasic",
+      "dataExport",
     ],
     highlights: [
       "Everything in Family",
       "Full Kalvettu book designer",
-      "Print / Save as PDF",
-      "Death Notice page",
-      "Funeral live stream & videos",
-      "Page backgrounds & hymn images",
+      "Print-ready PDF",
+      "Death notice & funeral videos",
+      "3 GB storage",
     ],
   },
   legacy: {
     id: "legacy",
     name: "Legacy",
-    tagline: "Extended family & community",
-    priceAud: 799,
-    priceLabel: "A$799 / year",
-    billingNote: "Up to 10 memorials · billed yearly",
-    maxMemorials: 10,
-    maxAdmins: 25,
+    nameTa: "பாரம்பரியம்",
+    tagline: "Family heritage (coming soon)",
+    priceAnnualUsd: 79,
+    priceOneTimeUsd: 299,
+    priceLabelAnnual: "USD 79 / year",
+    priceLabelOneTime: "USD 299 once",
+    billingNoteAnnual: "Annual · up to 5 memorials · 10 GB shared",
+    billingNoteOneTime: "One-time · 10 years · 5 memorials · 10 GB shared",
+    hostingYears: 10,
+    maxMemorials: 5,
+    maxAdmins: 26,
     maxMediaPhotos: 2000,
     maxTributeImages: 3,
+    maxFamilyTreeMembers: 5000,
+    storageLabel: "10 GB shared",
     mediaBatchLimit: 20,
+    comingSoon: !BILLING_FEATURE_FLAGS.legacyPlanEnabled,
+    active: BILLING_FEATURE_FLAGS.legacyPlanEnabled,
     features: [
       "events",
       "venueSignIn",
@@ -185,16 +244,19 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
       "pageBackground",
       "inlineSectionImages",
       "tributeMediaFull",
+      "photoGallery",
       "mediaBatchUpload",
       "multiAdmin",
       "history",
       "multipleMemorials",
+      "bookPreviewBasic",
+      "dataExport",
     ],
     highlights: [
       "Everything in Kalvettu",
-      "Up to 10 memorials",
-      "Higher media & admin limits",
-      "Priority support (when available)",
+      "Up to 5 memorials",
+      "Shared 10 GB storage",
+      "Coming soon — not available yet",
     ],
   },
 };
@@ -231,15 +293,16 @@ export function planHasFeature(
 export function planStatusIsUsable(
   status: string | null | undefined
 ): boolean {
-  // Pending bank transfer still unlocks the selected tier so families can set up immediately.
   return status === "active" || status === "pending_payment" || !status;
 }
 
 export function featureRequiresPlan(feature: PlanFeature): PlanId {
   for (const id of PLAN_ORDER) {
-    if (PLANS[id].features.includes(feature)) return id;
+    const def = PLANS[id];
+    if (!def.active && def.comingSoon) continue;
+    if (def.features.includes(feature)) return id;
   }
-  return "legacy";
+  return "kalvettu";
 }
 
 export function paymentMethodsForPlan(plan: PlanId): {
@@ -252,22 +315,26 @@ export function paymentMethodsForPlan(plan: PlanId): {
       {
         id: "free",
         label: "No payment needed",
-        description: "Start with the Free remembrance page.",
+        description:
+          "Start with the Free remembrance page — free forever while Kalvettu operates.",
       },
     ];
+  }
+  if (plan === "legacy" && !BILLING_FEATURE_FLAGS.legacyPlanEnabled) {
+    return [];
   }
   return [
     {
       id: "bank_transfer",
       label: "Bank transfer / PayID",
       description:
-        "Pay by bank transfer. Your memorial unlocks now; mark reference with the memorial name.",
+        "Pay by bank transfer. Reference the memorial name. Stripe Checkout comes in a later build.",
     },
     {
       id: "card_manual",
       label: "Card payment (manual)",
       description:
-        "We will send a secure card payment link / invoice. Features unlock after you confirm.",
+        "We will send a secure card payment link. Online Stripe Checkout is not live yet.",
     },
   ];
 }
@@ -282,4 +349,17 @@ export function bankPaymentDetails() {
     referencePrefix:
       process.env.NEXT_PUBLIC_PAYMENT_REFERENCE_PREFIX || "KALVETTU",
   };
+}
+
+export function formatPriceMinor(priceMinor: number, currency = "USD"): string {
+  if (priceMinor === 0) return "Free";
+  const major = priceMinor / 100;
+  const formatted =
+    major % 1 === 0 ? major.toFixed(0) : major.toFixed(2);
+  return currency === "USD" ? `USD ${formatted}` : `${currency} ${formatted}`;
+}
+
+/** @deprecated use priceAnnualUsd / priceOneTimeUsd */
+export function priceAudCompat(plan: PlanDefinition): number {
+  return plan.priceOneTimeUsd;
 }

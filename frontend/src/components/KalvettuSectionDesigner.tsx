@@ -10,6 +10,7 @@ import {
   resolveKalvettuFontFamily,
   type KalvettuFontKey,
   type KalvettuPageFrameId,
+  SECTION_CONTENT_MODE_OPTIONS,
   type SectionLayoutMode,
   type SectionPageStyle,
 } from "@/lib/kalvettu-book-config";
@@ -101,13 +102,32 @@ function resolveSectionRichHtml(
 }
 
 const INLINE_IMAGE_SIZES = [
-  { value: "sm", label: "Small", widthPx: 48 },
-  { value: "md", label: "Medium", widthPx: 80 },
-  { value: "lg", label: "Large", widthPx: 120 },
+  { value: "sm", label: "Small", widthPx: 72 },
+  { value: "md", label: "Medium", widthPx: 120 },
+  { value: "lg", label: "Large", widthPx: 180 },
+] as const;
+
+/** Clear presets for the optional page picture (not full-page mode). */
+const PAGE_IMAGE_SIZE_PRESETS = [
+  { label: "Small", pct: 18, hint: "Banner above the heading" },
+  { label: "Medium", pct: 28, hint: "Comfortable photo strip" },
+  { label: "Large", pct: 40, hint: "Prominent picture" },
+  { label: "Half page", pct: 50, hint: "About half the leaf" },
 ] as const;
 
 type InlineImageSize = (typeof INLINE_IMAGE_SIZES)[number]["value"];
 type InlineImageAlign = "left" | "right" | "inline";
+
+/** Resolve stored layout for rendering (default behaves like image+words when a picture exists). */
+function resolveRenderLayoutMode(
+  mode: SectionLayoutMode | undefined,
+  hasPageImage: boolean
+): Exclude<SectionLayoutMode, "default"> {
+  if (mode === "image") return "image";
+  if (mode === "text") return "text";
+  if (mode === "default") return hasPageImage ? "combination" : "text";
+  return "combination";
+}
 
 /**
  * Exact A5 page renderer for any formatted or freeform-canvas Kalvettu section.
@@ -173,15 +193,20 @@ export function KalvettuSectionPageView({
     );
   }
 
-  const layoutMode = style?.layoutMode ?? "combination";
-  const imgSrc =
-    layoutMode === "text"
+  const storedLayout = style?.layoutMode ?? "combination";
+  const provisionalImg =
+    storedLayout === "text"
       ? null
       : resolveCoverImageSrc(style?.imageRef, {
           coverTopUrl,
           coverBottomUrl,
           media,
         });
+  const layoutMode = resolveRenderLayoutMode(
+    storedLayout,
+    Boolean(provisionalImg)
+  );
+  const imgSrc = layoutMode === "text" ? null : provisionalImg;
   const imgPos = style?.imagePosition ?? "top";
   const imgHeightPct = Math.max(5, Math.min(100, style?.imageHeightPct ?? 24));
   const imgFit = style?.imageFit === "cover" ? "cover" : "contain";
@@ -469,6 +494,9 @@ export function KalvettuSectionEditor({
   media,
   rows = 5,
   bookPageFrame = "classic",
+  defaultText,
+  defaultImageRef,
+  onApplyDefault,
   onToggleVisible,
   onChangeText,
   onChangeStyle,
@@ -491,6 +519,12 @@ export function KalvettuSectionEditor({
   rows?: number;
   /** Book-wide ornamental frame (section may override via style.pageFrame). */
   bookPageFrame?: KalvettuPageFrameId;
+  /** Suggested wording for “Default wording” mode (e.g. hymn text). */
+  defaultText?: string;
+  /** Suggested page image when applying defaults. */
+  defaultImageRef?: string;
+  /** Optional multi-page / structured default apply (thothiram). */
+  onApplyDefault?: () => void;
   onToggleVisible: (next: boolean) => void;
   onChangeText: (next: string) => void;
   onChangeStyle: (next: SectionPageStyle) => void;
@@ -523,8 +557,73 @@ export function KalvettuSectionEditor({
   const layoutMode: SectionLayoutMode = style.layoutMode ?? "combination";
   const resolvedPageFrame: KalvettuPageFrameId =
     style.pageFrame ?? bookPageFrame ?? "classic";
-  const showSectionImageControls = layoutMode !== "text";
+  const hasDefaultOption = Boolean(
+    onApplyDefault || (defaultText && defaultText.trim())
+  );
+  const showSectionImageControls =
+    layoutMode === "image" ||
+    layoutMode === "combination" ||
+    layoutMode === "default";
   const showTextEditor = layoutMode !== "image";
+  const showInlineImageTools =
+    layoutMode === "combination" ||
+    layoutMode === "text" ||
+    layoutMode === "default";
+
+  function applyContentMode(mode: SectionLayoutMode) {
+    if (mode === "default") {
+      if (onApplyDefault) {
+        onApplyDefault();
+        return;
+      }
+      const nextText = (defaultText ?? "").trim();
+      if (nextText) {
+        lastSyncedHtmlRef.current = "";
+        onChangeText(nextText);
+      }
+      onChangeStyle({
+        ...style,
+        layoutMode: "default",
+        richHtml: undefined,
+        customCanvas: style.customCanvas
+          ? { ...style.customCanvas, useCustom: false }
+          : undefined,
+        imageRef: defaultImageRef ?? style.imageRef,
+        imagePosition: style.imagePosition ?? "top",
+        imageHeightPct:
+          defaultImageRef || style.imageRef
+            ? Math.min(style.imageHeightPct ?? 22, 40)
+            : style.imageHeightPct,
+        showHeading: true,
+      });
+      return;
+    }
+
+    const next: SectionPageStyle = {
+      ...style,
+      layoutMode: mode,
+      customCanvas: style.customCanvas
+        ? { ...style.customCanvas, useCustom: false }
+        : undefined,
+    };
+    if (mode === "image") {
+      next.imageHeightPct = 100;
+      next.showHeading = false;
+      next.imagePosition = "top";
+      next.imageFit = style.imageFit ?? "contain";
+    } else if (mode === "text") {
+      // Words only — keep any prior page image reference cleared from layout
+      // but do not delete the file; clear imageRef so preview matches mode.
+      next.imageRef = undefined;
+      if (style.showHeading === false) next.showHeading = true;
+    } else if (mode === "combination") {
+      if ((style.imageHeightPct ?? 0) >= 90) {
+        next.imageHeightPct = 28;
+      }
+      if (style.showHeading === false) next.showHeading = true;
+    }
+    onChangeStyle(next);
+  }
 
   // Sync external value / richHtml into contentEditable when opened or changed externally.
   useEffect(() => {
@@ -618,8 +717,13 @@ export function KalvettuSectionEditor({
         onChangeStyle({
           ...style,
           imageRef: ref,
-          // Default newly uploaded section images to the top of the page.
+          layoutMode:
+            style.layoutMode === "text" ? "combination" : style.layoutMode,
           imagePosition: style.imagePosition ?? "top",
+          imageHeightPct:
+            style.layoutMode === "image"
+              ? 100
+              : Math.min(style.imageHeightPct ?? 28, 50),
         });
       }
     } finally {
@@ -799,7 +903,7 @@ export function KalvettuSectionEditor({
 
       {expanded && (
         <div className="mt-4 space-y-3 border-t border-stone-100 pt-3">
-          {/* Mode bar: Rich Text & Live Preview vs Freeform Drag-and-Drop A5 Canvas */}
+          {/* Editor surface vs advanced freeform */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="inline-flex rounded-lg border border-stone-200 bg-stone-50 p-0.5 text-xs">
               <button
@@ -818,7 +922,7 @@ export function KalvettuSectionEditor({
                     : "text-stone-600 hover:text-maroon-800"
                 }`}
               >
-                Text, Format &amp; Preview
+                Guided page editor
               </button>
               <button
                 type="button"
@@ -829,12 +933,9 @@ export function KalvettuSectionEditor({
                     : "text-stone-600 hover:text-maroon-800"
                 }`}
               >
-                Freeform A5 Canvas (drag images/text)
+                Advanced: freeform canvas
               </button>
             </div>
-            <span className="text-[11px] text-stone-400">
-              Select any words or paragraph to format individually
-            </span>
           </div>
 
           {isFreeform && style.customCanvas ? (
@@ -860,71 +961,67 @@ export function KalvettuSectionEditor({
             <div className="grid gap-4 md:grid-cols-[1fr_240px]">
               {/* Left: Editable Heading + Selection-based Rich Editor + Toolbar + Image Controls */}
               <div className="space-y-2.5">
-                {/* Unified layout mode: words / full image / combination */}
-                <div className="space-y-1.5 rounded-lg border border-stone-200 bg-white p-2.5 text-xs">
-                  <span className="font-medium text-stone-700">
-                    Page content mode
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        {
-                          value: "text" as const,
-                          label: "Words only",
-                          hint: "Tamil or English text — no section image",
-                        },
-                        {
-                          value: "image" as const,
-                          label: "Full-frame image",
-                          hint: "Image fills the A5 leaf",
-                        },
-                        {
-                          value: "combination" as const,
-                          label: "Combination",
-                          hint: "Text + section image + inline images",
-                        },
-                      ] as const
-                    ).map((mode) => (
-                      <button
-                        key={mode.value}
-                        type="button"
-                        title={mode.hint}
-                        onClick={() => {
-                          const next: SectionPageStyle = {
-                            ...style,
-                            layoutMode: mode.value,
-                          };
-                          if (mode.value === "image") {
-                            next.imageHeightPct = 100;
-                            next.showHeading = false;
-                            next.imagePosition = "top";
-                            next.imageFit = style.imageFit ?? "contain";
-                          } else if (
-                            mode.value === "combination" &&
-                            (style.imageHeightPct ?? 0) >= 90
-                          ) {
-                            next.imageHeightPct = 24;
-                            if (style.showHeading === false) {
-                              next.showHeading = true;
-                            }
-                          }
-                          onChangeStyle(next);
-                        }}
-                        className={`rounded border px-2.5 py-1 font-medium ${
-                          layoutMode === mode.value
-                            ? "border-maroon-600 bg-maroon-50 text-maroon-900"
-                            : "border-stone-300 text-stone-600 hover:border-stone-400"
-                        }`}
-                      >
-                        {mode.label}
-                      </button>
-                    ))}
+                {/* Four clear ways to fill this page */}
+                <div className="space-y-2 rounded-lg border border-maroon-200/70 bg-maroon-50/40 p-3 text-xs">
+                  <div>
+                    <p className="font-medium text-maroon-900">
+                      How do you want to fill this page?
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-stone-600">
+                      Choose one path — the tools below match your choice.
+                    </p>
                   </div>
-                  <p className="text-[11px] text-stone-500">
-                    Type in Tamil or English. In Combination, insert images
-                    inline anywhere in a paragraph (toolbar), or place a section
-                    image top / middle / bottom / left / right.
-                  </p>
+                  <div className="grid gap-1.5 sm:grid-cols-2">
+                    {SECTION_CONTENT_MODE_OPTIONS.filter(
+                      (mode) => mode.value !== "default" || hasDefaultOption
+                    ).map((mode) => {
+                      const selected = layoutMode === mode.value;
+                      return (
+                        <button
+                          key={mode.value}
+                          type="button"
+                          title={mode.hint}
+                          onClick={() => applyContentMode(mode.value)}
+                          className={`rounded-lg border px-2.5 py-2 text-left transition ${
+                            selected
+                              ? "border-maroon-600 bg-white text-maroon-950 shadow-sm ring-1 ring-maroon-600/30"
+                              : "border-stone-200 bg-white/80 text-stone-700 hover:border-maroon-300"
+                          }`}
+                        >
+                          <span className="flex items-center gap-1.5">
+                            <span
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${
+                                selected
+                                  ? "bg-maroon-700 text-white"
+                                  : "bg-stone-200 text-stone-600"
+                              }`}
+                            >
+                              {mode.step}
+                            </span>
+                            <span className="font-medium">{mode.label}</span>
+                          </span>
+                          <span className="mt-1 block text-[11px] leading-snug text-stone-500">
+                            {mode.hint}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {layoutMode === "default" && (
+                    <p className="rounded-md border border-emerald-200 bg-emerald-50/80 px-2 py-1.5 text-[11px] text-emerald-900">
+                      Using suggested wording
+                      {hasDefaultOption
+                        ? ". You can still edit the text below, or switch to Words only / Image + words."
+                        : "."}
+                    </p>
+                  )}
+                  {layoutMode === "combination" && (
+                    <p className="text-[11px] text-stone-600">
+                      Tip: add a <strong>page picture</strong> (above or beside
+                      the text), and/or insert <strong>pictures inside your
+                      writing</strong> with the word-editor toolbar.
+                    </p>
+                  )}
                 </div>
 
                 {/* Ornamental page frame (book default or override) */}
@@ -1136,84 +1233,12 @@ export function KalvettuSectionEditor({
                     />
                   </label>
 
-                  {/* Insert inline image at cursor (e.g. small singer photo in Thevaram) */}
-                  <div className="flex w-full flex-wrap items-center gap-1.5 border-t border-stone-200 pt-1.5 sm:w-auto sm:border-t-0 sm:border-l sm:pl-1.5 sm:pt-0">
-                    <span className="text-[11px] font-medium text-stone-600">
-                      Insert image
-                    </span>
-                    <select
-                      value={inlineImageSize}
-                      onChange={(e) =>
-                        setInlineImageSize(e.target.value as InlineImageSize)
-                      }
-                      className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-xs text-stone-700"
-                      title="Image size at cursor"
-                    >
-                      {INLINE_IMAGE_SIZES.map((s) => (
-                        <option key={s.value} value={s.value}>
-                          {s.label} ({s.widthPx}px)
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      value={inlineImageAlign}
-                      onChange={(e) =>
-                        setInlineImageAlign(e.target.value as InlineImageAlign)
-                      }
-                      className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-xs text-stone-700"
-                      title="Place image left, right, or inline with text"
-                    >
-                      <option value="inline">Inline</option>
-                      <option value="left">Start of line</option>
-                      <option value="right">End of line</option>
-                    </select>
-                    <select
-                      defaultValue=""
-                      onChange={(e) => {
-                        const id = e.target.value;
-                        e.target.value = "";
-                        if (id) handlePickInlineFromMedia(id);
-                      }}
-                      className="min-w-0 max-w-[140px] truncate rounded border border-stone-300 bg-white px-1.5 py-0.5 text-xs text-stone-700"
-                      title="Pick an uploaded image to insert at the cursor"
-                    >
-                      <option value="">Pick uploaded…</option>
-                      {media
-                        .filter((m) => m.mediaType === "photo" && m.fileUrl)
-                        .map((m) => {
-                          const raw = (m.caption || "Photo")
-                            .replace(/^\[kalvettu-book\]\s*/i, "")
-                            .trim();
-                          const label =
-                            raw.length > 28 ? `${raw.slice(0, 25)}…` : raw;
-                          return (
-                            <option key={m.mediaId} value={m.mediaId}>
-                              {label}
-                            </option>
-                          );
-                        })}
-                    </select>
-                    {onUploadImage && (
-                      <label className="inline-flex cursor-pointer items-center rounded border border-maroon-300 bg-maroon-50 px-2 py-0.5 text-xs font-medium text-maroon-800 hover:bg-maroon-100">
-                        {insertingInlineImg ? "Uploading…" : "+ Upload & insert"}
-                        <input
-                          ref={inlineImageInputRef}
-                          type="file"
-                          accept="image/*"
-                          disabled={insertingInlineImg}
-                          className="hidden"
-                          onChange={(e) => void handleInlineImageUpload(e)}
-                        />
-                      </label>
-                    )}
-                  </div>
-
                   {/* Base page font size */}
                   <label
                     className="ml-auto flex items-center gap-1 text-[11px] text-stone-500"
                     title="Base page font size"
                   >
-                    <span>Base ({style.fontSize ?? 13}px)</span>
+                    <span>Text size ({style.fontSize ?? 13}px)</span>
                     <input
                       type="range"
                       min={8.5}
@@ -1231,8 +1256,91 @@ export function KalvettuSectionEditor({
                   </label>
                 </div>
                 <p className="text-[11px] text-stone-500">
-                  Tip: place the cursor at the start or end of a verse, choose Small + Start/End of line, then upload or pick a photo (e.g. the person who sang).
+                  Word editor: select any words to bold, colour, or resize them —
+                  like a simple document editor.
                 </p>
+
+                {showInlineImageTools && (
+                  <div className="space-y-1.5 rounded-lg border border-stone-200 bg-cream-50/50 p-2.5 text-xs">
+                    <p className="font-medium text-stone-800">
+                      Pictures inside your writing
+                    </p>
+                    <p className="text-[11px] text-stone-500">
+                      Click in the text where the picture should appear, choose
+                      size, then upload or pick a photo.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <select
+                        value={inlineImageSize}
+                        onChange={(e) =>
+                          setInlineImageSize(e.target.value as InlineImageSize)
+                        }
+                        className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-xs text-stone-700"
+                        title="How large the picture appears in the text"
+                      >
+                        {INLINE_IMAGE_SIZES.map((s) => (
+                          <option key={s.value} value={s.value}>
+                            {s.label}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={inlineImageAlign}
+                        onChange={(e) =>
+                          setInlineImageAlign(
+                            e.target.value as InlineImageAlign
+                          )
+                        }
+                        className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-xs text-stone-700"
+                        title="How the picture sits with the words"
+                      >
+                        <option value="inline">In the line</option>
+                        <option value="left">Left, words wrap</option>
+                        <option value="right">Right, words wrap</option>
+                      </select>
+                      <select
+                        defaultValue=""
+                        onChange={(e) => {
+                          const id = e.target.value;
+                          e.target.value = "";
+                          if (id) handlePickInlineFromMedia(id);
+                        }}
+                        className="min-w-0 max-w-[150px] truncate rounded border border-stone-300 bg-white px-1.5 py-0.5 text-xs text-stone-700"
+                      >
+                        <option value="">From memorial photos…</option>
+                        {media
+                          .filter((m) => m.mediaType === "photo" && m.fileUrl)
+                          .map((m) => {
+                            const raw = (m.caption || "Photo")
+                              .replace(/^\[kalvettu-book\]\s*/i, "")
+                              .trim();
+                            const label =
+                              raw.length > 28 ? `${raw.slice(0, 25)}…` : raw;
+                            return (
+                              <option key={m.mediaId} value={m.mediaId}>
+                                {label}
+                              </option>
+                            );
+                          })}
+                      </select>
+                      {onUploadImage && (
+                        <label className="inline-flex cursor-pointer items-center rounded border border-maroon-300 bg-maroon-50 px-2 py-0.5 text-xs font-medium text-maroon-800 hover:bg-maroon-100">
+                          {insertingInlineImg
+                            ? "Uploading…"
+                            : "Upload into text"}
+                          <input
+                            ref={inlineImageInputRef}
+                            type="file"
+                            accept="image/*"
+                            disabled={insertingInlineImg}
+                            className="hidden"
+                            onChange={(e) => void handleInlineImageUpload(e)}
+                          />
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {/* ContentEditable Rich Text Area (or read-only preview when edited elsewhere) */}
                 {readOnlyText ? (
@@ -1286,69 +1394,40 @@ export function KalvettuSectionEditor({
                 </>
                 )}
 
-                {/* Image picker, direct upload & positioning */}
+                {/* Page picture — one clear place (not mixed with in-text inserts) */}
                 {showSectionImageControls && (
-                <div className="space-y-2 rounded-lg border border-stone-200 bg-white p-2.5 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium text-stone-700">
+                <div className="space-y-2.5 rounded-lg border border-stone-200 bg-white p-3 text-xs">
+                  <div>
+                    <p className="font-medium text-stone-800">
                       {layoutMode === "image"
-                        ? "Full-frame image"
-                        : "Section image (optional)"}
-                    </span>
-                    {layoutMode === "combination" && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-stone-500">
-                        Position:
-                      </span>
-                      {(
-                        [
-                          { value: "top", label: "Top" },
-                          { value: "middle", label: "Middle" },
-                          { value: "bottom", label: "Bottom" },
-                          { value: "left", label: "Left" },
-                          { value: "right", label: "Right" },
-                        ] as const
-                      ).map((pos) => (
-                        <button
-                          key={pos.value}
-                          type="button"
-                          onClick={() =>
-                            onChangeStyle({
-                              ...style,
-                              imagePosition: pos.value,
-                            })
-                          }
-                          className={`rounded border px-2 py-0.5 ${
-                            (style.imagePosition ?? "top") === pos.value
-                              ? "border-maroon-600 bg-maroon-50 text-maroon-900"
-                              : "border-stone-300 text-stone-600"
-                          }`}
-                          title={
-                            pos.value === "top"
-                              ? "Image above the section heading"
-                              : pos.value === "left" || pos.value === "right"
-                                ? `Image beside text (${pos.value})`
-                                : undefined
-                          }
-                        >
-                          {pos.label}
-                        </button>
-                      ))}
-                    </div>
-                    )}
+                        ? "Full-page image"
+                        : "Page picture"}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-stone-500">
+                      {layoutMode === "image"
+                        ? "Choose or upload one image that fills the A5 leaf."
+                        : "Optional picture for the page layout (above, between, or beside the words). Separate from pictures inserted inside the writing."}
+                    </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
                     <select
                       value={style.imageRef ?? ""}
                       onChange={(e) =>
-                        onChangeStyle({ ...style, imageRef: e.target.value })
+                        onChangeStyle({
+                          ...style,
+                          imageRef: e.target.value || undefined,
+                        })
                       }
-                      className="min-w-0 max-w-full flex-1 truncate rounded border border-stone-300 bg-white px-2 py-1 text-xs"
+                      className="min-w-0 max-w-full flex-1 truncate rounded border border-stone-300 bg-white px-2 py-1.5 text-xs"
                     >
-                      <option value="">No image</option>
+                      <option value="">
+                        {layoutMode === "image"
+                          ? "Choose an image…"
+                          : "No page picture"}
+                      </option>
                       <option value="lamp">Brass Kuthu Vilakku Lamp</option>
-                      <optgroup label="Devotional Deity Art">
+                      <optgroup label="Devotional art">
                         {DEITY_ART_GALLERY.map((art) => (
                           <option key={art.id} value={art.src}>
                             {art.tamilLabel} — {art.label}
@@ -1356,23 +1435,33 @@ export function KalvettuSectionEditor({
                         ))}
                       </optgroup>
                       {media.length > 0 && (
-                        <optgroup label="Uploaded Memorial Photos">
-                          {media.map((m, idx) => {
-                            const raw = (m.caption?.trim() || `Photo ${idx + 1}`).replace(/^\[kalvettu-book\]\s*/i, "");
-                            const short = raw.length > 34 ? `${raw.slice(0, 32)}…` : raw;
-                            return (
-                              <option key={m.mediaId} value={`media:${m.mediaId}`}>
-                                {short}
-                              </option>
-                            );
-                          })}
+                        <optgroup label="Memorial photos">
+                          {media
+                            .filter((m) => m.mediaType === "photo")
+                            .map((m, idx) => {
+                              const raw = (
+                                m.caption?.trim() || `Photo ${idx + 1}`
+                              ).replace(/^\[kalvettu-book\]\s*/i, "");
+                              const short =
+                                raw.length > 34
+                                  ? `${raw.slice(0, 32)}…`
+                                  : raw;
+                              return (
+                                <option
+                                  key={m.mediaId}
+                                  value={`media:${m.mediaId}`}
+                                >
+                                  {short}
+                                </option>
+                              );
+                            })}
                         </optgroup>
                       )}
                     </select>
 
                     {onUploadImage && (
-                      <label className="cursor-pointer rounded border border-maroon-300 bg-maroon-50 px-2.5 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100">
-                        {uploadingImg ? "Uploading…" : "↑ Upload image"}
+                      <label className="cursor-pointer rounded border border-maroon-300 bg-maroon-50 px-2.5 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-100">
+                        {uploadingImg ? "Uploading…" : "Upload page picture"}
                         <input
                           type="file"
                           accept="image/*"
@@ -1382,62 +1471,169 @@ export function KalvettuSectionEditor({
                         />
                       </label>
                     )}
+                  </div>
 
-                    {style.imageRef && (
-                      <div className="flex w-full flex-wrap items-center gap-2">
-                        <label className="flex items-center gap-1.5">
-                          <span className="text-[11px] text-stone-500">
-                            Height ({style.imageHeightPct ?? 24}% of page)
+                  {style.imageRef && layoutMode === "image" && (
+                    <label className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] text-stone-600">How it fits</span>
+                      <select
+                        value={style.imageFit ?? "contain"}
+                        onChange={(e) =>
+                          onChangeStyle({
+                            ...style,
+                            imageFit: e.target.value as "contain" | "cover",
+                          })
+                        }
+                        className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-xs"
+                      >
+                        <option value="contain">Show whole image</option>
+                        <option value="cover">Fill page (may crop)</option>
+                      </select>
+                    </label>
+                  )}
+
+                  {style.imageRef &&
+                    (layoutMode === "combination" ||
+                      layoutMode === "default") && (
+                      <div className="space-y-2 border-t border-stone-100 pt-2">
+                        <div>
+                          <p className="text-[11px] font-medium text-stone-700">
+                            Where on the page?
+                          </p>
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {(
+                              [
+                                {
+                                  value: "top" as const,
+                                  label: "Above words",
+                                },
+                                {
+                                  value: "middle" as const,
+                                  label: "Between words",
+                                },
+                                {
+                                  value: "bottom" as const,
+                                  label: "Below words",
+                                },
+                                {
+                                  value: "left" as const,
+                                  label: "Left of words",
+                                },
+                                {
+                                  value: "right" as const,
+                                  label: "Right of words",
+                                },
+                              ] as const
+                            ).map((pos) => (
+                              <button
+                                key={pos.value}
+                                type="button"
+                                onClick={() =>
+                                  onChangeStyle({
+                                    ...style,
+                                    imagePosition: pos.value,
+                                  })
+                                }
+                                className={`rounded border px-2 py-1 ${
+                                  (style.imagePosition ?? "top") === pos.value
+                                    ? "border-maroon-600 bg-maroon-50 text-maroon-900"
+                                    : "border-stone-300 text-stone-600"
+                                }`}
+                              >
+                                {pos.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <p className="text-[11px] font-medium text-stone-700">
+                            Picture size
+                          </p>
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {PAGE_IMAGE_SIZE_PRESETS.map((preset) => {
+                              const active =
+                                Math.abs(
+                                  (style.imageHeightPct ?? 28) - preset.pct
+                                ) <= 3;
+                              return (
+                                <button
+                                  key={preset.label}
+                                  type="button"
+                                  title={preset.hint}
+                                  onClick={() =>
+                                    onChangeStyle({
+                                      ...style,
+                                      imageHeightPct: preset.pct,
+                                    })
+                                  }
+                                  className={`rounded border px-2 py-1 ${
+                                    active
+                                      ? "border-maroon-600 bg-maroon-50 text-maroon-900"
+                                      : "border-stone-300 text-stone-600"
+                                  }`}
+                                >
+                                  {preset.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <label className="mt-2 flex items-center gap-2 text-[11px] text-stone-500">
+                            <span>Fine-tune</span>
+                            <input
+                              type="range"
+                              min={12}
+                              max={55}
+                              value={Math.min(
+                                55,
+                                Math.max(12, style.imageHeightPct ?? 28)
+                              )}
+                              onChange={(e) =>
+                                onChangeStyle({
+                                  ...style,
+                                  imageHeightPct: Number(e.target.value),
+                                })
+                              }
+                              className="w-28"
+                            />
+                            <span>{style.imageHeightPct ?? 28}%</span>
+                          </label>
+                        </div>
+
+                        <label className="flex flex-wrap items-center gap-2">
+                          <span className="text-[11px] text-stone-600">
+                            How it fits its box
                           </span>
-                          <input
-                            type="range"
-                            min={5}
-                            max={100}
-                            value={style.imageHeightPct ?? 24}
-                            onChange={(e) =>
-                              onChangeStyle({
-                                ...style,
-                                imageHeightPct: Number(e.target.value),
-                              })
-                            }
-                            className="w-28"
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onChangeStyle({
-                              ...style,
-                              imageHeightPct: 100,
-                              imagePosition: "top",
-                              showHeading: false,
-                              imageFit: style.imageFit ?? "contain",
-                            })
-                          }
-                          className="rounded border border-maroon-300 bg-maroon-50 px-2 py-0.5 text-[11px] font-medium text-maroon-800 hover:bg-maroon-100"
-                          title="Fill the full A5 frame (hides heading). Best for Samarpanam dedication images."
-                        >
-                          Fill full page
-                        </button>
-                        <label className="flex items-center gap-1.5">
-                          <span className="text-[11px] text-stone-500">Fit</span>
                           <select
                             value={style.imageFit ?? "contain"}
                             onChange={(e) =>
                               onChangeStyle({
                                 ...style,
-                                imageFit: e.target.value as "contain" | "cover",
+                                imageFit: e.target.value as
+                                  | "contain"
+                                  | "cover",
                               })
                             }
                             className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-xs"
                           >
-                            <option value="contain">Fit whole image</option>
-                            <option value="cover">Fill frame (may crop)</option>
+                            <option value="contain">Show whole image</option>
+                            <option value="cover">Fill box (may crop)</option>
                           </select>
                         </label>
+
+                        <p className="text-[11px] text-stone-500">
+                          Need the image alone on the leaf? Switch to{" "}
+                          <button
+                            type="button"
+                            className="font-medium text-maroon-800 underline"
+                            onClick={() => applyContentMode("image")}
+                          >
+                            Full-page image
+                          </button>
+                          .
+                        </p>
                       </div>
                     )}
-                  </div>
                 </div>
                 )}
               </div>

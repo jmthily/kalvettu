@@ -222,7 +222,7 @@ export function buildThothiramSectionFromDefaults(
     deityImage: first.imageRef,
     imagePosition: "top",
     formatting: {
-      layoutMode: "combination",
+      layoutMode: "default",
       align: first.align ?? "center",
       fontSize: first.fontSize ?? 13,
       imageRef: first.imageRef,
@@ -234,7 +234,7 @@ export function buildThothiramSectionFromDefaults(
       id: `default-${key}-p${i + 2}`,
       text: page.text,
       formatting: {
-        layoutMode: "combination",
+        layoutMode: "default",
         align: page.align ?? "center",
         fontSize: page.fontSize ?? 13,
         imageRef: page.imageRef,

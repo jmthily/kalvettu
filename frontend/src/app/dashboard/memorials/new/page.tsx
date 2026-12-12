@@ -149,7 +149,7 @@ export default function NewMemorialPage() {
           {plan !== "free" && paymentMethod === "bank_transfer" && (
             <div className="rounded-xl border border-maroon-200 bg-maroon-50/40 p-4 text-sm text-stone-800">
               <p className="font-medium text-maroon-900">
-                Bank transfer details ({selectedPlan.priceLabel})
+                Bank transfer details ({selectedPlan.priceLabelOneTime})
               </p>
               <dl className="mt-2 grid gap-1 sm:grid-cols-2">
                 <div>

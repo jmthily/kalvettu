@@ -39,7 +39,11 @@ import {
   type ThothiramKey,
   type ThothiramSectionData,
 } from "@/lib/kalvettu-book-config";
-import { mergeEmptyThothiramWithDefaults } from "@/lib/kalvettu-hymn-defaults";
+import {
+  THOTHIRAM_HYMN_DEFAULTS,
+  buildThothiramSectionFromDefaults,
+  mergeEmptyThothiramWithDefaults,
+} from "@/lib/kalvettu-hymn-defaults";
 import {
   KalvettuCoverDesigner,
   resolveCoverImageSrc,
@@ -558,7 +562,7 @@ export default function MemorialKalvettuPage() {
               pageHeading={
                 cont.title?.trim() || `${pageHeading} (தொடர்ச்சி ${contIdx + 2})`
               }
-              subtitle="Additional A5 leaf for this section — words, full-frame image, or combination."
+              subtitle="Additional A5 leaf — full-page image, words, or image + words."
               placeholder="Continue content on this page…"
               value={cont.text}
               style={cont.formatting ?? {}}
@@ -989,7 +993,7 @@ export default function MemorialKalvettuPage() {
         <KalvettuSectionEditor
           title="2. சமர்ப்பணம் (Samarpanam)"
           pageHeading="சமர்ப்பணம்"
-          subtitle="Page 2 — family dedication. Words only, full-frame image, or combination — Tamil or English."
+          subtitle="Page 2 — family dedication. Full-page image, words, or image + words (Tamil or English)."
           placeholder="Write or paste the சமர்ப்பணம் dedication…"
           value={samarpanam}
           style={styleOf("samarpanam")}
@@ -1487,7 +1491,7 @@ export default function MemorialKalvettuPage() {
                 <KalvettuSectionEditor
                   title={`${sec.code} ${sec.title} — Page 1`}
                   pageHeading={sec.tamilTitle}
-                  subtitle={`${sec.subtitle} Words, full-frame image, or combination.`}
+                  subtitle={`${sec.subtitle} Choose default wording, full-page image, words, or image + words.`}
                   placeholder={sec.placeholder}
                   value={data?.text ?? ""}
                   style={mergedStyle}
@@ -1499,6 +1503,18 @@ export default function MemorialKalvettuPage() {
                   media={allMedia}
                   onUploadImage={uploadKalvettuImage}
                   rows={5}
+                  defaultText={
+                    THOTHIRAM_HYMN_DEFAULTS[sec.key]?.pages[0]?.text
+                  }
+                  defaultImageRef={
+                    THOTHIRAM_HYMN_DEFAULTS[sec.key]?.pages[0]?.imageRef ??
+                    sec.defaultDeity
+                  }
+                  onApplyDefault={() => {
+                    const built = buildThothiramSectionFromDefaults(sec.key);
+                    updateThothiram(sec.key, built);
+                    setStyleOf(secId, built.formatting ?? { layoutMode: "default" });
+                  }}
                   onToggleVisible={(v) => setVis(secId, v)}
                   onChangeText={(v) => updateThothiram(sec.key, { text: v })}
                   onChangeStyle={(nextStyle) => {
@@ -1553,7 +1569,7 @@ export default function MemorialKalvettuPage() {
                         cont.title?.trim() ||
                         `${sec.tamilTitle} (தொடர்ச்சி ${contIdx + 2})`
                       }
-                      subtitle="Continue verses — words, full-frame image, or combination."
+                      subtitle="Continue verses — default wording, full-page image, words, or image + words."
                       placeholder="Continue verses on this page…"
                       value={cont.text}
                       style={cont.formatting ?? {}}
@@ -1565,6 +1581,37 @@ export default function MemorialKalvettuPage() {
                       media={allMedia}
                       onUploadImage={uploadKalvettuImage}
                       rows={5}
+                      defaultText={
+                        THOTHIRAM_HYMN_DEFAULTS[sec.key]?.pages[contIdx + 1]
+                          ?.text
+                      }
+                      defaultImageRef={
+                        THOTHIRAM_HYMN_DEFAULTS[sec.key]?.pages[contIdx + 1]
+                          ?.imageRef
+                      }
+                      onApplyDefault={() => {
+                        const pageDef =
+                          THOTHIRAM_HYMN_DEFAULTS[sec.key]?.pages[contIdx + 1];
+                        if (!pageDef) return;
+                        updateThothiram(sec.key, {
+                          continuationPages: continuations.map((p) =>
+                            p.id === cont.id
+                              ? {
+                                  ...p,
+                                  text: pageDef.text,
+                                  formatting: {
+                                    layoutMode: "default",
+                                    align: pageDef.align ?? "center",
+                                    fontSize: pageDef.fontSize ?? 13,
+                                    imageRef: pageDef.imageRef,
+                                    imagePosition: "top",
+                                    imageHeightPct: 22,
+                                  },
+                                }
+                              : p
+                          ),
+                        });
+                      }}
                       onToggleVisible={(v) => setVis(secId, v)}
                       onChangeText={(v) => {
                         updateThothiram(sec.key, {

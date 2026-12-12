@@ -18,6 +18,7 @@ import { TributesModule } from './tributes/tributes.module';
 import { HistoryModule } from './history/history.module';
 import { CareModule } from './care/care.module';
 import { EventsModule } from './events/events.module';
+import { BillingModule } from './billing/billing.module';
 import { HealthController } from './health/health.controller';
 
 @Module({
@@ -40,6 +41,7 @@ import { HealthController } from './health/health.controller';
     MediaModule,
     CareModule,
     EventsModule,
+    BillingModule,
   ],
   controllers: [HealthController],
 })

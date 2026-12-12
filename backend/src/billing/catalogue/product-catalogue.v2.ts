@@ -1,0 +1,739 @@
+/**
+ * Versioned product catalogue v2 — USD annual + one-time + standalones.
+ * Supersedes provisional AUD v1. Purchased entitlements retain their catalogueVersion.
+ * Prices/limits are draft until product approval; change by shipping a new version.
+ */
+
+export const CATALOGUE_VERSION = 'v2';
+
+export type PlanId = 'free' | 'family' | 'kalvettu' | 'legacy';
+
+export type BillingModel =
+  | 'FREE_FOREVER'
+  | 'ANNUAL_SUBSCRIPTION'
+  | 'ONE_TIME_FIXED_TERM'
+  | 'ONE_TIME_SERVICE'
+  | 'PER_EVENT'
+  | 'STORAGE_ADDON'
+  | 'HOSTING_EXTENSION'
+  | 'PHYSICAL_PRODUCT'
+  | 'COMPLIMENTARY';
+
+export type FeatureKey =
+  | 'publicMemorial'
+  | 'privacyLevels'
+  | 'basicPortrait'
+  | 'portraitDecor'
+  | 'tributesWrite'
+  | 'tributeAudioVideo'
+  | 'photoGallery'
+  | 'careGestures'
+  | 'familyTreeNested'
+  | 'familyInvites'
+  | 'adminPermissions'
+  | 'events'
+  | 'venueSignIn'
+  | 'history'
+  | 'bookPreviewBasic'
+  | 'kalvettuBook'
+  | 'bookPrint'
+  | 'deathNotice'
+  | 'funeralVideos'
+  | 'pageBackground'
+  | 'inlineSectionImages'
+  | 'dataExport'
+  | 'multipleMemorials'
+  | 'sharedStorage';
+
+export type HostingStatus =
+  | 'ACTIVE'
+  | 'GRACE'
+  | 'READ_ONLY'
+  | 'RECOVERY'
+  | 'ARCHIVED';
+
+export type ProductKind = 'package' | 'standalone';
+
+export interface PlanLimits {
+  memorialSlots: number;
+  storageBytes: number;
+  galleryPhotos: number;
+  tributeImages: number;
+  familyTreeMembers: number;
+  /** Extra admins beyond the owning account (0 = owner only). */
+  extraAdmins: number;
+  mediaBatchLimit: number;
+}
+
+export interface ProductPrice {
+  billingModel: BillingModel;
+  /** Integer minor units (cents). */
+  priceMinor: number;
+  /** Hosting / validity years when fixed-term (packages). */
+  hostingYears?: number;
+  /** Validity in days when more precise (standalones). */
+  validityDays?: number;
+  stripePriceId?: string;
+  labelEn?: string;
+  labelTa?: string;
+}
+
+export interface CatalogueProduct {
+  productId: string;
+  kind: ProductKind;
+  /** Package tier when kind=package. */
+  packageId?: PlanId;
+  nameEn: string;
+  nameTa: string;
+  descriptionEn: string;
+  descriptionTa: string;
+  currency: 'USD';
+  billingModels: BillingModel[];
+  /** Annual and/or one-time (packages). Standalones usually one price entry. */
+  prices: {
+    annual?: ProductPrice;
+    oneTime?: ProductPrice;
+  };
+  limits?: PlanLimits;
+  /** Partial limits merged into effective entitlements (standalones / add-ons). */
+  limitDelta?: Partial<PlanLimits>;
+  features: FeatureKey[];
+  active: boolean;
+  comingSoon?: boolean;
+  displayOrder: number;
+  recommended?: boolean;
+  stripeProductId?: string;
+  /** Countries; empty = all. */
+  applicableCountries?: string[];
+  promotionalEligible?: boolean;
+}
+
+export interface ProductCatalogueV2 {
+  version: typeof CATALOGUE_VERSION;
+  effectiveDate: string;
+  currency: 'USD';
+  featureFlags: {
+    legacyPlanEnabled: boolean;
+    stripeCheckoutEnabled: boolean;
+    automaticMediaDeletionEnabled: boolean;
+  };
+  /** Draft lifecycle defaults (Build 5 enforces). */
+  lifecycle: {
+    gracePeriodDays: number;
+    recoveryPeriodDays: number;
+    expiryNoticeDays: number[];
+  };
+  /** Draft upgrade credit policy (Build 5 may refine). */
+  upgradeCredit: {
+    fullCreditWithinDays: number;
+    neverShortenHostingWithoutConsent: boolean;
+  };
+  products: CatalogueProduct[];
+}
+
+const MB = 1024 * 1024;
+const GB = 1024 * MB;
+
+/** Free forever — basic remembrance only. */
+export const FREE_FEATURES: FeatureKey[] = [
+  'publicMemorial',
+  'privacyLevels',
+  'basicPortrait',
+  'tributesWrite',
+  'careGestures',
+  'bookPreviewBasic',
+  'dataExport',
+];
+
+export const FAMILY_FEATURES: FeatureKey[] = [
+  ...FREE_FEATURES,
+  'portraitDecor',
+  'tributeAudioVideo',
+  'photoGallery',
+  'familyTreeNested',
+  'familyInvites',
+  'adminPermissions',
+  'events',
+  'venueSignIn',
+  'history',
+];
+
+export const KALVETTU_FEATURES: FeatureKey[] = [
+  ...FAMILY_FEATURES,
+  'kalvettuBook',
+  'bookPrint',
+  'deathNotice',
+  'funeralVideos',
+  'pageBackground',
+  'inlineSectionImages',
+];
+
+export const LEGACY_FEATURES: FeatureKey[] = [
+  ...KALVETTU_FEATURES,
+  'multipleMemorials',
+  'sharedStorage',
+];
+
+export const FREE_LIMITS: PlanLimits = {
+  memorialSlots: 1,
+  storageBytes: 25 * MB, // basic portrait only
+  galleryPhotos: 0,
+  tributeImages: 0,
+  familyTreeMembers: 10,
+  extraAdmins: 0,
+  mediaBatchLimit: 1,
+};
+
+export const FAMILY_LIMITS: PlanLimits = {
+  memorialSlots: 1,
+  storageBytes: 1 * GB,
+  galleryPhotos: 200,
+  tributeImages: 3,
+  familyTreeMembers: 250,
+  extraAdmins: 3,
+  mediaBatchLimit: 20,
+};
+
+export const KALVETTU_LIMITS: PlanLimits = {
+  memorialSlots: 1,
+  storageBytes: 3 * GB,
+  galleryPhotos: 500,
+  tributeImages: 3,
+  familyTreeMembers: 1000,
+  extraAdmins: 10,
+  mediaBatchLimit: 20,
+};
+
+export const LEGACY_LIMITS: PlanLimits = {
+  memorialSlots: 5,
+  storageBytes: 10 * GB, // shared across memorials
+  galleryPhotos: 2000,
+  tributeImages: 3,
+  familyTreeMembers: 5000,
+  extraAdmins: 25,
+  mediaBatchLimit: 20,
+};
+
+export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
+  version: CATALOGUE_VERSION,
+  effectiveDate: '2026-12-12',
+  currency: 'USD',
+  featureFlags: {
+    legacyPlanEnabled: false,
+    stripeCheckoutEnabled: false,
+    automaticMediaDeletionEnabled: false,
+  },
+  lifecycle: {
+    gracePeriodDays: 30,
+    recoveryPeriodDays: 365,
+    expiryNoticeDays: [30, 7, 0],
+  },
+  upgradeCredit: {
+    fullCreditWithinDays: 365,
+    neverShortenHostingWithoutConsent: true,
+  },
+  products: [
+    {
+      productId: 'pkg_free',
+      kind: 'package',
+      packageId: 'free',
+      nameEn: 'Free',
+      nameTa: 'இலவசம்',
+      descriptionEn:
+        'Basic remembrance page — free forever while Kalvettu operates.',
+      descriptionTa: 'அடிப்படை நினைவுப் பக்கம் — இலவசம்.',
+      currency: 'USD',
+      billingModels: ['FREE_FOREVER'],
+      prices: {
+        oneTime: {
+          billingModel: 'FREE_FOREVER',
+          priceMinor: 0,
+          hostingYears: 0,
+          labelEn: 'Free forever',
+          labelTa: 'எப்போதும் இலவசம்',
+        },
+      },
+      limits: FREE_LIMITS,
+      features: FREE_FEATURES,
+      active: true,
+      displayOrder: 1,
+    },
+    {
+      productId: 'pkg_family',
+      kind: 'package',
+      packageId: 'family',
+      nameEn: 'Family',
+      nameTa: 'குடும்பம்',
+      descriptionEn:
+        'Active family memorial — gallery, AV tributes, events, venue QR.',
+      descriptionTa: 'கேலரி, ஒலி/காணொளி, நிகழ்வுகள், இட QR.',
+      currency: 'USD',
+      billingModels: ['ANNUAL_SUBSCRIPTION', 'ONE_TIME_FIXED_TERM'],
+      prices: {
+        annual: {
+          billingModel: 'ANNUAL_SUBSCRIPTION',
+          priceMinor: 1900,
+          hostingYears: 1,
+          labelEn: 'USD 19 / year',
+          labelTa: 'ஆண்டுக்கு USD 19',
+        },
+        oneTime: {
+          billingModel: 'ONE_TIME_FIXED_TERM',
+          priceMinor: 7900,
+          hostingYears: 10,
+          labelEn: 'USD 79 once · 10 years',
+          labelTa: 'ஒருமுறை USD 79 · 10 ஆண்டுகள்',
+        },
+      },
+      limits: FAMILY_LIMITS,
+      features: FAMILY_FEATURES,
+      active: true,
+      displayOrder: 2,
+    },
+    {
+      productId: 'pkg_kalvettu',
+      kind: 'package',
+      packageId: 'kalvettu',
+      nameEn: 'Kalvettu',
+      nameTa: 'கல்வெட்டு',
+      descriptionEn:
+        'Complete digital கல்வெட்டு book — designer, print/PDF, death notice.',
+      descriptionTa: 'முழு கல்வெட்டு புத்தகம் — வடிவமைப்பு, அச்சு, மரண அறிவிப்பு.',
+      currency: 'USD',
+      billingModels: ['ANNUAL_SUBSCRIPTION', 'ONE_TIME_FIXED_TERM'],
+      prices: {
+        annual: {
+          billingModel: 'ANNUAL_SUBSCRIPTION',
+          priceMinor: 3900,
+          hostingYears: 1,
+          labelEn: 'USD 39 / year',
+          labelTa: 'ஆண்டுக்கு USD 39',
+        },
+        oneTime: {
+          billingModel: 'ONE_TIME_FIXED_TERM',
+          priceMinor: 14900,
+          hostingYears: 10,
+          labelEn: 'USD 149 once · 10 years',
+          labelTa: 'ஒருமுறை USD 149 · 10 ஆண்டுகள்',
+        },
+      },
+      limits: KALVETTU_LIMITS,
+      features: KALVETTU_FEATURES,
+      active: true,
+      displayOrder: 3,
+      recommended: true,
+    },
+    {
+      productId: 'pkg_legacy',
+      kind: 'package',
+      packageId: 'legacy',
+      nameEn: 'Legacy',
+      nameTa: 'பாரம்பரியம்',
+      descriptionEn:
+        'Up to 5 memorials with 10 GB shared storage (coming soon).',
+      descriptionTa: '5 நினைவுகள் · பகிர்ந்த 10 GB (விரைவில்).',
+      currency: 'USD',
+      billingModels: ['ANNUAL_SUBSCRIPTION', 'ONE_TIME_FIXED_TERM'],
+      prices: {
+        annual: {
+          billingModel: 'ANNUAL_SUBSCRIPTION',
+          priceMinor: 7900,
+          hostingYears: 1,
+          labelEn: 'USD 79 / year',
+          labelTa: 'ஆண்டுக்கு USD 79',
+        },
+        oneTime: {
+          billingModel: 'ONE_TIME_FIXED_TERM',
+          priceMinor: 29900,
+          hostingYears: 10,
+          labelEn: 'USD 299 once · 10 years',
+          labelTa: 'ஒருமுறை USD 299 · 10 ஆண்டுகள்',
+        },
+      },
+      limits: LEGACY_LIMITS,
+      features: LEGACY_FEATURES,
+      active: false,
+      comingSoon: true,
+      displayOrder: 4,
+    },
+    // —— Standalones (enable when operational; checkout in Build 3) ——
+    {
+      productId: 'standalone_death_notice',
+      kind: 'standalone',
+      nameEn: 'Premium death notice',
+      nameTa: 'மரண அறிவிப்பு',
+      descriptionEn: 'One announcement, 90 days.',
+      descriptionTa: 'ஒரு அறிவிப்பு, 90 நாட்கள்.',
+      currency: 'USD',
+      billingModels: ['ONE_TIME_SERVICE'],
+      prices: {
+        oneTime: {
+          billingModel: 'ONE_TIME_SERVICE',
+          priceMinor: 999,
+          validityDays: 90,
+        },
+      },
+      features: ['deathNotice'],
+      active: true,
+      displayOrder: 20,
+    },
+    {
+      productId: 'standalone_venue_qr',
+      kind: 'standalone',
+      nameEn: 'Venue QR attendance',
+      nameTa: 'இட QR வருகை',
+      descriptionEn: 'One event.',
+      descriptionTa: 'ஒரு நிகழ்வு.',
+      currency: 'USD',
+      billingModels: ['PER_EVENT'],
+      prices: {
+        oneTime: {
+          billingModel: 'PER_EVENT',
+          priceMinor: 999,
+          validityDays: 90,
+        },
+      },
+      features: ['venueSignIn', 'events'],
+      active: true,
+      displayOrder: 21,
+    },
+    {
+      productId: 'standalone_event_rsvp',
+      kind: 'standalone',
+      nameEn: 'Event invitation and RSVP',
+      nameTa: 'நிகழ்வு அழைப்பு மற்றும் RSVP',
+      descriptionEn: 'One event.',
+      descriptionTa: 'ஒரு நிகழ்வு.',
+      currency: 'USD',
+      billingModels: ['PER_EVENT'],
+      prices: {
+        oneTime: {
+          billingModel: 'PER_EVENT',
+          priceMinor: 499,
+          validityDays: 90,
+        },
+      },
+      features: ['events'],
+      active: true,
+      displayOrder: 22,
+    },
+    {
+      productId: 'standalone_gallery_500mb',
+      kind: 'standalone',
+      nameEn: 'Photo gallery, 500 MB',
+      nameTa: 'புகைப்பட கேலரி, 500 MB',
+      descriptionEn: '1 year gallery access with 500 MB storage.',
+      descriptionTa: '1 ஆண்டு · 500 MB.',
+      currency: 'USD',
+      billingModels: ['STORAGE_ADDON'],
+      prices: {
+        oneTime: {
+          billingModel: 'STORAGE_ADDON',
+          priceMinor: 999,
+          validityDays: 365,
+        },
+      },
+      limitDelta: {
+        storageBytes: 500 * MB,
+        galleryPhotos: 200,
+        tributeImages: 3,
+        mediaBatchLimit: 10,
+      },
+      features: ['photoGallery'],
+      active: true,
+      displayOrder: 23,
+    },
+    {
+      productId: 'standalone_av_storage_500mb',
+      kind: 'standalone',
+      nameEn: 'Audio/video tribute storage, 500 MB',
+      nameTa: 'ஒலி/காணொளி சேமிப்பு, 500 MB',
+      descriptionEn: '1 year AV tribute storage.',
+      descriptionTa: '1 ஆண்டு ஒலி/காணொளி.',
+      currency: 'USD',
+      billingModels: ['STORAGE_ADDON'],
+      prices: {
+        oneTime: {
+          billingModel: 'STORAGE_ADDON',
+          priceMinor: 1499,
+          validityDays: 365,
+        },
+      },
+      limitDelta: {
+        storageBytes: 500 * MB,
+        tributeImages: 3,
+      },
+      features: ['tributeAudioVideo'],
+      active: true,
+      displayOrder: 24,
+    },
+    {
+      productId: 'standalone_book_designer',
+      kind: 'standalone',
+      nameEn: 'Kalvettu book designer',
+      nameTa: 'கல்வெட்டு புத்தக வடிவமைப்பாளர்',
+      descriptionEn: 'Full book designer for 1 year.',
+      descriptionTa: '1 ஆண்டு முழு புத்தக வடிவமைப்பு.',
+      currency: 'USD',
+      billingModels: ['ONE_TIME_SERVICE'],
+      prices: {
+        oneTime: {
+          billingModel: 'ONE_TIME_SERVICE',
+          priceMinor: 4999,
+          validityDays: 365,
+        },
+      },
+      features: [
+        'kalvettuBook',
+        'bookPrint',
+        'pageBackground',
+        'inlineSectionImages',
+      ],
+      active: true,
+      displayOrder: 25,
+    },
+    {
+      productId: 'standalone_legacy_memorial',
+      kind: 'standalone',
+      nameEn: 'Additional Legacy memorial',
+      nameTa: 'கூடுதல் Legacy நினைவு',
+      descriptionEn: 'Extra memorial slot for Legacy (1 year).',
+      descriptionTa: 'கூடுதல் நினைவு இடம் (1 ஆண்டு).',
+      currency: 'USD',
+      billingModels: ['ONE_TIME_SERVICE'],
+      prices: {
+        oneTime: {
+          billingModel: 'ONE_TIME_SERVICE',
+          priceMinor: 1999,
+          validityDays: 365,
+        },
+      },
+      limitDelta: { memorialSlots: 1 },
+      features: ['multipleMemorials'],
+      active: false,
+      comingSoon: true,
+      displayOrder: 26,
+    },
+    {
+      productId: 'standalone_storage_1gb',
+      kind: 'standalone',
+      nameEn: 'Additional 1 GB storage',
+      nameTa: 'கூடுதல் 1 GB சேமிப்பு',
+      descriptionEn: '1 year extra storage.',
+      descriptionTa: '1 ஆண்டு கூடுதல் சேமிப்பு.',
+      currency: 'USD',
+      billingModels: ['STORAGE_ADDON'],
+      prices: {
+        oneTime: {
+          billingModel: 'STORAGE_ADDON',
+          priceMinor: 999,
+          validityDays: 365,
+        },
+      },
+      limitDelta: { storageBytes: 1 * GB },
+      features: [],
+      active: true,
+      displayOrder: 27,
+    },
+    {
+      productId: 'standalone_storage_5gb',
+      kind: 'standalone',
+      nameEn: 'Additional 5 GB storage',
+      nameTa: 'கூடுதல் 5 GB சேமிப்பு',
+      descriptionEn: '1 year extra storage.',
+      descriptionTa: '1 ஆண்டு கூடுதல் சேமிப்பு.',
+      currency: 'USD',
+      billingModels: ['STORAGE_ADDON'],
+      prices: {
+        oneTime: {
+          billingModel: 'STORAGE_ADDON',
+          priceMinor: 2999,
+          validityDays: 365,
+        },
+      },
+      limitDelta: { storageBytes: 5 * GB },
+      features: [],
+      active: true,
+      displayOrder: 28,
+    },
+    {
+      productId: 'assisted_memorial_creation',
+      kind: 'standalone',
+      nameEn: 'Assisted memorial creation',
+      nameTa: 'உதவியுடன் நினைவு உருவாக்கம்',
+      descriptionEn: 'One-time service — from USD 29.99.',
+      descriptionTa: 'ஒருமுறை சேவை.',
+      currency: 'USD',
+      billingModels: ['ONE_TIME_SERVICE'],
+      prices: {
+        oneTime: {
+          billingModel: 'ONE_TIME_SERVICE',
+          priceMinor: 2999,
+        },
+      },
+      features: [],
+      active: false,
+      comingSoon: true,
+      displayOrder: 40,
+    },
+    {
+      productId: 'assisted_book_design',
+      kind: 'standalone',
+      nameEn: 'Assisted book design',
+      nameTa: 'உதவியுடன் புத்தக வடிவமைப்பு',
+      descriptionEn: 'One-time service — from USD 49.99.',
+      descriptionTa: 'ஒருமுறை சேவை.',
+      currency: 'USD',
+      billingModels: ['ONE_TIME_SERVICE'],
+      prices: {
+        oneTime: {
+          billingModel: 'ONE_TIME_SERVICE',
+          priceMinor: 4999,
+        },
+      },
+      features: [],
+      active: false,
+      comingSoon: true,
+      displayOrder: 41,
+    },
+  ],
+};
+
+/** Cached package snapshot shape on ProfileRecord (back-compat + display). */
+export interface EntitlementSnapshot {
+  planId: PlanId;
+  catalogueVersion: string;
+  currency: 'USD' | 'AUD';
+  priceMinor: number;
+  hostingYears: number;
+  limits: PlanLimits;
+  features: FeatureKey[];
+  source:
+    | 'purchase'
+    | 'complimentary'
+    | 'grandfather'
+    | 'free_signup'
+    | 'composed';
+  grantedAt: string;
+  reason?: string;
+  billingModel?: BillingModel;
+  productId?: string;
+}
+
+export type BillingInterval = 'annual' | 'one_time';
+
+export function getPackageProduct(
+  catalogue: ProductCatalogueV2,
+  planId: PlanId,
+): CatalogueProduct | undefined {
+  return catalogue.products.find(
+    (p) => p.kind === 'package' && p.packageId === planId,
+  );
+}
+
+export function getProduct(
+  catalogue: ProductCatalogueV2,
+  productId: string,
+): CatalogueProduct | undefined {
+  return catalogue.products.find((p) => p.productId === productId);
+}
+
+export function packagePrice(
+  product: CatalogueProduct,
+  interval: BillingInterval,
+): ProductPrice | undefined {
+  return interval === 'annual' ? product.prices.annual : product.prices.oneTime;
+}
+
+export function snapshotFromPackage(
+  product: CatalogueProduct,
+  source: EntitlementSnapshot['source'],
+  grantedAt: string,
+  reason?: string,
+  interval: BillingInterval = 'one_time',
+): EntitlementSnapshot {
+  const price = packagePrice(product, interval) ?? product.prices.oneTime;
+  return {
+    planId: product.packageId ?? 'free',
+    catalogueVersion: CATALOGUE_VERSION,
+    currency: 'USD',
+    priceMinor: price?.priceMinor ?? 0,
+    hostingYears: price?.hostingYears ?? 0,
+    limits: product.limits
+      ? { ...product.limits }
+      : { ...FREE_LIMITS },
+    features: [...product.features],
+    source,
+    grantedAt,
+    reason,
+    billingModel: price?.billingModel,
+    productId: product.productId,
+  };
+}
+
+export function addYearsIso(fromIso: string, years: number): string {
+  const d = new Date(fromIso);
+  d.setUTCFullYear(d.getUTCFullYear() + years);
+  return d.toISOString();
+}
+
+export function addDaysIso(fromIso: string, days: number): string {
+  const d = new Date(fromIso);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString();
+}
+
+export const PLAN_RANK: Record<PlanId, number> = {
+  free: 0,
+  family: 1,
+  kalvettu: 2,
+  legacy: 3,
+};
+
+export function maxPlanId(a: PlanId, b: PlanId): PlanId {
+  return PLAN_RANK[a] >= PLAN_RANK[b] ? a : b;
+}
+
+/** Quote validity window. */
+export const UPGRADE_QUOTE_TTL_MS = 60 * 60 * 1000;
+
+/**
+ * Merge limits: take max for count caps; sum storage (package base replaced by
+ * highest package, then add standalone storage deltas outside composer).
+ */
+export function mergeLimitsMax(base: PlanLimits, next: PlanLimits): PlanLimits {
+  return {
+    memorialSlots: Math.max(base.memorialSlots, next.memorialSlots),
+    storageBytes: Math.max(base.storageBytes, next.storageBytes),
+    galleryPhotos: Math.max(base.galleryPhotos, next.galleryPhotos),
+    tributeImages: Math.max(base.tributeImages, next.tributeImages),
+    familyTreeMembers: Math.max(base.familyTreeMembers, next.familyTreeMembers),
+    extraAdmins: Math.max(base.extraAdmins, next.extraAdmins),
+    mediaBatchLimit: Math.max(base.mediaBatchLimit, next.mediaBatchLimit),
+  };
+}
+
+export function applyLimitDelta(
+  limits: PlanLimits,
+  delta?: Partial<PlanLimits>,
+): PlanLimits {
+  if (!delta) return limits;
+  return {
+    memorialSlots: limits.memorialSlots + (delta.memorialSlots ?? 0),
+    storageBytes: limits.storageBytes + (delta.storageBytes ?? 0),
+    galleryPhotos: limits.galleryPhotos + (delta.galleryPhotos ?? 0),
+    tributeImages: Math.max(
+      limits.tributeImages,
+      delta.tributeImages ?? 0,
+    ),
+    familyTreeMembers: Math.max(
+      limits.familyTreeMembers,
+      delta.familyTreeMembers ?? 0,
+    ),
+    extraAdmins: Math.max(limits.extraAdmins, delta.extraAdmins ?? 0),
+    mediaBatchLimit: Math.max(
+      limits.mediaBatchLimit,
+      delta.mediaBatchLimit ?? 0,
+    ),
+  };
+}

@@ -29,6 +29,12 @@ export default function KalvettuHome() {
                 Start your family archive
               </Link>
               <Link
+                href="/pricing"
+                className="w-full rounded-lg border border-maroon-300 bg-maroon-50 px-8 py-3 text-center font-medium text-maroon-900 hover:bg-maroon-100 sm:w-auto"
+              >
+                View pricing
+              </Link>
+              <Link
                 href="/login"
                 className="w-full rounded-lg border border-stone-300 px-8 py-3 text-center font-medium text-stone-700 hover:bg-white sm:w-auto"
               >

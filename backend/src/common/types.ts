@@ -107,6 +107,16 @@ export interface ProfileRecord {
   paymentMethod?: MemorialPaymentMethod;
   planSelectedAt?: string;
   planActivatedAt?: string;
+  /** Catalogue version of the entitlement snapshot (e.g. v1). */
+  planCatalogueVersion?: string;
+  /** Immutable package limits/features at purchase or grant time. */
+  entitlementSnapshot?: Record<string, unknown>;
+  hostingStatus?: HostingStatus;
+  hostingActivatedAt?: string;
+  hostingExpiresAt?: string;
+  grandfathered?: boolean;
+  billingAccountId?: string;
+  storageBytesUsed?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -303,16 +313,32 @@ export interface AuthUserPayload {
   tokenHash?: string;
 }
 
+export type HostingStatus =
+  | 'ACTIVE'
+  | 'READ_ONLY'
+  | 'RECOVERY'
+  | 'ARCHIVED';
+
 /** One audit-history entry for a memorial (see KalvettuHistory table). */
 export interface HistoryRecord {
   memorialId: string;
   /** Sortable: `${createdAt}_${uuid}` */
   historyId: string;
   actorEmail: string;
-  action: 'create' | 'update' | 'delete' | 'approve' | 'reorder' | 'import';
-  entity: 'memorial' | 'person' | 'tribute' | 'care' | 'media';
+  actorSub?: string;
+  action:
+    | 'create'
+    | 'update'
+    | 'delete'
+    | 'approve'
+    | 'reorder'
+    | 'import'
+    | 'billing.complimentary_grant'
+    | 'billing.grandfather';
+  entity: 'memorial' | 'person' | 'tribute' | 'care' | 'media' | 'billing';
   entityId?: string;
   summary: string;
+  detail?: Record<string, unknown>;
   createdAt: string;
 }
 

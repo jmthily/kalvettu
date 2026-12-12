@@ -517,7 +517,7 @@ export default function EditMemorialPage() {
                   return (
                     <>
                       <p className="font-medium text-stone-800">
-                        Pay {getPlan(selectedPlan).priceLabel} — bank / PayID
+                        Pay {getPlan(selectedPlan).priceLabelOneTime} — bank / PayID
                       </p>
                       <p className="mt-1">
                         {bank.bankName} · BSB {bank.bsb} · Acc {bank.account} ·

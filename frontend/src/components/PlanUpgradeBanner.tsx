@@ -30,13 +30,13 @@ export function PlanUpgradeBanner({
       </p>
       <p className="mt-1 text-amber-900/90">
         Your memorial is on <strong>{current.name}</strong>. Upgrade to{" "}
-        <strong>{needed.name}</strong> ({needed.priceLabel}) to unlock this.
+        <strong>{needed.name}</strong> ({needed.priceLabelOneTime}) to unlock this.
       </p>
       <Link
-        href={`/dashboard/memorials/${memorialId}/edit#plan`}
+        href={`/dashboard/memorials/${memorialId}/billing`}
         className="mt-2 inline-block text-sm font-medium text-maroon-800 underline"
       >
-        Upgrade plan →
+        View billing &amp; upgrades →
       </Link>
     </div>
   );

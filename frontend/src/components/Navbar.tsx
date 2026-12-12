@@ -19,6 +19,9 @@ export function Navbar() {
           Kalvettu
         </Link>
         <nav className="hidden items-center gap-4 text-sm sm:flex">
+          <Link href="/pricing" className="text-stone-600 hover:text-maroon-700">
+            Pricing
+          </Link>
           <AuthSignLink className="text-stone-600 hover:text-maroon-700" />
           <Link
             href="/setup"
@@ -48,6 +51,13 @@ export function Navbar() {
           className="border-t border-stone-200 px-4 py-3 sm:hidden"
         >
           <nav className="flex flex-col gap-1 text-sm">
+            <Link
+              href="/pricing"
+              className="rounded-lg px-3 py-2.5 text-stone-700 hover:bg-maroon-50"
+              onClick={() => setMenuOpen(false)}
+            >
+              Pricing
+            </Link>
             <AuthSignLink
               className="rounded-lg px-3 py-2.5 text-stone-700 hover:bg-maroon-50"
               onNavigate={() => setMenuOpen(false)}
@@ -80,8 +90,11 @@ export function SiteFooter() {
   return (
     <footer className="border-t border-stone-200 px-4 py-8 text-center text-sm text-stone-500">
       <p>Kalvettu — A digital memory book for Tamil heritage</p>
-      <p className="mt-1">
-        Part of{" "}
+      <p className="mt-2 flex flex-wrap items-center justify-center gap-3">
+        <Link href="/pricing" className="text-maroon-700 underline">
+          Pricing
+        </Link>
+        <span aria-hidden>·</span>
         <a
           href="https://tamilmarabu.com"
           className="text-maroon-700 underline"

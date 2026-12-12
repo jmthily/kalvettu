@@ -64,6 +64,12 @@ export interface Memorial {
   paymentMethod?: "free" | "bank_transfer" | "card_manual" | null;
   planSelectedAt?: string | null;
   planActivatedAt?: string | null;
+  planCatalogueVersion?: string | null;
+  hostingStatus?: "ACTIVE" | "READ_ONLY" | "RECOVERY" | "ARCHIVED" | null;
+  hostingActivatedAt?: string | null;
+  hostingExpiresAt?: string | null;
+  grandfathered?: boolean | null;
+  storageBytesUsed?: number | null;
 }
 
 export interface FamilyMember {

@@ -11,7 +11,8 @@ type TabKey =
   | "care"
   | "photos"
   | "print"
-  | "history";
+  | "history"
+  | "billing";
 
 const tabs: {
   key: TabKey;
@@ -41,6 +42,11 @@ const tabs: {
     label: "History",
     path: (id) => `/dashboard/memorials/${id}/history`,
     feature: "history",
+  },
+  {
+    key: "billing",
+    label: "Billing",
+    path: (id) => `/dashboard/memorials/${id}/billing`,
   },
 ];
 
@@ -90,7 +96,7 @@ export function MemorialAdminTabs({
             return (
               <Link
                 key={tab.key}
-                href={`/dashboard/memorials/${memorialId}/edit#plan`}
+                href={`/dashboard/memorials/${memorialId}/billing`}
                 className={tabClass(false, false)}
                 title="Upgrade plan to unlock"
               >

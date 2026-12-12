@@ -171,8 +171,46 @@ export interface ThothiramSectionData {
   continuationPages?: ThothiramContinuationPage[];
 }
 
-/** Unified section content mode for every Kalvettu leaf. */
-export type SectionLayoutMode = "text" | "image" | "combination";
+/**
+ * Unified section content mode for every Kalvettu leaf.
+ * 1. default — use the section’s suggested / traditional wording
+ * 2. image — full-frame page image only
+ * 3. text — words only (rich word editor)
+ * 4. combination — words + page image and/or images inside the writing
+ */
+export type SectionLayoutMode = "default" | "text" | "image" | "combination";
+
+export const SECTION_CONTENT_MODE_OPTIONS: {
+  value: SectionLayoutMode;
+  step: number;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    value: "default",
+    step: 1,
+    label: "Default wording",
+    hint: "Use the suggested Tamil / English text for this section",
+  },
+  {
+    value: "image",
+    step: 2,
+    label: "Full-page image",
+    hint: "One image fills the whole A5 leaf",
+  },
+  {
+    value: "text",
+    step: 3,
+    label: "Words only",
+    hint: "Write or paste text with the word editor — no page image",
+  },
+  {
+    value: "combination",
+    step: 4,
+    label: "Image + words",
+    hint: "Page picture above/beside/between text, or pictures inside your writing",
+  },
+];
 
 /**
  * Ornamental A5 page frames — book-wide default, overridable per section.
@@ -207,7 +245,7 @@ export interface SectionPageStyle {
   headingText?: string;
   /** Toggle page heading on/off (defaults to true). */
   showHeading?: boolean;
-  /** text = words only · image = full-frame image · combination = text + images. */
+  /** default | image | text | combination — see SECTION_CONTENT_MODE_OPTIONS. */
   layoutMode?: SectionLayoutMode;
   /** Optional selection-formatted HTML (per-paragraph alignment, colors, fonts, bold, italic, sizes). */
   richHtml?: string;

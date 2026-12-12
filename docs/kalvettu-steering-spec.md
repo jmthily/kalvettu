@@ -318,4 +318,22 @@ Same as voice; MIME `video/webm` or `video/mp4` must attach without photo error.
 
 ---
 
-*Last updated from Kalvettu memorial / tribute / media / book workstreams. Prefer this file over ad-hoc chat memory when continuing product work.*
+## 12. Billing & entitlements
+
+**Source of truth:** [`docs/billing/README.md`](./billing/README.md) (revised USD model: annual + one-time + standalones).  
+Prior AUD one-time catalogue/UI in the repo is **provisional scaffolding** — rewrite only after the billing plan is approved.
+
+Hard rules:
+
+- Principle: basic remembrance free forever; premium services optional
+- Stripe confirms payment; Kalvettu entitlement **composer** grants features (multi-purchase; not a single plan field alone)
+- Backend asserts are authoritative; frontend gates are UX only
+- Do **not** enable production Stripe or automatic permanent media deletion without explicit approval
+- Catalogue **v2** (USD annual + one-time + standalones) and entitlement **composer** are Build 1; Stripe remains off until approved
+- Preserve `bookConfig` merge when updating billing fields on profiles
+- Legacy stays feature-flagged until multi-memorial shared storage is ready
+- No payment prompts on public memorial / tribute / condolence pages
+
+---
+
+*Last updated from Kalvettu memorial / tribute / media / book / billing workstreams. Prefer this file over ad-hoc chat memory when continuing product work.*

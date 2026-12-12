@@ -19,6 +19,11 @@ export default () => ({
     admins: process.env.DYNAMODB_ADMINS_TABLE ?? 'KalvettuAdmins',
     history: process.env.DYNAMODB_HISTORY_TABLE ?? 'KalvettuHistory',
     events: process.env.DYNAMODB_EVENTS_TABLE ?? 'KalvettuEvents',
+    billing: process.env.DYNAMODB_BILLING_TABLE ?? 'KalvettuBilling',
+  },
+  billing: {
+    legacyPlanEnabled: process.env.BILLING_LEGACY_PLAN_ENABLED ?? 'false',
+    stripeCheckoutEnabled: process.env.BILLING_STRIPE_CHECKOUT_ENABLED ?? 'false',
   },
   s3: {
     // App Runner historically used S3_BUCKET; local .env uses S3_BUCKET_NAME.

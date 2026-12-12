@@ -269,6 +269,14 @@ export class AuthService {
 
   // ---- Multiple admins, owner & per-memorial grants ----
 
+  /** True when email is the platform owner (billing grants, migrations). */
+  async isPlatformOwnerEmail(email: string): Promise<boolean> {
+    const normalized = email.trim().toLowerCase();
+    const admins = await this.db.scan<AdminRecord>(this.adminsTable());
+    const owner = this.ownerEmailOf(admins);
+    return Boolean(owner && owner === normalized);
+  }
+
   /** Email of the site owner: flagged isOwner, else earliest admin (legacy). */
   private ownerEmailOf(admins: AdminRecord[]): string | null {
     const flagged = admins.find((a) => a.isOwner);

@@ -77,6 +77,41 @@ aws dynamodb create-table \
   --region ap-southeast-2
 ```
 
+## KalvettuBilling
+
+Billing ledger for purchases, complimentary grants, quotes, webhook events
+(Build 1+). Optional until billing features are used — grants still update
+profile entitlement fields if this table is missing (best-effort put).
+
+**Access patterns (catalogue v2):**
+- `memorialId` + `sk = PURCHASE#{id}` — package / standalone / complimentary / grandfather
+- `memorialId` + `sk = QUOTE#{id}` — upgrade quotes
+- `memorialId` + `sk = WH#{eventId}` — Stripe webhook idempotency (Build 3)
+- Query all items for `memorialId` → entitlement composer unions active rows
+
+Purchases retain `catalogueVersion`, `features`, `limits` / `limitDelta`, `expiresAt`
+(null = open-ended). Profile `entitlementSnapshot` is a cache only.
+
+| Key | Type |
+|-----|------|
+| PK: `memorialId` | String |
+| SK: `sk` | String (`PURCHASE#…`, `GRANT#…`, `QUOTE#…`, `WH#…`, `AUDIT#…`) |
+
+```bash
+aws dynamodb create-table \
+  --table-name KalvettuBilling \
+  --attribute-definitions \
+    AttributeName=memorialId,AttributeType=S \
+    AttributeName=sk,AttributeType=S \
+  --key-schema \
+    AttributeName=memorialId,KeyType=HASH \
+    AttributeName=sk,KeyType=RANGE \
+  --billing-mode PAY_PER_REQUEST \
+  --region ap-southeast-2
+```
+
+Env: `DYNAMODB_BILLING_TABLE=KalvettuBilling`
+
 ## KalvettuEvents
 
 Memorial remembrance events + RSVPs. Required for the Events dashboard

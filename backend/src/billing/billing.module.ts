@@ -1,0 +1,32 @@
+import { Module, forwardRef } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module';
+import { HistoryModule } from '../history/history.module';
+import { GuardsModule } from '../common/guards/guards.module';
+import { BillingController } from './billing.controller';
+import { CatalogueService } from './catalogue/catalogue.service';
+import { EntitlementsService } from './entitlements/entitlements.service';
+import { GrantsService } from './grants/grants.service';
+import { GrandfatherService } from './migration/grandfather.service';
+import { QuotesService } from './quotes/quotes.service';
+import { PurchasesService } from './purchases/purchases.service';
+
+@Module({
+  imports: [forwardRef(() => AuthModule), HistoryModule, GuardsModule],
+  controllers: [BillingController],
+  providers: [
+    CatalogueService,
+    PurchasesService,
+    EntitlementsService,
+    GrantsService,
+    GrandfatherService,
+    QuotesService,
+  ],
+  exports: [
+    CatalogueService,
+    PurchasesService,
+    EntitlementsService,
+    GrantsService,
+    QuotesService,
+  ],
+})
+export class BillingModule {}

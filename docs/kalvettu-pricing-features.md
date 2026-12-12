@@ -1,5 +1,9 @@
 # Kalvettu — Pricing & Feature Matrix
 
+> **Superseded for implementation:** see **[`docs/billing/`](./billing/README.md)**  
+> (revised **USD** annual + one-time packages, standalones, entitlement composer, Stripe plan, migration).  
+> This file remains as earlier discussion only — do not use for prices or Free-tier limits.
+
 **Purpose:** Decide which features belong on which pricing tier.  
 **Status:** Draft for product discussion (prices are placeholders).  
 **Product:** Kalvettu memorial + digital கல்வெட்டு book (`kalvettu.tamilmarabu.com`)

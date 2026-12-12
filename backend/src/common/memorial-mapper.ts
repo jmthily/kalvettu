@@ -52,6 +52,14 @@ export interface MemorialDto {
   paymentMethod?: 'free' | 'bank_transfer' | 'card_manual';
   planSelectedAt?: string;
   planActivatedAt?: string;
+  planCatalogueVersion?: string;
+  entitlementSnapshot?: Record<string, unknown>;
+  hostingStatus?: 'ACTIVE' | 'READ_ONLY' | 'RECOVERY' | 'ARCHIVED';
+  hostingActivatedAt?: string;
+  hostingExpiresAt?: string;
+  grandfathered?: boolean;
+  billingAccountId?: string;
+  storageBytesUsed?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -219,6 +227,14 @@ export function toMemorial(p: ProfileRecord): MemorialDto {
     paymentMethod: p.paymentMethod,
     planSelectedAt: p.planSelectedAt,
     planActivatedAt: p.planActivatedAt,
+    planCatalogueVersion: p.planCatalogueVersion,
+    entitlementSnapshot: p.entitlementSnapshot,
+    hostingStatus: p.hostingStatus,
+    hostingActivatedAt: p.hostingActivatedAt,
+    hostingExpiresAt: p.hostingExpiresAt,
+    grandfathered: p.grandfathered,
+    billingAccountId: p.billingAccountId,
+    storageBytesUsed: p.storageBytesUsed,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
   };

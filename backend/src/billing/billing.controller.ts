@@ -1,0 +1,133 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { AdminAuthGuard } from '../auth/admin-auth.guard';
+import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
+import { CurrentUser } from '../auth/user.decorator';
+import type { AuthUserPayload } from '../common/types';
+import { CatalogueService } from './catalogue/catalogue.service';
+import { EntitlementsService } from './entitlements/entitlements.service';
+import { GrantsService } from './grants/grants.service';
+import { GrandfatherService } from './migration/grandfather.service';
+import { QuotesService } from './quotes/quotes.service';
+import {
+  ComplimentaryGrantDto,
+  CreateUpgradeQuoteDto,
+  GrandfatherMigrationDto,
+} from './dto/billing.dto';
+import type { CatalogueProduct } from './catalogue/product-catalogue.v2';
+
+function publicProduct(p: CatalogueProduct) {
+  return {
+    productId: p.productId,
+    kind: p.kind,
+    packageId: p.packageId,
+    nameEn: p.nameEn,
+    nameTa: p.nameTa,
+    descriptionEn: p.descriptionEn,
+    descriptionTa: p.descriptionTa,
+    currency: p.currency,
+    billingModels: p.billingModels,
+    prices: p.prices,
+    limits: p.limits,
+    limitDelta: p.limitDelta,
+    features: p.features,
+    active: p.active,
+    comingSoon: p.comingSoon ?? false,
+    recommended: p.recommended ?? false,
+    displayOrder: p.displayOrder,
+  };
+}
+
+@Controller('billing')
+export class BillingController {
+  constructor(
+    private readonly catalogue: CatalogueService,
+    private readonly entitlements: EntitlementsService,
+    private readonly grants: GrantsService,
+    private readonly grandfather: GrandfatherService,
+    private readonly quotes: QuotesService,
+  ) {}
+
+  /** Public catalogue for pricing UI (no secrets). */
+  @Get('catalogue')
+  getCatalogue() {
+    const cat = this.catalogue.getCatalogue();
+    const packages = this.catalogue.listPublicPackages();
+    return {
+      version: cat.version,
+      effectiveDate: cat.effectiveDate,
+      currency: cat.currency,
+      featureFlags: cat.featureFlags,
+      lifecycle: cat.lifecycle,
+      products: cat.products.map(publicProduct),
+      plans: packages.map((p) => ({
+        ...publicProduct(p),
+        id: p.packageId,
+        /** Convenience: one-time price for legacy clients. */
+        priceMinor: p.prices.oneTime?.priceMinor ?? 0,
+        hostingYears: p.prices.oneTime?.hostingYears ?? 0,
+        annualPriceMinor: p.prices.annual?.priceMinor,
+        oneTimePriceMinor: p.prices.oneTime?.priceMinor,
+      })),
+      standalones: this.catalogue.listPublicStandalones().map(publicProduct),
+    };
+  }
+
+  @Get('memorials/:id/entitlements')
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  async getMemorialEntitlements(@Param('id') id: string) {
+    const ent = await this.entitlements.getEffectiveEntitlementsById(id);
+    const upgradeOptions = await this.quotes.listUpgradeQuotes(id, 'one_time');
+    const upgradeOptionsAnnual = await this.quotes.listUpgradeQuotes(
+      id,
+      'annual',
+    );
+    return {
+      ...ent,
+      availableUpgrades: this.entitlements.getAvailableUpgrades(ent),
+      upgradeOptions,
+      upgradeOptionsAnnual,
+      storageAllowanceBytes: this.entitlements.getStorageAllowance(ent),
+    };
+  }
+
+  @Post('memorials/:id/quotes/upgrade')
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  async createUpgradeQuote(
+    @Param('id') id: string,
+    @Body() body: CreateUpgradeQuoteDto,
+  ) {
+    return this.quotes.createUpgradeQuote(
+      id,
+      body.toPlan,
+      body.billingInterval ?? 'one_time',
+    );
+  }
+
+  @Post('memorials/:id/grants/complimentary')
+  @UseGuards(AdminAuthGuard)
+  async grantComplimentary(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUserPayload,
+    @Body() body: ComplimentaryGrantDto,
+  ) {
+    return this.grants.grantComplimentary(id, user, body);
+  }
+
+  @Post('migrations/grandfather')
+  @UseGuards(AdminAuthGuard)
+  async grandfatherMigration(
+    @CurrentUser() user: AuthUserPayload,
+    @Body() body: GrandfatherMigrationDto,
+  ) {
+    const dryRun = body.dryRun !== false;
+    if (dryRun) return this.grandfather.dryRun(user);
+    return this.grandfather.apply(user);
+  }
+}

@@ -675,4 +675,42 @@ export const api = {
         { method: "POST", body: JSON.stringify({}) }
       ),
   },
+
+  billing: {
+    catalogue: () =>
+      apiFetch<{
+        version: string;
+        currency: string;
+        featureFlags: Record<string, boolean>;
+        plans: Array<Record<string, unknown>>;
+        standalones?: Array<Record<string, unknown>>;
+        products?: Array<Record<string, unknown>>;
+      }>("/billing/catalogue", {}, false),
+
+    entitlements: (memorialId: string) =>
+      apiFetch<Record<string, unknown>>(
+        `/billing/memorials/${memorialId}/entitlements`
+      ),
+
+    grantComplimentary: (
+      memorialId: string,
+      body: { planId: string; reason: string; expiresAt?: string }
+    ) =>
+      apiFetch<Record<string, unknown>>(
+        `/billing/memorials/${memorialId}/grants/complimentary`,
+        { method: "POST", body: JSON.stringify(body) }
+      ),
+
+    grandfather: (dryRun = true) =>
+      apiFetch<Record<string, unknown>>("/billing/migrations/grandfather", {
+        method: "POST",
+        body: JSON.stringify({ dryRun }),
+      }),
+
+    createUpgradeQuote: (memorialId: string, toPlan: string) =>
+      apiFetch<Record<string, unknown>>(
+        `/billing/memorials/${memorialId}/quotes/upgrade`,
+        { method: "POST", body: JSON.stringify({ toPlan }) }
+      ),
+  },
 };
