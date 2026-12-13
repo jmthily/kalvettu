@@ -131,6 +131,29 @@ export function TributeBookStyleEditor({
             </select>
           </label>
         </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <NumberStepper
+            label="From X"
+            suffix="px"
+            value={value.fromOffsetX ?? mergedStyle.fromOffsetX ?? 0}
+            min={-80}
+            max={80}
+            step={1}
+            onChange={(fromOffsetX) => patch({ fromOffsetX })}
+          />
+          <NumberStepper
+            label="From Y"
+            suffix="px"
+            value={value.fromOffsetY ?? mergedStyle.fromOffsetY ?? 0}
+            min={-80}
+            max={120}
+            step={1}
+            onChange={(fromOffsetY) => patch({ fromOffsetY })}
+          />
+        </div>
+        <p className="text-[10px] text-stone-400">
+          X: − left / + right · Y: − up / + down
+        </p>
       </div>
 
       <div className="space-y-1.5 rounded border border-stone-100 bg-stone-50/80 p-2">
@@ -215,50 +238,95 @@ export function TributeBookStyleEditor({
                 onChange={(metaFontSize) => patch({ metaFontSize })}
               />
             </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <NumberStepper
+                label="Labels X"
+                suffix="px"
+                value={value.metaOffsetX ?? mergedStyle.metaOffsetX ?? 0}
+                min={-80}
+                max={80}
+                step={1}
+                onChange={(metaOffsetX) => patch({ metaOffsetX })}
+              />
+              <NumberStepper
+                label="Labels Y"
+                suffix="px"
+                value={value.metaOffsetY ?? mergedStyle.metaOffsetY ?? 0}
+                min={-80}
+                max={120}
+                step={1}
+                onChange={(metaOffsetY) => patch({ metaOffsetY })}
+              />
+            </div>
           </>
         )}
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-3">
-        <NumberStepper
-          label="Body font"
-          suffix="px"
-          value={value.fontSize ?? mergedStyle.fontSize ?? 13}
-          min={4}
-          max={18}
-          step={0.5}
-          onChange={(fontSize) => patch({ fontSize })}
-        />
-        <label className="flex flex-col gap-0.5">
-          <span className="text-[10px] text-stone-500">Columns</span>
-          <select
-            value={value.columns ?? mergedStyle.columns ?? 1}
-            onChange={(e) =>
-              patch({ columns: Number(e.target.value) as 1 | 2 | 3 })
-            }
-            className="h-7 rounded border border-stone-300 bg-white px-1.5 text-xs"
-          >
-            <option value={1}>1 column</option>
-            <option value={2}>2 columns</option>
-            <option value={3}>3 columns</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-0.5">
-          <span className="text-[10px] text-stone-500">Pages</span>
-          <select
-            value={value.pageMode ?? mergedStyle.pageMode ?? "auto"}
-            onChange={(e) => {
-              const pageMode = e.target.value as "auto" | "one" | "two";
-              patch({ pageMode });
-              setPreviewPage(1);
-            }}
-            className="h-7 rounded border border-stone-300 bg-white px-1.5 text-xs"
-          >
-            <option value="auto">Auto (1 or 2)</option>
-            <option value="one">Force 1 page</option>
-            <option value="two">Force 2 pages</option>
-          </select>
-        </label>
+      <div className="space-y-1.5 rounded border border-stone-100 bg-stone-50/80 p-2">
+        <p className="text-[11px] font-medium text-stone-700">
+          Tribute message position
+        </p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <NumberStepper
+            label="Body font"
+            suffix="px"
+            value={value.fontSize ?? mergedStyle.fontSize ?? 13}
+            min={4}
+            max={18}
+            step={0.5}
+            onChange={(fontSize) => patch({ fontSize })}
+          />
+          <NumberStepper
+            label="Body X"
+            suffix="px"
+            value={value.bodyOffsetX ?? mergedStyle.bodyOffsetX ?? 0}
+            min={-80}
+            max={80}
+            step={1}
+            onChange={(bodyOffsetX) => patch({ bodyOffsetX })}
+          />
+          <NumberStepper
+            label="Body Y"
+            suffix="px"
+            value={value.bodyOffsetY ?? mergedStyle.bodyOffsetY ?? 0}
+            min={-40}
+            max={160}
+            step={1}
+            onChange={(bodyOffsetY) => patch({ bodyOffsetY })}
+          />
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="flex flex-col gap-0.5">
+            <span className="text-[10px] text-stone-500">Columns</span>
+            <select
+              value={value.columns ?? mergedStyle.columns ?? 1}
+              onChange={(e) =>
+                patch({ columns: Number(e.target.value) as 1 | 2 | 3 })
+              }
+              className="h-7 rounded border border-stone-300 bg-white px-1.5 text-xs"
+            >
+              <option value={1}>1 column</option>
+              <option value={2}>2 columns</option>
+              <option value={3}>3 columns</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-0.5">
+            <span className="text-[10px] text-stone-500">Pages</span>
+            <select
+              value={value.pageMode ?? mergedStyle.pageMode ?? "auto"}
+              onChange={(e) => {
+                const pageMode = e.target.value as "auto" | "one" | "two";
+                patch({ pageMode });
+                setPreviewPage(1);
+              }}
+              className="h-7 rounded border border-stone-300 bg-white px-1.5 text-xs"
+            >
+              <option value="auto">Auto (1 or 2)</option>
+              <option value="one">Force 1 page</option>
+              <option value="two">Force 2 pages</option>
+            </select>
+          </label>
+        </div>
       </div>
 
       <div className="space-y-1.5 border-t border-stone-100 pt-2">

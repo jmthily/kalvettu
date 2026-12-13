@@ -123,13 +123,28 @@ export function TributeCard({
   const inlineMeta = [...metaParts, ...(dateLabel ? [dateLabel] : [])].join(
     " · "
   );
+  const fromOffsetX = bookStyle?.fromOffsetX ?? 0;
+  const fromOffsetY = bookStyle?.fromOffsetY ?? 0;
+  const metaOffsetX = bookStyle?.metaOffsetX ?? 0;
+  const metaOffsetY = bookStyle?.metaOffsetY ?? 0;
+  const bodyOffsetX = bookStyle?.bodyOffsetX ?? 0;
+  const bodyOffsetY = bookStyle?.bodyOffsetY ?? 0;
+
+  function nudgeStyle(x: number, y: number): CSSProperties | undefined {
+    if (!x && !y) return undefined;
+    return { transform: `translate(${x}px, ${y}px)` };
+  }
+
   const fromStyle: CSSProperties = {
     ...(fromFontSize ? { fontSize: `${fromFontSize}px` } : {}),
     textAlign: fromAlign,
+    ...nudgeStyle(fromOffsetX, fromOffsetY),
   };
   const metaStyle: CSSProperties = {
     ...(metaFontSize ? { fontSize: `${metaFontSize}px` } : {}),
+    ...nudgeStyle(metaOffsetX, metaOffsetY),
   };
+  const bodyNudge = nudgeStyle(bodyOffsetX, bodyOffsetY);
 
   function renderFromHeading() {
     if (!fromName) return null;
@@ -151,6 +166,42 @@ export function TributeCard({
     return (
       <p className="break-words font-medium text-maroon-800" style={fromStyle}>
         Tribute from {fromName}
+      </p>
+    );
+  }
+
+  function renderMetaBlock() {
+    if (!hasMeta) return null;
+    if (metaLayout === "beside") {
+      return (
+        <p
+          className="max-w-[55%] shrink-0 text-right leading-snug text-stone-500"
+          style={metaStyle}
+        >
+          {inlineMeta}
+        </p>
+      );
+    }
+    if (metaLayout === "stack") {
+      return (
+        <div style={metaStyle}>
+          {metaParts.map((part) => (
+            <p key={part} className="break-words leading-snug text-stone-500">
+              {part}
+            </p>
+          ))}
+          {dateLabel && (
+            <time className="leading-snug text-stone-400">{dateLabel}</time>
+          )}
+        </div>
+      );
+    }
+    return (
+      <p
+        className="mt-0.5 break-words leading-snug text-stone-500"
+        style={metaStyle}
+      >
+        {inlineMeta}
       </p>
     );
   }
@@ -190,53 +241,19 @@ export function TributeCard({
         ) : metaLayout === "beside" ? (
           <div className="mb-2.5 flex items-start justify-between gap-2 border-b border-stone-200/50 pb-1.5">
             <div className="min-w-0 flex-1">{renderFromHeading()}</div>
-            {hasMeta && (
-              <p
-                className="max-w-[55%] shrink-0 text-right leading-snug text-stone-500"
-                style={metaStyle}
-              >
-                {inlineMeta}
-              </p>
-            )}
-          </div>
-        ) : metaLayout === "stack" ? (
-          <div className="mb-2.5 flex flex-col gap-0.5">
-            {renderFromHeading()}
-            {metaParts.map((part) => (
-              <p
-                key={part}
-                className="break-words leading-snug text-stone-500"
-                style={metaStyle}
-              >
-                {part}
-              </p>
-            ))}
-            {dateLabel && (
-              <time
-                className="leading-snug text-stone-400"
-                style={metaStyle}
-              >
-                {dateLabel}
-              </time>
-            )}
+            {renderMetaBlock()}
           </div>
         ) : (
-          <div className="mb-2.5">
+          <div className="mb-2.5 flex flex-col gap-0.5">
             {renderFromHeading()}
-            {hasMeta && (
-              <p
-                className="mt-0.5 break-words leading-snug text-stone-500"
-                style={metaStyle}
-              >
-                {inlineMeta}
-              </p>
-            )}
+            {renderMetaBlock()}
           </div>
         )}
         <div
           className="min-w-0 flex-1"
           style={{
             ...(fontSize ? { fontSize: `${fontSize}px` } : {}),
+            ...bodyNudge,
             ...(columns > 1
               ? {
                   columnCount: columns,

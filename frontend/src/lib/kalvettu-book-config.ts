@@ -619,6 +619,10 @@ export interface TributeBookPageStyle {
   fromFontSize?: number;
   /** Horizontal alignment of the from line. */
   fromAlign?: "left" | "center" | "right";
+  /** Nudge the “from” name left/right (px; negative = left). */
+  fromOffsetX?: number;
+  /** Nudge the “from” name up/down (px; positive = down). */
+  fromOffsetY?: number;
   /** Show relationship / location / date under the name (default true). */
   showMeta?: boolean;
   /** Include relationship when showMeta is on (default true). */
@@ -636,8 +640,16 @@ export interface TributeBookPageStyle {
   metaLayout?: TributeMetaLayout;
   /** Font size for the meta line only (px). Defaults slightly smaller than body. */
   metaFontSize?: number;
+  /** Nudge relationship / location / date left/right (px). */
+  metaOffsetX?: number;
+  /** Nudge relationship / location / date up/down (px; positive = down). */
+  metaOffsetY?: number;
   /** Body font size in px at A5 canvas (about 4–18). Smaller fits more on one page. */
   fontSize?: number;
+  /** Nudge the tribute message left/right (px). */
+  bodyOffsetX?: number;
+  /** Nudge the tribute message up/down (px; positive = down). */
+  bodyOffsetY?: number;
   /** Text columns on the A5 leaf. */
   columns?: 1 | 2 | 3;
   /** Background picture for this tribute page (`media:<id>` or static path). */
