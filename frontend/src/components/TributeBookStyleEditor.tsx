@@ -60,18 +60,78 @@ export function TributeBookStyleEditor({
 
   const controls = (
     <div className="space-y-2">
-      <label className="block">
-        <span className="text-[10px] font-medium text-stone-600">
-          From (shown on the book page)
-        </span>
-        <input
-          type="text"
-          value={value.fromName ?? ""}
-          onChange={(e) => patch({ fromName: e.target.value || undefined })}
-          placeholder={defaultFromName || "e.g. Family / Cousin Anbu"}
-          className="mt-0.5 w-full rounded border border-stone-300 px-2 py-1.5 text-xs"
-        />
-      </label>
+      <div className="space-y-1.5 rounded border border-stone-100 bg-stone-50/80 p-2">
+        <p className="text-[11px] font-medium text-stone-700">
+          “Tribute from …” line
+        </p>
+        <label className="block">
+          <span className="text-[10px] text-stone-500">
+            Name text (optional override)
+          </span>
+          <input
+            type="text"
+            value={value.fromName ?? ""}
+            onChange={(e) => patch({ fromName: e.target.value || undefined })}
+            placeholder={defaultFromName || "e.g. Family / Cousin Anbu"}
+            className="mt-0.5 w-full rounded border border-stone-300 px-2 py-1.5 text-xs"
+          />
+        </label>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <label className="flex flex-col gap-0.5">
+            <span className="text-[10px] text-stone-500">From layout</span>
+            <select
+              value={value.fromLayout ?? mergedStyle.fromLayout ?? "inline"}
+              onChange={(e) =>
+                patch({
+                  fromLayout: e.target.value as
+                    | "inline"
+                    | "stack"
+                    | "nameOnly",
+                })
+              }
+              className="h-7 rounded border border-stone-300 bg-white px-1.5 text-xs"
+            >
+              <option value="inline">One line</option>
+              <option value="stack">Split: label + name</option>
+              <option value="nameOnly">Name only</option>
+            </select>
+          </label>
+          <NumberStepper
+            label="From font"
+            suffix="px"
+            value={
+              value.fromFontSize ??
+              mergedStyle.fromFontSize ??
+              Math.max(
+                5,
+                Math.round(
+                  (value.fontSize ?? mergedStyle.fontSize ?? 13) * 1.05 * 2
+                ) / 2
+              )
+            }
+            min={5}
+            max={20}
+            step={0.5}
+            onChange={(fromFontSize) => patch({ fromFontSize })}
+          />
+          <label className="flex flex-col gap-0.5">
+            <span className="text-[10px] text-stone-500">Align</span>
+            <select
+              value={value.fromAlign ?? mergedStyle.fromAlign ?? "left"}
+              onChange={(e) =>
+                patch({
+                  fromAlign: e.target.value as "left" | "center" | "right",
+                })
+              }
+              className="h-7 rounded border border-stone-300 bg-white px-1.5 text-xs"
+            >
+              <option value="left">Left</option>
+              <option value="center">Center</option>
+              <option value="right">Right</option>
+            </select>
+          </label>
+        </div>
+      </div>
 
       <div className="space-y-1.5 rounded border border-stone-100 bg-stone-50/80 p-2">
         <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-stone-700">

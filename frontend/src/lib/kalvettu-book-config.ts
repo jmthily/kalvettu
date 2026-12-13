@@ -600,9 +600,25 @@ export interface BookPageBackgroundConfig {
 /** How relationship / location / date sit under the “from” name. */
 export type TributeMetaLayout = "inline" | "stack" | "beside";
 
+/**
+ * How the “Tribute from …” heading is laid out (style only — not the name text):
+ * - inline — “Tribute from Name” on one row
+ * - stack — “Tribute from” on row 1, name on row 2 (better for long names)
+ * - nameOnly — show the name alone (no “Tribute from” prefix)
+ */
+export type TributeFromLayout = "inline" | "stack" | "nameOnly";
+
 export interface TributeBookPageStyle {
   /** Displayed “from” name on the book page (defaults to tribute.name). */
   fromName?: string;
+  /**
+   * From-line layout (default inline). Controls rows / prefix — not the name content.
+   */
+  fromLayout?: TributeFromLayout;
+  /** Font size for the “Tribute from …” line only (px). */
+  fromFontSize?: number;
+  /** Horizontal alignment of the from line. */
+  fromAlign?: "left" | "center" | "right";
   /** Show relationship / location / date under the name (default true). */
   showMeta?: boolean;
   /** Include relationship when showMeta is on (default true). */

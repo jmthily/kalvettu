@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { api } from "@/lib/api";
 import type { Tribute } from "@/lib/types";
 import type { TributeBookPageStyle } from "@/lib/kalvettu-book-config";
@@ -89,6 +89,8 @@ export function TributeCard({
   const displayContent = contentOverride ?? tribute.message;
   const fromName =
     bookStyle?.fromName?.trim() || tribute.name?.trim() || "";
+  const fromLayout = bookStyle?.fromLayout ?? "inline";
+  const fromAlign = bookStyle?.fromAlign ?? "left";
   const showMeta = bookStyle?.showMeta !== false;
   const showRelationship = bookStyle?.showRelationship !== false;
   const showLocation = bookStyle?.showLocation !== false;
@@ -96,6 +98,9 @@ export function TributeCard({
   const metaLayout = bookStyle?.metaLayout ?? "inline";
   const columns = bookStyle?.columns ?? 1;
   const fontSize = bookStyle?.fontSize;
+  const fromFontSize =
+    bookStyle?.fromFontSize ??
+    (fontSize ? Math.max(5, Math.round(fontSize * 1.05 * 2) / 2) : undefined);
   const metaFontSize =
     bookStyle?.metaFontSize ??
     (fontSize ? Math.max(4, Math.round(fontSize * 0.85 * 2) / 2) : undefined);
@@ -118,9 +123,37 @@ export function TributeCard({
   const inlineMeta = [...metaParts, ...(dateLabel ? [dateLabel] : [])].join(
     " · "
   );
-  const metaStyle = metaFontSize
-    ? { fontSize: `${metaFontSize}px` }
-    : undefined;
+  const fromStyle: CSSProperties = {
+    ...(fromFontSize ? { fontSize: `${fromFontSize}px` } : {}),
+    textAlign: fromAlign,
+  };
+  const metaStyle: CSSProperties = {
+    ...(metaFontSize ? { fontSize: `${metaFontSize}px` } : {}),
+  };
+
+  function renderFromHeading() {
+    if (!fromName) return null;
+    if (fromLayout === "nameOnly") {
+      return (
+        <p className="break-words font-medium text-maroon-800" style={fromStyle}>
+          {fromName}
+        </p>
+      );
+    }
+    if (fromLayout === "stack") {
+      return (
+        <div style={fromStyle}>
+          <p className="break-words font-medium text-maroon-800">Tribute from</p>
+          <p className="break-words font-medium text-maroon-800">{fromName}</p>
+        </div>
+      );
+    }
+    return (
+      <p className="break-words font-medium text-maroon-800" style={fromStyle}>
+        Tribute from {fromName}
+      </p>
+    );
+  }
 
   return (
     <div
@@ -156,13 +189,7 @@ export function TributeCard({
           </div>
         ) : metaLayout === "beside" ? (
           <div className="mb-2.5 flex items-start justify-between gap-2 border-b border-stone-200/50 pb-1.5">
-            <div className="min-w-0 flex-1">
-              {fromName && (
-                <p className="break-words font-medium text-maroon-800">
-                  Tribute from {fromName}
-                </p>
-              )}
-            </div>
+            <div className="min-w-0 flex-1">{renderFromHeading()}</div>
             {hasMeta && (
               <p
                 className="max-w-[55%] shrink-0 text-right leading-snug text-stone-500"
@@ -174,11 +201,7 @@ export function TributeCard({
           </div>
         ) : metaLayout === "stack" ? (
           <div className="mb-2.5 flex flex-col gap-0.5">
-            {fromName && (
-              <p className="break-words font-medium text-maroon-800">
-                Tribute from {fromName}
-              </p>
-            )}
+            {renderFromHeading()}
             {metaParts.map((part) => (
               <p
                 key={part}
@@ -199,11 +222,7 @@ export function TributeCard({
           </div>
         ) : (
           <div className="mb-2.5">
-            {fromName && (
-              <p className="break-words font-medium text-maroon-800">
-                Tribute from {fromName}
-              </p>
-            )}
+            {renderFromHeading()}
             {hasMeta && (
               <p
                 className="mt-0.5 break-words leading-snug text-stone-500"
