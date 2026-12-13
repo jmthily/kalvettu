@@ -112,6 +112,27 @@ aws dynamodb create-table \
 
 Env: `DYNAMODB_BILLING_TABLE=KalvettuBilling`
 
+## KalvettuHymnLibrary
+
+Shared Thevaram / thothirappadalkal text pool. Admins can request new
+entries; corrections to existing approved hymns require curator approval
+(`HYMN_LIBRARY_CURATOR_EMAIL`, default `maithily.jenosan@gmail.com`).
+
+| Key | Type |
+|-----|------|
+| PK: `hymnId` | String |
+
+```bash
+aws dynamodb create-table \
+  --table-name KalvettuHymnLibrary \
+  --attribute-definitions AttributeName=hymnId,AttributeType=S \
+  --key-schema AttributeName=hymnId,KeyType=HASH \
+  --billing-mode PAY_PER_REQUEST \
+  --region ap-southeast-2
+```
+
+Env: `DYNAMODB_HYMN_LIBRARY_TABLE=KalvettuHymnLibrary`
+
 ## KalvettuEvents
 
 Memorial remembrance events + RSVPs. Required for the Events dashboard

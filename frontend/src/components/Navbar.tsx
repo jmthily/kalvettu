@@ -176,6 +176,11 @@ export function DashboardNav() {
     { href: "/dashboard/memorials", label: "Memorials", short: "Mem" },
     { href: "/dashboard/memorials/new", label: "Create New", short: "New" },
     { href: "/dashboard/admins", label: "Admins", short: "Adm" },
+    {
+      href: "/dashboard/hymn-library",
+      label: "Hymn pool",
+      short: "Hym",
+    },
     { href: "/dashboard/change-password", label: "Change password", short: "Pwd" },
   ];
 

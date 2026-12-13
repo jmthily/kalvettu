@@ -20,6 +20,12 @@ export default () => ({
     history: process.env.DYNAMODB_HISTORY_TABLE ?? 'KalvettuHistory',
     events: process.env.DYNAMODB_EVENTS_TABLE ?? 'KalvettuEvents',
     billing: process.env.DYNAMODB_BILLING_TABLE ?? 'KalvettuBilling',
+    hymnLibrary:
+      process.env.DYNAMODB_HYMN_LIBRARY_TABLE ?? 'KalvettuHymnLibrary',
+  },
+  hymnLibrary: {
+    curatorEmail:
+      process.env.HYMN_LIBRARY_CURATOR_EMAIL ?? 'maithily.jenosan@gmail.com',
   },
   billing: {
     legacyPlanEnabled: process.env.BILLING_LEGACY_PLAN_ENABLED ?? 'false',

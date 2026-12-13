@@ -713,4 +713,52 @@ export const api = {
         { method: "POST", body: JSON.stringify({ toPlan }) }
       ),
   },
+
+  hymnLibrary: {
+    list: (category?: string) =>
+      apiFetch<{
+        items: import("@/lib/hymn-library").HymnLibraryItem[];
+        curatorEmail: string;
+        isCurator: boolean;
+      }>(
+        `/hymn-library${category ? `?category=${encodeURIComponent(category)}` : ""}`
+      ),
+
+    listPending: () =>
+      apiFetch<{
+        items: import("@/lib/hymn-library").HymnLibraryItem[];
+        curatorEmail: string;
+        isCurator: boolean;
+      }>("/hymn-library?pending=1"),
+
+    propose: (body: {
+      category: string;
+      title: string;
+      tamilTitle?: string;
+      text: string;
+      targetHymnId?: string;
+      memorialId?: string;
+      memorialName?: string;
+      note?: string;
+    }) =>
+      apiFetch<{
+        item: import("@/lib/hymn-library").HymnLibraryItem;
+        appliedImmediately: boolean;
+      }>("/hymn-library/propose", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+
+    approve: (hymnId: string) =>
+      apiFetch<import("@/lib/hymn-library").HymnLibraryItem>(
+        `/hymn-library/${encodeURIComponent(hymnId)}/approve`,
+        { method: "POST" }
+      ),
+
+    reject: (hymnId: string) =>
+      apiFetch<{ success: boolean }>(
+        `/hymn-library/${encodeURIComponent(hymnId)}/reject`,
+        { method: "POST" }
+      ),
+  },
 };

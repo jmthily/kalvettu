@@ -51,6 +51,9 @@ import {
   resolveCoverImageSrc,
 } from "@/components/KalvettuCoverDesigner";
 import { NumberStepper } from "@/components/NumberStepper";
+import { SectionSaveBar } from "@/components/SectionSaveBar";
+import { HymnLibraryControls } from "@/components/HymnLibraryControls";
+import { categoryForThothiramKey } from "@/lib/hymn-library";
 import {
   KalvettuSectionEditor,
   KalvettuSectionPageView,
@@ -937,10 +940,16 @@ export default function MemorialKalvettuPage() {
               </span>
             </div>
           </div>
+          <SectionSaveBar
+            onSave={handleSave}
+            saving={saving}
+            dirty={dirty}
+          />
         </section>
 
         {/* 1. Front Cover Page Designer */}
         {memorial && frontCover && (
+          <>
           <KalvettuCoverDesigner
             title="1. Front Cover Page Design (முன் அட்டை)"
             subtitle="Default 2-image layout or click Customize design to drag images, resize words, and edit Tamil/English text."
@@ -957,6 +966,8 @@ export default function MemorialKalvettuPage() {
               markDirty();
             }}
           />
+          <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
+          </>
         )}
 
         {/* Book-wide ornamental page frame (carried to every leaf; overridable per section) */}
@@ -998,9 +1009,11 @@ export default function MemorialKalvettuPage() {
               );
             })}
           </div>
+          <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </section>
 
         {/* 2. Samarpanam — full formatting, image positioning, live A5 preview & freeform canvas */}
+        <div className="space-y-0">
         <KalvettuSectionEditor
           title="2. சமர்ப்பணம் (Samarpanam)"
           pageHeading="சமர்ப்பணம்"
@@ -1029,6 +1042,8 @@ export default function MemorialKalvettuPage() {
           }}
         />
         {renderSectionExtraPages("samarpanam", "சமர்ப்பணம்", "ta")}
+        <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
+        </div>
 
         {/* 3. Memorial Profile Photo with திதி வெண்பா + Live A5 Preview */}
         <section
@@ -1634,6 +1649,7 @@ export default function MemorialKalvettuPage() {
             )}
           </div>
           )}
+          <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </section>
 
         {/* 4. தோத்திரப் பாடல்கள் (4.1 - 4.7) — unified editors + default hymn contents */}
@@ -1646,7 +1662,15 @@ export default function MemorialKalvettuPage() {
               <p className="text-xs text-stone-500">
                 Defaults included for 4.1–4.7 (multi-page where noted). Edit
                 freely — words, full-frame image, or combination with Tamil /
-                English. Add another page next to any hymn.
+                English. Add another page next to any hymn. Shared தேவாரம் /
+                thothiram texts live in the{" "}
+                <Link
+                  href="/dashboard/hymn-library"
+                  className="underline hover:text-maroon-800"
+                >
+                  hymn pool
+                </Link>
+                .
               </p>
             </div>
             <button
@@ -1723,6 +1747,17 @@ export default function MemorialKalvettuPage() {
                     });
                     setStyleOf(secId, {});
                     markDirty();
+                  }}
+                />
+
+                <HymnLibraryControls
+                  category={categoryForThothiramKey(sec.key)}
+                  currentText={data?.text ?? ""}
+                  currentTitle={sec.tamilTitle}
+                  memorialId={id}
+                  memorialName={memorial?.fullName}
+                  onApplyText={(text) => {
+                    updateThothiram(sec.key, { text });
                   }}
                 />
 
@@ -1850,12 +1885,20 @@ export default function MemorialKalvettuPage() {
                     + Add another page for {sec.tamilTitle}
                   </button>
                 </div>
+                <SectionSaveBar
+                  onSave={handleSave}
+                  saving={saving}
+                  dirty={dirty}
+                  label={`Save ${sec.code}`}
+                />
               </div>
             );
           })}
+          <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </div>
 
         {/* 5. Biography & Memories / Tributes */}
+        <div className="space-y-0">
         <KalvettuSectionEditor
           title="5. Biography / Life Story"
           pageHeading="Biography"
@@ -1882,6 +1925,8 @@ export default function MemorialKalvettuPage() {
           }}
         />
         {renderSectionExtraPages("biography", "Biography", "en")}
+        <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
+        </div>
 
         {/* Tributes section */}
         <section
@@ -2058,6 +2103,7 @@ export default function MemorialKalvettuPage() {
           )}
           </div>
           )}
+          <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </section>
 
         {/* 6. Photos to upload / include */}
@@ -2208,9 +2254,11 @@ export default function MemorialKalvettuPage() {
           )}
           </div>
           )}
+          <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </section>
 
         {/* 7. Gratitude: 7.1 Tamil & 7.2 English */}
+        <div className="space-y-0">
         <KalvettuSectionEditor
           title="7.1 நன்றி நவிலல் (Tamil)"
           pageHeading="நன்றி நவிலல்"
@@ -2272,8 +2320,11 @@ export default function MemorialKalvettuPage() {
           "Acknowledgements",
           "en"
         )}
+        <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
+        </div>
 
         {/* 8. Oorchirappu */}
+        <div className="space-y-0">
         <KalvettuSectionEditor
           title="8. ஊர்ச்சிறப்பு (Oorchirappu)"
           pageHeading="ஊர்ச்சிறப்பு"
@@ -2302,8 +2353,11 @@ export default function MemorialKalvettuPage() {
           }}
         />
         {renderSectionExtraPages("oorchirappu", "ஊர்ச்சிறப்பு", "ta")}
+        <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
+        </div>
 
         {/* Optional Mudivurai + 9. Vamsavali / Family Tree */}
+        <div className="space-y-0">
         <KalvettuSectionEditor
           title="முடிவுரை (Mudivurai — optional)"
           pageHeading="முடிவுரை"
@@ -2332,6 +2386,8 @@ export default function MemorialKalvettuPage() {
           }}
         />
         {renderSectionExtraPages("mudivurai", "முடிவுரை", "ta")}
+        <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
+        </div>
 
         <section
           className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-4 transition ${
@@ -2365,6 +2421,9 @@ export default function MemorialKalvettuPage() {
           >
             Edit Family Tree →
           </Link>
+          <div className="w-full">
+            <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
+          </div>
         </section>
 
         {/* Custom Pages (images, diagrams, formatted text, freeform A5 canvas) */}
@@ -2581,9 +2640,11 @@ export default function MemorialKalvettuPage() {
               ))}
             </div>
           ))}
+          <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </section>
 
         {/* 10. Back Cover Page — கீதாசாரம் (Keethasaram) */}
+        <>
         <KalvettuCoverDesigner
           title="10. Back Cover Page — கீதாசாரம் (Keethasaram)"
           subtitle="Last page / back cover of the Kalvettu book. Pre-filled with கீதாசாரம் — drag, resize, or edit any text and image."
@@ -2600,6 +2661,8 @@ export default function MemorialKalvettuPage() {
             markDirty();
           }}
         />
+        <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
+        </>
       </div>
 
       <div className="sticky bottom-3 mt-6 flex flex-col gap-2 rounded-xl border border-stone-200 bg-white/95 p-3 shadow-md backdrop-blur sm:flex-row sm:items-center sm:justify-between">

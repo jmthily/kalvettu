@@ -231,6 +231,73 @@ The Kalvettu Family`;
       }),
     );
   }
+  async sendHymnLibraryReviewEmail(
+    email: string,
+    payload: {
+      kind: 'new' | 'correction';
+      title: string;
+      category: string;
+      proposedByEmail: string;
+      memorialName?: string;
+      note?: string;
+      preview: string;
+      reviewUrl: string;
+    },
+  ): Promise<void> {
+    const kindLabel =
+      payload.kind === 'correction'
+        ? 'correction to an existing hymn'
+        : 'new hymn for the shared pool';
+    const subject = `Kalvettu hymn library: review ${kindLabel} — ${payload.title}`;
+    const text = `A Kalvettu admin proposed a ${kindLabel}.
+
+Title: ${payload.title}
+Category: ${payload.category}
+Proposed by: ${payload.proposedByEmail}${
+      payload.memorialName ? `\nMemorial: ${payload.memorialName}` : ''
+    }${payload.note ? `\nNote: ${payload.note}` : ''}
+
+Preview:
+${payload.preview}
+
+Review and approve or reject:
+${payload.reviewUrl}
+
+Only ${email} can publish corrections to the shared Thevaram / thothirappadalkal pool.`;
+
+    const html = `<p>A Kalvettu admin proposed a <strong>${kindLabel}</strong>.</p>
+<p><strong>Title:</strong> ${payload.title}<br/>
+<strong>Category:</strong> ${payload.category}<br/>
+<strong>Proposed by:</strong> ${payload.proposedByEmail}${
+      payload.memorialName
+        ? `<br/><strong>Memorial:</strong> ${payload.memorialName}`
+        : ''
+    }${payload.note ? `<br/><strong>Note:</strong> ${payload.note}` : ''}</p>
+<pre style="white-space:pre-wrap;background:#faf7f2;padding:12px;border-radius:8px;font-size:13px;">${payload.preview
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')}</pre>
+<p><a href="${payload.reviewUrl}">Review pending hymns</a></p>
+<p>Only the curator can publish corrections to the shared Thevaram / thothirappadalkal pool.</p>`;
+
+    if (this.useDevConsole()) {
+      console.log(
+        `[SES] Hymn library review to ${email}: ${payload.kind} “${payload.title}” → ${payload.reviewUrl}`,
+      );
+      return;
+    }
+
+    await this.client.send(
+      new SendEmailCommand({
+        Source: this.fromEmail,
+        Destination: { ToAddresses: [email] },
+        Message: {
+          Subject: { Data: subject },
+          Body: { Text: { Data: text }, Html: { Data: html } },
+        },
+      }),
+    );
+  }
+
   async sendEventReminderEmail(
     email: string,
     memorialName: string,
