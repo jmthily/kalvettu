@@ -140,6 +140,8 @@ export default function MemorialKalvettuPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  /** Share QR for online book: view vs print / Save as PDF. */
+  const [bookQrMode, setBookQrMode] = useState<"view" | "print" | null>(null);
 
   // Collapsible panels (all collapsed by default for a clean overview)
   const [openInnerCover, setOpenInnerCover] = useState(false);
@@ -704,6 +706,13 @@ export default function MemorialKalvettuPage() {
             >
               Open book &amp; print options
             </Link>
+            <button
+              type="button"
+              onClick={() => setBookQrMode("view")}
+              className="inline-flex justify-center rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-800 hover:bg-stone-50"
+            >
+              Share QR code
+            </button>
           </div>
         </div>
       )}
@@ -2852,6 +2861,112 @@ export default function MemorialKalvettuPage() {
           {saving ? "Saving…" : "Save Kalvettu"}
         </button>
       </div>
+
+      {memorial && bookQrMode && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setBookQrMode(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-6 text-center shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="font-serif text-xl text-maroon-900">
+              Share Kalvettu book QR
+            </h3>
+            <p className="mt-1 text-sm text-stone-600">{memorial.fullName}</p>
+
+            <div className="mt-3 flex justify-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setBookQrMode("view")}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                  bookQrMode === "view"
+                    ? "border-maroon-600 bg-maroon-700 text-white"
+                    : "border-stone-300 bg-white text-stone-700"
+                }`}
+              >
+                View book
+              </button>
+              <button
+                type="button"
+                onClick={() => setBookQrMode("print")}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                  bookQrMode === "print"
+                    ? "border-maroon-600 bg-maroon-700 text-white"
+                    : "border-stone-300 bg-white text-stone-700"
+                }`}
+              >
+                Print / Save PDF
+              </button>
+            </div>
+
+            {(() => {
+              const origin =
+                typeof window !== "undefined" ? window.location.origin : "";
+              const path =
+                bookQrMode === "print"
+                  ? `/memorial/${memorial.slug}?view=book&print=1`
+                  : `/memorial/${memorial.slug}?view=book`;
+              const url = `${origin}${path}`;
+              const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=${encodeURIComponent(url)}`;
+              return (
+                <>
+                  <div className="my-4 flex justify-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={qrSrc}
+                      alt="Kalvettu book QR code"
+                      className="h-64 w-64 rounded-lg border border-stone-200 bg-white p-2"
+                    />
+                  </div>
+                  <p className="break-all text-[11px] text-stone-500">{url}</p>
+                  <p className="mt-2 text-xs text-stone-600">
+                    {bookQrMode === "print"
+                      ? "Opens the book with print options — use the browser’s Print → Save as PDF to download."
+                      : "Opens the online page-turn Kalvettu book on any phone or computer."}
+                  </p>
+                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(url);
+                        setMessage("Book link copied.");
+                      }}
+                      className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-50"
+                    >
+                      Copy link
+                    </button>
+                    <a
+                      href={qrSrc}
+                      download={`kalvettu-${memorial.slug}-qr.png`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-50"
+                    >
+                      Download QR image
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="rounded-lg bg-maroon-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-maroon-800"
+                    >
+                      Print QR
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBookQrMode(null)}
+                      className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-50"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
