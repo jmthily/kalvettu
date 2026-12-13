@@ -2023,6 +2023,8 @@ export default function MemorialKalvettuPage() {
               value={tributesBook.defaults ?? {}}
               media={allMedia}
               onUploadImage={uploadKalvettuImage}
+              tribute={approved[0] ?? null}
+              defaultFromName={approved[0]?.name || "Sample tribute"}
               onChange={(next) => {
                 setTributesBook((prev) => ({ ...prev, defaults: next }));
                 markDirty();
@@ -2166,9 +2168,11 @@ export default function MemorialKalvettuPage() {
                     <div className="mt-2 border-t border-stone-100 pt-2">
                       <TributeBookStyleEditor
                         value={perStyle}
+                        baseStyle={tributesBook.defaults}
                         defaultFromName={t.name || undefined}
                         media={allMedia}
                         onUploadImage={uploadKalvettuImage}
+                        tribute={t}
                         onChange={(next) => {
                           setTributesBook((prev) => ({
                             ...prev,
