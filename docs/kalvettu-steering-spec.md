@@ -74,7 +74,7 @@ Fields on memorial / profile (when present):
 | `bookPhotoMode` | `all` \| `selected` |
 | `bookSelectedPhotoIds` | Media IDs used when mode is `selected` |
 | `bookTributeMode` | `all` \| `selected` — which tributes appear in the online / print Kalvettu |
-| `bookTributeIds` | Ordered tribute IDs when mode is `selected` (each tribute is its own book page) |
+| `bookTributeIds` | Ordered tribute IDs when mode is `selected` (default: one tribute per leaf; `tributesBook.sharedPages` can stack 2+) |
 
 Cover page always comes first. Empty sections are skipped.
 

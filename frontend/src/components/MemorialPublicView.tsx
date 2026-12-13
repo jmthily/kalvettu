@@ -37,7 +37,11 @@ import {
   normalizeSectionOrder,
   type MemorialSectionKey,
 } from "@/lib/memorial-sections";
-import { orderBookTributes, splitTributeForBook } from "@/lib/book-tributes";
+import {
+  groupTributesIntoLeaves,
+  orderBookTributes,
+  splitTributeForBook,
+} from "@/lib/book-tributes";
 import {
   THOTHIRAM_SECTIONS,
   buildDefaultBackCover,
@@ -1882,8 +1886,85 @@ function BookMemorial({
         isSectionVisible(bookCfg, "tributes") &&
         bookTributes.length > 0
       ) {
-        // Each tribute starts cleanly on its own A5 page (1 full page, or 2 full pages if long).
-        bookTributes.forEach((t, tributeIndex) => {
+        // One leaf per tribute, or several tributes stacked when connected via sharedPages.
+        const leaves = groupTributesIntoLeaves(
+          bookTributes,
+          bookCfg.tributesBook?.sharedPages
+        );
+        leaves.forEach((leafTributes) => {
+          if (leafTributes.length > 1) {
+            const leafId = leafTributes.map((t) => t.tributeId).join("+");
+            const firstStyle = resolveTributeBookStyle(
+              bookCfg.tributesBook,
+              leafTributes[0].tributeId
+            );
+            const bgUrl = firstStyle.backgroundImageRef
+              ? resolveCoverImageSrc(firstStyle.backgroundImageRef, {
+                  media: coverPhotos,
+                })
+              : null;
+            const names = leafTributes
+              .map((t) => {
+                const s = resolveTributeBookStyle(
+                  bookCfg.tributesBook,
+                  t.tributeId
+                );
+                return s.fromName?.trim() || t.name?.trim() || "Tribute";
+              })
+              .slice(0, 3);
+            const title =
+              names.length <= 2
+                ? names.join(" · ")
+                : `${names[0]} · ${names[1]} +${names.length - 2}`;
+            result.push({
+              id: `tribute-shared-${leafId}`,
+              title,
+              hideHeader: Boolean(firstStyle.backgroundImageRef),
+              render: () => (
+                <AutoFitTributeLeaf preferredFontSize={firstStyle.fontSize}>
+                  <div className="flex h-full flex-col gap-2">
+                    {leafTributes.map((t, i) => {
+                      const tStyle = resolveTributeBookStyle(
+                        bookCfg.tributesBook,
+                        t.tributeId
+                      );
+                      // Shared leaf: keep each tribute on a single slice (no mid-page split).
+                      const forced: typeof tStyle = {
+                        ...tStyle,
+                        pageMode: "one",
+                      };
+                      const part = splitTributeForBook(t, forced)[0];
+                      return (
+                        <div
+                          key={t.tributeId}
+                          className={
+                            i > 0
+                              ? "border-t border-stone-300/70 pt-2"
+                              : undefined
+                          }
+                        >
+                          <TributeCard
+                            tribute={t}
+                            bookMode
+                            bookStyle={forced}
+                            backgroundUrl={i === 0 ? bgUrl : null}
+                            bookPart={{ part: 1, totalParts: 1 }}
+                            contentOverride={part?.content}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </AutoFitTributeLeaf>
+              ),
+            });
+            return;
+          }
+
+          const t = leafTributes[0];
+          const tributeIndex = bookTributes.findIndex(
+            (x) => x.tributeId === t.tributeId
+          );
           const tStyle = resolveTributeBookStyle(
             bookCfg.tributesBook,
             t.tributeId

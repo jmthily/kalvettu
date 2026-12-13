@@ -7,7 +7,11 @@ import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
-import { orderBookTributes } from "@/lib/book-tributes";
+import {
+  connectTributePages,
+  orderBookTributes,
+  sharedPagePartners,
+} from "@/lib/book-tributes";
 import {
   isBookCoverPhoto,
   KALVETTU_ASSET_CAPTION_PREFIX,
@@ -1968,8 +1972,12 @@ export default function MemorialKalvettuPage() {
                 </h2>
               </div>
               <p className="mt-0.5 text-xs text-stone-500">
-                Each tribute gets its own leaf. Set background, “from” name,
-                font size, columns, and 1- or 2-page layout below.
+                Each tribute starts on its own leaf. Use{" "}
+                <span className="font-medium text-stone-700">
+                  Same page as…
+                </span>{" "}
+                to stack 2+ short tributes together. Layout controls set
+                background, “from” name, fonts, and columns.
               </p>
             </div>
             <button
@@ -2115,12 +2123,22 @@ export default function MemorialKalvettuPage() {
                 tributesBook.byTributeId?.[t.tributeId] ?? {};
               const included =
                 tributeMode === "all" || checked;
+              const partners = sharedPagePartners(
+                t.tributeId,
+                tributesBook.sharedPages
+              );
+              const shareWith = partners[0] ?? "";
+              const otherIncluded = previewTributes.filter(
+                (o) => o.tributeId !== t.tributeId
+              );
               return (
                 <li
                   key={t.tributeId}
                   className={`rounded-lg border px-3 py-2 ${
                     included
-                      ? "border-stone-200 bg-white"
+                      ? partners.length
+                        ? "border-maroon-200 bg-maroon-50/40"
+                        : "border-stone-200 bg-white"
                       : "border-stone-100 bg-stone-50/80 opacity-70"
                   }`}
                 >
@@ -2133,7 +2151,7 @@ export default function MemorialKalvettuPage() {
                         onChange={() => toggleTribute(t.tributeId)}
                       />
                     )}
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <p className="text-sm font-medium text-stone-800">
                         {perStyle.fromName || t.name || "Anonymous"}
                         {t.relationship ? (
@@ -2150,7 +2168,50 @@ export default function MemorialKalvettuPage() {
                           ? ` · ${perStyle.columns} cols`
                           : ""}
                         {perStyle.backgroundImageRef ? " · bg image" : ""}
+                        {partners.length
+                          ? ` · shared page (+${partners.length})`
+                          : ""}
                       </p>
+                      {included && otherIncluded.length > 0 && (
+                        <label className="flex max-w-md flex-col gap-0.5">
+                          <span className="text-[10px] font-medium text-stone-600">
+                            Same page as…
+                          </span>
+                          <select
+                            value={shareWith}
+                            onChange={(e) => {
+                              const partnerId = e.target.value || null;
+                              setTributesBook((prev) => ({
+                                ...prev,
+                                sharedPages: connectTributePages(
+                                  prev.sharedPages,
+                                  t.tributeId,
+                                  partnerId
+                                ),
+                              }));
+                              markDirty();
+                            }}
+                            className="h-7 rounded border border-stone-300 bg-white px-1.5 text-xs"
+                          >
+                            <option value="">Own page (alone)</option>
+                            {otherIncluded.map((o) => {
+                              const label =
+                                tributesBook.byTributeId?.[o.tributeId]
+                                  ?.fromName ||
+                                o.name ||
+                                "Anonymous";
+                              return (
+                                <option
+                                  key={o.tributeId}
+                                  value={o.tributeId}
+                                >
+                                  {label}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </label>
+                      )}
                     </div>
                     <button
                       type="button"

@@ -181,3 +181,97 @@ export function orderBookTributes(
   }
   return ordered;
 }
+
+/**
+ * Collapse tributes into A5 leaves. Tributes listed together in
+ * `sharedPages` share one leaf (stacked); everyone else gets their own.
+ */
+export function groupTributesIntoLeaves(
+  ordered: Tribute[],
+  sharedPages?: string[][] | null
+): Tribute[][] {
+  if (!ordered.length) return [];
+  if (!sharedPages?.length) return ordered.map((t) => [t]);
+
+  const inBook = new Set(ordered.map((t) => t.tributeId));
+  const byId = new Map(ordered.map((t) => [t.tributeId, t]));
+
+  // Normalize groups: only IDs present in the book, drop singles.
+  const groups = sharedPages
+    .map((ids) => [
+      ...new Set(ids.filter((id) => inBook.has(id))),
+    ])
+    .filter((ids) => ids.length >= 2);
+
+  const groupKey = new Map<string, number>();
+  groups.forEach((ids, idx) => {
+    ids.forEach((id) => groupKey.set(id, idx));
+  });
+
+  const leaves: Tribute[][] = [];
+  const emitted = new Set<number>();
+
+  for (const t of ordered) {
+    const g = groupKey.get(t.tributeId);
+    if (g == null) {
+      leaves.push([t]);
+      continue;
+    }
+    if (emitted.has(g)) continue;
+    emitted.add(g);
+    // Preserve overall book order within the shared leaf.
+    const members = groups[g]
+      .map((id) => byId.get(id))
+      .filter((x): x is Tribute => Boolean(x))
+      .sort(
+        (a, b) =>
+          ordered.findIndex((x) => x.tributeId === a.tributeId) -
+          ordered.findIndex((x) => x.tributeId === b.tributeId)
+      );
+    leaves.push(members.length ? members : [t]);
+  }
+  return leaves;
+}
+
+/** Find which shared-page partners a tribute has (excluding itself). */
+export function sharedPagePartners(
+  tributeId: string,
+  sharedPages?: string[][] | null
+): string[] {
+  if (!sharedPages?.length) return [];
+  for (const ids of sharedPages) {
+    if (ids.includes(tributeId)) {
+      return ids.filter((id) => id !== tributeId);
+    }
+  }
+  return [];
+}
+
+/**
+ * Connect `tributeId` onto the same A5 page as `partnerId`.
+ * Pass partnerId null to put the tribute on its own page again.
+ */
+export function connectTributePages(
+  sharedPages: string[][] | null | undefined,
+  tributeId: string,
+  partnerId: string | null
+): string[][] {
+  // Strip tributeId from every existing group first.
+  let next = (sharedPages ?? [])
+    .map((ids) => ids.filter((id) => id !== tributeId))
+    .filter((ids) => ids.length >= 2);
+
+  if (!partnerId || partnerId === tributeId) return next;
+
+  // Also ensure partner isn't duplicated awkwardly — join into partner's group
+  // or start a new pair.
+  const partnerGroupIdx = next.findIndex((ids) => ids.includes(partnerId));
+  if (partnerGroupIdx >= 0) {
+    next = next.map((ids, i) =>
+      i === partnerGroupIdx ? [...ids, tributeId] : ids
+    );
+  } else {
+    next = [...next, [partnerId, tributeId]];
+  }
+  return next;
+}

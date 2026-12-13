@@ -643,6 +643,11 @@ export interface TributesBookConfig {
   defaults?: TributeBookPageStyle;
   /** Per-tribute overrides keyed by tributeId. */
   byTributeId?: Record<string, TributeBookPageStyle>;
+  /**
+   * Tributes that share one A5 leaf. Each inner array is one page group
+   * (2+ tributeIds). Order inside a group follows book tribute order.
+   */
+  sharedPages?: string[][];
 }
 
 export function resolveTributeBookStyle(
