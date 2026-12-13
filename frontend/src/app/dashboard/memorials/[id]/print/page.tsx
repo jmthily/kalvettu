@@ -40,7 +40,10 @@ import {
   type ThothiramContinuationPage,
   type ThothiramKey,
   type ThothiramSectionData,
+  type TributeBookPageStyle,
+  type TributesBookConfig,
 } from "@/lib/kalvettu-book-config";
+import { TributeBookStyleEditor } from "@/components/TributeBookStyleEditor";
 import {
   THOTHIRAM_HYMN_DEFAULTS,
   buildThothiramSectionFromDefaults,
@@ -53,7 +56,11 @@ import {
 import { NumberStepper } from "@/components/NumberStepper";
 import { SectionSaveBar } from "@/components/SectionSaveBar";
 import { HymnLibraryControls } from "@/components/HymnLibraryControls";
-import { categoryForThothiramKey } from "@/lib/hymn-library";
+import {
+  allowsMultiplePoolHymns,
+  categoryForThothiramKey,
+  poolCategoriesForThothiramKey,
+} from "@/lib/hymn-library";
 import {
   KalvettuSectionEditor,
   KalvettuSectionPageView,
@@ -114,6 +121,10 @@ export default function MemorialKalvettuPage() {
   // Book tributes
   const [tributeMode, setTributeMode] = useState<TributeMode>("all");
   const [selectedTributeIds, setSelectedTributeIds] = useState<string[]>([]);
+  const [tributesBook, setTributesBook] = useState<TributesBookConfig>({});
+  const [openTributeStyleId, setOpenTributeStyleId] = useState<string | null>(
+    null
+  );
 
   // Book photos
   const [photoMode, setPhotoMode] = useState<PhotoMode>("all");
@@ -216,6 +227,7 @@ export default function MemorialKalvettuPage() {
         setOorchirappu(cfg.oorchirappu ?? "");
         setCustomPages(cfg.customPages ?? []);
 
+        setTributesBook(cfg.tributesBook ?? {});
         const nextTributeMode: TributeMode =
           m.bookTributeMode === "selected" ? "selected" : "all";
         setTributeMode(nextTributeMode);
@@ -428,6 +440,7 @@ export default function MemorialKalvettuPage() {
         backCover,
         innerCover,
         thothiram,
+        tributesBook,
         nanriNavilalTamil,
         acknowledgementsEnglish,
         oorchirappu,
@@ -1752,6 +1765,8 @@ export default function MemorialKalvettuPage() {
 
                 <HymnLibraryControls
                   category={categoryForThothiramKey(sec.key)}
+                  categories={poolCategoriesForThothiramKey(sec.key)}
+                  allowMultiple={allowsMultiplePoolHymns(sec.key)}
                   currentText={data?.text ?? ""}
                   currentTitle={sec.tamilTitle}
                   memorialId={id}
@@ -1953,8 +1968,8 @@ export default function MemorialKalvettuPage() {
                 </h2>
               </div>
               <p className="mt-0.5 text-xs text-stone-500">
-                Each included tribute starts cleanly on its own page (1 or 2
-                full A5 pages), in the order below.
+                Each tribute gets its own leaf. Set background, “from” name,
+                font size, columns, and 1- or 2-page layout below.
               </p>
             </div>
             <button
@@ -1996,6 +2011,25 @@ export default function MemorialKalvettuPage() {
             </label>
           </div>
 
+          <div className="space-y-1.5 rounded-lg border border-maroon-200/60 bg-maroon-50/30 p-2.5">
+            <p className="text-xs font-medium text-maroon-900">
+              Defaults for every tribute page
+            </p>
+            <p className="text-[11px] text-stone-500">
+              Applied unless a tribute overrides them. Smaller fonts and more
+              columns help keep long messages on one page.
+            </p>
+            <TributeBookStyleEditor
+              value={tributesBook.defaults ?? {}}
+              media={allMedia}
+              onUploadImage={uploadKalvettuImage}
+              onChange={(next) => {
+                setTributesBook((prev) => ({ ...prev, defaults: next }));
+                markDirty();
+              }}
+            />
+          </div>
+
           {tributeMode === "selected" && (
             <>
               <div className="flex flex-wrap gap-2">
@@ -2021,46 +2055,8 @@ export default function MemorialKalvettuPage() {
                 </button>
               </div>
 
-              <ul className="space-y-2">
-                {approved.length === 0 && (
-                  <li className="text-sm text-stone-500">
-                    No approved tributes yet.
-                  </li>
-                )}
-                {approved.map((t) => {
-                  const checked = selectedTributeIds.includes(t.tributeId);
-                  return (
-                    <li
-                      key={t.tributeId}
-                      className="flex items-start gap-3 rounded-lg border border-stone-200 px-3 py-2"
-                    >
-                      <input
-                        type="checkbox"
-                        className="mt-1"
-                        checked={checked}
-                        onChange={() => toggleTribute(t.tributeId)}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-stone-800">
-                          {t.name || "Anonymous"}
-                          {t.relationship ? (
-                            <span className="font-normal text-stone-500">
-                              {" "}
-                              · {t.relationship}
-                            </span>
-                          ) : null}
-                        </p>
-                        <p className="text-xs text-stone-400">
-                          {formatDate(t.createdAt)}
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-
               {selectedOrderedTributes.length > 0 && (
-                <div className="mt-3 border-t border-stone-100 pt-3">
+                <div className="border-t border-stone-100 pt-3">
                   <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-stone-500">
                     Tribute page order
                   </h3>
@@ -2074,7 +2070,9 @@ export default function MemorialKalvettuPage() {
                           {index + 1}
                         </span>
                         <span className="min-w-0 flex-1 truncate text-sm text-stone-800">
-                          {t.name || "Anonymous"}
+                          {tributesBook.byTributeId?.[t.tributeId]?.fromName ||
+                            t.name ||
+                            "Anonymous"}
                         </span>
                         <button
                           type="button"
@@ -2101,6 +2099,111 @@ export default function MemorialKalvettuPage() {
               )}
             </>
           )}
+
+          <ul className="space-y-2">
+            {approved.length === 0 && (
+              <li className="text-sm text-stone-500">
+                No approved tributes yet.
+              </li>
+            )}
+            {approved.map((t) => {
+              const checked = selectedTributeIds.includes(t.tributeId);
+              const styleOpen = openTributeStyleId === t.tributeId;
+              const perStyle: TributeBookPageStyle =
+                tributesBook.byTributeId?.[t.tributeId] ?? {};
+              const included =
+                tributeMode === "all" || checked;
+              return (
+                <li
+                  key={t.tributeId}
+                  className={`rounded-lg border px-3 py-2 ${
+                    included
+                      ? "border-stone-200 bg-white"
+                      : "border-stone-100 bg-stone-50/80 opacity-70"
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    {tributeMode === "selected" && (
+                      <input
+                        type="checkbox"
+                        className="mt-1"
+                        checked={checked}
+                        onChange={() => toggleTribute(t.tributeId)}
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-stone-800">
+                        {perStyle.fromName || t.name || "Anonymous"}
+                        {t.relationship ? (
+                          <span className="font-normal text-stone-500">
+                            {" "}
+                            · {t.relationship}
+                          </span>
+                        ) : null}
+                      </p>
+                      <p className="text-xs text-stone-400">
+                        {formatDate(t.createdAt)}
+                        {perStyle.fontSize ? ` · ${perStyle.fontSize}px` : ""}
+                        {perStyle.columns && perStyle.columns > 1
+                          ? ` · ${perStyle.columns} cols`
+                          : ""}
+                        {perStyle.backgroundImageRef ? " · bg image" : ""}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenTributeStyleId((id) =>
+                          id === t.tributeId ? null : t.tributeId
+                        )
+                      }
+                      className="rounded border border-maroon-300 bg-maroon-50 px-2 py-1 text-[11px] font-medium text-maroon-800 hover:bg-maroon-100"
+                    >
+                      {styleOpen ? "Hide layout" : "Page layout"}
+                    </button>
+                  </div>
+                  {styleOpen && (
+                    <div className="mt-2 border-t border-stone-100 pt-2">
+                      <TributeBookStyleEditor
+                        value={perStyle}
+                        defaultFromName={t.name || undefined}
+                        media={allMedia}
+                        onUploadImage={uploadKalvettuImage}
+                        onChange={(next) => {
+                          setTributesBook((prev) => ({
+                            ...prev,
+                            byTributeId: {
+                              ...(prev.byTributeId ?? {}),
+                              [t.tributeId]: next,
+                            },
+                          }));
+                          markDirty();
+                        }}
+                      />
+                      {Object.keys(perStyle).length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTributesBook((prev) => {
+                              const nextMap = {
+                                ...(prev.byTributeId ?? {}),
+                              };
+                              delete nextMap[t.tributeId];
+                              return { ...prev, byTributeId: nextMap };
+                            });
+                            markDirty();
+                          }}
+                          className="mt-1.5 text-[11px] text-red-700 underline hover:text-red-800"
+                        >
+                          Clear this tribute’s overrides (use defaults)
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
           </div>
           )}
           <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />

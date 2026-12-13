@@ -50,7 +50,7 @@ export const HYMN_LIBRARY_CATEGORY_OPTIONS: {
   { value: "general", label: "Other / பொது" },
 ];
 
-/** Map thothiram section keys → shared pool category. */
+/** Map thothiram section keys → primary shared pool category. */
 export function categoryForThothiramKey(
   key: string
 ): HymnLibraryCategory {
@@ -66,4 +66,21 @@ export function categoryForThothiramKey(
     return key;
   }
   return "general";
+}
+
+/**
+ * Categories to offer in the pool picker for a hymn section.
+ * பஞ்சபுராணம் can pull several தேவாரம் (+ related) entries.
+ */
+export function poolCategoriesForThothiramKey(
+  key: string
+): HymnLibraryCategory[] {
+  if (key === "panchapuranam") {
+    return ["thevaram", "thiruvasagam", "panchapuranam"];
+  }
+  return [categoryForThothiramKey(key)];
+}
+
+export function allowsMultiplePoolHymns(key: string): boolean {
+  return key === "panchapuranam";
 }

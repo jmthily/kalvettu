@@ -593,6 +593,50 @@ export interface BookPageBackgroundConfig {
   imageOpacity?: number;
 }
 
+/**
+ * How a tribute leaf is laid out in the Kalvettu book (Print / online book).
+ * Section defaults + optional per-tribute overrides in Manage tributes.
+ */
+export interface TributeBookPageStyle {
+  /** Displayed “from” name on the book page (defaults to tribute.name). */
+  fromName?: string;
+  /** Show relationship / location / date under the name (default true). */
+  showMeta?: boolean;
+  /** Body font size in px at A5 canvas (about 4–18). Smaller fits more on one page. */
+  fontSize?: number;
+  /** Text columns on the A5 leaf. */
+  columns?: 1 | 2 | 3;
+  /** Background picture for this tribute page (`media:<id>` or static path). */
+  backgroundImageRef?: string;
+  /** 0–1 opacity for the background picture (default ~0.22). */
+  backgroundOpacity?: number;
+  backgroundFit?: "cover" | "contain";
+  /**
+   * Pagination:
+   * - auto — split to 2 pages when long
+   * - one — keep on a single page (use smaller font / more columns)
+   * - two — always use two pages
+   */
+  pageMode?: "auto" | "one" | "two";
+}
+
+export interface TributesBookConfig {
+  /** Defaults applied to every tribute leaf unless overridden. */
+  defaults?: TributeBookPageStyle;
+  /** Per-tribute overrides keyed by tributeId. */
+  byTributeId?: Record<string, TributeBookPageStyle>;
+}
+
+export function resolveTributeBookStyle(
+  cfg: TributesBookConfig | null | undefined,
+  tributeId: string
+): TributeBookPageStyle {
+  return {
+    ...(cfg?.defaults ?? {}),
+    ...(cfg?.byTributeId?.[tributeId] ?? {}),
+  };
+}
+
 export interface KalvettuBookConfig {
   /** Page background colour or uploaded background image applied to Kalvettu book pages. */
   pageBackground?: BookPageBackgroundConfig;
@@ -622,6 +666,8 @@ export interface KalvettuBookConfig {
   portraitBottomFlowers?: boolean;
   /** Fine-grained portrait size percentage (50–130%, default 100) on the public memorial page. */
   portraitScalePct?: number;
+  /** Tribute leaf layout for Print Kalvettu / online book (bg, from, font, columns). */
+  tributesBook?: TributesBookConfig;
   frontCover?: BookCoverDesign;
   backCover?: BookCoverDesign;
   innerCover?: InnerCoverConfig;

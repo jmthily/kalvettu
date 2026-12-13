@@ -44,6 +44,7 @@ import {
   isSectionVisible,
   resolveKalvettuFontFamily,
   resolvePageFrame,
+  resolveTributeBookStyle,
   type CustomBookPagePlacement,
   type KalvettuPageFrameId,
   type KalvettuSectionId,
@@ -1025,10 +1026,17 @@ function AutoFitScaleBox({ children }: { children: ReactNode }) {
   );
 }
 
-function AutoFitTributeLeaf({ children }: { children: ReactNode }) {
+function AutoFitTributeLeaf({
+  children,
+  preferredFontSize,
+}: {
+  children: ReactNode;
+  /** When set, keep this size (admin chose it) instead of auto-shrinking. */
+  preferredFontSize?: number;
+}) {
   const boxRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const [fontSize, setFontSize] = useState(14);
+  const [fontSize, setFontSize] = useState(preferredFontSize ?? 14);
   const [overflows, setOverflows] = useState(false);
 
   useLayoutEffect(() => {
@@ -1039,6 +1047,15 @@ function AutoFitTributeLeaf({ children }: { children: ReactNode }) {
     const fit = () => {
       const availH = box.clientHeight;
       if (availH <= 0) return;
+
+      if (preferredFontSize != null) {
+        const size = Math.max(4, Math.min(22, preferredFontSize));
+        inner.style.fontSize = `${size}px`;
+        inner.style.lineHeight = size <= 11 ? "1.35" : "1.45";
+        setFontSize(size);
+        setOverflows(inner.scrollHeight > availH + 4);
+        return;
+      }
 
       let size = 14;
       inner.style.fontSize = `${size}px`;
@@ -1059,7 +1076,7 @@ function AutoFitTributeLeaf({ children }: { children: ReactNode }) {
     ro.observe(box);
     ro.observe(inner);
     return () => ro.disconnect();
-  }, []);
+  }, [preferredFontSize]);
 
   return (
     <div
@@ -1074,7 +1091,7 @@ function AutoFitTributeLeaf({ children }: { children: ReactNode }) {
           fontSize: `${fontSize}px`,
           lineHeight: fontSize <= 11 ? 1.35 : 1.45,
         }}
-        className="w-full"
+        className="h-full w-full"
       >
         {children}
       </div>
@@ -1867,11 +1884,22 @@ function BookMemorial({
       ) {
         // Each tribute starts cleanly on its own A5 page (1 full page, or 2 full pages if long).
         bookTributes.forEach((t, tributeIndex) => {
-          const parts = splitTributeForBook(t);
+          const tStyle = resolveTributeBookStyle(
+            bookCfg.tributesBook,
+            t.tributeId
+          );
+          const parts = splitTributeForBook(t, tStyle);
+          const displayFrom =
+            tStyle.fromName?.trim() || t.name?.trim() || "Tribute";
           const baseTitle =
             bookTributes.length === 1
-              ? "Tribute"
+              ? displayFrom
               : `Tribute ${tributeIndex + 1}`;
+          const bgUrl = tStyle.backgroundImageRef
+            ? resolveCoverImageSrc(tStyle.backgroundImageRef, {
+                media: coverPhotos,
+              })
+            : null;
           parts.forEach((partSlice) => {
             result.push({
               id:
@@ -1880,10 +1908,14 @@ function BookMemorial({
                   : `tribute-${t.tributeId}-p${partSlice.part}`,
               title:
                 partSlice.part === 2 ? `${baseTitle} (cont.)` : baseTitle,
+              hideHeader: Boolean(tStyle.backgroundImageRef),
               render: () => (
-                <AutoFitTributeLeaf>
+                <AutoFitTributeLeaf preferredFontSize={tStyle.fontSize}>
                   <TributeCard
                     tribute={t}
+                    bookMode
+                    bookStyle={tStyle}
+                    backgroundUrl={bgUrl}
                     bookPart={{
                       part: partSlice.part,
                       totalParts: partSlice.totalParts,

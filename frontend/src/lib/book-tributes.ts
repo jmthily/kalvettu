@@ -1,4 +1,5 @@
 import type { Tribute } from "@/lib/types";
+import type { TributeBookPageStyle } from "@/lib/kalvettu-book-config";
 import { isHtmlContent, splitTributeAv, stripHtml } from "@/lib/tribute-html";
 
 export interface BookTributePagePart {
@@ -9,6 +10,15 @@ export interface BookTributePagePart {
 }
 
 const ONE_PAGE_WEIGHT = 900;
+
+/** Smaller fonts / more columns raise the one-page capacity. */
+function onePageWeightForStyle(style?: TributeBookPageStyle): number {
+  const font = style?.fontSize ?? 13;
+  const cols = style?.columns ?? 1;
+  const fontFactor = Math.max(0.55, Math.min(1.45, 13 / Math.max(4, font)));
+  const colFactor = cols >= 3 ? 1.55 : cols === 2 ? 1.28 : 1;
+  return Math.round(ONE_PAGE_WEIGHT * fontFactor * colFactor);
+}
 
 function splitBalancedUnits(units: string[]): [string, string] | null {
   if (units.length < 2) return null;
@@ -77,17 +87,28 @@ function splitHtmlTextInTwo(html: string): [string, string] | null {
 /**
  * Paginate a single tribute into 1 or 2 full A5 book pages so every tribute
  * always starts at the top of a fresh page and never spills halfway onto another.
+ * `style.pageMode` can force one or two pages; font/columns change the auto threshold.
  */
-export function splitTributeForBook(tribute: Tribute): BookTributePagePart[] {
+export function splitTributeForBook(
+  tribute: Tribute,
+  style?: TributeBookPageStyle
+): BookTributePagePart[] {
   const raw = tribute.message ?? "";
   if (!raw.trim()) {
+    return [{ part: 1, totalParts: 1, content: raw }];
+  }
+
+  const pageMode = style?.pageMode ?? "auto";
+  const threshold = onePageWeightForStyle(style);
+
+  if (pageMode === "one") {
     return [{ part: 1, totalParts: 1, content: raw }];
   }
 
   if (!isHtmlContent(raw)) {
     const lineBreaks = (raw.match(/\n/g) ?? []).length;
     const weight = raw.length + lineBreaks * 45;
-    if (weight <= ONE_PAGE_WEIGHT) {
+    if (pageMode !== "two" && weight <= threshold) {
       return [{ part: 1, totalParts: 1, content: raw }];
     }
     const halves = splitPlainTextInTwo(raw);
@@ -105,7 +126,7 @@ export function splitTributeForBook(tribute: Tribute): BookTributePagePart[] {
   const weight =
     plain.length + blockCount * 45 + imgCount * 320 + avHtml.length * 260;
 
-  if (weight <= ONE_PAGE_WEIGHT) {
+  if (pageMode !== "two" && weight <= threshold) {
     return [{ part: 1, totalParts: 1, content: raw }];
   }
 
