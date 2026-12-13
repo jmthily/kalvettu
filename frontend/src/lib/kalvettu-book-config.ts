@@ -597,11 +597,29 @@ export interface BookPageBackgroundConfig {
  * How a tribute leaf is laid out in the Kalvettu book (Print / online book).
  * Section defaults + optional per-tribute overrides in Manage tributes.
  */
+/** How relationship / location / date sit under the “from” name. */
+export type TributeMetaLayout = "inline" | "stack" | "beside";
+
 export interface TributeBookPageStyle {
   /** Displayed “from” name on the book page (defaults to tribute.name). */
   fromName?: string;
   /** Show relationship / location / date under the name (default true). */
   showMeta?: boolean;
+  /** Include relationship when showMeta is on (default true). */
+  showRelationship?: boolean;
+  /** Include location when showMeta is on (default true). */
+  showLocation?: boolean;
+  /** Include date when showMeta is on (default true). */
+  showDate?: boolean;
+  /**
+   * Meta line layout (default inline — one compact row):
+   * - inline — name, then one line: relationship · location · date
+   * - stack — each field on its own row
+   * - beside — name left, meta right on the same row
+   */
+  metaLayout?: TributeMetaLayout;
+  /** Font size for the meta line only (px). Defaults slightly smaller than body. */
+  metaFontSize?: number;
   /** Body font size in px at A5 canvas (about 4–18). Smaller fits more on one page. */
   fontSize?: number;
   /** Text columns on the A5 leaf. */

@@ -90,10 +90,37 @@ export function TributeCard({
   const fromName =
     bookStyle?.fromName?.trim() || tribute.name?.trim() || "";
   const showMeta = bookStyle?.showMeta !== false;
+  const showRelationship = bookStyle?.showRelationship !== false;
+  const showLocation = bookStyle?.showLocation !== false;
+  const showDate = bookStyle?.showDate !== false;
+  const metaLayout = bookStyle?.metaLayout ?? "inline";
   const columns = bookStyle?.columns ?? 1;
   const fontSize = bookStyle?.fontSize;
+  const metaFontSize =
+    bookStyle?.metaFontSize ??
+    (fontSize ? Math.max(4, Math.round(fontSize * 0.85 * 2) / 2) : undefined);
   const bgOpacity = bookStyle?.backgroundOpacity ?? 0.22;
   const bgFit = bookStyle?.backgroundFit === "contain" ? "contain" : "cover";
+
+  const metaParts: string[] = [];
+  if (showMeta && showRelationship && tribute.relationship?.trim()) {
+    metaParts.push(tribute.relationship.trim());
+  }
+  if (showMeta && showLocation && tribute.location?.trim()) {
+    metaParts.push(
+      bookMode ? tribute.location.trim() : `📍 ${tribute.location.trim()}`
+    );
+  }
+  const dateLabel =
+    showMeta && showDate ? formatDate(tribute.createdAt) : null;
+  const hasMeta =
+    showMeta && (metaParts.length > 0 || Boolean(dateLabel));
+  const inlineMeta = [...metaParts, ...(dateLabel ? [dateLabel] : [])].join(
+    " · "
+  );
+  const metaStyle = metaFontSize
+    ? { fontSize: `${metaFontSize}px` }
+    : undefined;
 
   return (
     <div
@@ -127,29 +154,63 @@ export function TributeCard({
               Page 2 of 2
             </span>
           </div>
-        ) : (
-          <div className="mb-2.5 flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-2">
+        ) : metaLayout === "beside" ? (
+          <div className="mb-2.5 flex items-start justify-between gap-2 border-b border-stone-200/50 pb-1.5">
             <div className="min-w-0 flex-1">
               {fromName && (
                 <p className="break-words font-medium text-maroon-800">
                   Tribute from {fromName}
                 </p>
               )}
-              {showMeta && tribute.relationship && (
-                <p className="break-words text-xs text-stone-500 sm:text-sm">
-                  {tribute.relationship}
-                </p>
-              )}
-              {showMeta && tribute.location && (
-                <p className="break-words text-xs text-stone-500 sm:text-sm">
-                  📍 {tribute.location}
-                </p>
-              )}
             </div>
-            {showMeta && (
-              <time className="shrink-0 text-xs text-stone-400">
-                {formatDate(tribute.createdAt)}
+            {hasMeta && (
+              <p
+                className="max-w-[55%] shrink-0 text-right leading-snug text-stone-500"
+                style={metaStyle}
+              >
+                {inlineMeta}
+              </p>
+            )}
+          </div>
+        ) : metaLayout === "stack" ? (
+          <div className="mb-2.5 flex flex-col gap-0.5">
+            {fromName && (
+              <p className="break-words font-medium text-maroon-800">
+                Tribute from {fromName}
+              </p>
+            )}
+            {metaParts.map((part) => (
+              <p
+                key={part}
+                className="break-words leading-snug text-stone-500"
+                style={metaStyle}
+              >
+                {part}
+              </p>
+            ))}
+            {dateLabel && (
+              <time
+                className="leading-snug text-stone-400"
+                style={metaStyle}
+              >
+                {dateLabel}
               </time>
+            )}
+          </div>
+        ) : (
+          <div className="mb-2.5">
+            {fromName && (
+              <p className="break-words font-medium text-maroon-800">
+                Tribute from {fromName}
+              </p>
+            )}
+            {hasMeta && (
+              <p
+                className="mt-0.5 break-words leading-snug text-stone-500"
+                style={metaStyle}
+              >
+                {inlineMeta}
+              </p>
             )}
           </div>
         )}

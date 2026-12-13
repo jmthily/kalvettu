@@ -2159,9 +2159,9 @@ export default function MemorialKalvettuPage() {
                           id === t.tributeId ? null : t.tributeId
                         )
                       }
-                      className="rounded border border-maroon-300 bg-maroon-50 px-2 py-1 text-[11px] font-medium text-maroon-800 hover:bg-maroon-100"
+                      className="rounded border border-maroon-400 bg-maroon-700 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-maroon-800"
                     >
-                      {styleOpen ? "Hide layout" : "Page layout"}
+                      {styleOpen ? "Hide layout & view" : "Layout & view page"}
                     </button>
                   </div>
                   {styleOpen && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { NumberStepper } from "@/components/NumberStepper";
 import { TributeCard } from "@/components/TributeCard";
 import { resolveCoverImageSrc } from "@/components/KalvettuCoverDesigner";
@@ -30,9 +30,14 @@ export function TributeBookStyleEditor({
   /** Section defaults merged under `value` for preview (per-tribute overrides). */
   baseStyle?: TributeBookPageStyle;
 }) {
-  const [showPreview, setShowPreview] = useState(Boolean(tribute));
+  const [showPreview, setShowPreview] = useState(true);
   const [previewPage, setPreviewPage] = useState<1 | 2>(1);
   const photos = media.filter((m) => m.mediaType === "photo");
+
+  // If tribute arrives after first paint (defaults panel), keep preview on.
+  useEffect(() => {
+    if (tribute) setShowPreview(true);
+  }, [tribute?.tributeId]);
 
   const mergedStyle: TributeBookPageStyle = useMemo(
     () => ({ ...(baseStyle ?? {}), ...value }),
@@ -68,19 +73,95 @@ export function TributeBookStyleEditor({
         />
       </label>
 
-      <label className="inline-flex items-center gap-1.5 text-[11px] text-stone-700">
-        <input
-          type="checkbox"
-          checked={value.showMeta !== false}
-          onChange={(e) => patch({ showMeta: e.target.checked })}
-          className="accent-maroon-700"
-        />
-        Show relationship, location &amp; date
-      </label>
+      <div className="space-y-1.5 rounded border border-stone-100 bg-stone-50/80 p-2">
+        <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-stone-700">
+          <input
+            type="checkbox"
+            checked={value.showMeta !== false}
+            onChange={(e) => patch({ showMeta: e.target.checked })}
+            className="accent-maroon-700"
+          />
+          Show relationship, location &amp; date
+        </label>
+        {(value.showMeta !== false) && (
+          <>
+            <div className="flex flex-wrap gap-x-3 gap-y-1 pl-0.5">
+              <label className="inline-flex items-center gap-1 text-[10px] text-stone-600">
+                <input
+                  type="checkbox"
+                  checked={value.showRelationship !== false}
+                  onChange={(e) =>
+                    patch({ showRelationship: e.target.checked })
+                  }
+                  className="accent-maroon-700"
+                />
+                Relationship
+              </label>
+              <label className="inline-flex items-center gap-1 text-[10px] text-stone-600">
+                <input
+                  type="checkbox"
+                  checked={value.showLocation !== false}
+                  onChange={(e) => patch({ showLocation: e.target.checked })}
+                  className="accent-maroon-700"
+                />
+                Location
+              </label>
+              <label className="inline-flex items-center gap-1 text-[10px] text-stone-600">
+                <input
+                  type="checkbox"
+                  checked={value.showDate !== false}
+                  onChange={(e) => patch({ showDate: e.target.checked })}
+                  className="accent-maroon-700"
+                />
+                Date
+              </label>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="flex flex-col gap-0.5">
+                <span className="text-[10px] text-stone-500">Meta layout</span>
+                <select
+                  value={value.metaLayout ?? mergedStyle.metaLayout ?? "inline"}
+                  onChange={(e) =>
+                    patch({
+                      metaLayout: e.target.value as
+                        | "inline"
+                        | "stack"
+                        | "beside",
+                    })
+                  }
+                  className="h-7 rounded border border-stone-300 bg-white px-1.5 text-xs"
+                >
+                  <option value="inline">One line (compact)</option>
+                  <option value="beside">Beside the name</option>
+                  <option value="stack">Stacked rows</option>
+                </select>
+              </label>
+              <NumberStepper
+                label="Meta font"
+                suffix="px"
+                value={
+                  value.metaFontSize ??
+                  mergedStyle.metaFontSize ??
+                  Math.max(
+                    4,
+                    Math.round(
+                      (value.fontSize ?? mergedStyle.fontSize ?? 13) * 0.85 * 2
+                    ) / 2
+                  )
+                }
+                min={4}
+                max={14}
+                step={0.5}
+                onChange={(metaFontSize) => patch({ metaFontSize })}
+              />
+            </div>
+          </>
+        )}
+      </div>
 
       <div className="grid gap-2 sm:grid-cols-3">
         <NumberStepper
-          label="Font size"
+          label="Body font"
           suffix="px"
           value={value.fontSize ?? mergedStyle.fontSize ?? 13}
           min={4}
@@ -184,7 +265,9 @@ export function TributeBookStyleEditor({
             <label className="flex flex-col gap-0.5">
               <span className="text-[10px] text-stone-500">Fit</span>
               <select
-                value={value.backgroundFit ?? mergedStyle.backgroundFit ?? "cover"}
+                value={
+                  value.backgroundFit ?? mergedStyle.backgroundFit ?? "cover"
+                }
                 onChange={(e) =>
                   patch({
                     backgroundFit: e.target.value as "cover" | "contain",
@@ -202,89 +285,99 @@ export function TributeBookStyleEditor({
     </div>
   );
 
-  if (!tribute) {
-    return (
-      <div className="rounded-lg border border-stone-200 bg-white p-2.5 text-xs">
-        {controls}
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-2 rounded-lg border border-stone-200 bg-white p-2.5 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] font-medium text-maroon-900">
-          Layout &amp; live preview
+  const previewPanel =
+    tribute && showPreview ? (
+      <div className="flex flex-col items-center gap-2 rounded-lg border border-maroon-200 bg-maroon-50/40 p-3">
+        <p className="w-full text-center text-[11px] font-semibold text-maroon-900">
+          View page (A5 preview)
         </p>
-        <button
-          type="button"
-          onClick={() => setShowPreview((v) => !v)}
-          className="rounded border border-maroon-300 bg-maroon-50 px-2.5 py-1 text-[11px] font-medium text-maroon-800 hover:bg-maroon-100"
+        <div
+          className="relative w-full overflow-hidden rounded-lg border border-stone-300 bg-gradient-to-b from-[#fffdf8] to-[#faf5ea] shadow-md"
+          style={{
+            maxWidth: 240,
+            aspectRatio: "148 / 210",
+            minHeight: 280,
+          }}
         >
-          {showPreview ? "Hide preview" : "Show preview"}
-        </button>
-      </div>
-
-      <div
-        className={
-          showPreview
-            ? "grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(160px,220px)]"
-            : ""
-        }
-      >
-        {controls}
-
-        {showPreview && (
-          <div className="flex flex-col items-center gap-1.5">
-            <div
-              className="kalvettu-page-frame kalvettu-page-frame--classic relative w-full max-w-[220px] overflow-hidden rounded-lg bg-gradient-to-b from-[#fffdf8] to-[#faf5ea] shadow-sm"
-              style={{ aspectRatio: "148 / 210" }}
-            >
-              <div className="absolute inset-0 overflow-hidden p-2.5">
-                {activePart && (
-                  <TributeCard
-                    tribute={tribute}
-                    bookMode
-                    bookStyle={mergedStyle}
-                    backgroundUrl={bgUrl}
-                    bookPart={{
-                      part: activePart.part,
-                      totalParts: activePart.totalParts,
-                    }}
-                    contentOverride={activePart.content}
-                  />
-                )}
-              </div>
-            </div>
-            <p className="text-[10px] text-stone-500">A5 page preview</p>
-            {parts.length > 1 && (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={previewPage === 1}
-                  onClick={() => setPreviewPage(1)}
-                  className="rounded border border-stone-300 px-2 py-0.5 text-[10px] disabled:opacity-40"
-                >
-                  Page 1
-                </button>
-                <button
-                  type="button"
-                  disabled={previewPage === 2}
-                  onClick={() => setPreviewPage(2)}
-                  className="rounded border border-stone-300 px-2 py-0.5 text-[10px] disabled:opacity-40"
-                >
-                  Page 2
-                </button>
-              </div>
+          <div className="absolute inset-0 box-border overflow-auto p-3">
+            {activePart ? (
+              <TributeCard
+                tribute={tribute}
+                bookMode
+                bookStyle={mergedStyle}
+                backgroundUrl={bgUrl}
+                bookPart={{
+                  part: activePart.part,
+                  totalParts: activePart.totalParts,
+                }}
+                contentOverride={activePart.content}
+              />
+            ) : (
+              <p className="text-center text-xs text-stone-400">
+                No tribute content to preview
+              </p>
             )}
-            <p className="text-center text-[10px] leading-snug text-stone-500">
-              {parts.length === 1
-                ? "Fits on 1 page with these settings"
-                : "Uses 2 pages — try a smaller font or more columns"}
-            </p>
+          </div>
+        </div>
+        {parts.length > 1 && (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setPreviewPage(1)}
+              className={`rounded border px-2.5 py-1 text-[11px] font-medium ${
+                previewPage === 1
+                  ? "border-maroon-600 bg-maroon-700 text-white"
+                  : "border-stone-300 bg-white text-stone-700"
+              }`}
+            >
+              Page 1
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreviewPage(2)}
+              className={`rounded border px-2.5 py-1 text-[11px] font-medium ${
+                previewPage === 2
+                  ? "border-maroon-600 bg-maroon-700 text-white"
+                  : "border-stone-300 bg-white text-stone-700"
+              }`}
+            >
+              Page 2
+            </button>
           </div>
         )}
+        <p className="text-center text-[10px] leading-snug text-stone-600">
+          {parts.length <= 1
+            ? "Fits on 1 page with these settings"
+            : "Uses 2 pages — try a smaller font or more columns"}
+        </p>
       </div>
+    ) : null;
+
+  return (
+    <div className="space-y-3 rounded-lg border border-stone-200 bg-white p-2.5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] font-medium text-maroon-900">
+          Layout {tribute ? "& view page" : ""}
+        </p>
+        {tribute ? (
+          <button
+            type="button"
+            onClick={() => setShowPreview((v) => !v)}
+            className="rounded-lg border border-maroon-400 bg-maroon-700 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-maroon-800"
+          >
+            {showPreview ? "Hide view page" : "View page"}
+          </button>
+        ) : (
+          <p className="text-[10px] text-stone-500">
+            Open a tribute’s Page layout to see a live A5 preview
+          </p>
+        )}
+      </div>
+
+      {/* Preview first so it isn’t buried under long controls */}
+      {previewPanel}
+
+      {controls}
     </div>
   );
 }
