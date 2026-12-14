@@ -46,10 +46,12 @@ import {
   THOTHIRAM_SECTIONS,
   buildDefaultBackCover,
   isSectionVisible,
+  normalizeKalvettuChapterOrder,
   resolveKalvettuFontFamily,
   resolvePageFrame,
   resolveTributeBookStyle,
   type CustomBookPagePlacement,
+  type KalvettuMovableChapterId,
   type KalvettuPageFrameId,
   type KalvettuSectionId,
   type SectionPageStyle,
@@ -1035,67 +1037,82 @@ function AutoFitTributeLeaf({
   preferredFontSize,
 }: {
   children: ReactNode;
-  /** When set, keep this size (admin chose it) instead of auto-shrinking. */
+  /**
+   * Base body size from admin layout. Content is then scaled to fill the
+   * A5 leaf (grow when short, shrink when long) so book view matches the
+   * “fills the preview” look instead of looking tiny on a large page.
+   */
   preferredFontSize?: number;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const [fontSize, setFontSize] = useState(preferredFontSize ?? 14);
-  const [overflows, setOverflows] = useState(false);
+  const lastScaleRef = useRef(1);
+  const baseFont = Math.max(4, Math.min(22, preferredFontSize ?? 14));
+  const [scale, setScale] = useState(1);
 
   useLayoutEffect(() => {
     const box = boxRef.current;
     const inner = contentRef.current;
     if (!box || !inner) return;
 
+    let raf = 0;
     const fit = () => {
+      const availW = box.clientWidth;
       const availH = box.clientHeight;
-      if (availH <= 0) return;
+      if (availW <= 0 || availH <= 0) return;
 
-      if (preferredFontSize != null) {
-        const size = Math.max(4, Math.min(22, preferredFontSize));
-        inner.style.fontSize = `${size}px`;
-        inner.style.lineHeight = size <= 11 ? "1.35" : "1.45";
-        setFontSize(size);
-        setOverflows(inner.scrollHeight > availH + 4);
+      // Measure at scale 1 so ratios stay stable across ResizeObserver passes.
+      inner.style.zoom = "1";
+      inner.style.fontSize = `${baseFont}px`;
+      inner.style.lineHeight = baseFont <= 11 ? "1.35" : "1.45";
+
+      const natW = Math.max(inner.scrollWidth, inner.offsetWidth, 1);
+      const natH = Math.max(inner.scrollHeight, inner.offsetHeight, 1);
+
+      // Fill most of the leaf; allow grow for short tributes, shrink for long.
+      const fill = 0.94;
+      let next = Math.min((availW * fill) / natW, (availH * fill) / natH);
+      next = Math.min(2.05, Math.max(0.42, next));
+      next = Math.round(next * 1000) / 1000;
+
+      if (Math.abs(next - lastScaleRef.current) < 0.01) {
+        inner.style.zoom = String(lastScaleRef.current);
         return;
       }
+      lastScaleRef.current = next;
+      inner.style.zoom = String(next);
+      setScale(next);
+    };
 
-      let size = 14;
-      inner.style.fontSize = `${size}px`;
-      inner.style.lineHeight = "1.5";
-
-      while (inner.scrollHeight > availH && size > 9.5) {
-        size = Math.round((size - 0.5) * 10) / 10;
-        inner.style.fontSize = `${size}px`;
-        inner.style.lineHeight = size <= 11 ? "1.35" : "1.45";
-      }
-
-      setFontSize(size);
-      setOverflows(inner.scrollHeight > availH + 4);
+    const schedule = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(fit);
     };
 
     fit();
-    const ro = new ResizeObserver(fit);
+    const ro = new ResizeObserver(schedule);
     ro.observe(box);
-    ro.observe(inner);
-    return () => ro.disconnect();
-  }, [preferredFontSize]);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [baseFont]);
 
   return (
     <div
       ref={boxRef}
-      className={`kalvettu-tribute-leaf flex h-full w-full flex-col justify-start ${
-        overflows ? "overflow-y-auto" : "overflow-hidden"
-      }`}
+      className="kalvettu-tribute-leaf flex h-full w-full flex-col justify-start overflow-hidden"
     >
       <div
         ref={contentRef}
         style={{
-          fontSize: `${fontSize}px`,
-          lineHeight: fontSize <= 11 ? 1.35 : 1.45,
+          fontSize: `${baseFont}px`,
+          lineHeight: baseFont <= 11 ? 1.35 : 1.45,
+          zoom: scale,
+          transformOrigin: "top center",
+          width: "100%",
         }}
-        className="h-full w-full"
+        className="w-full"
       >
         {children}
       </div>
@@ -1131,8 +1148,6 @@ function BookMemorial({
   onCareCreated: (entry: CareGesture) => void;
 }) {
   const pages = useMemo<BookPage[]>(() => {
-    const sectionOrder = normalizeSectionOrder(memorial.bookSectionOrder);
-
     const photoMode = memorial.bookPhotoMode ?? "all";
     const selectedPhotoIds = memorial.bookSelectedPhotoIds ?? [];
     const bookPhotos =
@@ -1636,15 +1651,7 @@ function BookMemorial({
 
     if (isSectionVisible(bookCfg, "frontCover")) result.push(frontCoverPage);
     pushCustomPages("after-front-cover");
-    if (isSectionVisible(bookCfg, "samarpanam")) {
-      result.push(samarpanamPage);
-      pushExtraSectionPages("samarpanam", "சமர்ப்பணம்", "ta");
-    }
-    pushCustomPages("after-samarpanam");
-    if (isSectionVisible(bookCfg, "innerCover")) result.push(innerCoverPage);
-    pushCustomPages("after-inner-cover");
 
-    // 4. தோத்திரப் பாடல்கள் (4.1 - 4.7) with defaults, deity/uploaded images & formatting
     const thothiramCfg = mergeEmptyThothiramWithDefaults(
       bookCfg.thothiram ?? {},
       {
@@ -1652,520 +1659,506 @@ function BookMemorial({
         sivapuranam: memorial.bookSivapuranam ?? undefined,
       }
     );
-    for (const sec of THOTHIRAM_SECTIONS) {
-      const secId = `thothiram.${sec.key}` as KalvettuSectionId;
-      const hymnVisible = isSectionVisible(bookCfg, secId);
-      const saved = thothiramCfg[sec.key];
-      const text = saved?.text?.trim() ?? "";
-      const sectionOverride = styleOfSection(secId);
-      const baseFmt = saved?.formatting ?? {};
-      const isParchment =
-        (sectionOverride?.layoutMode ?? baseFmt.layoutMode) === "parchment" ||
-        Boolean(sectionOverride?.pageTemplateRef || baseFmt.pageTemplateRef);
-      const mergedStyle: SectionPageStyle = {
-        ...baseFmt,
-        ...(sectionOverride ?? {}),
-        imageRef: isParchment
-          ? sectionOverride?.imageRef ?? baseFmt.imageRef
-          : sectionOverride?.imageRef ??
-            baseFmt.imageRef ??
-            saved?.deityImage,
-        imagePosition:
-          sectionOverride?.imagePosition ??
-          baseFmt.imagePosition ??
-          saved?.imagePosition ??
-          "top",
-        deityOverlayRef:
-          sectionOverride?.deityOverlayRef ??
-          baseFmt.deityOverlayRef ??
-          (isParchment ? saved?.deityImage : undefined),
-      };
-      const hasHymnContent = Boolean(
-        text ||
-          mergedStyle.imageRef ||
-          mergedStyle.pageTemplateRef ||
-          mergedStyle.deityOverlayRef ||
-          mergedStyle.customCanvas?.useCustom
+
+    const pushTributesChapter = () => {
+      if (
+        !isSectionVisible(bookCfg, "tributes") ||
+        bookTributes.length === 0
+      ) {
+        return;
+      }
+      const leaves = groupTributesIntoLeaves(
+        bookTributes,
+        bookCfg.tributesBook?.sharedPages
       );
-
-      if (hymnVisible && hasHymnContent) {
-        result.push({
-          id: `thothiram-${sec.key}`,
-          title: resolvedTitle(sec.tamilTitle, mergedStyle),
-          hideHeader: shouldHideHeader(mergedStyle),
-          pageFrame: frameFor(mergedStyle),
-          render: () => (
-            <KalvettuSectionPageView
-              heading={sec.tamilTitle}
-              text={text}
-              style={{ align: "center", ...mergedStyle }}
-              lang="ta"
-              coverTopUrl={coverImageUrl}
-              coverBottomUrl={coverBottomImageUrl}
-              media={coverPhotos}
-              showHeading={false}
-            />
-          ),
-        });
-
-        // Extra pages for long hymns (e.g. Sivapuranam with a second image).
-        const continuations = saved?.continuationPages ?? [];
-        continuations.forEach((cont, contIdx) => {
-          const contStyle: SectionPageStyle = { ...(cont.formatting ?? {}) };
-          const contText = cont.text?.trim() ?? "";
-          if (
-            !contText &&
-            !contStyle.imageRef &&
-            !contStyle.customCanvas?.useCustom
-          ) {
-            return;
-          }
-          const contHeading =
-            cont.title?.trim() ||
-            `${sec.tamilTitle} (தொடர்ச்சி ${contIdx + 2})`;
-          result.push({
-            id: `thothiram-${sec.key}-cont-${cont.id}`,
-            title: resolvedTitle(contHeading, contStyle),
-            hideHeader: shouldHideHeader(contStyle),
-            pageFrame: frameFor(contStyle),
-            render: () => (
-              <KalvettuSectionPageView
-                heading={contHeading}
-                text={contText}
-                style={{ align: "center", ...contStyle }}
-                lang="ta"
-                coverTopUrl={coverImageUrl}
-                coverBottomUrl={coverBottomImageUrl}
-                media={coverPhotos}
-                showHeading={false}
-              />
-            ),
-          });
-        });
-      }
-
-      // Custom pages after this hymn slot (even if the hymn itself is empty/hidden).
-      pushCustomPages(`after-thothiram.${sec.key}`);
-    }
-
-    const bioText = [memorial.biography?.trim(), memorial.lifeHistory?.trim()]
-      .filter(Boolean)
-      .join("\n\n");
-    const bioStyle = styleOfSection("biography");
-    if (
-      isSectionVisible(bookCfg, "biography") &&
-      (bioText || bioStyle?.imageRef || bioStyle?.customCanvas?.useCustom)
-    ) {
-      result.push({
-        id: "bio",
-        title: resolvedTitle("Biography", bioStyle),
-        hideHeader: shouldHideHeader(bioStyle),
-        pageFrame: frameFor(bioStyle),
-        render: () =>
-          hasCustomStyle(bioStyle) ? (
-            <KalvettuSectionPageView
-              heading="Biography"
-              text={bioText}
-              style={bioStyle}
-              lang="en"
-              coverTopUrl={coverImageUrl}
-              coverBottomUrl={coverBottomImageUrl}
-              media={coverPhotos}
-              showHeading={false}
-            />
-          ) : (
-            <div className="space-y-4">
-              {memorial.biography?.trim() && (
-                <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
-                  {memorial.biography}
-                </p>
-              )}
-              {memorial.lifeHistory?.trim() && (
-                <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
-                  {memorial.lifeHistory}
-                </p>
-              )}
-            </div>
-          ),
-      });
-    }
-    if (isSectionVisible(bookCfg, "biography")) {
-      pushExtraSectionPages("biography", "Biography", "en");
-    }
-
-    for (const sectionKey of sectionOrder) {
-      if (
-        sectionKey === "bio" ||
-        sectionKey === "family" ||
-        sectionKey === "care" ||
-        sectionKey === "share"
-      ) {
-        continue;
-      }
-
-      if (
-        sectionKey === "media" &&
-        isSectionVisible(bookCfg, "photos") &&
-        hasMedia
-      ) {
-        result.push({
-          id: "media",
-          title: "Media",
-          render: () => (
-            <div className="space-y-8">
-              {bookPhotos.length > 0 && <MediaGallery items={bookPhotos} />}
-              {videos.length > 0 && <MediaGallery items={videos} />}
-              {audios.length > 0 && <MediaGallery items={audios} />}
-            </div>
-          ),
-        });
-      }
-
-      if (sectionKey === "events" && events.length > 0) {
-        result.push({
-          id: "events",
-          title: "Events & RSVP",
-          render: () => (
-            <div className="space-y-3">
-              {events.map((ev) => {
-                const rsvpPath = `/memorial/${slug}/events/${ev.eventId}/rsvp`;
-                return (
-                  <div
-                    key={ev.eventId}
-                    className="rounded-xl border border-stone-200 bg-white p-4"
-                  >
-                    <Link href={rsvpPath} className="block">
-                      <p className="font-medium text-maroon-800 hover:underline">
-                        {ev.title}
-                      </p>
-                      <p className="text-sm text-stone-600">
-                        {formatDate(ev.date)}
-                        {ev.startTime ? ` · ${ev.startTime}` : ""}
-                      </p>
-                      {ev.location && (
-                        <p className="text-sm text-stone-500">{ev.location}</p>
-                      )}
-                    </Link>
-                    <div className="mt-3">
-                      <EventPhotoGallery photos={ev.photos} size="md" />
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-3 no-print">
-                      <Link
-                        href={rsvpPath}
-                        className="text-sm text-maroon-700 underline"
-                      >
-                        View event &amp; RSVP
-                      </Link>
-                      <button
-                        type="button"
-                        className="text-sm text-emerald-800 underline"
-                        onClick={() => {
-                          const url = buildEventWhatsAppShare({
-                            memorialName: memorial.fullName,
-                            title: ev.title,
-                            date: formatDate(ev.date),
-                            location: ev.location,
-                            rsvpUrl: `${window.location.origin}${rsvpPath}`,
-                          });
-                          window.open(url, "_blank", "noopener,noreferrer");
-                        }}
-                      >
-                        Share on WhatsApp
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ),
-        });
-      }
-
-      if (
-        sectionKey === "tributes" &&
-        isSectionVisible(bookCfg, "tributes") &&
-        bookTributes.length > 0
-      ) {
-        // One leaf per tribute, or several tributes stacked when connected via sharedPages.
-        const leaves = groupTributesIntoLeaves(
-          bookTributes,
-          bookCfg.tributesBook?.sharedPages
-        );
-        leaves.forEach((leafTributes) => {
-          if (leafTributes.length > 1) {
-            const leafId = leafTributes.map((t) => t.tributeId).join("+");
-            const firstStyle = resolveTributeBookStyle(
-              bookCfg.tributesBook,
-              leafTributes[0].tributeId
-            );
-            const bgUrl = firstStyle.backgroundImageRef
-              ? resolveCoverImageSrc(firstStyle.backgroundImageRef, {
-                  media: coverPhotos,
-                })
-              : null;
-            const names = leafTributes
-              .map((t) => {
-                const s = resolveTributeBookStyle(
-                  bookCfg.tributesBook,
-                  t.tributeId
-                );
-                return s.fromName?.trim() || t.name?.trim() || "Tribute";
-              })
-              .slice(0, 3);
-            const title =
-              names.length <= 2
-                ? names.join(" · ")
-                : `${names[0]} · ${names[1]} +${names.length - 2}`;
-            result.push({
-              id: `tribute-shared-${leafId}`,
-              title,
-              hideHeader: Boolean(firstStyle.backgroundImageRef),
-              render: () => (
-                <AutoFitTributeLeaf preferredFontSize={firstStyle.fontSize}>
-                  <div className="flex h-full flex-col gap-2">
-                    {leafTributes.map((t, i) => {
-                      const tStyle = resolveTributeBookStyle(
-                        bookCfg.tributesBook,
-                        t.tributeId
-                      );
-                      // Shared leaf: keep each tribute on a single slice (no mid-page split).
-                      const forced: typeof tStyle = {
-                        ...tStyle,
-                        pageMode: "one",
-                      };
-                      const part = splitTributeForBook(t, forced)[0];
-                      return (
-                        <div
-                          key={t.tributeId}
-                          className={
-                            i > 0
-                              ? "border-t border-stone-300/70 pt-2"
-                              : undefined
-                          }
-                        >
-                          <TributeCard
-                            tribute={t}
-                            bookMode
-                            bookStyle={forced}
-                            backgroundUrl={i === 0 ? bgUrl : null}
-                            bookPart={{ part: 1, totalParts: 1 }}
-                            contentOverride={part?.content}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </AutoFitTributeLeaf>
-              ),
-            });
-            return;
-          }
-
-          const t = leafTributes[0];
-          const tributeIndex = bookTributes.findIndex(
-            (x) => x.tributeId === t.tributeId
-          );
-          const tStyle = resolveTributeBookStyle(
+      leaves.forEach((leafTributes) => {
+        if (leafTributes.length > 1) {
+          const leafId = leafTributes.map((t) => t.tributeId).join("+");
+          const firstStyle = resolveTributeBookStyle(
             bookCfg.tributesBook,
-            t.tributeId
+            leafTributes[0].tributeId
           );
-          const parts = splitTributeForBook(t, tStyle);
-          const displayFrom =
-            tStyle.fromName?.trim() || t.name?.trim() || "Tribute";
-          const baseTitle =
-            bookTributes.length === 1
-              ? displayFrom
-              : `Tribute ${tributeIndex + 1}`;
-          const bgUrl = tStyle.backgroundImageRef
-            ? resolveCoverImageSrc(tStyle.backgroundImageRef, {
+          const bgUrl = firstStyle.backgroundImageRef
+            ? resolveCoverImageSrc(firstStyle.backgroundImageRef, {
                 media: coverPhotos,
               })
             : null;
-          parts.forEach((partSlice) => {
-            result.push({
-              id:
-                partSlice.totalParts === 1
-                  ? `tribute-${t.tributeId}`
-                  : `tribute-${t.tributeId}-p${partSlice.part}`,
-              title:
-                partSlice.part === 2 ? `${baseTitle} (cont.)` : baseTitle,
-              hideHeader: Boolean(tStyle.backgroundImageRef),
-              render: () => (
-                <AutoFitTributeLeaf preferredFontSize={tStyle.fontSize}>
-                  <TributeCard
-                    tribute={t}
-                    bookMode
-                    bookStyle={tStyle}
-                    backgroundUrl={bgUrl}
-                    bookPart={{
-                      part: partSlice.part,
-                      totalParts: partSlice.totalParts,
-                    }}
-                    contentOverride={partSlice.content}
-                  />
-                </AutoFitTributeLeaf>
-              ),
-            });
+          const names = leafTributes
+            .map((t) => {
+              const s = resolveTributeBookStyle(
+                bookCfg.tributesBook,
+                t.tributeId
+              );
+              return s.fromName?.trim() || t.name?.trim() || "Tribute";
+            })
+            .slice(0, 3);
+          const title =
+            names.length <= 2
+              ? names.join(" · ")
+              : `${names[0]} · ${names[1]} +${names.length - 2}`;
+          result.push({
+            id: `tribute-shared-${leafId}`,
+            title,
+            hideHeader: Boolean(firstStyle.backgroundImageRef),
+            render: () => (
+              <AutoFitTributeLeaf preferredFontSize={firstStyle.fontSize}>
+                <div className="flex h-full flex-col gap-2">
+                  {leafTributes.map((t, i) => {
+                    const tStyle = resolveTributeBookStyle(
+                      bookCfg.tributesBook,
+                      t.tributeId
+                    );
+                    const forced: typeof tStyle = {
+                      ...tStyle,
+                      pageMode: "one",
+                    };
+                    const part = splitTributeForBook(t, forced)[0];
+                    return (
+                      <div
+                        key={t.tributeId}
+                        className={
+                          i > 0
+                            ? "border-t border-stone-300/70 pt-2"
+                            : undefined
+                        }
+                      >
+                        <TributeCard
+                          tribute={t}
+                          bookMode
+                          bookStyle={forced}
+                          backgroundUrl={i === 0 ? bgUrl : null}
+                          bookPart={{ part: 1, totalParts: 1 }}
+                          contentOverride={part?.content}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </AutoFitTributeLeaf>
+            ),
+          });
+          return;
+        }
+
+        const t = leafTributes[0];
+        const tributeIndex = bookTributes.findIndex(
+          (x) => x.tributeId === t.tributeId
+        );
+        const tStyle = resolveTributeBookStyle(
+          bookCfg.tributesBook,
+          t.tributeId
+        );
+        const parts = splitTributeForBook(t, tStyle);
+        const displayFrom =
+          tStyle.fromName?.trim() || t.name?.trim() || "Tribute";
+        const baseTitle =
+          bookTributes.length === 1
+            ? displayFrom
+            : `Tribute ${tributeIndex + 1}`;
+        const bgUrl = tStyle.backgroundImageRef
+          ? resolveCoverImageSrc(tStyle.backgroundImageRef, {
+              media: coverPhotos,
+            })
+          : null;
+        parts.forEach((partSlice) => {
+          result.push({
+            id:
+              partSlice.totalParts === 1
+                ? `tribute-${t.tributeId}`
+                : `tribute-${t.tributeId}-p${partSlice.part}`,
+            title:
+              partSlice.part === 2 ? `${baseTitle} (cont.)` : baseTitle,
+            hideHeader: Boolean(tStyle.backgroundImageRef),
+            render: () => (
+              <AutoFitTributeLeaf preferredFontSize={tStyle.fontSize}>
+                <TributeCard
+                  tribute={t}
+                  bookMode
+                  bookStyle={tStyle}
+                  backgroundUrl={bgUrl}
+                  bookPart={{
+                    part: partSlice.part,
+                    totalParts: partSlice.totalParts,
+                  }}
+                  contentOverride={partSlice.content}
+                />
+              </AutoFitTributeLeaf>
+            ),
           });
         });
+      });
+      pushCustomPages("after-tributes");
+    };
+
+    const pushChapter = (chapterId: KalvettuMovableChapterId) => {
+      switch (chapterId) {
+        case "samarpanam": {
+          if (isSectionVisible(bookCfg, "samarpanam")) {
+            result.push(samarpanamPage);
+            pushExtraSectionPages("samarpanam", "சமர்ப்பணம்", "ta");
+          }
+          pushCustomPages("after-samarpanam");
+          break;
+        }
+        case "innerCover": {
+          if (isSectionVisible(bookCfg, "innerCover")) {
+            result.push(innerCoverPage);
+          }
+          pushCustomPages("after-inner-cover");
+          break;
+        }
+        case "thothiram": {
+          for (const sec of THOTHIRAM_SECTIONS) {
+            const secId = `thothiram.${sec.key}` as KalvettuSectionId;
+            const hymnVisible = isSectionVisible(bookCfg, secId);
+            const saved = thothiramCfg[sec.key];
+            const text = saved?.text?.trim() ?? "";
+            const sectionOverride = styleOfSection(secId);
+            const baseFmt = saved?.formatting ?? {};
+            const isParchment =
+              (sectionOverride?.layoutMode ?? baseFmt.layoutMode) ===
+                "parchment" ||
+              Boolean(
+                sectionOverride?.pageTemplateRef || baseFmt.pageTemplateRef
+              );
+            const mergedStyle: SectionPageStyle = {
+              ...baseFmt,
+              ...(sectionOverride ?? {}),
+              imageRef: isParchment
+                ? sectionOverride?.imageRef ?? baseFmt.imageRef
+                : sectionOverride?.imageRef ??
+                  baseFmt.imageRef ??
+                  saved?.deityImage,
+              imagePosition:
+                sectionOverride?.imagePosition ??
+                baseFmt.imagePosition ??
+                saved?.imagePosition ??
+                "top",
+              deityOverlayRef:
+                sectionOverride?.deityOverlayRef ??
+                baseFmt.deityOverlayRef ??
+                (isParchment ? saved?.deityImage : undefined),
+            };
+            const hasHymnContent = Boolean(
+              text ||
+                mergedStyle.imageRef ||
+                mergedStyle.pageTemplateRef ||
+                mergedStyle.deityOverlayRef ||
+                mergedStyle.customCanvas?.useCustom
+            );
+
+            if (hymnVisible && hasHymnContent) {
+              result.push({
+                id: `thothiram-${sec.key}`,
+                title: resolvedTitle(sec.tamilTitle, mergedStyle),
+                hideHeader: shouldHideHeader(mergedStyle),
+                pageFrame: frameFor(mergedStyle),
+                render: () => (
+                  <KalvettuSectionPageView
+                    heading={sec.tamilTitle}
+                    text={text}
+                    style={{ align: "center", ...mergedStyle }}
+                    lang="ta"
+                    coverTopUrl={coverImageUrl}
+                    coverBottomUrl={coverBottomImageUrl}
+                    media={coverPhotos}
+                    showHeading={false}
+                  />
+                ),
+              });
+
+              const continuations = saved?.continuationPages ?? [];
+              continuations.forEach((cont, contIdx) => {
+                const contStyle: SectionPageStyle = {
+                  ...(cont.formatting ?? {}),
+                };
+                const contText = cont.text?.trim() ?? "";
+                if (
+                  !contText &&
+                  !contStyle.imageRef &&
+                  !contStyle.customCanvas?.useCustom
+                ) {
+                  return;
+                }
+                const contHeading =
+                  cont.title?.trim() ||
+                  `${sec.tamilTitle} (தொடர்ச்சி ${contIdx + 2})`;
+                result.push({
+                  id: `thothiram-${sec.key}-cont-${cont.id}`,
+                  title: resolvedTitle(contHeading, contStyle),
+                  hideHeader: shouldHideHeader(contStyle),
+                  pageFrame: frameFor(contStyle),
+                  render: () => (
+                    <KalvettuSectionPageView
+                      heading={contHeading}
+                      text={contText}
+                      style={{ align: "center", ...contStyle }}
+                      lang="ta"
+                      coverTopUrl={coverImageUrl}
+                      coverBottomUrl={coverBottomImageUrl}
+                      media={coverPhotos}
+                      showHeading={false}
+                    />
+                  ),
+                });
+              });
+            }
+
+            pushCustomPages(`after-thothiram.${sec.key}`);
+          }
+          pushCustomPages("after-thothiram");
+          break;
+        }
+        case "biography": {
+          const bioText = [
+            memorial.biography?.trim(),
+            memorial.lifeHistory?.trim(),
+          ]
+            .filter(Boolean)
+            .join("\n\n");
+          const bioStyle = styleOfSection("biography");
+          if (
+            isSectionVisible(bookCfg, "biography") &&
+            (bioText ||
+              bioStyle?.imageRef ||
+              bioStyle?.customCanvas?.useCustom)
+          ) {
+            result.push({
+              id: "bio",
+              title: resolvedTitle("Biography", bioStyle),
+              hideHeader: shouldHideHeader(bioStyle),
+              pageFrame: frameFor(bioStyle),
+              render: () =>
+                hasCustomStyle(bioStyle) ? (
+                  <KalvettuSectionPageView
+                    heading="Biography"
+                    text={bioText}
+                    style={bioStyle}
+                    lang="en"
+                    coverTopUrl={coverImageUrl}
+                    coverBottomUrl={coverBottomImageUrl}
+                    media={coverPhotos}
+                    showHeading={false}
+                  />
+                ) : (
+                  <div className="space-y-4">
+                    {memorial.biography?.trim() && (
+                      <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
+                        {memorial.biography}
+                      </p>
+                    )}
+                    {memorial.lifeHistory?.trim() && (
+                      <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
+                        {memorial.lifeHistory}
+                      </p>
+                    )}
+                  </div>
+                ),
+            });
+          }
+          if (isSectionVisible(bookCfg, "biography")) {
+            pushExtraSectionPages("biography", "Biography", "en");
+          }
+          pushCustomPages("after-biography");
+          break;
+        }
+        case "tributes": {
+          pushTributesChapter();
+          break;
+        }
+        case "photos": {
+          if (isSectionVisible(bookCfg, "photos") && hasMedia) {
+            result.push({
+              id: "media",
+              title: "Media",
+              render: () => (
+                <div className="space-y-8">
+                  {bookPhotos.length > 0 && (
+                    <MediaGallery items={bookPhotos} />
+                  )}
+                  {videos.length > 0 && <MediaGallery items={videos} />}
+                  {audios.length > 0 && <MediaGallery items={audios} />}
+                </div>
+              ),
+            });
+          }
+          pushCustomPages("after-photos");
+          break;
+        }
+        case "nanriNavilalTamil": {
+          const nanriTamil =
+            bookCfg.nanriNavilalTamil?.trim() ||
+            memorial.bookNanriNavilal?.trim() ||
+            "";
+          const nanriStyle = styleOfSection("nanriNavilalTamil");
+          if (
+            isSectionVisible(bookCfg, "nanriNavilalTamil") &&
+            (nanriTamil ||
+              nanriStyle?.imageRef ||
+              nanriStyle?.customCanvas?.useCustom)
+          ) {
+            result.push({
+              id: "nanri-navilal-ta",
+              title: resolvedTitle("நன்றி நவிலல்", nanriStyle),
+              hideHeader: shouldHideHeader(nanriStyle),
+              pageFrame: frameFor(nanriStyle),
+              render: () =>
+                hasCustomStyle(nanriStyle) ? (
+                  <KalvettuSectionPageView
+                    heading="நன்றி நவிலல்"
+                    text={nanriTamil}
+                    style={nanriStyle}
+                    lang="ta"
+                    coverTopUrl={coverImageUrl}
+                    coverBottomUrl={coverBottomImageUrl}
+                    media={coverPhotos}
+                    showHeading={false}
+                  />
+                ) : (
+                  <AutoFitBookText text={nanriTamil} lang="ta" />
+                ),
+            });
+          }
+          if (isSectionVisible(bookCfg, "nanriNavilalTamil")) {
+            pushExtraSectionPages("nanriNavilalTamil", "நன்றி நவிலல்", "ta");
+          }
+          break;
+        }
+        case "acknowledgementsEnglish": {
+          const ackEnglish = bookCfg.acknowledgementsEnglish?.trim() || "";
+          const ackStyle = styleOfSection("acknowledgementsEnglish");
+          if (
+            isSectionVisible(bookCfg, "acknowledgementsEnglish") &&
+            (ackEnglish ||
+              ackStyle?.imageRef ||
+              ackStyle?.customCanvas?.useCustom)
+          ) {
+            result.push({
+              id: "acknowledgements-en",
+              title: resolvedTitle("Acknowledgements", ackStyle),
+              hideHeader: shouldHideHeader(ackStyle),
+              pageFrame: frameFor(ackStyle),
+              render: () =>
+                hasCustomStyle(ackStyle) ? (
+                  <KalvettuSectionPageView
+                    heading="Acknowledgements"
+                    text={ackEnglish}
+                    style={ackStyle}
+                    lang="en"
+                    coverTopUrl={coverImageUrl}
+                    coverBottomUrl={coverBottomImageUrl}
+                    media={coverPhotos}
+                    showHeading={false}
+                  />
+                ) : (
+                  <AutoFitBookText text={ackEnglish} lang="en" />
+                ),
+            });
+          }
+          if (isSectionVisible(bookCfg, "acknowledgementsEnglish")) {
+            pushExtraSectionPages(
+              "acknowledgementsEnglish",
+              "Acknowledgements",
+              "en"
+            );
+          }
+          break;
+        }
+        case "oorchirappu": {
+          const oorchirappuText = bookCfg.oorchirappu?.trim() || "";
+          const oorchirappuStyle = styleOfSection("oorchirappu");
+          if (
+            isSectionVisible(bookCfg, "oorchirappu") &&
+            (oorchirappuText ||
+              oorchirappuStyle?.imageRef ||
+              oorchirappuStyle?.customCanvas?.useCustom)
+          ) {
+            result.push({
+              id: "oorchirappu",
+              title: resolvedTitle("ஊர்ச்சிறப்பு", oorchirappuStyle),
+              hideHeader: shouldHideHeader(oorchirappuStyle),
+              pageFrame: frameFor(oorchirappuStyle),
+              render: () => (
+                <KalvettuSectionPageView
+                  heading="ஊர்ச்சிறப்பு"
+                  text={oorchirappuText}
+                  style={oorchirappuStyle}
+                  lang="ta"
+                  coverTopUrl={coverImageUrl}
+                  coverBottomUrl={coverBottomImageUrl}
+                  media={coverPhotos}
+                  showHeading={false}
+                />
+              ),
+            });
+          }
+          if (isSectionVisible(bookCfg, "oorchirappu")) {
+            pushExtraSectionPages("oorchirappu", "ஊர்ச்சிறப்பு", "ta");
+          }
+          pushCustomPages("after-oorchirappu");
+          break;
+        }
+        case "mudivurai": {
+          const mudivuraiText = memorial.bookMudivurai?.trim() || "";
+          const mudivuraiStyle = styleOfSection("mudivurai");
+          if (
+            isSectionVisible(bookCfg, "mudivurai") &&
+            (mudivuraiText ||
+              mudivuraiStyle?.imageRef ||
+              mudivuraiStyle?.customCanvas?.useCustom)
+          ) {
+            result.push({
+              id: "mudivurai",
+              title: resolvedTitle("முடிவுரை", mudivuraiStyle),
+              hideHeader: shouldHideHeader(mudivuraiStyle),
+              pageFrame: frameFor(mudivuraiStyle),
+              render: () => (
+                <KalvettuSectionPageView
+                  heading="முடிவுரை"
+                  text={mudivuraiText}
+                  style={mudivuraiStyle}
+                  lang="ta"
+                  coverTopUrl={coverImageUrl}
+                  coverBottomUrl={coverBottomImageUrl}
+                  media={coverPhotos}
+                  showHeading={false}
+                />
+              ),
+            });
+          }
+          if (isSectionVisible(bookCfg, "mudivurai")) {
+            pushExtraSectionPages("mudivurai", "முடிவுரை", "ta");
+          }
+          break;
+        }
+        case "family": {
+          if (isSectionVisible(bookCfg, "family") && family.length > 0) {
+            result.push({
+              id: "family",
+              title: "வம்சாவளி · Family Tree",
+              render: () => (
+                <FamilyTreeView
+                  memorial={memorial}
+                  members={family}
+                  showPrintControls={false}
+                />
+              ),
+            });
+          }
+          break;
+        }
+        default:
+          break;
       }
+    };
+
+    for (const chapterId of normalizeKalvettuChapterOrder(
+      bookCfg.chapterOrder
+    )) {
+      pushChapter(chapterId);
     }
 
-    // 7.1 நன்றி நவிலல் (Tamil)
-    const nanriTamil =
-      bookCfg.nanriNavilalTamil?.trim() || memorial.bookNanriNavilal?.trim() || "";
-    const nanriStyle = styleOfSection("nanriNavilalTamil");
-    if (
-      isSectionVisible(bookCfg, "nanriNavilalTamil") &&
-      (nanriTamil || nanriStyle?.imageRef || nanriStyle?.customCanvas?.useCustom)
-    ) {
-      result.push({
-        id: "nanri-navilal-ta",
-        title: resolvedTitle("நன்றி நவிலல்", nanriStyle),
-        hideHeader: shouldHideHeader(nanriStyle),
-        pageFrame: frameFor(nanriStyle),
-        render: () =>
-          hasCustomStyle(nanriStyle) ? (
-            <KalvettuSectionPageView
-              heading="நன்றி நவிலல்"
-              text={nanriTamil}
-              style={nanriStyle}
-              lang="ta"
-              coverTopUrl={coverImageUrl}
-              coverBottomUrl={coverBottomImageUrl}
-              media={coverPhotos}
-              showHeading={false}
-            />
-          ) : (
-            <AutoFitBookText text={nanriTamil} lang="ta" />
-          ),
-      });
-    }
-    if (isSectionVisible(bookCfg, "nanriNavilalTamil")) {
-      pushExtraSectionPages("nanriNavilalTamil", "நன்றி நவிலல்", "ta");
-    }
-
-    // 7.2 Acknowledgements (English)
-    const ackEnglish = bookCfg.acknowledgementsEnglish?.trim() || "";
-    const ackStyle = styleOfSection("acknowledgementsEnglish");
-    if (
-      isSectionVisible(bookCfg, "acknowledgementsEnglish") &&
-      (ackEnglish || ackStyle?.imageRef || ackStyle?.customCanvas?.useCustom)
-    ) {
-      result.push({
-        id: "acknowledgements-en",
-        title: resolvedTitle("Acknowledgements", ackStyle),
-        hideHeader: shouldHideHeader(ackStyle),
-        pageFrame: frameFor(ackStyle),
-        render: () =>
-          hasCustomStyle(ackStyle) ? (
-            <KalvettuSectionPageView
-              heading="Acknowledgements"
-              text={ackEnglish}
-              style={ackStyle}
-              lang="en"
-              coverTopUrl={coverImageUrl}
-              coverBottomUrl={coverBottomImageUrl}
-              media={coverPhotos}
-              showHeading={false}
-            />
-          ) : (
-            <AutoFitBookText text={ackEnglish} lang="en" />
-          ),
-      });
-    }
-    if (isSectionVisible(bookCfg, "acknowledgementsEnglish")) {
-      pushExtraSectionPages(
-        "acknowledgementsEnglish",
-        "Acknowledgements",
-        "en"
-      );
-    }
-
-    // 8. ஊர்ச்சிறப்பு (Oorchirappu)
-    const oorchirappuText = bookCfg.oorchirappu?.trim() || "";
-    const oorchirappuStyle = styleOfSection("oorchirappu");
-    if (
-      isSectionVisible(bookCfg, "oorchirappu") &&
-      (oorchirappuText ||
-        oorchirappuStyle?.imageRef ||
-        oorchirappuStyle?.customCanvas?.useCustom)
-    ) {
-      result.push({
-        id: "oorchirappu",
-        title: resolvedTitle("ஊர்ச்சிறப்பு", oorchirappuStyle),
-        hideHeader: shouldHideHeader(oorchirappuStyle),
-        pageFrame: frameFor(oorchirappuStyle),
-        render: () => (
-          <KalvettuSectionPageView
-            heading="ஊர்ச்சிறப்பு"
-            text={oorchirappuText}
-            style={oorchirappuStyle}
-            lang="ta"
-            coverTopUrl={coverImageUrl}
-            coverBottomUrl={coverBottomImageUrl}
-            media={coverPhotos}
-            showHeading={false}
-          />
-        ),
-      });
-    }
-    if (isSectionVisible(bookCfg, "oorchirappu")) {
-      pushExtraSectionPages("oorchirappu", "ஊர்ச்சிறப்பு", "ta");
-    }
-
-    const mudivuraiText = memorial.bookMudivurai?.trim() || "";
-    const mudivuraiStyle = styleOfSection("mudivurai");
-    if (
-      isSectionVisible(bookCfg, "mudivurai") &&
-      (mudivuraiText ||
-        mudivuraiStyle?.imageRef ||
-        mudivuraiStyle?.customCanvas?.useCustom)
-    ) {
-      result.push({
-        id: "mudivurai",
-        title: resolvedTitle("முடிவுரை", mudivuraiStyle),
-        hideHeader: shouldHideHeader(mudivuraiStyle),
-        pageFrame: frameFor(mudivuraiStyle),
-        render: () => (
-          <KalvettuSectionPageView
-            heading="முடிவுரை"
-            text={mudivuraiText}
-            style={mudivuraiStyle}
-            lang="ta"
-            coverTopUrl={coverImageUrl}
-            coverBottomUrl={coverBottomImageUrl}
-            media={coverPhotos}
-            showHeading={false}
-          />
-        ),
-      });
-    }
-    if (isSectionVisible(bookCfg, "mudivurai")) {
-      pushExtraSectionPages("mudivurai", "முடிவுரை", "ta");
-    }
-
-    // 9. வம்சாவளி / Family Tree
-    if (isSectionVisible(bookCfg, "family") && family.length > 0) {
-      result.push({
-        id: "family",
-        title: "வம்சாவளி · Family Tree",
-        render: () => (
-          <FamilyTreeView
-            memorial={memorial}
-            members={family}
-            showPrintControls={false}
-          />
-        ),
-      });
-    }
-
-    // 10. Back Cover — கீதாசாரம் (Keethasaram)
-    pushCustomPages("after-thothiram");
-    pushCustomPages("after-biography");
-    pushCustomPages("after-tributes");
-    pushCustomPages("after-photos");
-    pushCustomPages("after-oorchirappu");
+    // Back Cover — கீதாசாரம் (Keethasaram)
     pushCustomPages("before-back-cover");
     if (isSectionVisible(bookCfg, "backCover")) {
       const backCoverDesign = bookCfg.backCover ?? buildDefaultBackCover();

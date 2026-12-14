@@ -8,7 +8,9 @@ import {
   MAX_TRIBUTE_AV,
   MAX_TRIBUTE_IMAGES,
   persistTributeHtml,
+  sanitizeTributeHtml,
   stripHtml,
+  stripInvisibleTextColors,
 } from "@/lib/tribute-html";
 import {
   TamilKeyboard,
@@ -38,7 +40,33 @@ function fileExtension(name: string): string {
   return parts.length > 1 ? parts.pop()!.toLowerCase() : "jpg";
 }
 
-type FormatCommand = "bold" | "italic" | "underline" | "insertUnorderedList" | "insertOrderedList";
+type FormatCommand =
+  | "bold"
+  | "italic"
+  | "underline"
+  | "insertUnorderedList"
+  | "insertOrderedList"
+  | "justifyLeft"
+  | "justifyCenter"
+  | "justifyRight"
+  | "removeFormat";
+
+const FONT_SIZES = [
+  { label: "Small", css: "0.85em" },
+  { label: "Normal", css: "1em" },
+  { label: "Medium", css: "1.2em" },
+  { label: "Large", css: "1.45em" },
+  { label: "Heading", css: "1.75em" },
+] as const;
+
+const TEXT_COLORS = [
+  { value: "#44403c", label: "Stone" },
+  { value: "#1c1917", label: "Black" },
+  { value: "#7f1d1d", label: "Maroon" },
+  { value: "#9a3412", label: "Brown" },
+  { value: "#1e3a5f", label: "Navy" },
+  { value: "#166534", label: "Green" },
+] as const;
 
 export function RichTextEditor({
   memorialId,
@@ -60,14 +88,16 @@ export function RichTextEditor({
   const [imageCount, setImageCount] = useState(() => countTributeImages(initialHtml));
   const [avCount, setAvCount] = useState(() => countTributeAv(initialHtml));
   const [tamilMode, setTamilMode] = useState<TamilTypingMode>("off");
+  const [textColor, setTextColor] = useState("#44403c");
 
   useEffect(() => {
     if (initializedRef.current || !editorRef.current) return;
     if (initialHtml) {
-      editorRef.current.innerHTML = initialHtml;
-      setIsEmpty(stripHtml(initialHtml).length === 0 && countTributeAv(initialHtml) === 0);
-      setImageCount(countTributeImages(initialHtml));
-      setAvCount(countTributeAv(initialHtml));
+      const cleaned = sanitizeTributeHtml(initialHtml);
+      editorRef.current.innerHTML = cleaned;
+      setIsEmpty(stripHtml(cleaned).length === 0 && countTributeAv(cleaned) === 0);
+      setImageCount(countTributeImages(cleaned));
+      setAvCount(countTributeAv(cleaned));
     }
     initializedRef.current = true;
   }, [initialHtml]);
@@ -75,7 +105,10 @@ export function RichTextEditor({
   const syncValue = useCallback(() => {
     const el = editorRef.current;
     if (!el) return;
-    const html = persistTributeHtml(el.innerHTML, urlToKeyRef.current);
+    const html = persistTributeHtml(
+      stripInvisibleTextColors(el.innerHTML),
+      urlToKeyRef.current
+    );
     const images = countTributeImages(el.innerHTML);
     const av = countTributeAv(el.innerHTML);
     setIsEmpty(stripHtml(html).length === 0 && av === 0);
@@ -111,9 +144,57 @@ export function RichTextEditor({
     };
   }, [editorApiRef, syncValue]);
 
-  function applyFormat(command: FormatCommand) {
+  function applyFormat(command: FormatCommand, value?: string) {
     editorRef.current?.focus();
-    document.execCommand(command, false);
+    document.execCommand("styleWithCSS", false, "true");
+    document.execCommand(command, false, value);
+    syncValue();
+  }
+
+  function applyFontSize(cssSize: string) {
+    editorRef.current?.focus();
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+      setUploadError("Select some text first, then choose a size.");
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    if (!editorRef.current?.contains(range.commonAncestorContainer)) return;
+    const span = document.createElement("span");
+    span.style.fontSize = cssSize;
+    try {
+      span.appendChild(range.extractContents());
+      range.insertNode(span);
+      const next = document.createRange();
+      next.selectNodeContents(span);
+      sel.removeAllRanges();
+      sel.addRange(next);
+      setUploadError(null);
+      syncValue();
+    } catch {
+      setUploadError("Could not change font size for that selection.");
+    }
+  }
+
+  function applyTextColor(color: string) {
+    setTextColor(color);
+    editorRef.current?.focus();
+    document.execCommand("styleWithCSS", false, "true");
+    document.execCommand("foreColor", false, color);
+    syncValue();
+  }
+
+  function handlePaste(e: React.ClipboardEvent<HTMLDivElement>) {
+    e.preventDefault();
+    const html = e.clipboardData.getData("text/html");
+    const text = e.clipboardData.getData("text/plain");
+    editorRef.current?.focus();
+    if (html) {
+      const cleaned = sanitizeTributeHtml(html);
+      document.execCommand("insertHTML", false, cleaned);
+    } else if (text) {
+      document.execCommand("insertText", false, text);
+    }
     syncValue();
   }
 
@@ -272,7 +353,7 @@ export function RichTextEditor({
 
       <div className="overflow-hidden rounded-lg border border-stone-300 bg-white focus-within:border-maroon-400 focus-within:ring-1 focus-within:ring-maroon-400">
         <div
-          className="flex flex-wrap gap-1 border-b border-stone-200 bg-cream-50 px-2 py-1.5"
+          className="flex flex-wrap items-center gap-1 border-b border-stone-200 bg-cream-50 px-2 py-1.5"
           role="toolbar"
           aria-label="Formatting"
         >
@@ -284,6 +365,71 @@ export function RichTextEditor({
           </ToolbarButton>
           <ToolbarButton label="Underline" onClick={() => applyFormat("underline")}>
             <span className="underline">U</span>
+          </ToolbarButton>
+          <span className="mx-1 w-px self-stretch bg-stone-200" aria-hidden />
+          <select
+            aria-label="Font size"
+            title="Font size for selected text"
+            defaultValue=""
+            onChange={(e) => {
+              const css = e.target.value;
+              e.target.value = "";
+              if (!css) return;
+              applyFontSize(css);
+            }}
+            className="h-7 max-w-[6.5rem] rounded border border-stone-300 bg-white px-1 text-xs text-stone-700"
+          >
+            <option value="">Size…</option>
+            {FONT_SIZES.map((s) => (
+              <option key={s.css} value={s.css}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+          <label
+            className="inline-flex h-7 items-center gap-1 rounded border border-stone-300 bg-white px-1.5"
+            title="Text colour"
+          >
+            <span className="text-[11px] text-stone-600">Color</span>
+            <input
+              type="color"
+              value={textColor}
+              onChange={(e) => applyTextColor(e.target.value)}
+              className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
+            />
+          </label>
+          <div className="flex items-center gap-0.5">
+            {TEXT_COLORS.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                title={c.label}
+                aria-label={`Colour ${c.label}`}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => applyTextColor(c.value)}
+                className="h-5 w-5 rounded-full border border-stone-300"
+                style={{ backgroundColor: c.value }}
+              />
+            ))}
+          </div>
+          <span className="mx-1 w-px self-stretch bg-stone-200" aria-hidden />
+          <ToolbarButton
+            label="Align left"
+            onClick={() => applyFormat("justifyLeft")}
+          >
+            Left
+          </ToolbarButton>
+          <ToolbarButton
+            label="Align center"
+            onClick={() => applyFormat("justifyCenter")}
+          >
+            Center
+          </ToolbarButton>
+          <ToolbarButton
+            label="Align right"
+            onClick={() => applyFormat("justifyRight")}
+          >
+            Right
           </ToolbarButton>
           <span className="mx-1 w-px self-stretch bg-stone-200" aria-hidden />
           <ToolbarButton
@@ -320,6 +466,12 @@ export function RichTextEditor({
               onChange={handleImageUpload}
             />
           </label>
+          <ToolbarButton
+            label="Clear formatting"
+            onClick={() => applyFormat("removeFormat")}
+          >
+            Tx
+          </ToolbarButton>
         </div>
 
         {selectedImgWidth !== null && (
@@ -369,6 +521,7 @@ export function RichTextEditor({
           className="rich-text-editor min-h-[180px] px-3 py-3 text-sm leading-relaxed text-stone-700 outline-none"
           onClick={handleEditorClick}
           onInput={handleEditorInput}
+          onPaste={handlePaste}
           onBlur={syncValue}
           suppressContentEditableWarning
         />
@@ -384,7 +537,8 @@ export function RichTextEditor({
       </div>
 
       <p className="mt-1 text-xs text-stone-500">
-        Up to {MAX_TRIBUTE_IMAGES} images
+        Select text to change size or colour. Pasted white text is cleaned
+        automatically. Up to {MAX_TRIBUTE_IMAGES} images
         {imageCount > 0 ? ` · ${imageCount} used` : ""}
         {" · "}
         up to {MAX_TRIBUTE_AV} voice/video clips

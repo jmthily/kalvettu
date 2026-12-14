@@ -26,9 +26,11 @@ import {
   KALVETTU_PAGE_FRAME_OPTIONS,
   LEFT_BIRTH_LABEL_OPTIONS,
   RIGHT_PASSING_LABEL_OPTIONS,
+  KALVETTU_MOVABLE_CHAPTERS,
   THOTHIRAM_SECTIONS,
   buildDefaultBackCover,
   buildDefaultFrontCover,
+  normalizeKalvettuChapterOrder,
   resolveKalvettuFontFamily,
   type BookCoverDesign,
   type BookPageBackgroundConfig,
@@ -38,6 +40,7 @@ import {
   type InnerCoverContentMode,
   type KalvettuBookConfig,
   type KalvettuFontKey,
+  type KalvettuMovableChapterId,
   type KalvettuPageFrameId,
   type KalvettuSectionId,
   type SectionPageStyle,
@@ -126,6 +129,9 @@ export default function MemorialKalvettuPage() {
   const [tributeMode, setTributeMode] = useState<TributeMode>("all");
   const [selectedTributeIds, setSelectedTributeIds] = useState<string[]>([]);
   const [tributesBook, setTributesBook] = useState<TributesBookConfig>({});
+  const [chapterOrder, setChapterOrder] = useState<KalvettuMovableChapterId[]>(
+    () => normalizeKalvettuChapterOrder(null)
+  );
   const [openTributeStyleId, setOpenTributeStyleId] = useState<string | null>(
     null
   );
@@ -234,6 +240,7 @@ export default function MemorialKalvettuPage() {
         setCustomPages(cfg.customPages ?? []);
 
         setTributesBook(cfg.tributesBook ?? {});
+        setChapterOrder(normalizeKalvettuChapterOrder(cfg.chapterOrder));
         const nextTributeMode: TributeMode =
           m.bookTributeMode === "selected" ? "selected" : "all";
         setTributeMode(nextTributeMode);
@@ -447,6 +454,7 @@ export default function MemorialKalvettuPage() {
         innerCover,
         thothiram,
         tributesBook,
+        chapterOrder,
         nanriNavilalTamil,
         acknowledgementsEnglish,
         oorchirappu,
@@ -718,6 +726,99 @@ export default function MemorialKalvettuPage() {
       )}
 
       <div className="space-y-4">
+        {/* Chapter order */}
+        <section className="space-y-3 rounded-xl border border-maroon-200 bg-maroon-50/30 p-4">
+          <div>
+            <h2 className="font-serif text-base text-maroon-900">
+              Kalvettu chapter order
+            </h2>
+            <p className="mt-0.5 text-xs text-stone-600">
+              Front cover stays first and back cover stays last. Use ↑ ↓ to
+              rearrange the chapters in between, then save.
+            </p>
+          </div>
+          <ol className="space-y-1.5">
+            <li className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white/70 px-3 py-2 text-sm text-stone-500">
+              <span className="w-5 text-xs">—</span>
+              <span>1. Front cover (fixed)</span>
+            </li>
+            {chapterOrder.map((id, index) => {
+              const label =
+                KALVETTU_MOVABLE_CHAPTERS.find((c) => c.id === id)?.label ??
+                id;
+              return (
+                <li
+                  key={id}
+                  className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2"
+                >
+                  <span className="w-5 shrink-0 text-xs text-stone-400">
+                    {index + 2}.
+                  </span>
+                  <span className="min-w-0 flex-1 text-sm text-stone-800">
+                    {label.replace(/^\d+\.\s*/, "")}
+                  </span>
+                  <div className="flex shrink-0 flex-col gap-0.5">
+                    <button
+                      type="button"
+                      aria-label={`Move ${label} up`}
+                      disabled={index === 0}
+                      onClick={() => {
+                        setChapterOrder((prev) => {
+                          if (index <= 0) return prev;
+                          const next = [...prev];
+                          [next[index - 1], next[index]] = [
+                            next[index],
+                            next[index - 1],
+                          ];
+                          return next;
+                        });
+                        markDirty();
+                      }}
+                      className="rounded border border-stone-200 px-2 py-0.5 text-xs text-stone-600 hover:bg-cream-50 disabled:opacity-30"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Move ${label} down`}
+                      disabled={index === chapterOrder.length - 1}
+                      onClick={() => {
+                        setChapterOrder((prev) => {
+                          if (index >= prev.length - 1) return prev;
+                          const next = [...prev];
+                          [next[index], next[index + 1]] = [
+                            next[index + 1],
+                            next[index],
+                          ];
+                          return next;
+                        });
+                        markDirty();
+                      }}
+                      className="rounded border border-stone-200 px-2 py-0.5 text-xs text-stone-600 hover:bg-cream-50 disabled:opacity-30"
+                    >
+                      ↓
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+            <li className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white/70 px-3 py-2 text-sm text-stone-500">
+              <span className="w-5 text-xs">—</span>
+              <span>Back cover (fixed)</span>
+            </li>
+          </ol>
+          <button
+            type="button"
+            onClick={() => {
+              setChapterOrder(normalizeKalvettuChapterOrder(null));
+              markDirty();
+            }}
+            className="text-[11px] text-maroon-800 underline hover:text-maroon-900"
+          >
+            Reset to default chapter order
+          </button>
+        </section>
+
         {/* Page Background (Colour or Uploaded Image) */}
         <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">

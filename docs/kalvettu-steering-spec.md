@@ -75,6 +75,7 @@ Fields on memorial / profile (when present):
 | `bookSelectedPhotoIds` | Media IDs used when mode is `selected` |
 | `bookTributeMode` | `all` \| `selected` — which tributes appear in the online / print Kalvettu |
 | `bookTributeIds` | Ordered tribute IDs when mode is `selected` (default: one tribute per leaf; `tributesBook.sharedPages` can stack 2+) |
+| `bookConfig.chapterOrder` | Order of movable Kalvettu chapters (Print admin ↑↓); front/back covers stay fixed |
 
 Cover page always comes first. Empty sections are skipped.
 

@@ -688,6 +688,46 @@ export function resolveTributeBookStyle(
   };
 }
 
+/**
+ * Inner Kalvettu chapters that admins can reorder (front/back covers stay fixed).
+ */
+export const KALVETTU_MOVABLE_CHAPTERS = [
+  { id: "samarpanam", label: "2. சமர்ப்பணம்" },
+  { id: "innerCover", label: "3. Memorial portrait / திதி" },
+  { id: "thothiram", label: "4. தோத்திரப் பாடல்கள்" },
+  { id: "biography", label: "5. Biography" },
+  { id: "tributes", label: "6. Tributes & memories" },
+  { id: "photos", label: "7. Photos / Media" },
+  { id: "nanriNavilalTamil", label: "8. நன்றி நவிலல்" },
+  { id: "acknowledgementsEnglish", label: "9. Acknowledgements" },
+  { id: "oorchirappu", label: "10. ஊர்ச்சிறப்பு" },
+  { id: "mudivurai", label: "11. முடிவுரை" },
+  { id: "family", label: "12. Family tree" },
+] as const;
+
+export type KalvettuMovableChapterId =
+  (typeof KALVETTU_MOVABLE_CHAPTERS)[number]["id"];
+
+export const DEFAULT_KALVETTU_CHAPTER_ORDER: KalvettuMovableChapterId[] =
+  KALVETTU_MOVABLE_CHAPTERS.map((c) => c.id);
+
+export function normalizeKalvettuChapterOrder(
+  raw?: string[] | null
+): KalvettuMovableChapterId[] {
+  const allowed = new Set<string>(DEFAULT_KALVETTU_CHAPTER_ORDER);
+  const seen = new Set<string>();
+  const ordered: KalvettuMovableChapterId[] = [];
+  for (const key of raw ?? []) {
+    if (!allowed.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    ordered.push(key as KalvettuMovableChapterId);
+  }
+  for (const key of DEFAULT_KALVETTU_CHAPTER_ORDER) {
+    if (!seen.has(key)) ordered.push(key);
+  }
+  return ordered;
+}
+
 export interface KalvettuBookConfig {
   /** Page background colour or uploaded background image applied to Kalvettu book pages. */
   pageBackground?: BookPageBackgroundConfig;
@@ -707,6 +747,11 @@ export interface KalvettuBookConfig {
   sectionExtraPages?: Partial<Record<string, ThothiramContinuationPage[]>>;
   /** User-created custom A5 pages (images, diagrams, formatted text, freeform canvas). */
   customPages?: CustomBookPage[];
+  /**
+   * Order of movable inner chapters in Print / online Kalvettu.
+   * Front cover stays first; back cover stays last.
+   */
+  chapterOrder?: string[];
   /** Per-section default expanded (true) or collapsed (false) state on the public memorial view page. */
   sectionExpanded?: Partial<Record<string, boolean>>;
   /** Optional Death Notice (மரண அறிவித்தல்) page sent to media. */

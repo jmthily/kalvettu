@@ -18,12 +18,100 @@ const ALLOWED_TAGS = [
   "source",
   "blockquote",
   "h3",
+  "h4",
+  "span",
+  "div",
+  "font",
   "figure",
 ];
 
+/** True for white / near-white text that disappears on Kalvettu cream pages. */
+export function isNearWhiteTextColor(raw: string): boolean {
+  const c = raw.trim().toLowerCase();
+  if (!c) return false;
+  if (
+    c === "white" ||
+    c === "transparent" ||
+    c === "#fff" ||
+    c === "#ffffff" ||
+    c === "#fefefe" ||
+    c === "#fafafa" ||
+    c === "#f5f5f5" ||
+    c === "#f8f8f8" ||
+    c === "#fcfcfc" ||
+    c === "rgb(255,255,255)" ||
+    c === "rgba(255,255,255,1)"
+  ) {
+    return true;
+  }
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c);
+  if (hex) {
+    let h = hex[1];
+    if (h.length === 3) {
+      h = h
+        .split("")
+        .map((ch) => ch + ch)
+        .join("");
+    }
+    const r = parseInt(h.slice(0, 2), 16);
+    const g = parseInt(h.slice(2, 4), 16);
+    const b = parseInt(h.slice(4, 6), 16);
+    return r >= 235 && g >= 235 && b >= 235;
+  }
+  const rgb = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(c);
+  if (rgb) {
+    const r = Number(rgb[1]);
+    const g = Number(rgb[2]);
+    const b = Number(rgb[3]);
+    return r >= 235 && g >= 235 && b >= 235;
+  }
+  return false;
+}
+
+/**
+ * Strip pasted Word/Docs white (or near-white) text colours so messages stay
+ * readable on cream / light Kalvettu backgrounds.
+ */
+export function stripInvisibleTextColors(html: string): string {
+  if (!html || typeof window === "undefined") return html;
+  const doc = new DOMParser().parseFromString(
+    `<div id="root">${html}</div>`,
+    "text/html"
+  );
+  const root = doc.getElementById("root");
+  if (!root) return html;
+
+  root.querySelectorAll<HTMLElement>("*").forEach((el) => {
+    const style = el.getAttribute("style");
+    if (style) {
+      const next = style
+        .split(";")
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .filter((part) => {
+          const m = /^color\s*:\s*(.+)$/i.exec(part);
+          if (!m) return true;
+          return !isNearWhiteTextColor(m[1]);
+        })
+        .join("; ");
+      if (next) el.setAttribute("style", next);
+      else el.removeAttribute("style");
+    }
+    if (el.tagName === "FONT") {
+      const color = el.getAttribute("color");
+      if (color && isNearWhiteTextColor(color)) {
+        el.removeAttribute("color");
+      }
+    }
+  });
+
+  return root.innerHTML;
+}
+
 export function sanitizeTributeHtml(html: string): string {
   if (typeof window === "undefined") return html;
-  return DOMPurify.sanitize(html, {
+  const cleaned = stripInvisibleTextColors(html);
+  return DOMPurify.sanitize(cleaned, {
     ALLOWED_TAGS,
     ALLOWED_ATTR: [
       "href",
@@ -37,6 +125,9 @@ export function sanitizeTributeHtml(html: string): string {
       "type",
       "style",
       "playsinline",
+      "color",
+      "size",
+      "face",
     ],
     ADD_ATTR: ["controls", "playsinline"],
   });
