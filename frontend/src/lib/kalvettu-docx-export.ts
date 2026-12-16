@@ -33,7 +33,18 @@ import {
   splitTributeAv,
   stripHtml,
 } from "@/lib/tribute-html";
+import {
+  RELATIONSHIP_GROUPS,
+  groupLabel,
+  sortByOrder,
+  type RelationshipGroup,
+} from "@/lib/family-groups";
 import { formatDate } from "@/lib/utils";
+
+export type KalvettuDocxFamilyGroup = {
+  heading: string;
+  lines: string[];
+};
 
 export type KalvettuDocxSection = {
   id: string;
@@ -46,6 +57,8 @@ export type KalvettuDocxSection = {
   metaLines?: string[];
   /** Absolute https image URLs to embed when fetchable. */
   imageUrls?: string[];
+  /** Structured family-tree groups (Parents, Spouse, …). */
+  familyGroups?: KalvettuDocxFamilyGroup[];
 };
 
 export type KalvettuDocxExportContext = {
@@ -397,6 +410,83 @@ function metaParagraph(line: string): Paragraph {
   });
 }
 
+function subheadingParagraph(text: string): Paragraph {
+  return new Paragraph({
+    heading: HeadingLevel.HEADING_2,
+    spacing: { before: 240, after: 120 },
+    children: [
+      new TextRun({
+        text,
+        bold: true,
+        size: 24,
+        font: "Times New Roman",
+        color: "7F1D1D",
+      }),
+    ],
+  });
+}
+
+function bulletParagraph(text: string): Paragraph {
+  return new Paragraph({
+    spacing: { after: 80 },
+    indent: { left: convertMillimetersToTwip(4) },
+    children: [
+      new TextRun({
+        text: `• ${text}`,
+        size: 22,
+        font: "Times New Roman",
+      }),
+    ],
+  });
+}
+
+function familyMemberLine(p: FamilyMember): string {
+  const bits = [p.fullName];
+  if (p.relationship?.trim()) bits.push(p.relationship.trim());
+  if (p.isLiving === false) bits.push("(late)");
+  return bits.length === 1 ? bits[0] : `${bits[0]} — ${bits.slice(1).join(" · ")}`;
+}
+
+/** Readable, grouped family-tree section for Word export. */
+export function buildFamilyTreeDocxSection(
+  memorial: Memorial,
+  family: FamilyMember[]
+): KalvettuDocxSection {
+  const groups: KalvettuDocxFamilyGroup[] = [];
+
+  groups.push({
+    heading: "Memorial",
+    lines: [
+      `${memorial.fullName}${
+        memorial.tamilName?.trim() ? ` (${memorial.tamilName.trim()})` : ""
+      }`,
+    ],
+  });
+
+  for (const g of RELATIONSHIP_GROUPS) {
+    const members = sortByOrder(
+      family.filter(
+        (m) => (m.relationshipGroup ?? "other") === (g.value as RelationshipGroup)
+      )
+    );
+    if (members.length === 0) continue;
+    groups.push({
+      heading: groupLabel(g.value),
+      lines: members.map(familyMemberLine),
+    });
+  }
+
+  return {
+    id: "family",
+    title: "வம்சாவளி · Family Tree",
+    metaLines:
+      family.length === 0
+        ? ["No family members listed."]
+        : [`${family.length} relative${family.length === 1 ? "" : "s"}`],
+    familyGroups: family.length > 0 ? groups : undefined,
+  };
+}
+
 async function appendSection(
   children: Paragraph[],
   section: KalvettuDocxSection,
@@ -409,7 +499,14 @@ async function appendSection(
   for (const line of section.metaLines ?? []) {
     if (line.trim()) children.push(metaParagraph(line.trim()));
   }
-  if (section.html?.trim()) {
+  if (section.familyGroups?.length) {
+    for (const group of section.familyGroups) {
+      children.push(subheadingParagraph(group.heading));
+      for (const line of group.lines) {
+        if (line.trim()) children.push(bulletParagraph(line.trim()));
+      }
+    }
+  } else if (section.html?.trim()) {
     children.push(...htmlToDocxParagraphs(section.html));
   } else if (section.plain?.trim()) {
     children.push(...plainToParagraphs(section.plain));
@@ -419,7 +516,8 @@ async function appendSection(
 
 export async function buildKalvettuDocxBlob(
   memorialName: string,
-  sections: KalvettuDocxSection[]
+  sections: KalvettuDocxSection[],
+  opts?: { subtitle?: string }
 ): Promise<Blob> {
   const children: Paragraph[] = [];
   children.push(
@@ -443,7 +541,9 @@ export async function buildKalvettuDocxBlob(
       spacing: { after: 400 },
       children: [
         new TextRun({
-          text: "கல்வெட்டு · Kalvettu book (Word export)",
+          text:
+            opts?.subtitle ??
+            "கல்வெட்டு · Kalvettu book (Word export)",
           size: 20,
           italics: true,
           font: "Times New Roman",
@@ -503,9 +603,15 @@ export async function downloadKalvettuDocx(opts: {
   memorialName: string;
   slug: string;
   sections: KalvettuDocxSection[];
+  /** Defaults to `{slug}-kalvettu.docx`. */
+  filename?: string;
+  subtitle?: string;
 }): Promise<void> {
-  const blob = await buildKalvettuDocxBlob(opts.memorialName, opts.sections);
-  const filename = `${opts.slug || "kalvettu"}-kalvettu.docx`;
+  const blob = await buildKalvettuDocxBlob(opts.memorialName, opts.sections, {
+    subtitle: opts.subtitle,
+  });
+  const filename =
+    opts.filename || `${opts.slug || "kalvettu"}-kalvettu.docx`;
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -833,18 +939,7 @@ export function buildKalvettuDocxSections(
     }
 
     if (pageId === "family") {
-      const lines = family.map(
-        (p) =>
-          `${p.fullName}${p.relationship ? ` — ${p.relationship}` : ""}${
-            p.isLiving === false ? " (late)" : ""
-          }`
-      );
-      sections.push({
-        id: pageId,
-        title: "வம்சாவளி · Family Tree",
-        plain:
-          lines.length > 0 ? lines.join("\n") : "No family members listed.",
-      });
+      sections.push(buildFamilyTreeDocxSection(memorial, family));
       continue;
     }
 

@@ -72,6 +72,7 @@ import {
   totalCareGestures,
 } from "@/lib/care-gestures";
 import {
+  buildFamilyTreeDocxSection,
   buildKalvettuDocxSections,
   downloadKalvettuDocx,
 } from "@/lib/kalvettu-docx-export";
@@ -2650,6 +2651,30 @@ function BookMemorial({
     }
   }
 
+  async function downloadFamilyTreeWord() {
+    if (!familyPage || docxBusy) return;
+    setDocxBusy(true);
+    setDocxError(null);
+    try {
+      const section = buildFamilyTreeDocxSection(memorial, family);
+      await downloadKalvettuDocx({
+        memorialName: memorial.fullName,
+        slug: slug || memorial.slug || "kalvettu",
+        sections: [section],
+        filename: `${slug || memorial.slug || "kalvettu"}-family-tree.docx`,
+        subtitle: "வம்சாவளி · Family tree (Word export)",
+      });
+    } catch (err) {
+      setDocxError(
+        err instanceof Error
+          ? err.message
+          : "Could not create the family tree Word document."
+      );
+    } finally {
+      setDocxBusy(false);
+    }
+  }
+
   return (
     <section className="mx-auto max-w-3xl">
       <div className="no-print mb-3 flex flex-col gap-3 text-sm text-stone-600 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
@@ -2786,10 +2811,11 @@ function BookMemorial({
                 Family tree separately
               </p>
               <p className="mt-1 text-xs text-stone-500">
-                Prints the tree alone on a landscape page and scales it to the
-                wider width. In the print dialog, choose{" "}
+                Print the visual tree on a landscape PDF, or download a
+                grouped family list as Word for editing. In the print dialog,
+                choose{" "}
                 <span className="font-medium text-stone-700">Landscape</span>{" "}
-                and Save as PDF if your browser does not switch automatically.
+                if your browser does not switch automatically.
               </p>
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                 <button
@@ -2798,6 +2824,16 @@ function BookMemorial({
                   className="rounded-lg border border-maroon-400 bg-white px-4 py-2 text-sm text-maroon-800 hover:bg-maroon-50"
                 >
                   Print family tree only (landscape)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void downloadFamilyTreeWord()}
+                  disabled={docxBusy}
+                  className="rounded-lg border border-maroon-400 bg-white px-4 py-2 text-sm text-maroon-800 hover:bg-maroon-50 disabled:opacity-40"
+                >
+                  {docxBusy
+                    ? "Preparing Word…"
+                    : "Download family tree as Word"}
                 </button>
                 <button
                   type="button"
