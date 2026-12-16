@@ -2220,6 +2220,8 @@ function BookMemorial({
   const [printSectionIds, setPrintSectionIds] = useState<string[]>([]);
   /** When true, print job is family-tree-only (landscape-friendly). */
   const [familyOnlyPrint, setFamilyOnlyPrint] = useState(false);
+  /** Book print paper size (family-only print always uses A4 landscape). */
+  const [printPaperSize, setPrintPaperSize] = useState<"a5" | "a4">("a5");
   const [docxBusy, setDocxBusy] = useState(false);
   const [docxError, setDocxError] = useState<string | null>(null);
   const articleRef = useRef<HTMLElement>(null);
@@ -2506,8 +2508,9 @@ function BookMemorial({
       });
   }
 
-  function runPrint(opts: { familyOnly: boolean }) {
+  function runPrint(opts: { familyOnly: boolean; paperSize?: "a5" | "a4" }) {
     const landscape = opts.familyOnly;
+    const paperSize = opts.paperSize ?? printPaperSize;
     stopReading();
 
     // Commit print mode before opening the dialog so we never print the cover
@@ -2518,7 +2521,11 @@ function BookMemorial({
 
     const pageStyleId = "kalvettu-print-page-size";
     document.getElementById(pageStyleId)?.remove();
-    document.body.classList.remove("print-family-landscape", "print-kalvettu-a5");
+    document.body.classList.remove(
+      "print-family-landscape",
+      "print-kalvettu-a5",
+      "print-kalvettu-a4"
+    );
 
     const style = document.createElement("style");
     style.id = pageStyleId;
@@ -2526,6 +2533,10 @@ function BookMemorial({
       document.body.classList.add("print-family-landscape");
       // Slightly tighter margins to fit wide partner-sibling rows.
       style.textContent = "@page { size: A4 landscape; margin: 0.3in; }";
+    } else if (paperSize === "a4") {
+      document.body.classList.add("print-kalvettu-a4");
+      // A5 leaf centered on A4 — useful when the printer only has A4 paper.
+      style.textContent = "@page { size: A4 portrait; margin: 0; }";
     } else {
       document.body.classList.add("print-kalvettu-a5");
       // Exact A5 leaf — one book page per printed page, no extra browser margins.
@@ -2538,7 +2549,8 @@ function BookMemorial({
       clearPrintBookPageScales();
       document.body.classList.remove(
         "print-family-landscape",
-        "print-kalvettu-a5"
+        "print-kalvettu-a5",
+        "print-kalvettu-a4"
       );
       document.getElementById(pageStyleId)?.remove();
       setFamilyOnlyPrint(false);
@@ -2579,7 +2591,7 @@ function BookMemorial({
 
   function printAsPdf() {
     if (printSectionIds.length === 0) return;
-    runPrint({ familyOnly: false });
+    runPrint({ familyOnly: false, paperSize: printPaperSize });
   }
 
   function printFamilyTreeSeparately() {
@@ -2593,7 +2605,10 @@ function BookMemorial({
     setPrintSectionIds(withoutFamily);
     setFamilyOnlyPrint(false);
     // Wait for React to drop the family page from the print DOM, then print.
-    window.setTimeout(() => runPrint({ familyOnly: false }), 40);
+    window.setTimeout(
+      () => runPrint({ familyOnly: false, paperSize: printPaperSize }),
+      40
+    );
   }
 
   function togglePrintSection(id: string) {
@@ -2670,8 +2685,42 @@ function BookMemorial({
             Wide family trees often need their own landscape PDF. Use the
             shortcuts below, or uncheck Family and print the rest of the book
             first. Word export is for editing text; use Print → Save as PDF for
-            the designed A5 layout.
+            the designed layout.
           </p>
+          <div className="mt-3">
+            <p className="text-xs font-medium text-maroon-800">Paper size</p>
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setPrintPaperSize("a5")}
+                aria-pressed={printPaperSize === "a5"}
+                className={`rounded-lg border px-3 py-1.5 text-sm ${
+                  printPaperSize === "a5"
+                    ? "border-maroon-600 bg-maroon-700 text-white"
+                    : "border-stone-300 bg-white text-stone-700 hover:bg-white"
+                }`}
+              >
+                A5 (exact leaf)
+              </button>
+              <button
+                type="button"
+                onClick={() => setPrintPaperSize("a4")}
+                aria-pressed={printPaperSize === "a4"}
+                className={`rounded-lg border px-3 py-1.5 text-sm ${
+                  printPaperSize === "a4"
+                    ? "border-maroon-600 bg-maroon-700 text-white"
+                    : "border-stone-300 bg-white text-stone-700 hover:bg-white"
+                }`}
+              >
+                A4 (leaf centered)
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-stone-500">
+              {printPaperSize === "a5"
+                ? "One book page per A5 sheet — choose A5 paper in the print dialog if prompted."
+                : "Keeps the A5 leaf size, centered on an A4 sheet for printers without A5 paper."}
+            </p>
+          </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {pages.map((p) => {
               const checked = printSectionIds.includes(p.id);
@@ -2723,7 +2772,8 @@ function BookMemorial({
               className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-40 sm:ml-auto"
             >
               Print {printSectionIds.length} section
-              {printSectionIds.length === 1 ? "" : "s"}
+              {printSectionIds.length === 1 ? "" : "s"} (
+              {printPaperSize.toUpperCase()})
             </button>
           </div>
           {docxError && (

@@ -235,6 +235,19 @@ html {
     height: 210mm;
   }
 
+  /* A5 leaf centered on A4 paper (same leaf size, larger sheet) */
+  body.print-kalvettu-a4 {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body.print-kalvettu-a4 .book-print-page {
+    width: 148mm;
+    height: 210mm;
+    /* Center the A5 leaf on the A4 page box */
+    margin: calc((297mm - 210mm) / 2) auto 0;
+  }
+
   /* Dedicated family-tree print: use landscape paper */
   body.print-family-landscape {
     -webkit-print-color-adjust: exact;
@@ -320,6 +333,11 @@ html {
 
   @page kalvettu-a5 {
     size: A5 portrait;
+    margin: 0;
+  }
+
+  @page kalvettu-a4 {
+    size: A4 portrait;
     margin: 0;
   }
 
