@@ -20,6 +20,7 @@ import {
   resolveTributeBookStyle,
   type KalvettuBookConfig,
   type KalvettuSectionId,
+  type SectionPageStyle,
   type ThothiramKey,
 } from "@/lib/kalvettu-book-config";
 import { mergeEmptyThothiramWithDefaults } from "@/lib/kalvettu-hymn-defaults";
@@ -93,6 +94,53 @@ function resolveMediaRef(
   }
   // Static public paths are site-relative — skip embedding in Word.
   return null;
+}
+
+function sectionHeading(
+  fallback: string,
+  style?: SectionPageStyle | null
+): string {
+  if (style?.headingText !== undefined) return style.headingText;
+  return fallback;
+}
+
+function canvasTextPlain(style?: SectionPageStyle | null): string {
+  if (!style?.customCanvas?.useCustom) return "";
+  return (style.customCanvas.elements ?? [])
+    .filter((e) => e.kind === "text" && e.text?.trim())
+    .map((e) => e.text!.trim())
+    .join("\n\n");
+}
+
+/**
+ * Prefer formatted section HTML (admin rich editor), then plain field,
+ * then freeform canvas text. Also attach the section page image when present.
+ */
+function sectionExportBody(
+  plainFallback: string | null | undefined,
+  style: SectionPageStyle | null | undefined,
+  media: MediaItem[]
+): Pick<KalvettuDocxSection, "html" | "plain" | "imageUrls"> {
+  const rich = style?.richHtml?.trim() || "";
+  const plain = (plainFallback ?? "").trim();
+  const canvas = canvasTextPlain(style);
+  const imageUrl = resolveMediaRef(style?.imageRef, media);
+  const imageUrls = imageUrl ? [imageUrl] : undefined;
+
+  if (rich && (stripHtml(rich).length > 0 || countTributeImages(rich) > 0)) {
+    return {
+      html: rich,
+      // Keep plain as backup only when rich is image-only / empty of text.
+      plain: stripHtml(rich).length > 0 ? undefined : plain || canvas || undefined,
+      imageUrls,
+    };
+  }
+
+  const body = plain || canvas;
+  return {
+    plain: body || undefined,
+    imageUrls,
+  };
 }
 
 function decodeHtmlEntities(text: string): string {
@@ -744,10 +792,11 @@ export function buildKalvettuDocxSections(
     }
 
     if (pageId === "samarpanam") {
+      const style = bookCfg.sectionStyles?.samarpanam;
       sections.push({
         id: pageId,
-        title: "சமர்ப்பணம்",
-        plain: memorial.bookSamarpanam?.trim() || "",
+        title: sectionHeading("சமர்ப்பணம்", style),
+        ...sectionExportBody(memorial.bookSamarpanam, style, mediaForResolve),
       });
       continue;
     }
@@ -797,40 +846,45 @@ export function buildKalvettuDocxSections(
           title:
             cont?.title?.trim() ||
             `${sec?.tamilTitle ?? key} (தொடர்ச்சி)`,
-          plain: cont?.text?.trim() || "",
-          imageUrls: (() => {
-            const url = resolveMediaRef(
-              cont?.formatting?.imageRef,
-              mediaForResolve
-            );
-            return url ? [url] : undefined;
-          })(),
+          ...sectionExportBody(
+            cont?.text,
+            cont?.formatting,
+            mediaForResolve
+          ),
         });
       } else {
         const secId = `thothiram.${key}` as KalvettuSectionId;
-        const imgRef =
-          bookCfg.sectionStyles?.[secId]?.imageRef ??
-          saved?.formatting?.imageRef ??
-          saved?.deityImage;
-        const url = resolveMediaRef(imgRef, mediaForResolve);
+        const style =
+          bookCfg.sectionStyles?.[secId] ?? saved?.formatting ?? undefined;
+        const body = sectionExportBody(
+          saved?.text,
+          style,
+          mediaForResolve
+        );
+        const deityUrl = resolveMediaRef(
+          style?.imageRef ?? saved?.formatting?.imageRef ?? saved?.deityImage,
+          mediaForResolve
+        );
         sections.push({
           id: pageId,
-          title: sec?.tamilTitle ?? key,
-          plain: saved?.text?.trim() || "",
-          imageUrls: url ? [url] : undefined,
+          title: sectionHeading(sec?.tamilTitle ?? key, style),
+          html: body.html,
+          plain: body.plain,
+          imageUrls: body.imageUrls ?? (deityUrl ? [deityUrl] : undefined),
         });
       }
       continue;
     }
 
     if (pageId === "bio") {
+      const style = bookCfg.sectionStyles?.biography;
       const bio = [memorial.biography?.trim(), memorial.lifeHistory?.trim()]
         .filter(Boolean)
         .join("\n\n");
       sections.push({
         id: pageId,
-        title: "Biography",
-        plain: bio,
+        title: sectionHeading("Biography", style),
+        ...sectionExportBody(bio, style, mediaForResolve),
       });
       continue;
     }
@@ -900,40 +954,53 @@ export function buildKalvettuDocxSections(
     }
 
     if (pageId === "nanri-navilal-ta") {
+      const style = bookCfg.sectionStyles?.nanriNavilalTamil;
       sections.push({
         id: pageId,
-        title: "நன்றி நவிலல்",
-        plain:
-          bookCfg.nanriNavilalTamil?.trim() ||
-          memorial.bookNanriNavilal?.trim() ||
-          "",
+        title: sectionHeading("நன்றி நவிலல்", style),
+        ...sectionExportBody(
+          bookCfg.nanriNavilalTamil || memorial.bookNanriNavilal,
+          style,
+          mediaForResolve
+        ),
       });
       continue;
     }
 
     if (pageId === "acknowledgements-en") {
+      const style = bookCfg.sectionStyles?.acknowledgementsEnglish;
       sections.push({
         id: pageId,
-        title: "Acknowledgements",
-        plain: bookCfg.acknowledgementsEnglish?.trim() || "",
+        title: sectionHeading("Acknowledgements", style),
+        ...sectionExportBody(
+          bookCfg.acknowledgementsEnglish,
+          style,
+          mediaForResolve
+        ),
       });
       continue;
     }
 
     if (pageId === "oorchirappu") {
+      const style = bookCfg.sectionStyles?.oorchirappu;
       sections.push({
         id: pageId,
-        title: "ஊர்ச்சிறப்பு",
-        plain: bookCfg.oorchirappu?.trim() || "",
+        title: sectionHeading("ஊர்ச்சிறப்பு", style),
+        ...sectionExportBody(bookCfg.oorchirappu, style, mediaForResolve),
       });
       continue;
     }
 
     if (pageId === "mudivurai") {
+      const style = bookCfg.sectionStyles?.mudivurai;
       sections.push({
         id: pageId,
-        title: "முடிவுரை",
-        plain: memorial.bookMudivurai?.trim() || "",
+        title: sectionHeading("முடிவுரை", style),
+        ...sectionExportBody(
+          memorial.bookMudivurai,
+          style,
+          mediaForResolve
+        ),
       });
       continue;
     }
@@ -961,12 +1028,10 @@ export function buildKalvettuDocxSections(
       const customId = pageId.replace(/^custom-/, "");
       const cp = (bookCfg.customPages ?? []).find((c) => c.id === customId);
       if (!cp) continue;
-      const url = resolveMediaRef(cp.style?.imageRef, mediaForResolve);
       sections.push({
         id: pageId,
         title: cp.title?.trim() || "Custom page",
-        plain: cp.text?.trim() || "",
-        imageUrls: url ? [url] : undefined,
+        ...sectionExportBody(cp.text, cp.style, mediaForResolve),
       });
       continue;
     }
@@ -980,12 +1045,12 @@ export function buildKalvettuDocxSections(
         const contId = without.slice(prefix.length);
         const cont = (pages ?? []).find((p) => p.id === contId);
         if (!cont) continue;
-        const url = resolveMediaRef(cont.formatting?.imageRef, mediaForResolve);
         sections.push({
           id: pageId,
-          title: cont.title?.trim() || `${sectionKey} (extra page)`,
-          plain: cont.text?.trim() || "",
-          imageUrls: url ? [url] : undefined,
+          title:
+            cont.title?.trim() ||
+            sectionHeading(`${sectionKey} (extra page)`, cont.formatting),
+          ...sectionExportBody(cont.text, cont.formatting, mediaForResolve),
         });
         break;
       }
