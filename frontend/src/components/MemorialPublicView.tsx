@@ -71,6 +71,10 @@ import {
   countCareGestures,
   totalCareGestures,
 } from "@/lib/care-gestures";
+import {
+  buildKalvettuDocxSections,
+  downloadKalvettuDocx,
+} from "@/lib/kalvettu-docx-export";
 
 type MemorialViewMode = "classic" | "book";
 
@@ -2216,6 +2220,8 @@ function BookMemorial({
   const [printSectionIds, setPrintSectionIds] = useState<string[]>([]);
   /** When true, print job is family-tree-only (landscape-friendly). */
   const [familyOnlyPrint, setFamilyOnlyPrint] = useState(false);
+  const [docxBusy, setDocxBusy] = useState(false);
+  const [docxError, setDocxError] = useState<string | null>(null);
   const articleRef = useRef<HTMLElement>(null);
   const bookScrollRef = useRef<HTMLDivElement>(null);
   const printRootRef = useRef<HTMLDivElement>(null);
@@ -2596,6 +2602,39 @@ function BookMemorial({
     );
   }
 
+  async function downloadWordDocx() {
+    if (printSectionIds.length === 0 || docxBusy) return;
+    setDocxBusy(true);
+    setDocxError(null);
+    try {
+      // Preserve the order shown in the print checklist / book pages.
+      const orderedIds = pages
+        .map((p) => p.id)
+        .filter((id) => printSectionIds.includes(id));
+      const sections = buildKalvettuDocxSections({
+        memorial,
+        tributes,
+        family,
+        photos,
+        coverPhotos,
+        selectedPageIds: orderedIds,
+      });
+      await downloadKalvettuDocx({
+        memorialName: memorial.fullName,
+        slug: slug || memorial.slug || "kalvettu",
+        sections,
+      });
+    } catch (err) {
+      setDocxError(
+        err instanceof Error
+          ? err.message
+          : "Could not create the Word document."
+      );
+    } finally {
+      setDocxBusy(false);
+    }
+  }
+
   return (
     <section className="mx-auto max-w-3xl">
       <div className="no-print mb-3 flex flex-col gap-3 text-sm text-stone-600 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
@@ -2630,7 +2669,8 @@ function BookMemorial({
           <p className="mt-1 text-xs text-stone-500">
             Wide family trees often need their own landscape PDF. Use the
             shortcuts below, or uncheck Family and print the rest of the book
-            first.
+            first. Word export is for editing text; use Print → Save as PDF for
+            the designed A5 layout.
           </p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {pages.map((p) => {
@@ -2668,6 +2708,16 @@ function BookMemorial({
             </button>
             <button
               type="button"
+              onClick={() => void downloadWordDocx()}
+              disabled={printSectionIds.length === 0 || docxBusy}
+              className="rounded-lg border border-maroon-400 bg-white px-4 py-2 text-sm text-maroon-800 hover:bg-maroon-50 disabled:opacity-40"
+            >
+              {docxBusy
+                ? "Preparing Word…"
+                : `Download Word (.docx)`}
+            </button>
+            <button
+              type="button"
               onClick={printAsPdf}
               disabled={printSectionIds.length === 0}
               className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-40 sm:ml-auto"
@@ -2676,6 +2726,9 @@ function BookMemorial({
               {printSectionIds.length === 1 ? "" : "s"}
             </button>
           </div>
+          {docxError && (
+            <p className="mt-2 text-xs text-red-700">{docxError}</p>
+          )}
 
           {familyPage && (
             <div className="mt-4 border-t border-maroon-100 pt-3">
