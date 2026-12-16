@@ -18,6 +18,8 @@ export function TributeBookStyleEditor({
   defaultFromName,
   tribute,
   baseStyle,
+  pageTributes,
+  styleForTribute,
 }: {
   value: TributeBookPageStyle;
   onChange: (next: TributeBookPageStyle) => void;
@@ -29,6 +31,13 @@ export function TributeBookStyleEditor({
   tribute?: Tribute | null;
   /** Section defaults merged under `value` for preview (per-tribute overrides). */
   baseStyle?: TributeBookPageStyle;
+  /**
+   * Full A5 leaf contents (this tribute + any “Same page as” partners).
+   * When length > 1, preview matches Kalvettu book shared-page layout.
+   */
+  pageTributes?: Tribute[];
+  /** Resolve saved style for partner tributes on a shared leaf. */
+  styleForTribute?: (tributeId: string) => TributeBookPageStyle;
 }) {
   const [showPreview, setShowPreview] = useState(true);
   const [previewPage, setPreviewPage] = useState<1 | 2>(1);
@@ -44,15 +53,36 @@ export function TributeBookStyleEditor({
     [baseStyle, value]
   );
 
-  const parts = useMemo(
-    () => (tribute ? splitTributeForBook(tribute, mergedStyle) : []),
-    [tribute, mergedStyle]
-  );
+  const leafTributes = useMemo(() => {
+    if (pageTributes && pageTributes.length > 0) return pageTributes;
+    return tribute ? [tribute] : [];
+  }, [pageTributes, tribute]);
+
+  const isSharedLeaf = leafTributes.length > 1;
+
+  const parts = useMemo(() => {
+    if (!tribute || isSharedLeaf) return [];
+    return splitTributeForBook(tribute, mergedStyle);
+  }, [tribute, mergedStyle, isSharedLeaf]);
 
   const activePart = parts.find((p) => p.part === previewPage) ?? parts[0];
-  const bgUrl = mergedStyle.backgroundImageRef
-    ? resolveCoverImageSrc(mergedStyle.backgroundImageRef, { media })
-    : null;
+
+  function styleOnLeaf(t: Tribute): TributeBookPageStyle {
+    if (tribute && t.tributeId === tribute.tributeId) return mergedStyle;
+    return {
+      ...(baseStyle ?? {}),
+      ...(styleForTribute?.(t.tributeId) ?? {}),
+    };
+  }
+
+  const leafBgUrl = useMemo(() => {
+    const first = leafTributes[0];
+    if (!first) return null;
+    const style = styleOnLeaf(first);
+    return style.backgroundImageRef
+      ? resolveCoverImageSrc(style.backgroundImageRef, { media })
+      : null;
+  }, [leafTributes, mergedStyle, baseStyle, styleForTribute, media, tribute]);
 
   function patch(partial: Partial<TributeBookPageStyle>) {
     onChange({ ...value, ...partial });
@@ -414,26 +444,56 @@ export function TributeBookStyleEditor({
   );
 
   const previewPanel =
-    tribute && showPreview ? (
+    leafTributes.length > 0 && showPreview ? (
       <div className="flex flex-col items-center gap-2 rounded-lg border border-maroon-200 bg-maroon-50/40 p-3">
         <p className="w-full text-center text-[11px] font-semibold text-maroon-900">
           View page (A5 preview)
+          {isSharedLeaf ? ` · ${leafTributes.length} tributes` : ""}
         </p>
         <div
           className="relative w-full overflow-hidden rounded-lg border border-stone-300 bg-gradient-to-b from-[#fffdf8] to-[#faf5ea] shadow-md"
           style={{
-            maxWidth: 240,
+            maxWidth: isSharedLeaf ? 280 : 240,
             aspectRatio: "148 / 210",
-            minHeight: 280,
+            minHeight: isSharedLeaf ? 320 : 280,
           }}
         >
-          <div className="absolute inset-0 box-border overflow-auto p-3">
-            {activePart ? (
+          <div className="absolute inset-0 box-border overflow-auto p-2.5">
+            {isSharedLeaf ? (
+              <div className="flex h-full flex-col gap-2">
+                {leafTributes.map((t, i) => {
+                  const tStyle = {
+                    ...styleOnLeaf(t),
+                    pageMode: "one" as const,
+                  };
+                  const part = splitTributeForBook(t, tStyle)[0];
+                  return (
+                    <div
+                      key={t.tributeId}
+                      className={
+                        i > 0
+                          ? "border-t border-stone-300/70 pt-2"
+                          : undefined
+                      }
+                    >
+                      <TributeCard
+                        tribute={t}
+                        bookMode
+                        bookStyle={tStyle}
+                        backgroundUrl={i === 0 ? leafBgUrl : null}
+                        bookPart={{ part: 1, totalParts: 1 }}
+                        contentOverride={part?.content}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            ) : activePart && tribute ? (
               <TributeCard
                 tribute={tribute}
                 bookMode
                 bookStyle={mergedStyle}
-                backgroundUrl={bgUrl}
+                backgroundUrl={leafBgUrl}
                 bookPart={{
                   part: activePart.part,
                   totalParts: activePart.totalParts,
@@ -447,7 +507,7 @@ export function TributeBookStyleEditor({
             )}
           </div>
         </div>
-        {parts.length > 1 && (
+        {!isSharedLeaf && parts.length > 1 && (
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -474,9 +534,11 @@ export function TributeBookStyleEditor({
           </div>
         )}
         <p className="text-center text-[10px] leading-snug text-stone-600">
-          {parts.length <= 1
-            ? "Fits on 1 page with these settings"
-            : "Uses 2 pages — try a smaller font or more columns"}
+          {isSharedLeaf
+            ? "Same leaf as Kalvettu book view (shared page)"
+            : parts.length <= 1
+              ? "Fits on 1 page with these settings"
+              : "Uses 2 pages — try a smaller font or more columns"}
         </p>
       </div>
     ) : null;

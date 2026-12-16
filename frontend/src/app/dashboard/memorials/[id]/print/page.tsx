@@ -9,6 +9,7 @@ import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import {
   connectTributePages,
+  groupTributesIntoLeaves,
   orderBookTributes,
   sharedPagePartners,
 } from "@/lib/book-tributes";
@@ -32,6 +33,7 @@ import {
   buildDefaultFrontCover,
   normalizeKalvettuChapterOrder,
   resolveKalvettuFontFamily,
+  resolveTributeBookStyle,
   type BookCoverDesign,
   type BookPageBackgroundConfig,
   type CustomBookPage,
@@ -2344,6 +2346,17 @@ export default function MemorialKalvettuPage() {
                         media={allMedia}
                         onUploadImage={uploadKalvettuImage}
                         tribute={t}
+                        pageTributes={
+                          groupTributesIntoLeaves(
+                            previewTributes,
+                            tributesBook.sharedPages
+                          ).find((leaf) =>
+                            leaf.some((x) => x.tributeId === t.tributeId)
+                          ) ?? [t]
+                        }
+                        styleForTribute={(id) =>
+                          resolveTributeBookStyle(tributesBook, id)
+                        }
                         onChange={(next) => {
                           setTributesBook((prev) => ({
                             ...prev,

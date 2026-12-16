@@ -151,6 +151,16 @@ export function countTributeImages(html: string): number {
   return matches?.length ?? 0;
 }
 
+/**
+ * True when the tribute body should render (written words and/or images).
+ * Images alone used to look “empty” because stripHtml ignores <img>.
+ */
+export function hasRenderableTributeBody(html: string): boolean {
+  if (!html?.trim()) return false;
+  if (countTributeImages(html) > 0) return true;
+  return stripHtml(html).length > 0;
+}
+
 export function countTributeAv(html: string): number {
   const matches = html.match(/<(audio|video)\b[^>]*>/gi);
   return matches?.length ?? 0;

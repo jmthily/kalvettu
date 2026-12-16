@@ -2,15 +2,15 @@
 
 import { useMemo } from "react";
 import {
+  hasRenderableTributeBody,
   isHtmlContent,
   listTributeMedia,
   sanitizeTributeHtml,
   splitTributeAv,
-  stripHtml,
 } from "@/lib/tribute-html";
 
 /**
- * Renders tribute text plus attached voice/video.
+ * Renders tribute text/images plus attached voice/video.
  * Optional onDeleteMedia is for admin (or pre-submit contributor) removal.
  */
 export function TributeContent({
@@ -46,11 +46,12 @@ export function TributeContent({
     );
   }
 
-  const hasText = stripHtml(textHtml).length > 0;
+  // Images alone (common with a voice memo) must still render — stripHtml ignores <img>.
+  const hasBody = hasRenderableTributeBody(textHtml);
 
   return (
     <div className="space-y-4">
-      {hasText && (
+      {hasBody && (
         <div
           className="tribute-content leading-relaxed text-stone-700"
           dangerouslySetInnerHTML={{ __html: sanitizeTributeHtml(textHtml) }}
@@ -94,7 +95,7 @@ export function TributeContent({
         </div>
       ))}
 
-      {!hasText && mediaItems.length === 0 && (
+      {!hasBody && mediaItems.length === 0 && (
         <div
           className="tribute-content leading-relaxed text-stone-700"
           dangerouslySetInnerHTML={{ __html: sanitizeTributeHtml(content) }}
