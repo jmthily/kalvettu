@@ -690,6 +690,9 @@ export function KalvettuSectionEditor({
   readOnlyNote,
   startExpanded = false,
   hideChrome = false,
+  editKey,
+  workspacePath,
+  largeWorkspace = false,
 }: {
   title: string;
   pageHeading: string;
@@ -722,6 +725,12 @@ export function KalvettuSectionEditor({
   startExpanded?: boolean;
   /** Hide outer Display/title chrome when embedded in another section. */
   hideChrome?: boolean;
+  /** Stable key for `?edit=` single-page workspace links. */
+  editKey?: string;
+  /** Base path for Print Kalvettu (e.g. `/dashboard/memorials/:id/print`). */
+  workspacePath?: string;
+  /** Focused single-page layout: larger editor + A5 preview. */
+  largeWorkspace?: boolean;
 }) {
   const hasContent = Boolean(
     value.trim() ||
@@ -731,7 +740,15 @@ export function KalvettuSectionEditor({
       style.deityOverlayRef ||
       style.customCanvas?.useCustom
   );
-  const [expanded, setExpanded] = useState(startExpanded);
+  const [expanded, setExpanded] = useState(startExpanded || largeWorkspace);
+  useEffect(() => {
+    if (largeWorkspace) setExpanded(true);
+  }, [largeWorkspace]);
+
+  const focusHref =
+    editKey && workspacePath
+      ? `${workspacePath}?edit=${encodeURIComponent(editKey)}`
+      : null;
   const [uploadingImg, setUploadingImg] = useState(false);
   const [insertingInlineImg, setInsertingInlineImg] = useState(false);
   const [selectionColor, setSelectionColor] = useState("#6b1d2f");
@@ -1114,7 +1131,8 @@ export function KalvettuSectionEditor({
     setExpanded(true);
   }
 
-  const minEditorHeight = `${Math.max(7, rows * 1.5)}rem`;
+  const effectiveRows = largeWorkspace ? Math.max(rows, 12) : rows;
+  const minEditorHeight = `${Math.max(7, effectiveRows * 1.5)}rem`;
 
   return (
     <section
@@ -1124,7 +1142,7 @@ export function KalvettuSectionEditor({
           : visible
             ? "border-stone-200 bg-white"
             : "border-stone-200/80 bg-stone-50/80 opacity-80"
-      }`}
+      } ${largeWorkspace ? "shadow-sm ring-1 ring-maroon-200/60" : ""}`}
     >
       {!hideChrome && (
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1145,6 +1163,24 @@ export function KalvettuSectionEditor({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {focusHref && !largeWorkspace && (
+            <>
+              <a
+                href={focusHref}
+                className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
+              >
+                Edit large
+              </a>
+              <a
+                href={focusHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
+              >
+                New tab
+              </a>
+            </>
+          )}
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
@@ -1227,7 +1263,13 @@ export function KalvettuSectionEditor({
               }
             />
           ) : (
-            <div className="grid gap-4 md:grid-cols-[1fr_240px]">
+            <div
+              className={`grid gap-4 ${
+                largeWorkspace
+                  ? "lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]"
+                  : "md:grid-cols-[1fr_240px]"
+              }`}
+            >
               {/* Left: Editable Heading + Selection-based Rich Editor + Toolbar + Image Controls */}
               <div className="space-y-2.5">
                 {/* Content modes — skipped when parent (e.g. Page 3) already shows them */}
@@ -2275,7 +2317,11 @@ export function KalvettuSectionEditor({
                 <p className="text-center text-[11px] font-medium text-stone-500">
                   Live A5 Page Preview
                 </p>
-                <div className="mx-auto max-w-[240px]">
+                <div
+                  className={`mx-auto ${
+                    largeWorkspace ? "max-w-[360px]" : "max-w-[240px]"
+                  }`}
+                >
                   <KalvettuSectionPageView
                     heading={pageHeading}
                     text={value}

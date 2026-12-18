@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
@@ -83,8 +83,41 @@ function sortApproved(tributes: Tribute[]): Tribute[] {
   return orderBookTributes(tributes, "all", null);
 }
 
+function FocusEditLinks({
+  href,
+  largeWorkspace,
+}: {
+  href: string;
+  largeWorkspace?: boolean;
+}) {
+  if (largeWorkspace) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      <a
+        href={href}
+        className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
+      >
+        Edit large
+      </a>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
+      >
+        New tab
+      </a>
+    </div>
+  );
+}
+
 export default function MemorialKalvettuPage() {
   const { id } = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
+  const editFocus = (searchParams.get("edit") || "").trim();
+  const workspacePath = `/dashboard/memorials/${id}/print`;
+  const showEdit = (...keys: string[]) =>
+    !editFocus || keys.some((k) => k === editFocus);
   const [memorial, setMemorial] = useState<Memorial | null>(null);
   const [approved, setApproved] = useState<Tribute[]>([]);
   const [photos, setPhotos] = useState<MediaItem[]>([]);
@@ -154,6 +187,12 @@ export default function MemorialKalvettuPage() {
   // Collapsible panels (all collapsed by default for a clean overview)
   const [openInnerCover, setOpenInnerCover] = useState(false);
   const [openThothiramGroup, setOpenThothiramGroup] = useState(false);
+
+  useEffect(() => {
+    if (editFocus.startsWith("thothiram.")) {
+      setOpenThothiramGroup(true);
+    }
+  }, [editFocus]);
   const [openTributes, setOpenTributes] = useState(false);
   const [openPhotos, setOpenPhotos] = useState(false);
   const [openCustomPages, setOpenCustomPages] = useState(false);
@@ -666,21 +705,86 @@ export default function MemorialKalvettuPage() {
     );
   }
 
+  const focusLabel = editFocus
+    ? editFocus.startsWith("custom-")
+      ? customPages.find((p) => `custom-${p.id}` === editFocus)?.title ||
+        "Custom page"
+      : editFocus.startsWith("thothiram.")
+        ? THOTHIRAM_SECTIONS.find(
+            (s) => `thothiram.${s.key}` === editFocus
+          )?.title || editFocus
+        : (
+            {
+              frontCover: "Front cover",
+              samarpanam: "சமர்ப்பணம்",
+              innerCover: "Memorial portrait / திதி",
+              biography: "Biography",
+              tributes: "Tributes",
+              photos: "Photos",
+              nanriNavilalTamil: "நன்றி நவிலல்",
+              acknowledgementsEnglish: "Acknowledgements",
+              oorchirappu: "ஊர்ச்சிறப்பு",
+              mudivurai: "முடிவுரை",
+              family: "Family tree",
+              backCover: "Back cover",
+              pageBackground: "Page background",
+              pageFrame: "Page frame",
+            } as Record<string, string>
+          )[editFocus] || editFocus
+    : null;
+
   return (
-    <div className="mx-auto max-w-3xl p-4 sm:p-6">
+    <div
+      className={`mx-auto p-4 sm:p-6 ${
+        editFocus ? "max-w-6xl" : "max-w-3xl"
+      }`}
+    >
       <Link
-        href="/dashboard/memorials"
+        href={editFocus ? workspacePath : "/dashboard/memorials"}
         className="text-sm text-maroon-700 underline"
       >
-        ← Back to memorials
+        {editFocus ? "← Back to full Kalvettu designer" : "← Back to memorials"}
       </Link>
 
-      <MemorialAdminTabs memorialId={id} active="print" />
+      {!editFocus && <MemorialAdminTabs memorialId={id} active="print" />}
 
       <SectionTitle
-        title="Kalvettu Book Designer"
-        subtitle="Design front & back covers (drag images, resize text), customize the portrait & திதி வெண்பா, add தோத்திரப் பாடல்கள் with deity images, tributes, photos, நன்றி நவிலல், ஊர்ச்சிறப்பு, and வம்சாவளி."
+        title={
+          editFocus
+            ? `Edit page · ${focusLabel}`
+            : "Kalvettu Book Designer"
+        }
+        subtitle={
+          editFocus
+            ? "Large single-page workspace — save when done, or return to the full designer."
+            : "Design front & back covers (drag images, resize text), customize the portrait & திதி வெண்பா, add தோத்திரப் பாடல்கள் with deity images, tributes, photos, நன்றி நவிலல், ஊர்ச்சிறப்பு, and வம்சாவளி. Use Edit large / New tab on any page for a bigger workspace."
+        }
       />
+
+      {editFocus && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-maroon-200 bg-maroon-50/50 px-4 py-3 text-sm text-maroon-900">
+          <p>
+            Editing one page on a larger screen. Other chapters are hidden until
+            you go back.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={workspacePath}
+              className="rounded-lg border border-maroon-300 bg-white px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-50"
+            >
+              Full designer
+            </Link>
+            <a
+              href={`${workspacePath}?edit=${encodeURIComponent(editFocus)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+            >
+              Duplicate in new tab
+            </a>
+          </div>
+        </div>
+      )}
 
       {error && (
         <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
@@ -729,6 +833,7 @@ export default function MemorialKalvettuPage() {
 
       <div className="space-y-4">
         {/* Chapter order */}
+        {showEdit() && (
         <section className="space-y-3 rounded-xl border border-maroon-200 bg-maroon-50/30 p-4">
           <div>
             <h2 className="font-serif text-base text-maroon-900">
@@ -820,8 +925,10 @@ export default function MemorialKalvettuPage() {
             Reset to default chapter order
           </button>
         </section>
+        )}
 
         {/* Page Background (Colour or Uploaded Image) */}
+        {showEdit("pageBackground") && (
         <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -1075,10 +1182,17 @@ export default function MemorialKalvettuPage() {
             dirty={dirty}
           />
         </section>
+        )}
 
         {/* 1. Front Cover Page Designer */}
-        {memorial && frontCover && (
+        {showEdit("frontCover") && memorial && frontCover && (
           <>
+          <div className="mb-2 flex justify-end">
+            <FocusEditLinks
+              href={`${workspacePath}?edit=frontCover`}
+              largeWorkspace={editFocus === "frontCover"}
+            />
+          </div>
           <KalvettuCoverDesigner
             title="1. Front Cover Page Design (முன் அட்டை)"
             subtitle="Default 2-image layout or click Customize design to drag images, resize words, and edit Tamil/English text."
@@ -1100,6 +1214,7 @@ export default function MemorialKalvettuPage() {
         )}
 
         {/* Book-wide ornamental page frame (carried to every leaf; overridable per section) */}
+        {showEdit("pageFrame") && (
         <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-4">
           <div>
             <h2 className="font-serif text-base text-maroon-800">
@@ -1140,8 +1255,10 @@ export default function MemorialKalvettuPage() {
           </div>
           <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </section>
+        )}
 
         {/* 2. Samarpanam — full formatting, image positioning, live A5 preview & freeform canvas */}
+        {showEdit("samarpanam") && (
         <div className="space-y-0">
         <KalvettuSectionEditor
           title="2. சமர்ப்பணம் (Samarpanam)"
@@ -1158,6 +1275,9 @@ export default function MemorialKalvettuPage() {
           media={allMedia}
           onUploadImage={uploadKalvettuImage}
           rows={6}
+          editKey="samarpanam"
+          workspacePath={workspacePath}
+          largeWorkspace={editFocus === "samarpanam"}
           onToggleVisible={(v) => setVis("samarpanam", v)}
           onChangeText={(v) => {
             setSamarpanam(v);
@@ -1173,8 +1293,10 @@ export default function MemorialKalvettuPage() {
         {renderSectionExtraPages("samarpanam", "சமர்ப்பணம்", "ta")}
         <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </div>
+        )}
 
         {/* 3. Memorial Profile Photo with திதி வெண்பா + Live A5 Preview */}
+        {showEdit("innerCover") && (
         <section
           className={`space-y-3 rounded-xl border p-4 transition ${
             isVis("innerCover")
@@ -1204,16 +1326,24 @@ export default function MemorialKalvettuPage() {
                 as other Kalvettu sections.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpenInnerCover((v) => !v)}
-              className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
-            >
-              {openInnerCover ? "▾ Hide editor" : "▸ Edit & preview"}
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <FocusEditLinks
+                href={`${workspacePath}?edit=innerCover`}
+                largeWorkspace={editFocus === "innerCover"}
+              />
+              <button
+                type="button"
+                onClick={() => setOpenInnerCover((v) => !v)}
+                className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
+              >
+                {openInnerCover || editFocus === "innerCover"
+                  ? "▾ Hide editor"
+                  : "▸ Edit & preview"}
+              </button>
+            </div>
           </div>
 
-          {openInnerCover && (
+          {(openInnerCover || editFocus === "innerCover") && (
           <div className="space-y-3 border-t border-stone-100 pt-3">
             {/* Page 3 content mode — classic portrait or flexible layouts */}
             <div className="space-y-2 rounded-lg border border-maroon-200/70 bg-maroon-50/40 p-3 text-xs">
@@ -1780,8 +1910,10 @@ export default function MemorialKalvettuPage() {
           )}
           <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </section>
+        )}
 
         {/* 4. தோத்திரப் பாடல்கள் (4.1 - 4.7) — unified editors + default hymn contents */}
+        {(!editFocus || editFocus.startsWith("thothiram.")) && (
         <div className="space-y-3 rounded-xl border border-gold-300/70 bg-cream-50/40 p-3">
           <div className="flex flex-wrap items-start justify-between gap-2 px-1">
             <div>
@@ -1811,8 +1943,11 @@ export default function MemorialKalvettuPage() {
             </button>
           </div>
 
-          {openThothiramGroup &&
-            THOTHIRAM_SECTIONS.map((sec) => {
+          {(openThothiramGroup || editFocus.startsWith("thothiram.")) &&
+            THOTHIRAM_SECTIONS.filter(
+              (sec) =>
+                !editFocus || editFocus === `thothiram.${sec.key}`
+            ).map((sec) => {
             const secId = `thothiram.${sec.key}` as KalvettuSectionId;
             const data = thothiram[sec.key];
             const continuations = data?.continuationPages ?? [];
@@ -1846,6 +1981,9 @@ export default function MemorialKalvettuPage() {
                   media={allMedia}
                   onUploadImage={uploadKalvettuImage}
                   rows={5}
+                  editKey={secId}
+                  workspacePath={workspacePath}
+                  largeWorkspace={editFocus === secId}
                   defaultText={
                     THOTHIRAM_HYMN_DEFAULTS[sec.key]?.pages[0]?.text
                   }
@@ -2027,13 +2165,18 @@ export default function MemorialKalvettuPage() {
           })}
           <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </div>
+        )}
 
         {/* 5. Biography & Memories / Tributes */}
+        {showEdit("biography") && (
         <div className="space-y-0">
         <KalvettuSectionEditor
           title="5. Biography / Life Story"
           pageHeading="Biography"
           subtitle="Life story — appears before Memories & Tributes. Text is edited in Edit Memorial."
+          editKey="biography"
+          workspacePath={workspacePath}
+          largeWorkspace={editFocus === "biography"}
           placeholder="Write the biography…"
           value={biography}
           style={styleOf("biography")}
@@ -2058,8 +2201,10 @@ export default function MemorialKalvettuPage() {
         {renderSectionExtraPages("biography", "Biography", "en")}
         <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </div>
+        )}
 
         {/* Tributes section */}
+        {showEdit("tributes") && (
         <section
           className={`space-y-3 rounded-xl border p-4 transition ${
             isVis("tributes")
@@ -2092,16 +2237,24 @@ export default function MemorialKalvettuPage() {
                 background, “from” name, fonts, and columns.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpenTributes((v) => !v)}
-              className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
-            >
-              {openTributes ? "▾ Collapse" : "▸ Manage tributes"}
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <FocusEditLinks
+                href={`${workspacePath}?edit=tributes`}
+                largeWorkspace={editFocus === "tributes"}
+              />
+              <button
+                type="button"
+                onClick={() => setOpenTributes((v) => !v)}
+                className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
+              >
+                {openTributes || editFocus === "tributes"
+                  ? "▾ Collapse"
+                  : "▸ Manage tributes"}
+              </button>
+            </div>
           </div>
 
-          {openTributes && (
+          {(openTributes || editFocus === "tributes") && (
           <div className="space-y-3 border-t border-stone-100 pt-3">
 
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -2396,8 +2549,10 @@ export default function MemorialKalvettuPage() {
           )}
           <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </section>
+        )}
 
         {/* 6. Photos to upload / include */}
+        {showEdit("photos") && (
         <section
           className={`space-y-3 rounded-xl border p-4 transition ${
             isVis("photos")
@@ -2426,16 +2581,24 @@ export default function MemorialKalvettuPage() {
                 appear, or delete unwanted ones.
               </p>
             </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <FocusEditLinks
+                href={`${workspacePath}?edit=photos`}
+                largeWorkspace={editFocus === "photos"}
+              />
             <button
               type="button"
               onClick={() => setOpenPhotos((v) => !v)}
               className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
             >
-              {openPhotos ? "▾ Collapse" : "▸ Manage photos"}
+              {openPhotos || editFocus === "photos"
+                ? "▾ Collapse"
+                : "▸ Manage photos"}
             </button>
+            </div>
           </div>
 
-          {openPhotos && (
+          {(openPhotos || editFocus === "photos") && (
           <div className="space-y-3 border-t border-stone-100 pt-3">
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -2547,8 +2710,10 @@ export default function MemorialKalvettuPage() {
           )}
           <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </section>
+        )}
 
         {/* 7. Gratitude: 7.1 Tamil & 7.2 English */}
+        {showEdit("nanriNavilalTamil") && (
         <div className="space-y-0">
         <KalvettuSectionEditor
           title="7.1 நன்றி நவிலல் (Tamil)"
@@ -2565,6 +2730,9 @@ export default function MemorialKalvettuPage() {
           media={allMedia}
           onUploadImage={uploadKalvettuImage}
           rows={5}
+          editKey="nanriNavilalTamil"
+          workspacePath={workspacePath}
+          largeWorkspace={editFocus === "nanriNavilalTamil"}
           onToggleVisible={(v) => setVis("nanriNavilalTamil", v)}
           onChangeText={(v) => {
             setNanriNavilalTamil(v);
@@ -2578,7 +2746,12 @@ export default function MemorialKalvettuPage() {
           }}
         />
         {renderSectionExtraPages("nanriNavilalTamil", "நன்றி நவிலல்", "ta")}
+        <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
+        </div>
+        )}
 
+        {showEdit("acknowledgementsEnglish") && (
+        <div className="space-y-0">
         <KalvettuSectionEditor
           title="7.2 Acknowledgements (English)"
           pageHeading="Acknowledgements"
@@ -2594,6 +2767,9 @@ export default function MemorialKalvettuPage() {
           media={allMedia}
           onUploadImage={uploadKalvettuImage}
           rows={5}
+          editKey="acknowledgementsEnglish"
+          workspacePath={workspacePath}
+          largeWorkspace={editFocus === "acknowledgementsEnglish"}
           onToggleVisible={(v) => setVis("acknowledgementsEnglish", v)}
           onChangeText={(v) => {
             setAcknowledgementsEnglish(v);
@@ -2613,8 +2789,10 @@ export default function MemorialKalvettuPage() {
         )}
         <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </div>
+        )}
 
         {/* 8. Oorchirappu */}
+        {showEdit("oorchirappu") && (
         <div className="space-y-0">
         <KalvettuSectionEditor
           title="8. ஊர்ச்சிறப்பு (Oorchirappu)"
@@ -2631,6 +2809,9 @@ export default function MemorialKalvettuPage() {
           media={allMedia}
           onUploadImage={uploadKalvettuImage}
           rows={5}
+          editKey="oorchirappu"
+          workspacePath={workspacePath}
+          largeWorkspace={editFocus === "oorchirappu"}
           onToggleVisible={(v) => setVis("oorchirappu", v)}
           onChangeText={(v) => {
             setOorchirappu(v);
@@ -2646,8 +2827,10 @@ export default function MemorialKalvettuPage() {
         {renderSectionExtraPages("oorchirappu", "ஊர்ச்சிறப்பு", "ta")}
         <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </div>
+        )}
 
         {/* Optional Mudivurai + 9. Vamsavali / Family Tree */}
+        {showEdit("mudivurai") && (
         <div className="space-y-0">
         <KalvettuSectionEditor
           title="முடிவுரை (Mudivurai — optional)"
@@ -2664,6 +2847,9 @@ export default function MemorialKalvettuPage() {
           media={allMedia}
           onUploadImage={uploadKalvettuImage}
           rows={4}
+          editKey="mudivurai"
+          workspacePath={workspacePath}
+          largeWorkspace={editFocus === "mudivurai"}
           onToggleVisible={(v) => setVis("mudivurai", v)}
           onChangeText={(v) => {
             setMudivurai(v);
@@ -2679,7 +2865,9 @@ export default function MemorialKalvettuPage() {
         {renderSectionExtraPages("mudivurai", "முடிவுரை", "ta")}
         <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </div>
+        )}
 
+        {showEdit("family") && (
         <section
           className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-4 transition ${
             isVis("family")
@@ -2706,18 +2894,26 @@ export default function MemorialKalvettuPage() {
               Automatically included from the Family Tree tab.
             </p>
           </div>
-          <Link
-            href={`/dashboard/memorials/${id}/family`}
-            className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
-          >
-            Edit Family Tree →
-          </Link>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <FocusEditLinks
+              href={`${workspacePath}?edit=family`}
+              largeWorkspace={editFocus === "family"}
+            />
+            <Link
+              href={`/dashboard/memorials/${id}/family`}
+              className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
+            >
+              Edit Family Tree →
+            </Link>
+          </div>
           <div className="w-full">
             <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
           </div>
         </section>
+        )}
 
         {/* Custom Pages (images, diagrams, formatted text, freeform A5 canvas) */}
+        {(!editFocus || editFocus.startsWith("custom-")) && (
         <section className="space-y-3 rounded-xl border border-gold-300/70 bg-cream-50/40 p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -2763,14 +2959,19 @@ export default function MemorialKalvettuPage() {
             </div>
           </div>
 
-          {openCustomPages && (customPages.length === 0 ? (
+          {(openCustomPages || editFocus.startsWith("custom-")) &&
+          (customPages.length === 0 ? (
             <p className="text-xs text-stone-500">
               No custom pages added yet. Click &ldquo;+ Add custom page&rdquo;
               to create a page with images, diagrams, or formatted text.
             </p>
           ) : (
             <div className="space-y-3">
-              {customPages.map((cp, idx) => (
+              {customPages
+                .filter(
+                  (cp) => !editFocus || editFocus === `custom-${cp.id}`
+                )
+                .map((cp, idx) => (
                 <div key={cp.id} className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs">
                     <label className="flex flex-1 min-w-[160px] items-center gap-1.5">
@@ -2896,6 +3097,9 @@ export default function MemorialKalvettuPage() {
                     media={allMedia}
                     onUploadImage={uploadKalvettuImage}
                     rows={4}
+                    editKey={`custom-${cp.id}`}
+                    workspacePath={workspacePath}
+                    largeWorkspace={editFocus === `custom-${cp.id}`}
                     onToggleVisible={(v) => {
                       setCustomPages((prev) =>
                         prev.map((p) =>
@@ -2933,9 +3137,17 @@ export default function MemorialKalvettuPage() {
           ))}
           <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </section>
+        )}
 
         {/* 10. Back Cover Page — கீதாசாரம் (Keethasaram) */}
+        {showEdit("backCover") && (
         <>
+        <div className="mb-2 flex justify-end">
+          <FocusEditLinks
+            href={`${workspacePath}?edit=backCover`}
+            largeWorkspace={editFocus === "backCover"}
+          />
+        </div>
         <KalvettuCoverDesigner
           title="10. Back Cover Page — கீதாசாரம் (Keethasaram)"
           subtitle="Last page / back cover of the Kalvettu book. Pre-filled with கீதாசாரம் — drag, resize, or edit any text and image."
@@ -2954,6 +3166,7 @@ export default function MemorialKalvettuPage() {
         />
         <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </>
+        )}
       </div>
 
       <div className="sticky bottom-3 mt-6 flex flex-col gap-2 rounded-xl border border-stone-200 bg-white/95 p-3 shadow-md backdrop-blur sm:flex-row sm:items-center sm:justify-between">
