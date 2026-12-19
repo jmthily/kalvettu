@@ -10,6 +10,7 @@ import { GrantsService } from './grants/grants.service';
 import { GrandfatherService } from './migration/grandfather.service';
 import { QuotesService } from './quotes/quotes.service';
 import { PurchasesService } from './purchases/purchases.service';
+import { RecommendationsService } from './recommendations/recommendations.service';
 
 @Global()
 @Module({
@@ -27,6 +28,7 @@ import { PurchasesService } from './purchases/purchases.service';
     GrantsService,
     GrandfatherService,
     QuotesService,
+    RecommendationsService,
   ],
   exports: [
     CatalogueService,
@@ -34,6 +36,7 @@ import { PurchasesService } from './purchases/purchases.service';
     EntitlementsService,
     GrantsService,
     QuotesService,
+    RecommendationsService,
   ],
 })
 export class BillingModule {}

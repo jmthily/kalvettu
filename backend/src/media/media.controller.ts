@@ -6,9 +6,11 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { MediaService } from './media.service';
+import { MediaAccessService } from './media-access.service';
 import { HistoryService } from '../history/history.service';
 import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { ContributorGuard } from '../common/guards/contributor.guard';
@@ -17,6 +19,11 @@ import { RequirePermission } from '../common/require-permission.decorator';
 import { CurrentUser } from '../auth/user.decorator';
 import type { AuthUserPayload } from '../common/types';
 import { ApproveMediaDto, ConfirmUploadDto, PresignUploadDto } from './dto/media.dto';
+import {
+  RequestMediaAccessDto,
+  UpdateMediaAccessDto,
+  UpdateMediaVisibilityDto,
+} from './dto/media-access.dto';
 import { EntitlementsService } from '../billing/entitlements/entitlements.service';
 
 @Controller('profiles/:profileId/media')
@@ -24,6 +31,7 @@ import { EntitlementsService } from '../billing/entitlements/entitlements.servic
 export class MediaController {
   constructor(
     private readonly media: MediaService,
+    private readonly mediaAccess: MediaAccessService,
     private readonly history: HistoryService,
     private readonly entitlements: EntitlementsService,
   ) {}
@@ -44,9 +52,80 @@ export class MediaController {
     );
   }
 
+  @Get('public/status')
+  publicStatus(@Param('profileId') profileId: string) {
+    return this.mediaAccess.publicStatus(profileId);
+  }
+
   @Get('public')
-  listPublic(@Param('profileId') profileId: string) {
-    return this.media.list(profileId, true);
+  listPublic(
+    @Param('profileId') profileId: string,
+    @Query('accessToken') accessToken?: string,
+  ) {
+    return this.mediaAccess.listPublicMedia(profileId, accessToken);
+  }
+
+  @Post('access/request')
+  requestAccess(
+    @Param('profileId') profileId: string,
+    @Body() dto: RequestMediaAccessDto,
+  ) {
+    return this.mediaAccess.requestAccess(profileId, dto);
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Get('access')
+  listAccess(@Param('profileId') profileId: string) {
+    return this.mediaAccess.listRequests(profileId);
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Patch('access')
+  async updateAccess(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('profileId') profileId: string,
+    @Body() dto: UpdateMediaAccessDto,
+  ) {
+    const item = await this.mediaAccess.updateRequest(
+      profileId,
+      dto,
+      user.email ?? user.sub,
+    );
+    await this.history.record({
+      memorialId: profileId,
+      actorEmail: user.email ?? user.sub,
+      action: dto.status === 'approved' ? 'approve' : 'update',
+      entity: 'media',
+      entityId: item.mediaId,
+      summary: `${dto.status ?? 'Updated'} media access for ${item.email}${
+        item.linkedPersonName ? ` (${item.linkedPersonName})` : ''
+      }`,
+    });
+    return item;
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Patch('visibility')
+  async updateVisibility(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('profileId') profileId: string,
+    @Body() dto: UpdateMediaVisibilityDto,
+  ) {
+    const profile = await this.mediaAccess.setVisibility(
+      profileId,
+      dto.mediaVisibility,
+    );
+    await this.history.record({
+      memorialId: profileId,
+      actorEmail: user.email ?? user.sub,
+      action: 'update',
+      entity: 'media',
+      summary: `Set media visibility to ${dto.mediaVisibility}`,
+    });
+    return {
+      mediaVisibility:
+        profile.mediaVisibility === 'public' ? 'public' : 'private',
+    };
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)

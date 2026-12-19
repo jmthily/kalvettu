@@ -1,4 +1,6 @@
 import {
+  ArrayMaxSize,
+  IsArray,
   IsIn,
   IsISO8601,
   IsOptional,
@@ -27,6 +29,17 @@ export class GrandfatherMigrationDto {
 export class CreateUpgradeQuoteDto {
   @IsIn(['family', 'kalvettu', 'legacy'])
   toPlan!: 'family' | 'kalvettu' | 'legacy';
+
+  @IsOptional()
+  @IsIn(['annual', 'one_time'])
+  billingInterval?: 'annual' | 'one_time';
+}
+
+export class PackageRecommendationDto {
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  productIds!: string[];
 
   @IsOptional()
   @IsIn(['annual', 'one_time'])

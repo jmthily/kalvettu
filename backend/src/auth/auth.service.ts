@@ -160,6 +160,39 @@ export class AuthService {
     return jwt.sign(payload, this.jwtSecret(), { expiresIn: '7d' });
   }
 
+  signMediaAccessToken(memorialId: string, email: string): string {
+    const normalized = email.trim().toLowerCase();
+    return jwt.sign(
+      { purpose: 'media_access', memorialId, email: normalized },
+      this.jwtSecret(),
+      { expiresIn: '30d' },
+    );
+  }
+
+  verifyMediaAccessToken(
+    token: string,
+    memorialId: string,
+  ): { email: string } {
+    try {
+      const payload = jwt.verify(token, this.jwtSecret()) as {
+        purpose?: string;
+        memorialId?: string;
+        email?: string;
+      };
+      if (
+        payload.purpose !== 'media_access' ||
+        payload.memorialId !== memorialId ||
+        !payload.email
+      ) {
+        throw new ForbiddenException('Media access expired. Request permission again.');
+      }
+      return { email: payload.email.trim().toLowerCase() };
+    } catch (err) {
+      if (err instanceof ForbiddenException) throw err;
+      throw new ForbiddenException('Media access expired. Request permission again.');
+    }
+  }
+
   signShareToken(profileId: string, tokenHash: string): string {
     const payload: AuthUserPayload = {
       sub: `share:${tokenHash}`,

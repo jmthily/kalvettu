@@ -70,6 +70,8 @@ export interface PlanDefinition {
 }
 
 export const PLAN_ORDER: PlanId[] = ["free", "family", "kalvettu", "legacy"];
+/** Public sale packages: Free, Family $49, Kalvettu $99. */
+export const PUBLIC_PLAN_ORDER: PlanId[] = ["free", "family", "kalvettu"];
 
 /** Existing memorials with no plan field are treated as full Kalvettu (grandfathered). */
 export const DEFAULT_PLAN_FOR_EXISTING: PlanId = "kalvettu";
@@ -116,9 +118,9 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     nameTa: "குடும்பம்",
     tagline: "Active family memorial",
     priceAnnualUsd: 19,
-    priceOneTimeUsd: 79,
+    priceOneTimeUsd: 49,
     priceLabelAnnual: "USD 19 / year",
-    priceLabelOneTime: "USD 79 once",
+    priceLabelOneTime: "USD 49 once",
     billingNoteAnnual: "Annual · renews until cancelled",
     billingNoteOneTime: "One-time · 10 years hosting · 1 memorial",
     hostingYears: 10,
@@ -159,11 +161,11 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     id: "kalvettu",
     name: "Kalvettu",
     nameTa: "கல்வெட்டு",
-    tagline: "Complete digital கல்வெட்டு book",
+    tagline: "Complete digital Kalvettu",
     priceAnnualUsd: 39,
-    priceOneTimeUsd: 149,
+    priceOneTimeUsd: 99,
     priceLabelAnnual: "USD 39 / year",
-    priceLabelOneTime: "USD 149 once",
+    priceLabelOneTime: "USD 99 once",
     billingNoteAnnual: "Annual · renews until cancelled",
     billingNoteOneTime: "One-time · 10 years hosting · 1 memorial",
     hostingYears: 10,
@@ -200,11 +202,15 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
       "dataExport",
     ],
     highlights: [
-      "Everything in Family",
-      "Full Kalvettu book designer",
-      "Print-ready PDF",
-      "Death notice & funeral videos",
+      "Complete digital Kalvettu",
       "3 GB storage",
+      "500 gallery photos",
+      "1,000 family tree members",
+      "10 extra admins",
+      "Digital memorial book",
+      "Print-ready PDF",
+      "Permanent memorial QR",
+      "1 memorial",
     ],
   },
   legacy: {

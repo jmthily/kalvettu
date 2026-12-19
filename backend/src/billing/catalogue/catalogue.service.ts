@@ -66,14 +66,23 @@ export class CatalogueService {
 
   listPublicPackages(): CatalogueProduct[] {
     return this.getCatalogue()
-      .products.filter((p) => p.kind === 'package')
+      .products.filter(
+        (p) =>
+          p.kind === 'package' &&
+          p.active &&
+          !p.comingSoon &&
+          p.packageId !== 'legacy',
+      )
       .slice()
       .sort((a, b) => a.displayOrder - b.displayOrder);
   }
 
   listPublicStandalones(): CatalogueProduct[] {
     return this.getCatalogue()
-      .products.filter((p) => p.kind === 'standalone')
+      .products.filter(
+        (p) =>
+          p.kind === 'standalone' && p.productId !== 'standalone_legacy_memorial',
+      )
       .slice()
       .sort((a, b) => a.displayOrder - b.displayOrder);
   }

@@ -24,6 +24,8 @@ export interface MemorialDto {
   gender?: 'male' | 'female' | 'other';
   siblingOrder?: number;
   privacyLevel: string;
+  /** private = request email permission; public = anyone can view gallery. */
+  mediaVisibility?: 'private' | 'public';
   /** Book view configuration (admin controlled). */
   bookSectionOrder?: string[];
   bookPhotoMode?: 'all' | 'selected';
@@ -201,6 +203,7 @@ export function toMemorial(p: ProfileRecord): MemorialDto {
     gender: p.gender,
     siblingOrder: p.siblingOrder,
     privacyLevel: p.privacyLevel,
+    mediaVisibility: p.mediaVisibility === 'public' ? 'public' : 'private',
     bookSectionOrder: p.bookSectionOrder,
     bookPhotoMode: p.bookPhotoMode,
     bookSelectedPhotoIds: p.bookSelectedPhotoIds,

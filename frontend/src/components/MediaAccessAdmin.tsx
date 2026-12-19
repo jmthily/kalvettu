@@ -1,0 +1,243 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api } from "@/lib/api";
+import type {
+  FamilyMember,
+  MediaAccessRequest,
+  Memorial,
+} from "@/lib/types";
+
+export function MediaAccessAdmin({
+  memorialId,
+  memorial,
+  onMemorialChange,
+}: {
+  memorialId: string;
+  memorial: Memorial | null;
+  onMemorialChange: (next: Memorial) => void;
+}) {
+  const [requests, setRequests] = useState<MediaAccessRequest[]>([]);
+  const [people, setPeople] = useState<FamilyMember[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [busyEmail, setBusyEmail] = useState<string | null>(null);
+  const visibility =
+    memorial?.mediaVisibility === "public" ? "public" : "private";
+
+  const load = useCallback(async () => {
+    try {
+      const [rows, family] = await Promise.all([
+        api.media.listAccess(memorialId),
+        api.memorials.listPeoplePublic(memorialId),
+      ]);
+      setRequests(rows);
+      setPeople(family);
+      setError(null);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not load media requests"
+      );
+    }
+  }, [memorialId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const pending = useMemo(
+    () => requests.filter((r) => r.status === "pending"),
+    [requests]
+  );
+  const decided = useMemo(
+    () => requests.filter((r) => r.status !== "pending"),
+    [requests]
+  );
+
+  async function setVisibility(next: "private" | "public") {
+    if (!memorial) return;
+    try {
+      const res = await api.media.setVisibility(memorialId, next);
+      onMemorialChange({ ...memorial, mediaVisibility: res.mediaVisibility });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not update media visibility"
+      );
+    }
+  }
+
+  async function updateRequest(
+    email: string,
+    patch: { status?: MediaAccessRequest["status"]; linkedPersonId?: string }
+  ) {
+    setBusyEmail(email);
+    setError(null);
+    try {
+      await api.media.updateAccess(memorialId, { email, ...patch });
+      await load();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not update this request"
+      );
+    } finally {
+      setBusyEmail(null);
+    }
+  }
+
+  return (
+    <div className="mt-6 space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+      <div>
+        <h3 className="font-serif text-lg text-maroon-800">Media privacy</h3>
+        <p className="mt-1 text-sm text-stone-600">
+          Private media stays hidden until someone requests permission with
+          their email. Link each request to a family-tree person, then grant
+          access. Each later view is counted when they click Request permission
+          again.
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setVisibility("private")}
+          className={`rounded-lg px-3 py-1.5 text-sm ${
+            visibility === "private"
+              ? "bg-maroon-700 text-white"
+              : "border border-stone-300 text-stone-700"
+          }`}
+        >
+          Private — request permission
+        </button>
+        <button
+          type="button"
+          onClick={() => setVisibility("public")}
+          className={`rounded-lg px-3 py-1.5 text-sm ${
+            visibility === "public"
+              ? "bg-maroon-700 text-white"
+              : "border border-stone-300 text-stone-700"
+          }`}
+        >
+          Public — anyone can view
+        </button>
+      </div>
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+
+      <RequestGroup
+        title={`Pending requests (${pending.length})`}
+        empty="No pending media requests."
+        rows={pending}
+        people={people}
+        busyEmail={busyEmail}
+        onUpdate={updateRequest}
+      />
+      <RequestGroup
+        title={`Granted and declined (${decided.length})`}
+        empty="No reviewed requests yet."
+        rows={decided}
+        people={people}
+        busyEmail={busyEmail}
+        onUpdate={updateRequest}
+      />
+    </div>
+  );
+}
+
+function RequestGroup({
+  title,
+  empty,
+  rows,
+  people,
+  busyEmail,
+  onUpdate,
+}: {
+  title: string;
+  empty: string;
+  rows: MediaAccessRequest[];
+  people: FamilyMember[];
+  busyEmail: string | null;
+  onUpdate: (
+    email: string,
+    patch: { status?: MediaAccessRequest["status"]; linkedPersonId?: string }
+  ) => Promise<void>;
+}) {
+  return (
+    <section>
+      <h4 className="font-medium text-maroon-800">{title}</h4>
+      {rows.length === 0 ? (
+        <p className="mt-2 text-sm text-stone-500">{empty}</p>
+      ) : (
+        <div className="mt-3 space-y-3">
+          {rows.map((row) => (
+            <div
+              key={row.mediaId}
+              className="rounded-lg border border-stone-200 p-3"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="font-medium text-stone-800">{row.email}</p>
+                  <p className="text-xs text-stone-500">
+                    {row.visitorType === "friend" ? "Friend" : "Family"}
+                    {row.name ? ` · ${row.name}` : ""}
+                    {` · ${row.viewCount ?? 0} view${
+                      (row.viewCount ?? 0) === 1 ? "" : "s"
+                    }`}
+                    {row.status !== "pending" ? ` · ${row.status}` : ""}
+                  </p>
+                </div>
+              </div>
+              <label className="mt-2 block text-sm text-stone-700">
+                Link in family tree
+                <select
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2"
+                  value={row.linkedPersonId ?? ""}
+                  disabled={busyEmail === row.email}
+                  onChange={(e) => {
+                    const linkedPersonId = e.target.value;
+                    if (linkedPersonId) {
+                      void onUpdate(row.email, { linkedPersonId });
+                    }
+                  }}
+                >
+                  <option value="">Choose a family member</option>
+                  {people.map((person) => (
+                    <option key={person.personId} value={person.personId}>
+                      {person.fullName}
+                      {person.relationship ? ` — ${person.relationship}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {row.status !== "approved" && (
+                  <button
+                    type="button"
+                    disabled={busyEmail === row.email || !row.linkedPersonId}
+                    onClick={() =>
+                      onUpdate(row.email, {
+                        status: "approved",
+                        linkedPersonId: row.linkedPersonId,
+                      })
+                    }
+                    className="rounded-lg bg-maroon-700 px-3 py-1.5 text-xs text-white disabled:opacity-50"
+                  >
+                    Grant access
+                  </button>
+                )}
+                {row.status !== "denied" && (
+                  <button
+                    type="button"
+                    disabled={busyEmail === row.email}
+                    onClick={() => onUpdate(row.email, { status: "denied" })}
+                    className="rounded-lg border border-red-200 px-3 py-1.5 text-xs text-red-700"
+                  >
+                    Decline
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

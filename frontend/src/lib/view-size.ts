@@ -1,0 +1,35 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+export function usePersistedScale(
+  storageKey: string,
+  initial = 1
+): [number, (next: number) => void] {
+  const [scale, setScale] = useState(initial);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      const parsed = raw ? Number(raw) : NaN;
+      if (Number.isFinite(parsed) && parsed >= 0.5 && parsed <= 2) {
+        setScale(parsed);
+      }
+    } catch {
+      /* ignore storage errors */
+    }
+  }, [storageKey]);
+
+  function update(next: number) {
+    setScale(next);
+    try {
+      localStorage.setItem(storageKey, String(next));
+    } catch {
+      /* ignore storage errors */
+    }
+  }
+
+  return [scale, update];
+}
+
+export const TRIBUTE_FONT_SCALE_KEY = "kalvettu:tribute-font-scale";

@@ -1,0 +1,154 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
+import {
+  rememberMediaEmail,
+  rememberedMediaEmail,
+} from "@/lib/media-access";
+import type { FamilyMember, MediaItem, MediaVisitorType } from "@/lib/types";
+
+export function MediaAccessGate({
+  memorialId,
+  family,
+  onGranted,
+}: {
+  memorialId: string;
+  family: FamilyMember[];
+  onGranted: (items: MediaItem[]) => void;
+}) {
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [visitorType, setVisitorType] = useState<MediaVisitorType>("family");
+  const [linkedPersonId, setLinkedPersonId] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setEmail(rememberedMediaEmail(memorialId));
+  }, [memorialId]);
+
+  async function requestPermission(e?: React.FormEvent) {
+    e?.preventDefault();
+    const trimmed = email.trim().toLowerCase();
+    if (!trimmed) {
+      setError("Enter your email to request permission.");
+      return;
+    }
+    if (visitorType === "friend" && !linkedPersonId) {
+      setError("Choose which family-tree person you are linked to.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await api.media.requestAccess(memorialId, {
+        email: trimmed,
+        name: name.trim() || undefined,
+        visitorType,
+        linkedPersonId:
+          visitorType === "friend" ? linkedPersonId : linkedPersonId || undefined,
+      });
+      rememberMediaEmail(memorialId, trimmed);
+      setMessage(result.message);
+      if (result.status === "approved" && result.items) {
+        onGranted(result.items);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not request permission");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={requestPermission}
+      className="space-y-3 rounded-xl border border-gold-200 bg-cream-50 p-4 shadow-sm sm:p-5"
+    >
+      <p className="font-serif text-lg text-maroon-800">Media is private</p>
+      <p className="text-sm text-stone-600">
+        Photos, videos, and recordings are shared only after the family grants
+        permission. Enter your email, then click Request permission. After you
+        are confirmed, the same button opens the media and records the view.
+        Viewing is allowed; downloading is not.
+      </p>
+
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            ["family", "I am a family member"],
+            ["friend", "I am a friend"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => setVisitorType(value)}
+            className={`rounded-lg px-3 py-1.5 text-sm ${
+              visitorType === value
+                ? "bg-maroon-700 text-white"
+                : "border border-stone-300 bg-white text-stone-700"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <label className="block text-sm text-stone-700">
+        Email
+        <input
+          type="email"
+          required
+          autoComplete="email"
+          className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+      </label>
+
+      <label className="block text-sm text-stone-700">
+        Name (optional)
+        <input
+          className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+
+      {visitorType === "friend" && (
+        <label className="block text-sm text-stone-700">
+          Linked family-tree person
+          <select
+            required
+            className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2"
+            value={linkedPersonId}
+            onChange={(e) => setLinkedPersonId(e.target.value)}
+          >
+            <option value="">Choose a family member</option>
+            {family.map((person) => (
+              <option key={person.personId} value={person.personId}>
+                {person.fullName}
+                {person.relationship ? ` — ${person.relationship}` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      {message && <p className="text-sm text-green-700">{message}</p>}
+
+      <button
+        type="submit"
+        disabled={busy}
+        className="rounded-lg bg-maroon-700 px-4 py-2.5 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
+      >
+        {busy ? "Checking…" : "Request permission"}
+      </button>
+    </form>
+  );
+}

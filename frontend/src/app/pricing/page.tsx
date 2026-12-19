@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Navbar, SiteFooter } from "@/components/Navbar";
+import {
+  PackageUpgradeRecommendation,
+  type PackageRecommendationPayload,
+} from "@/components/PackageUpgradeRecommendation";
 import { api } from "@/lib/api";
 import {
-  BILLING_FEATURE_FLAGS,
-  PLAN_ORDER,
+  PUBLIC_PLAN_ORDER,
   PLANS,
-  type BillingInterval,
   type PlanId,
 } from "@/lib/plans";
 
@@ -68,9 +70,7 @@ const copy = {
     eyebrow: "Remembrance is free forever",
     title: "Kalvettu pricing",
     subtitle:
-      "Remembrance is a basic memorial, free forever. Optional packages add gallery, audio/video, events, and the full கல்வெட்டு book.",
-    annual: "Annual",
-    oneTime: "One-time",
+      "Three packages: Remembrance free forever, Family USD 49, and Kalvettu USD 99 for 10 years. Add-ons are optional.",
     ctaStart: "Start free",
     ctaSignIn: "Sign in",
     hosting: "Hosting",
@@ -88,7 +88,7 @@ const copy = {
     once: "once",
     standalonesTitle: "Standalone services",
     standalonesSub:
-      "Buy individual services without upgrading your whole package. Not charged again if your package already includes them.",
+      "Select individual services without upgrading your whole package. If a package covers your selection for less, we will recommend it.",
     retention:
       "After paid hosting ends: 30-day grace, then Remembrance basics remain. Premium content stays readable for a 12-month recovery window. Automatic permanent deletion is disabled until policy approval.",
     footnote:
@@ -98,9 +98,7 @@ const copy = {
     eyebrow: "நினைவுகள் எப்போதும் இலவசம்",
     title: "கல்வெட்டு விலைகள்",
     subtitle:
-      "நினைவுகள் — அடிப்படை நினைவு, எப்போதும் இலவசம். கேலரி, ஒலி/காணொளி, நிகழ்வுகள், முழு கல்வெட்டு புத்தகம் — விருப்ப சேவைகள்.",
-    annual: "ஆண்டு",
-    oneTime: "ஒருமுறை",
+      "மூன்று தொகுப்புகள்: நினைவுகள் இலவசம், குடும்பம் USD 49, கல்வெட்டு USD 99 · 10 ஆண்டுகள். தனி சேவைகள் விருப்பம்.",
     ctaStart: "இலவசமாக தொடங்கு",
     ctaSignIn: "உள்நுழை",
     hosting: "ஹோஸ்டிங்",
@@ -118,7 +116,7 @@ const copy = {
     once: "ஒருமுறை",
     standalonesTitle: "தனி சேவைகள்",
     standalonesSub:
-      "முழு தொகுப்பை மேம்படுத்தாமல் தனி சேவைகளை வாங்கலாம். தொகுப்பில் இருந்தால் மீண்டும் கட்டணம் இல்லை.",
+      "முழு தொகுப்பை மேம்படுத்தாமல் தனி சேவைகளை தேர்வு செய்யலாம். தொகுப்பு குறைந்த விலையில் அனைத்தையும் தந்தால் பரிந்துரைப்போம்.",
     retention:
       "கட்டண காலம் முடிந்த பிறகு: 30 நாள் கருணை காலம்; நினைவுகள் அடிப்படை நீடிக்கும். தானியங்கி நிரந்தர நீக்கம் அனுமதி இல்லாமல் இயங்காது.",
     footnote:
@@ -128,9 +126,14 @@ const copy = {
 
 export default function PricingPage() {
   const [lang, setLang] = useState<Lang>("en");
-  const [interval, setInterval] = useState<BillingInterval>("annual");
+  const interval = "one_time" as const;
   const [remotePlans, setRemotePlans] = useState<CataloguePlan[] | null>(null);
   const [standalones, setStandalones] = useState<StandaloneProduct[]>([]);
+  const [selectedStandaloneIds, setSelectedStandaloneIds] = useState<string[]>(
+    []
+  );
+  const [recommendation, setRecommendation] =
+    useState<PackageRecommendationPayload | null>(null);
 
   useEffect(() => {
     api.billing
@@ -140,7 +143,7 @@ export default function PricingPage() {
         setRemotePlans(plans);
         setStandalones(
           ((cat as { standalones?: StandaloneProduct[] }).standalones ?? []).filter(
-            (s) => s.active || s.comingSoon
+            (s) => s.active && !s.comingSoon
           )
         );
       })
@@ -149,13 +152,46 @@ export default function PricingPage() {
 
   const t = copy[lang];
 
+  useEffect(() => {
+    if (selectedStandaloneIds.length === 0) {
+      setRecommendation(null);
+      return;
+    }
+    let cancelled = false;
+    api.billing
+      .recommendPackage({
+        productIds: selectedStandaloneIds,
+        billingInterval: interval,
+      })
+      .then((result) => {
+        if (!cancelled) setRecommendation(result);
+      })
+      .catch(() => {
+        if (!cancelled) setRecommendation(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedStandaloneIds, interval]);
+
+  function toggleStandalone(productId: string, enabled: boolean) {
+    if (!enabled) return;
+    setSelectedStandaloneIds((prev) =>
+      prev.includes(productId)
+        ? prev.filter((id) => id !== productId)
+        : [...prev, productId]
+    );
+  }
+
   const cards = useMemo(() => {
     if (remotePlans?.length) {
-      return [...remotePlans].sort(
-        (a, b) => PLAN_ORDER.indexOf(a.id) - PLAN_ORDER.indexOf(b.id)
-      );
+      return [...remotePlans]
+        .filter((plan) => PUBLIC_PLAN_ORDER.includes(plan.id))
+        .sort(
+          (a, b) => PUBLIC_PLAN_ORDER.indexOf(a.id) - PUBLIC_PLAN_ORDER.indexOf(b.id)
+        );
     }
-    return PLAN_ORDER.map((id) => {
+    return PUBLIC_PLAN_ORDER.map((id) => {
       const p = PLANS[id];
       return {
         id,
@@ -190,9 +226,6 @@ export default function PricingPage() {
 
   function displayPrice(plan: CataloguePlan): number {
     if (plan.id === "free") return 0;
-    if (interval === "annual") {
-      return plan.annualPriceMinor ?? plan.priceMinor;
-    }
     return plan.oneTimePriceMinor ?? plan.priceMinor;
   }
 
@@ -243,43 +276,12 @@ export default function PricingPage() {
                   தமிழ்
                 </button>
               </div>
-              <div
-                className="inline-flex rounded-lg border border-maroon-200 bg-maroon-50/80 p-0.5 text-sm"
-                role="group"
-                aria-label="Billing interval"
-              >
-                <button
-                  type="button"
-                  onClick={() => setInterval("annual")}
-                  className={`rounded-md px-3 py-1.5 ${
-                    interval === "annual"
-                      ? "bg-maroon-700 text-white"
-                      : "text-maroon-900 hover:bg-maroon-100"
-                  }`}
-                >
-                  {t.annual}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInterval("one_time")}
-                  className={`rounded-md px-3 py-1.5 ${
-                    interval === "one_time"
-                      ? "bg-maroon-700 text-white"
-                      : "text-maroon-900 hover:bg-maroon-100"
-                  }`}
-                >
-                  {t.oneTime}
-                </button>
-              </div>
             </div>
           </div>
 
-          <div className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-10 grid gap-5 md:grid-cols-3">
             {cards.map((plan) => {
-              const disabled =
-                Boolean(plan.comingSoon) ||
-                (plan.id === "legacy" &&
-                  !BILLING_FEATURE_FLAGS.legacyPlanEnabled);
+              const disabled = Boolean(plan.comingSoon);
               const flagship = Boolean(plan.recommended);
               const price = displayPrice(plan);
               return (
@@ -313,7 +315,7 @@ export default function PricingPage() {
                     {formatUsd(price)}
                     {price > 0 && (
                       <span className="ml-1 text-sm font-sans font-normal text-stone-500">
-                        {interval === "annual" ? t.perYear : t.once}
+                        {t.once}
                       </span>
                     )}
                   </p>
@@ -321,9 +323,7 @@ export default function PricingPage() {
                     {t.hosting}:{" "}
                     {plan.hostingYears === 0
                       ? t.forever
-                      : interval === "annual"
-                        ? `1 ${t.year}`
-                        : `${plan.hostingYears} ${t.years}`}
+                      : `${plan.hostingYears} ${t.years}`}
                   </p>
                   <ul className="mt-4 space-y-2 text-sm text-stone-700">
                     {(plan.id === "free"
@@ -344,13 +344,37 @@ export default function PricingPage() {
                             "10 family tree members",
                             "1 memorial",
                           ]
-                      : [
-                          `${t.storage}: ${formatBytes(plan.limits.storageBytes)}`,
-                          `${t.photos}: ${plan.limits.galleryPhotos.toLocaleString()}`,
-                          `${t.tree}: ${plan.limits.familyTreeMembers.toLocaleString()}`,
-                          `${t.admins}: ${plan.limits.extraAdmins}`,
-                          `${t.memorials}: ${plan.limits.memorialSlots}`,
-                        ]
+                      : plan.id === "kalvettu"
+                        ? lang === "ta"
+                          ? [
+                              "முழு டிஜிட்டல் கல்வெட்டு",
+                              "3 GB சேமிப்பு",
+                              "500 கேலரி படங்கள்",
+                              "1,000 குடும்ப மர உறுப்பினர்கள்",
+                              "10 கூடுதல் நிர்வாகிகள்",
+                              "டிஜிட்டல் நினைவு புத்தகம்",
+                              "அச்சுக்குத் தயாரான PDF",
+                              "நிரந்தர நினைவு QR",
+                              "1 நினைவு",
+                            ]
+                          : [
+                              "Complete digital Kalvettu",
+                              "3 GB storage",
+                              "500 gallery photos",
+                              "1,000 family tree members",
+                              "10 extra admins",
+                              "Digital memorial book",
+                              "Print-ready PDF",
+                              "Permanent memorial QR",
+                              "1 memorial",
+                            ]
+                        : [
+                            `${t.storage}: ${formatBytes(plan.limits.storageBytes)}`,
+                            `${t.photos}: ${plan.limits.galleryPhotos.toLocaleString()}`,
+                            `${t.tree}: ${plan.limits.familyTreeMembers.toLocaleString()}`,
+                            `${t.admins}: ${plan.limits.extraAdmins}`,
+                            `${t.memorials}: ${plan.limits.memorialSlots}`,
+                          ]
                     ).map((item) => (
                       <li key={item}>{item}</li>
                     ))}
@@ -394,28 +418,53 @@ export default function PricingPage() {
                 {t.standalonesSub}
               </p>
               <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {standalones.map((s) => (
-                  <li
-                    key={s.productId}
-                    className="rounded-xl border border-stone-200 bg-white px-4 py-3"
-                  >
-                    <p className="font-medium text-maroon-900">
-                      {lang === "ta" ? s.nameTa : s.nameEn}
-                      {s.comingSoon ? (
-                        <span className="ml-2 text-xs font-normal text-stone-500">
-                          ({t.comingSoon})
+                {standalones.map((s) => {
+                  const selectable = Boolean(s.active) && !s.comingSoon;
+                  const checked = selectedStandaloneIds.includes(s.productId);
+                  return (
+                    <li key={s.productId}>
+                      <label
+                        className={`flex h-full cursor-pointer flex-col rounded-xl border px-4 py-3 ${
+                          checked
+                            ? "border-maroon-500 bg-maroon-50/70 ring-1 ring-maroon-500/20"
+                            : "border-stone-200 bg-white"
+                        } ${selectable ? "" : "cursor-not-allowed opacity-70"}`}
+                      >
+                        <span className="flex items-start gap-2">
+                          <input
+                            type="checkbox"
+                            className="mt-1"
+                            checked={checked}
+                            disabled={!selectable}
+                            onChange={() =>
+                              toggleStandalone(s.productId, selectable)
+                            }
+                          />
+                          <span className="font-medium text-maroon-900">
+                            {lang === "ta" ? s.nameTa : s.nameEn}
+                            {s.comingSoon ? (
+                              <span className="ml-2 text-xs font-normal text-stone-500">
+                                ({t.comingSoon})
+                              </span>
+                            ) : null}
+                          </span>
                         </span>
-                      ) : null}
-                    </p>
-                    <p className="mt-1 text-xs text-stone-500">
-                      {lang === "ta" ? s.descriptionTa : s.descriptionEn}
-                    </p>
-                    <p className="mt-2 text-sm text-stone-800">
-                      {formatUsd(s.prices?.oneTime?.priceMinor ?? 0)}
-                    </p>
-                  </li>
-                ))}
+                        <span className="mt-1 pl-6 text-xs text-stone-500">
+                          {lang === "ta" ? s.descriptionTa : s.descriptionEn}
+                        </span>
+                        <span className="mt-2 pl-6 text-sm text-stone-800">
+                          {formatUsd(s.prices?.oneTime?.priceMinor ?? 0)}
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
               </ul>
+              <PackageUpgradeRecommendation
+                result={recommendation}
+                lang={lang}
+                chooseHref="/login"
+              />
             </div>
           )}
 

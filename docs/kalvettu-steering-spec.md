@@ -64,6 +64,14 @@ Public **Media** section shows approved gallery items:
 
 Tribute-attached voice/video live **inside the tribute message**, not only in the Media gallery.
 
+Gallery visibility is `mediaVisibility` on the memorial (`private` default; `public` optional):
+
+- Private: classic and book Media sections show **Request permission**. Visitors enter email. Family members can be matched/linked later; friends must choose the family-tree person they are linked to.
+- Admin confirms the request and links it in the family tree on the Media dashboard.
+- After approval, each later visit still requires **Request permission**. If that email is already approved, access is granted immediately and `viewCount` is incremented.
+- Granted viewers can look at media; the gallery blocks download controls, context-menu save, and drag. Signed URLs use `Content-Disposition: inline`.
+- Public people lists must not expose family emails.
+
 ### 3.4 Book settings (admin-controlled; stored on memorial profile)
 
 Fields on memorial / profile (when present):
@@ -174,6 +182,7 @@ Dashboard tab **Media** (`/dashboard/memorials/[id]/photos`):
 - Approve / unapprove / delete
 - Dedupe photos by content hash when available
 - Approved items appear on public Media section
+- Set gallery private/public, review email permission requests, link each requester to a family-tree person, grant or decline, and see view counts
 
 This is separate from tribute-embedded recordings.
 
@@ -321,7 +330,7 @@ Same as voice; MIME `video/webm` or `video/mp4` must attach without photo error.
 
 ## 12. Billing & entitlements
 
-**Source of truth:** [`docs/billing/README.md`](./billing/README.md) (revised USD model: annual + one-time + standalones).  
+**Source of truth:** [`docs/billing/README.md`](./billing/README.md) (public offer: Free, Family USD 49 / 10 years, Kalvettu USD 99 / 10 years, plus add-ons).  
 Prior AUD one-time catalogue/UI in the repo is **provisional scaffolding** — rewrite only after the billing plan is approved.
 
 Hard rules:
@@ -330,9 +339,9 @@ Hard rules:
 - Stripe confirms payment; Kalvettu entitlement **composer** grants features (multi-purchase; not a single plan field alone)
 - Backend asserts are authoritative; frontend gates are UX only
 - Do **not** enable production Stripe or automatic permanent media deletion without explicit approval
-- Catalogue **v2** (USD annual + one-time + standalones) and entitlement **composer** are Build 1; Stripe remains off until approved
+- Catalogue **v2** public packages are Free, Family USD 49 / 10 years, and Kalvettu USD 99 / 10 years, plus standalones; Stripe remains off until approved
 - Preserve `bookConfig` merge when updating billing fields on profiles
-- Legacy stays feature-flagged until multi-memorial shared storage is ready
+- Legacy is not a public package
 - No payment prompts on public memorial / tribute / condolence pages
 
 ---

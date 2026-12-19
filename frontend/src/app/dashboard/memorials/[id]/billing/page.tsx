@@ -8,6 +8,18 @@ import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { getPlan, type PlanId } from "@/lib/plans";
 import type { Memorial } from "@/lib/types";
+import {
+  PackageUpgradeRecommendation,
+  type PackageRecommendationPayload,
+} from "@/components/PackageUpgradeRecommendation";
+
+type StandaloneOption = {
+  productId: string;
+  nameEn: string;
+  priceMinor: number;
+  active: boolean;
+  comingSoon?: boolean;
+};
 
 type UpgradeOption = {
   toPlan: PlanId;
@@ -106,6 +118,12 @@ export default function MemorialBillingPage() {
     null
   );
   const [message, setMessage] = useState<string | null>(null);
+  const [standalones, setStandalones] = useState<StandaloneOption[]>([]);
+  const [selectedStandaloneIds, setSelectedStandaloneIds] = useState<string[]>(
+    []
+  );
+  const [recommendation, setRecommendation] =
+    useState<PackageRecommendationPayload | null>(null);
 
   const load = useCallback(() => {
     setError(null);
@@ -125,6 +143,51 @@ export default function MemorialBillingPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    api.billing
+      .catalogue()
+      .then((cat) => {
+        const items = (cat.standalones ?? [])
+          .map((s) => ({
+            productId: String(s.productId ?? ""),
+            nameEn: String(s.nameEn ?? s.productId ?? ""),
+            priceMinor: Number(
+              (s.prices as { oneTime?: { priceMinor?: number } } | undefined)
+                ?.oneTime?.priceMinor ?? 0
+            ),
+            active: Boolean(s.active),
+            comingSoon: Boolean(s.comingSoon),
+          }))
+          .filter((s) => s.productId && (s.active || s.comingSoon));
+        setStandalones(items);
+      })
+      .catch(() => setStandalones([]));
+  }, []);
+
+  useEffect(() => {
+    if (!id) return;
+    const productIds =
+      selectedStandaloneIds.length > 0
+        ? selectedStandaloneIds
+        : (ent?.activeAddOns ?? []).map((a) => a.productId);
+    if (productIds.length === 0) {
+      setRecommendation(null);
+      return;
+    }
+    let cancelled = false;
+    api.billing
+      .recommendPackageForMemorial(id, { productIds })
+      .then((result) => {
+        if (!cancelled) setRecommendation(result);
+      })
+      .catch(() => {
+        if (!cancelled) setRecommendation(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, selectedStandaloneIds, ent?.activeAddOns]);
 
   async function requestQuote(toPlan: PlanId) {
     setQuoteBusy(toPlan);
@@ -290,6 +353,62 @@ export default function MemorialBillingPage() {
               </ul>
             </section>
           )}
+
+          <section className="rounded-xl border border-stone-200 bg-white p-4">
+            <h2 className="font-serif text-lg text-maroon-800">
+              Standalone services
+            </h2>
+            <p className="mt-1 text-sm text-stone-600">
+              Select the services you need. If a package includes them for less,
+              we recommend the package instead of stacking standalone prices.
+            </p>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {standalones.map((s) => {
+                const selectable = s.active && !s.comingSoon;
+                const checked = selectedStandaloneIds.includes(s.productId);
+                return (
+                  <li key={s.productId}>
+                    <label
+                      className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm ${
+                        checked
+                          ? "border-maroon-500 bg-maroon-50"
+                          : "border-stone-200"
+                      } ${selectable ? "cursor-pointer" : "opacity-60"}`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="mt-0.5"
+                        checked={checked}
+                        disabled={!selectable}
+                        onChange={() => {
+                          if (!selectable) return;
+                          setSelectedStandaloneIds((prev) =>
+                            prev.includes(s.productId)
+                              ? prev.filter((id) => id !== s.productId)
+                              : [...prev, s.productId]
+                          );
+                        }}
+                      />
+                      <span>
+                        <span className="font-medium text-stone-900">
+                          {s.nameEn}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-stone-500">
+                          {formatUsd(s.priceMinor)}
+                          {s.comingSoon ? " · coming soon" : ""}
+                        </span>
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+            <PackageUpgradeRecommendation
+              result={recommendation}
+              chooseHref={`/dashboard/memorials/${id}/edit#plan`}
+              chooseLabel="Change plan on Edit Memorial"
+            />
+          </section>
 
           <section className="rounded-xl border border-stone-200 bg-white p-4">
             <h2 className="font-serif text-lg text-maroon-800">

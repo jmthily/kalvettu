@@ -267,7 +267,7 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
         'Active family memorial — gallery, AV tributes, events, venue QR.',
       descriptionTa: 'கேலரி, ஒலி/காணொளி, நிகழ்வுகள், இட QR.',
       currency: 'USD',
-      billingModels: ['ANNUAL_SUBSCRIPTION', 'ONE_TIME_FIXED_TERM'],
+      billingModels: ['ONE_TIME_FIXED_TERM'],
       prices: {
         annual: {
           billingModel: 'ANNUAL_SUBSCRIPTION',
@@ -278,10 +278,10 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
         },
         oneTime: {
           billingModel: 'ONE_TIME_FIXED_TERM',
-          priceMinor: 7900,
+          priceMinor: 4900,
           hostingYears: 10,
-          labelEn: 'USD 79 once · 10 years',
-          labelTa: 'ஒருமுறை USD 79 · 10 ஆண்டுகள்',
+          labelEn: 'USD 49 once · 10 years',
+          labelTa: 'ஒருமுறை USD 49 · 10 ஆண்டுகள்',
         },
       },
       limits: FAMILY_LIMITS,
@@ -295,11 +295,10 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
       packageId: 'kalvettu',
       nameEn: 'Kalvettu',
       nameTa: 'கல்வெட்டு',
-      descriptionEn:
-        'Complete digital கல்வெட்டு book — designer, print/PDF, death notice.',
-      descriptionTa: 'முழு கல்வெட்டு புத்தகம் — வடிவமைப்பு, அச்சு, மரண அறிவிப்பு.',
+      descriptionEn: 'Complete digital Kalvettu.',
+      descriptionTa: 'முழு டிஜிட்டல் கல்வெட்டு.',
       currency: 'USD',
-      billingModels: ['ANNUAL_SUBSCRIPTION', 'ONE_TIME_FIXED_TERM'],
+      billingModels: ['ONE_TIME_FIXED_TERM'],
       prices: {
         annual: {
           billingModel: 'ANNUAL_SUBSCRIPTION',
@@ -310,10 +309,10 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
         },
         oneTime: {
           billingModel: 'ONE_TIME_FIXED_TERM',
-          priceMinor: 14900,
+          priceMinor: 9900,
           hostingYears: 10,
-          labelEn: 'USD 149 once · 10 years',
-          labelTa: 'ஒருமுறை USD 149 · 10 ஆண்டுகள்',
+          labelEn: 'USD 99 once · 10 years',
+          labelTa: 'ஒருமுறை USD 99 · 10 ஆண்டுகள்',
         },
       },
       limits: KALVETTU_LIMITS,

@@ -1,9 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DynamoDbService } from '../dynamodb/dynamodb.service';
 import { S3Service } from '../s3/s3.service';
 import { MediaRecord, MediaType, PrivacyLevel } from '../common/types';
 import { isoNow, newId } from '../common/utils';
 import { ConfirmUploadDto, PresignUploadDto } from './dto/media.dto';
+import { isMediaAccessId, isMediaAccessRecord } from './media-access.util';
 
 @Injectable()
 export class MediaService {
@@ -80,10 +81,13 @@ export class MediaService {
   }
 
   private async listRaw(profileId: string): Promise<MediaRecord[]> {
-    return this.db.query<MediaRecord>(this.table(), {
+    const items = await this.db.query<MediaRecord>(this.table(), {
       KeyConditionExpression: 'profileId = :pid',
       ExpressionAttributeValues: { ':pid': profileId },
     });
+    return items.filter(
+      (m) => m.fileKey && !isMediaAccessRecord(m) && !isMediaAccessId(m.mediaId),
+    );
   }
 
   async list(profileId: string, publicApprovedOnly = false): Promise<MediaRecord[]> {
@@ -96,11 +100,19 @@ export class MediaService {
         })),
       );
     }
+    return this.listPublicApproved(profileId);
+  }
+
+  /** Approved public gallery items with inline signed URLs (no download filename). */
+  async listPublicApproved(profileId: string): Promise<MediaRecord[]> {
+    const items = await this.listRaw(profileId);
     const approved = items.filter((m) => m.approved && m.privacyLevel === 'public');
     return Promise.all(
       approved.map(async (m) => ({
         ...m,
-        fileUrl: await this.s3.getReadUrl(m.fileKey),
+        fileUrl: await this.s3.getReadUrl(m.fileKey, 60 * 60 * 24, {
+          inline: true,
+        }),
       })),
     );
   }
@@ -114,6 +126,9 @@ export class MediaService {
   }
 
   async delete(profileId: string, mediaId: string): Promise<void> {
+    if (isMediaAccessId(mediaId)) {
+      throw new BadRequestException('Cannot delete a media access record here');
+    }
     const item = await this.db.get<MediaRecord>(this.table(), { profileId, mediaId });
     await this.db.delete(this.table(), { profileId, mediaId });
     if (item?.fileKey) {

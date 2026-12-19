@@ -67,6 +67,11 @@ export interface ProfileRecord {
   siblingOrder?: number;
   privacyLevel: PrivacyLevel;
   /**
+   * Public gallery visibility. Missing means private: visitors must request
+   * permission with email before media URLs are returned.
+   */
+  mediaVisibility?: 'private' | 'public';
+  /**
    * Book view configuration.
    * Stored on the memorial profile so it can be edited by admins.
    */
@@ -303,6 +308,28 @@ export interface MediaRecord {
   /** SHA-256 of file bytes — used to skip duplicate gallery uploads. */
   contentHash?: string;
   createdAt: string;
+}
+
+export type MediaAccessStatus = 'pending' | 'approved' | 'denied';
+export type MediaVisitorType = 'family' | 'friend';
+
+/** Permission request stored in KalvettuMedia with mediaId `access#<email>`. */
+export interface MediaAccessRecord {
+  profileId: string;
+  mediaId: string;
+  recordKind: 'media_access';
+  email: string;
+  name?: string;
+  visitorType: MediaVisitorType;
+  linkedPersonId?: string;
+  linkedPersonName?: string;
+  status: MediaAccessStatus;
+  viewCount: number;
+  lastViewedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+  approvedAt?: string;
+  approvedBy?: string;
 }
 
 /** JWT identity — admin, share link, or scoped family editor. */

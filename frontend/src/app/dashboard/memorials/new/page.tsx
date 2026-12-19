@@ -23,7 +23,7 @@ export default function NewMemorialPage() {
   const [step, setStep] = useState<"details" | "plan">("details");
   const [plan, setPlan] = useState<PlanId>("kalvettu");
   const [billingInterval, setBillingInterval] =
-    useState<BillingInterval>("annual");
+    useState<BillingInterval>("one_time");
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>("bank_transfer");
   const [draft, setDraft] = useState<Record<string, string>>({});

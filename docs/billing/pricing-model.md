@@ -8,29 +8,28 @@ All amounts below are **proposed launch prices** until product approval.
 
 ## Packages
 
-| Package | Annual (USD) | One-time (USD) | One-time hosting |
-|---------|-------------:|---------------:|-----------------:|
-| Remembrance (நினைவுகள்) | 0 | 0 | Forever |
-| Family | 19 | 79 | 10 years |
-| Kalvettu | 39 | 149 | 10 years |
-| Legacy | 79 | 299 | 10 years |
+Public sale is **three packages plus add-ons**:
 
-Legacy: feature-flagged until multi-memorial + shared storage ready.
+| Package | Price (USD) | Hosting |
+|---------|------------:|---------|
+| Remembrance (நினைவுகள்) | Free | Forever |
+| Family | 49 | 10 years |
+| Kalvettu | 99 | 10 years |
+
+Legacy is not sold. Existing annual memorials keep their stored billing interval.
 
 ### Limits
 
 **Remembrance includes:** profile portrait, life biography, written tributes, memorial gestures, 10 family tree members, 1 memorial.
 
-| Limit | Remembrance | Family | Kalvettu | Legacy |
-|-------|-----:|-------:|---------:|-------:|
-| Memorials | 1 | 1 | 1 | 5 |
-| Storage | Basic portrait only | 1 GB | 3 GB | 10 GB **shared** |
-| Gallery photos | 0 | 200 | 500 | 2,000 / memorial* |
-| Photos / tribute | 0 | 3 | 3 | 3 |
-| Family tree members | 10 | 250 | 1,000 | 5,000 |
-| Extra admins | 0 | 3 | 10 | 25 |
-
-\*Subject to shared storage quota.
+| Limit | Remembrance | Family | Kalvettu |
+|-------|-----:|-------:|---------:|
+| Memorials | 1 | 1 | 1 |
+| Storage | Basic portrait only | 1 GB | 3 GB |
+| Gallery photos | 0 | 200 | 500 |
+| Photos / tribute | 0 | 3 | 3 |
+| Family tree members | 10 | 250 | 1,000 |
+| Extra admins | 0 | 3 | 10 |
 
 ## Billing models (catalogue)
 
@@ -46,7 +45,6 @@ Legacy: feature-flagged until multi-memorial + shared storage ready.
 | Photo gallery 500 MB | 9.99 | 1 year |
 | Audio/video tribute storage 500 MB | 14.99 | 1 year |
 | Kalvettu book designer | 49.99 | 1 year |
-| Additional Legacy memorial | 19.99 | 1 year |
 | Additional 1 GB storage | 9.99 | 1 year |
 | Additional 5 GB storage | 29.99 | 1 year |
 | Assisted memorial creation | from 29.99 | One-time ops |
@@ -55,9 +53,11 @@ Legacy: feature-flagged until multi-memorial + shared storage ready.
 Enable only when implemented and operational.  
 If an active package already includes the feature, **do not charge** for the standalone.
 
+When a customer selects several standalone services, recommend a package if it **covers every selected service** and costs **the same or less** than the standalone total. Prefer the lowest-priced covering package and billing interval. Do not recommend a package that misses a selected feature (for example Family does not include the premium death notice). Show the standalone total beside the package price, extras, and savings.
+
 ## Upgrades
 
-Support Remembrance→Family/Kalvettu, Family→Kalvettu/Legacy, Kalvettu→Legacy, annual↔fixed-term moves.  
+Support Remembrance→Family/Kalvettu and Family→Kalvettu.  
 Credit policy **configurable** — never hardcode deltas (catalogue version, promos, prior purchases).  
 Never shorten existing hosting without explicit customer agreement.
 

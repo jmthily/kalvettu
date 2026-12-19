@@ -4,7 +4,17 @@ import { useMemo, useState } from "react";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
 import type { MediaItem } from "@/lib/types";
 
-export function MediaGallery({ items }: { items: MediaItem[] }) {
+function preventSave(e: React.SyntheticEvent) {
+  e.preventDefault();
+}
+
+export function MediaGallery({
+  items,
+  protect = true,
+}: {
+  items: MediaItem[];
+  protect?: boolean;
+}) {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
   const photoItems = useMemo(
@@ -26,7 +36,12 @@ export function MediaGallery({ items }: { items: MediaItem[] }) {
 
   return (
     <>
-      <div className="grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+      <div
+        className={`grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 ${
+          protect ? "media-protected" : ""
+        }`}
+        onContextMenu={protect ? preventSave : undefined}
+      >
         {items.map((item) => {
           const photoIndex =
             item.mediaType === "photo" && item.fileUrl
@@ -50,6 +65,8 @@ export function MediaGallery({ items }: { items: MediaItem[] }) {
                   <img
                     src={item.fileUrl}
                     alt={item.caption || "Photo"}
+                    draggable={false}
+                    onDragStart={protect ? preventSave : undefined}
                     className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]"
                   />
                 </button>
@@ -57,12 +74,21 @@ export function MediaGallery({ items }: { items: MediaItem[] }) {
                 <video
                   src={item.fileUrl}
                   controls
+                  controlsList={protect ? "nodownload noplaybackrate" : undefined}
+                  disablePictureInPicture={protect}
                   playsInline
+                  onContextMenu={protect ? preventSave : undefined}
                   className="aspect-video w-full bg-black object-contain"
                 />
               ) : item.mediaType === "audio" && item.fileUrl ? (
                 <div className="flex aspect-video w-full items-center justify-center bg-cream-100 p-3 sm:p-4">
-                  <audio src={item.fileUrl} controls className="w-full max-w-full" />
+                  <audio
+                    src={item.fileUrl}
+                    controls
+                    controlsList={protect ? "nodownload" : undefined}
+                    onContextMenu={protect ? preventSave : undefined}
+                    className="w-full max-w-full"
+                  />
                 </div>
               ) : null}
               {item.caption && (
@@ -86,6 +112,7 @@ export function MediaGallery({ items }: { items: MediaItem[] }) {
           index={lightboxIdx}
           onClose={() => setLightboxIdx(null)}
           onIndexChange={setLightboxIdx}
+          protect={protect}
         />
       )}
     </>

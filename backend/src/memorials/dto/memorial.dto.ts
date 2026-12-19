@@ -75,6 +75,10 @@ export class UpdateMemorialDto {
   @IsOptional() @IsEnum(['private', 'family', 'invited', 'public'])
   privacyLevel?: string;
 
+  @IsOptional()
+  @IsIn(['private', 'public'])
+  mediaVisibility?: 'private' | 'public';
+
   // Book view settings
   @IsOptional()
   @IsArray()

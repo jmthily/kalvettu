@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { PlanFeatureGate } from "@/components/PlanFeatureGate";
+import { MediaAccessAdmin } from "@/components/MediaAccessAdmin";
 import { fileExtension, sha256Hex } from "@/lib/file-hash";
 import { isBookCoverPhoto } from "@/lib/book-cover";
 import type { MediaItem, Memorial } from "@/lib/types";
@@ -218,6 +219,12 @@ export default function MemorialPhotosPage() {
       >
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
       {message && <p className="mt-4 text-sm text-green-700">{message}</p>}
+
+      <MediaAccessAdmin
+        memorialId={id}
+        memorial={memorial}
+        onMemorialChange={setMemorial}
+      />
 
       <div className="mt-6 space-y-3 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
         <h3 className="font-serif text-lg text-maroon-800">Upload</h3>

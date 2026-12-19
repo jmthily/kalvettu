@@ -8,7 +8,12 @@ import { SectionTitle } from "@/components/SectionTitle";
 import { TributeForm } from "@/components/TributeEditForm";
 import { formatDate } from "@/lib/utils";
 import { TributeContent } from "@/components/TributeContent";
+import { ViewSizeControls } from "@/components/ViewSizeControls";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
+import {
+  TRIBUTE_FONT_SCALE_KEY,
+  usePersistedScale,
+} from "@/lib/view-size";
 import { mergeTributeHtml, splitTributeAv } from "@/lib/tribute-html";
 import { getPlan, planHasFeature } from "@/lib/plans";
 import type { Memorial, Tribute } from "@/lib/types";
@@ -43,6 +48,9 @@ export default function MemorialTributesPage() {
   const allowTributeImages = memorial
     ? getPlan(memorial.plan).maxTributeImages > 0
     : false;
+  const [tributeFontScale, setTributeFontScale] = usePersistedScale(
+    TRIBUTE_FONT_SCALE_KEY
+  );
 
   const load = useCallback(() => {
     Promise.all([api.memorials.get(id), api.tributes.list(id)])
@@ -308,6 +316,15 @@ export default function MemorialTributesPage() {
         <p className="mt-8 text-stone-500">Loading…</p>
       ) : (
         <div className="mt-8 space-y-10">
+          {(pending.length > 0 || orderedApproved.length > 0) && (
+            <div className="flex justify-end">
+              <ViewSizeControls
+                label="Text"
+                scale={tributeFontScale}
+                onChange={setTributeFontScale}
+              />
+            </div>
+          )}
           <section>
             <h3 className="font-serif text-lg text-maroon-800">
               Pending approval ({pending.length})
@@ -345,7 +362,10 @@ export default function MemorialTributesPage() {
                       />
                     ) : (
                       <>
-                        <div className="mt-3 text-sm">
+                        <div
+                          className="tribute-view-scale mt-3 text-sm"
+                          style={{ zoom: tributeFontScale }}
+                        >
                           <TributeContent
                             content={t.message}
                             deleteLabel="Delete recording"
@@ -464,7 +484,10 @@ export default function MemorialTributesPage() {
                       />
                     ) : (
                       <>
-                        <div className="mt-3 text-sm pl-11">
+                        <div
+                          className="tribute-view-scale mt-3 pl-11 text-sm"
+                          style={{ zoom: tributeFontScale }}
+                        >
                           <TributeContent
                             content={t.message}
                             deleteLabel="Delete recording"

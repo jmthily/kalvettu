@@ -101,8 +101,8 @@ export class PeopleService {
     if (!publicView) return sorted;
     return sorted.map((p) => ({
       ...p,
-      email: p.inviteStatus === 'declined' ? undefined : p.email,
-      phone: p.inviteStatus === 'declined' ? undefined : p.phone,
+      email: undefined,
+      phone: undefined,
     }));
   }
 

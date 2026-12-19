@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  createContext,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -13,7 +15,14 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { FamilyTreeView } from "@/components/FamilyTreeView";
 import { TributeCard } from "@/components/TributeCard";
+import { ViewSizeControls } from "@/components/ViewSizeControls";
+import {
+  TRIBUTE_FONT_SCALE_KEY,
+  usePersistedScale,
+} from "@/lib/view-size";
 import { MediaGallery } from "@/components/MediaGallery";
+import { MediaAccessGate } from "@/components/MediaAccessGate";
+import { memorialMediaIsPrivate } from "@/lib/media-access";
 import { SiteHeader, SiteFooter } from "@/components/home/HomeChrome";
 import { SectionTitle } from "@/components/SectionTitle";
 import { FormInput, TextAreaInput } from "@/components/FormInput";
@@ -165,6 +174,9 @@ function MemorialContent({
   const [family, setFamily] = useState<FamilyMember[]>([]);
   const [tributes, setTributes] = useState<Tribute[]>([]);
   const [media, setMedia] = useState<MediaItem[]>([]);
+  const [mediaLocked, setMediaLocked] = useState(() =>
+    memorialMediaIsPrivate(memorial.mediaVisibility)
+  );
   const [care, setCare] = useState<CareGesture[]>([]);
   const [events, setEvents] = useState<MemorialEvent[]>([]);
   const [view, setView] = useState<MemorialViewMode>(initialView);
@@ -197,10 +209,30 @@ function MemorialContent({
     const settled = <T,>(p: Promise<T>, fallback: T) =>
       p.catch(() => fallback);
 
+    const loadMedia = async (): Promise<MediaItem[]> => {
+      try {
+        const status = await api.media.publicStatus(memorial.memorialId);
+        if (status.locked) {
+          setMediaLocked(true);
+          return [];
+        }
+        setMediaLocked(false);
+        return api.media.listPublic(memorial.memorialId);
+      } catch {
+        // Older API without media privacy: keep the previous public gallery.
+        if (memorialMediaIsPrivate(memorial.mediaVisibility)) {
+          setMediaLocked(true);
+          return [];
+        }
+        setMediaLocked(false);
+        return settled(api.media.listPublic(memorial.memorialId), []);
+      }
+    };
+
     Promise.all([
       settled(api.memorials.listPeoplePublic(memorial.memorialId), []),
       settled(api.tributes.listPublic(memorial.memorialId), []),
-      settled(api.media.listPublic(memorial.memorialId), []),
+      loadMedia(),
       settled(api.care.listPublic(memorial.memorialId), []),
       settled(api.events.listPublic(memorial.memorialId), []),
     ]).then(([fam, trib, med, careRows, eventRows]) => {
@@ -210,7 +242,12 @@ function MemorialContent({
       setCare(careRows);
       setEvents(eventRows);
     });
-  }, [memorial.memorialId]);
+  }, [memorial.memorialId, memorial.mediaVisibility]);
+
+  const grantMedia = (items: MediaItem[]) => {
+    setMedia(items);
+    setMediaLocked(false);
+  };
 
   const allApprovedPhotos = media.filter(
     (m) => m.mediaType === "photo" && m.approved
@@ -313,6 +350,8 @@ function MemorialContent({
             care={care}
             events={events}
             slug={slug}
+            mediaLocked={mediaLocked}
+            onMediaGranted={grantMedia}
             onCareCreated={(entry) => {
               setCare((prev) => [entry, ...prev]);
               setBurstGesture(entry.gesture);
@@ -327,7 +366,7 @@ function MemorialContent({
             memorial={memorial}
             family={family}
             photos={photos}
-            coverPhotos={allApprovedPhotos}
+            coverPhotos={mediaLocked ? [] : allApprovedPhotos}
             videos={videos}
             audios={audios}
             tributes={tributes}
@@ -335,6 +374,8 @@ function MemorialContent({
             events={events}
             slug={slug}
             openPrintOptions={openPrintOptions}
+            mediaLocked={mediaLocked}
+            onMediaGranted={grantMedia}
             onCareCreated={(entry) => {
               setCare((prev) => [entry, ...prev]);
               setBurstGesture(entry.gesture);
@@ -363,6 +404,8 @@ function ClassicMemorial({
   care,
   events,
   slug,
+  mediaLocked,
+  onMediaGranted,
   onCareCreated,
 }: {
   memorial: Memorial;
@@ -374,11 +417,16 @@ function ClassicMemorial({
   care: CareGesture[];
   events: MemorialEvent[];
   slug: string;
+  mediaLocked: boolean;
+  onMediaGranted: (items: MediaItem[]) => void;
   onCareCreated: (entry: CareGesture) => void;
 }) {
   const sectionOrder = normalizeSectionOrder(memorial.bookSectionOrder);
   const [expanded, setExpanded] = useState<Record<MemorialSectionKey, boolean>>(
     () => normalizeSectionExpanded(memorial.bookConfig?.sectionExpanded)
+  );
+  const [tributeFontScale, setTributeFontScale] = usePersistedScale(
+    TRIBUTE_FONT_SCALE_KEY
   );
 
   useEffect(() => {
@@ -551,7 +599,13 @@ function ClassicMemorial({
         <p className="mb-3 text-sm text-stone-600 sm:mb-4">
           Photos, videos, and voice recordings shared on this memorial.
         </p>
-        {photos.length === 0 && videos.length === 0 && audios.length === 0 ? (
+        {mediaLocked ? (
+          <MediaAccessGate
+            memorialId={memorial.memorialId}
+            family={family}
+            onGranted={onMediaGranted}
+          />
+        ) : photos.length === 0 && videos.length === 0 && audios.length === 0 ? (
           <p className="text-sm text-stone-500">No media published yet.</p>
         ) : (
           <div className="space-y-8 sm:space-y-10">
@@ -664,7 +718,24 @@ function ClassicMemorial({
       "Tributes & Memories",
       <div className="space-y-3 sm:space-y-4">
         {tributes.length > 0 ? (
-          tributes.map((t) => <TributeCard key={t.tributeId} tribute={t} />)
+          <>
+            <div className="flex justify-end">
+              <ViewSizeControls
+                label="Text"
+                scale={tributeFontScale}
+                onChange={setTributeFontScale}
+              />
+            </div>
+            {tributes.map((t) => (
+              <div
+                key={t.tributeId}
+                className="tribute-view-scale"
+                style={{ fontSize: `${tributeFontScale}rem` }}
+              >
+                <TributeCard tribute={t} />
+              </div>
+            ))}
+          </>
         ) : (
           <p className="text-sm text-stone-500">
             No tributes published yet. Be the first to share a memory.
@@ -1037,6 +1108,8 @@ function AutoFitScaleBox({ children }: { children: ReactNode }) {
   );
 }
 
+const TributeViewScaleContext = createContext(1);
+
 function AutoFitTributeLeaf({
   children,
   preferredFontSize,
@@ -1049,6 +1122,7 @@ function AutoFitTributeLeaf({
    */
   preferredFontSize?: number;
 }) {
+  const userScale = useContext(TributeViewScaleContext);
   const boxRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const lastScaleRef = useRef(1);
@@ -1078,7 +1152,7 @@ function AutoFitTributeLeaf({
       const fill = 0.94;
       let next = Math.min((availW * fill) / natW, (availH * fill) / natH);
       next = Math.min(2.05, Math.max(0.42, next));
-      next = Math.round(next * 1000) / 1000;
+      next = Math.round(next * userScale * 1000) / 1000;
 
       if (Math.abs(next - lastScaleRef.current) < 0.01) {
         inner.style.zoom = String(lastScaleRef.current);
@@ -1101,12 +1175,14 @@ function AutoFitTributeLeaf({
       cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [baseFont]);
+  }, [baseFont, userScale]);
 
   return (
     <div
       ref={boxRef}
-      className="kalvettu-tribute-leaf flex h-full w-full flex-col justify-start overflow-hidden"
+      className={`kalvettu-tribute-leaf flex h-full w-full flex-col justify-start ${
+        userScale > 1 ? "overflow-auto" : "overflow-hidden"
+      }`}
     >
       <div
         ref={contentRef}
@@ -1137,6 +1213,8 @@ function BookMemorial({
   events,
   slug,
   openPrintOptions = false,
+  mediaLocked,
+  onMediaGranted,
   onCareCreated,
 }: {
   memorial: Memorial;
@@ -1150,6 +1228,8 @@ function BookMemorial({
   events: MemorialEvent[];
   slug: string;
   openPrintOptions?: boolean;
+  mediaLocked: boolean;
+  onMediaGranted: (items: MediaItem[]) => void;
   onCareCreated: (entry: CareGesture) => void;
 }) {
   const pages = useMemo<BookPage[]>(() => {
@@ -1167,7 +1247,10 @@ function BookMemorial({
     );
 
     const hasMedia =
-      bookPhotos.length > 0 || videos.length > 0 || audios.length > 0;
+      mediaLocked ||
+      bookPhotos.length > 0 ||
+      videos.length > 0 ||
+      audios.length > 0;
 
     const coverMode = memorial.bookCoverMode ?? "profile";
     const coverFromGallery =
@@ -1976,15 +2059,22 @@ function BookMemorial({
             result.push({
               id: "media",
               title: "Media",
-              render: () => (
-                <div className="space-y-8">
-                  {bookPhotos.length > 0 && (
-                    <MediaGallery items={bookPhotos} />
-                  )}
-                  {videos.length > 0 && <MediaGallery items={videos} />}
-                  {audios.length > 0 && <MediaGallery items={audios} />}
-                </div>
-              ),
+              render: () =>
+                mediaLocked ? (
+                  <MediaAccessGate
+                    memorialId={memorial.memorialId}
+                    family={family}
+                    onGranted={onMediaGranted}
+                  />
+                ) : (
+                  <div className="space-y-8">
+                    {bookPhotos.length > 0 && (
+                      <MediaGallery items={bookPhotos} />
+                    )}
+                    {videos.length > 0 && <MediaGallery items={videos} />}
+                    {audios.length > 0 && <MediaGallery items={audios} />}
+                  </div>
+                ),
             });
           }
           pushCustomPages("after-photos");
@@ -2206,6 +2296,8 @@ function BookMemorial({
     memorial.bookCoverBottomMediaId,
     memorial.profilePhotoUrl,
     memorial,
+    mediaLocked,
+    onMediaGranted,
     onCareCreated,
     coverPhotos,
     photos,
@@ -2225,6 +2317,9 @@ function BookMemorial({
   const [printPaperSize, setPrintPaperSize] = useState<"a5" | "a4">("a5");
   const [docxBusy, setDocxBusy] = useState(false);
   const [docxError, setDocxError] = useState<string | null>(null);
+  const [tributeFontScale, setTributeFontScale] = usePersistedScale(
+    TRIBUTE_FONT_SCALE_KEY
+  );
   const articleRef = useRef<HTMLElement>(null);
   const bookScrollRef = useRef<HTMLDivElement>(null);
   const printRootRef = useRef<HTMLDivElement>(null);
@@ -2287,6 +2382,7 @@ function BookMemorial({
   }, []);
 
   const current = pages[page] ?? pages[0];
+  const isTributePage = Boolean(current?.id?.startsWith("tribute"));
   const familyPage = pages.find((p) => p.id === "family");
   const printPages = (() => {
     if (familyOnlyPrint) return pages.filter((p) => p.id === "family");
@@ -2676,6 +2772,7 @@ function BookMemorial({
   }
 
   return (
+    <TributeViewScaleContext.Provider value={tributeFontScale}>
     <section className="mx-auto max-w-3xl">
       <div className="no-print mb-3 flex flex-col gap-3 text-sm text-stone-600 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <span className="min-w-0">
@@ -2683,7 +2780,14 @@ function BookMemorial({
           <span className="mx-2 text-stone-300">·</span>
           <span className="break-words">{current?.title}</span>
         </span>
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          {isTributePage && (
+            <ViewSizeControls
+              label="Text"
+              scale={tributeFontScale}
+              onChange={setTributeFontScale}
+            />
+          )}
           <button
             type="button"
             onClick={() => void readAloud()}
@@ -2952,6 +3056,7 @@ function BookMemorial({
         </button>
       </div>
 
+      <TributeViewScaleContext.Provider value={1}>
       <div ref={printRootRef} className="book-print-only" aria-hidden>
         {/* Identity once: Cover page already has name/dates/photo — do not repeat a header. */}
         {!familyOnlyPrint && !printIncludesCover && (
@@ -3030,7 +3135,9 @@ function BookMemorial({
           );
         })}
       </div>
+      </TributeViewScaleContext.Provider>
     </section>
+    </TributeViewScaleContext.Provider>
   );
 }
 

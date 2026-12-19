@@ -18,6 +18,8 @@ export interface Memorial {
   /** Birth order among siblings (1 = eldest). */
   siblingOrder?: number | null;
   privacyLevel: string;
+  /** private (default) = visitors request email permission to view gallery media. */
+  mediaVisibility?: "private" | "public" | null;
   createdAt: string;
   updatedAt: string;
   /** Admin-controlled book view settings. */
@@ -236,6 +238,34 @@ export interface MediaItem {
   approved: boolean;
   contentHash?: string;
   duplicate?: boolean;
+}
+
+export type MediaAccessStatus = "pending" | "approved" | "denied";
+export type MediaVisitorType = "family" | "friend";
+
+export interface MediaAccessRequest {
+  profileId: string;
+  mediaId: string;
+  email: string;
+  name?: string;
+  visitorType: MediaVisitorType;
+  linkedPersonId?: string;
+  linkedPersonName?: string;
+  status: MediaAccessStatus;
+  viewCount: number;
+  lastViewedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+  approvedAt?: string;
+  approvedBy?: string;
+}
+
+export interface MediaAccessResult {
+  status: MediaAccessStatus | "public";
+  message: string;
+  accessToken?: string;
+  items?: MediaItem[];
+  viewCount?: number;
 }
 
 export interface Person {

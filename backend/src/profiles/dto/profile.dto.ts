@@ -55,6 +55,9 @@ export class CreateProfileDto {
   @IsOptional() @IsEnum(['private', 'family', 'invited', 'public'])
   privacyLevel?: string;
 
+  @IsOptional() @IsIn(['private', 'public'])
+  mediaVisibility?: 'private' | 'public';
+
   @IsOptional() @IsIn(['free', 'family', 'kalvettu', 'legacy'])
   plan?: 'free' | 'family' | 'kalvettu' | 'legacy';
 
@@ -100,6 +103,9 @@ export class UpdateProfileDto {
   siblingOrder?: number;
   @IsOptional() @IsEnum(['private', 'family', 'invited', 'public'])
   privacyLevel?: string;
+
+  @IsOptional() @IsIn(['private', 'public'])
+  mediaVisibility?: 'private' | 'public';
 
   @IsOptional()
   @IsArray()

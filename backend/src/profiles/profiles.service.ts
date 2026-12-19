@@ -54,6 +54,7 @@ export class ProfilesService {
       blessings: dto.blessings,
       profilePhotoUrl: dto.profilePhotoUrl,
       privacyLevel,
+      mediaVisibility: dto.mediaVisibility === 'public' ? 'public' : 'private',
       plan: dto.plan,
       planStatus: dto.planStatus,
       paymentMethod: dto.paymentMethod,

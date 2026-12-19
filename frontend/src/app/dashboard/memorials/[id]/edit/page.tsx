@@ -83,7 +83,7 @@ export default function EditMemorialPage() {
   const [memorial, setMemorial] = useState<Memorial | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<PlanId>("kalvettu");
   const [billingInterval, setBillingInterval] =
-    useState<BillingInterval>("annual");
+    useState<BillingInterval>("one_time");
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>("bank_transfer");
   const [planSaving, setPlanSaving] = useState(false);
@@ -134,7 +134,7 @@ export default function EditMemorialPage() {
         setMemorial(m);
         setSelectedPlan(resolvePlanId(m.plan, { grandfather: !m.plan }));
         setBillingInterval(
-          isBillingInterval(m.billingInterval) ? m.billingInterval : "annual"
+          isBillingInterval(m.billingInterval) ? m.billingInterval : "one_time"
         );
         setPaymentMethod(
           (m.paymentMethod as PaymentMethod | null) ||

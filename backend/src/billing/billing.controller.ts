@@ -15,10 +15,12 @@ import { EntitlementsService } from './entitlements/entitlements.service';
 import { GrantsService } from './grants/grants.service';
 import { GrandfatherService } from './migration/grandfather.service';
 import { QuotesService } from './quotes/quotes.service';
+import { RecommendationsService } from './recommendations/recommendations.service';
 import {
   ComplimentaryGrantDto,
   CreateUpgradeQuoteDto,
   GrandfatherMigrationDto,
+  PackageRecommendationDto,
 } from './dto/billing.dto';
 import type { CatalogueProduct } from './catalogue/product-catalogue.v2';
 
@@ -52,6 +54,7 @@ export class BillingController {
     private readonly grants: GrantsService,
     private readonly grandfather: GrandfatherService,
     private readonly quotes: QuotesService,
+    private readonly recommendations: RecommendationsService,
   ) {}
 
   /** Public catalogue for pricing UI (no secrets). */
@@ -77,6 +80,28 @@ export class BillingController {
       })),
       standalones: this.catalogue.listPublicStandalones().map(publicProduct),
     };
+  }
+
+  /** Public basket check: recommend a package when it is better value. */
+  @Post('recommendations/package')
+  recommendPackage(@Body() body: PackageRecommendationDto) {
+    return this.recommendations.recommendPublic(
+      body.productIds ?? [],
+      body.billingInterval,
+    );
+  }
+
+  @Post('memorials/:id/recommendations/package')
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  recommendPackageForMemorial(
+    @Param('id') id: string,
+    @Body() body: PackageRecommendationDto,
+  ) {
+    return this.recommendations.recommendForMemorial(
+      id,
+      body.productIds ?? [],
+      body.billingInterval,
+    );
   }
 
   @Get('memorials/:id/entitlements')

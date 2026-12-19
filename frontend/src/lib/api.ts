@@ -6,6 +6,8 @@ import type {
   FamilyTreeExport,
   HistoryEntry,
   MediaItem,
+  MediaAccessRequest,
+  MediaAccessResult,
   CareGesture,
   Memorial,
   MemorialEvent,
@@ -620,11 +622,52 @@ export const api = {
   },
 
   media: {
-    listPublic: (memorialId: string) =>
-      apiFetch<MediaItem[]>(
-        `/profiles/${memorialId}/media/public`,
+    publicStatus: (memorialId: string) =>
+      apiFetch<{ visibility: "private" | "public"; locked: boolean }>(
+        `/profiles/${memorialId}/media/public/status`,
         {},
         false
+      ),
+    listPublic: (memorialId: string, accessToken?: string) =>
+      apiFetch<MediaItem[]>(
+        `/profiles/${memorialId}/media/public${
+          accessToken ? `?accessToken=${encodeURIComponent(accessToken)}` : ""
+        }`,
+        {},
+        false
+      ),
+    requestAccess: (
+      memorialId: string,
+      body: {
+        email: string;
+        name?: string;
+        visitorType?: "family" | "friend";
+        linkedPersonId?: string;
+      }
+    ) =>
+      apiFetch<MediaAccessResult>(
+        `/profiles/${memorialId}/media/access/request`,
+        { method: "POST", body: JSON.stringify(body) },
+        false
+      ),
+    listAccess: (memorialId: string) =>
+      apiFetch<MediaAccessRequest[]>(`/profiles/${memorialId}/media/access`),
+    updateAccess: (
+      memorialId: string,
+      body: {
+        email: string;
+        status?: "pending" | "approved" | "denied";
+        linkedPersonId?: string;
+      }
+    ) =>
+      apiFetch<MediaAccessRequest>(`/profiles/${memorialId}/media/access`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }),
+    setVisibility: (memorialId: string, mediaVisibility: "private" | "public") =>
+      apiFetch<{ mediaVisibility: "private" | "public" }>(
+        `/profiles/${memorialId}/media/visibility`,
+        { method: "PATCH", body: JSON.stringify({ mediaVisibility }) }
       ),
     list: (memorialId: string) =>
       apiFetch<MediaItem[]>(`/profiles/${memorialId}/media`),
@@ -711,6 +754,28 @@ export const api = {
       apiFetch<Record<string, unknown>>(
         `/billing/memorials/${memorialId}/quotes/upgrade`,
         { method: "POST", body: JSON.stringify({ toPlan }) }
+      ),
+
+    recommendPackage: (body: {
+      productIds: string[];
+      billingInterval?: "annual" | "one_time";
+    }) =>
+      apiFetch<import("@/components/PackageUpgradeRecommendation").PackageRecommendationPayload>(
+        "/billing/recommendations/package",
+        { method: "POST", body: JSON.stringify(body) },
+        false
+      ),
+
+    recommendPackageForMemorial: (
+      memorialId: string,
+      body: {
+        productIds: string[];
+        billingInterval?: "annual" | "one_time";
+      }
+    ) =>
+      apiFetch<import("@/components/PackageUpgradeRecommendation").PackageRecommendationPayload>(
+        `/billing/memorials/${memorialId}/recommendations/package`,
+        { method: "POST", body: JSON.stringify(body) }
       ),
   },
 

@@ -1,23 +1,35 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
+import { ViewSizeControls } from "@/components/ViewSizeControls";
 
 type Photo = { src: string; alt?: string };
+
+const ZOOM_MIN = 0.5;
+const ZOOM_MAX = 3;
+const ZOOM_STEP = 0.25;
 
 export function PhotoLightbox({
   photos,
   index,
   onClose,
   onIndexChange,
+  protect = false,
 }: {
   photos: Photo[];
   index: number;
   onClose: () => void;
   onIndexChange: (next: number) => void;
+  protect?: boolean;
 }) {
   const current = photos[index];
   const hasMany = photos.length > 1;
+  const [zoom, setZoom] = useState(1);
+
+  useEffect(() => {
+    setZoom(1);
+  }, [index, current?.src]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -27,6 +39,14 @@ export function PhotoLightbox({
       }
       if (e.key === "ArrowLeft" && hasMany) {
         onIndexChange((index - 1 + photos.length) % photos.length);
+      }
+      if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        setZoom((z) => Math.min(ZOOM_MAX, Math.round((z + ZOOM_STEP) * 100) / 100));
+      }
+      if (e.key === "-" || e.key === "_") {
+        e.preventDefault();
+        setZoom((z) => Math.max(ZOOM_MIN, Math.round((z - ZOOM_STEP) * 100) / 100));
       }
     }
     window.addEventListener("keydown", onKey);
@@ -42,11 +62,14 @@ export function PhotoLightbox({
 
   return (
     <div
-      className="no-print fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/85 p-4"
+      className={`no-print fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/85 p-4 ${
+        protect ? "media-protected" : ""
+      }`}
       role="dialog"
       aria-modal="true"
       aria-label="Photo viewer"
       onClick={onClose}
+      onContextMenu={protect ? (e) => e.preventDefault() : undefined}
     >
       <button
         type="button"
@@ -55,6 +78,21 @@ export function PhotoLightbox({
       >
         Close
       </button>
+
+      <div
+        className="absolute left-3 top-3 z-20 sm:left-4 sm:top-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <ViewSizeControls
+          label="Image"
+          scale={zoom}
+          min={ZOOM_MIN}
+          max={ZOOM_MAX}
+          step={ZOOM_STEP}
+          onChange={setZoom}
+          tone="dark"
+        />
+      </div>
 
       {/* Desktop side arrows */}
       {hasMany && (
@@ -88,16 +126,25 @@ export function PhotoLightbox({
         className="relative w-full max-w-5xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="relative mx-auto aspect-auto h-[60vh] w-full sm:h-[80vh]">
-          <Image
-            src={current.src}
-            alt={current.alt || "Event photo"}
-            fill
-            className="object-contain"
-            unoptimized
-            sizes="100vw"
-            priority
-          />
+        <div className="relative mx-auto flex h-[60vh] w-full items-center justify-center overflow-auto sm:h-[80vh]">
+          <div
+            className="relative shrink-0"
+            style={{
+              width: `${zoom * 100}%`,
+              height: `${zoom * 100}%`,
+            }}
+          >
+            <Image
+              src={current.src}
+              alt={current.alt || "Event photo"}
+              fill
+              className="object-contain"
+              unoptimized
+              sizes="100vw"
+              priority
+              draggable={false}
+            />
+          </div>
         </div>
         {hasMany && (
           <div className="mt-3 flex items-center justify-center gap-3 sm:mt-3">

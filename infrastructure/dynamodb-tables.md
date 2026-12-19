@@ -53,6 +53,8 @@ Phase 1 admin login (email + bcrypt password hash).
 | PK: `profileId` | String |
 | SK: `mediaId` | String |
 
+Gallery files use a UUID `mediaId`. Private-media permission requests are stored in the same table with `mediaId` = `access#<email>` and `recordKind` = `media_access` (email, visitor type, family-tree link, status, view count). No extra table is required.
+
 ## KalvettuHistory
 
 Audit history per memorial (who changed what, when). Writes are

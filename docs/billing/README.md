@@ -191,9 +191,9 @@ See [operational-cost-model.md](./operational-cost-model.md). Free forever + lon
 | Free gallery | 20 photos / 100 MB | **0 gallery; basic portrait only** |
 | Free tribute images | 1 | **0** |
 | Free family tree | 20 | **10** |
-| Family price | A$49 one-time / 10 yr | **USD 19/yr or USD 79 one-time / 10 yr** |
-| Kalvettu price | A$99 / 15 yr | **USD 39/yr or USD 149 one-time / 10 yr** |
-| Legacy | 3 memorials, 25 yr, A$249 | **5 memorials, 10 yr, USD 79/yr or 299 one-time, 10 GB shared** |
+| Family price | A$49 one-time / 10 yr | **USD 49 one-time / 10 yr** |
+| Kalvettu price | A$99 / 15 yr | **USD 99 one-time / 10 yr** |
+| Public packages | Free + Family + Kalvettu + Legacy | **Free, USD 49, USD 99, plus add-ons** |
 | Billing models | One-time fixed only | **Annual + one-time + standalones + …** |
 | Entitlements | Single plan snapshot | **Compose many active purchases** |
 | Media gallery | Soft UI gate | **Paid; Free excluded** |
