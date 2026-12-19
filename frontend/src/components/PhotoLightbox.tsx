@@ -42,7 +42,7 @@ export function PhotoLightbox({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/85 p-4"
+      className="no-print fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/85 p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Photo viewer"

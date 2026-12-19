@@ -98,6 +98,10 @@ html {
   border-radius: 0.5rem;
 }
 
+.tribute-content img {
+  cursor: zoom-in;
+}
+
 .tribute-content a {
   color: #7f1d1d;
   text-decoration: underline;

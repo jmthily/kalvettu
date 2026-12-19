@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { PhotoLightbox } from "@/components/PhotoLightbox";
 import {
   hasRenderableTributeBody,
   isHtmlContent,
@@ -8,6 +10,11 @@ import {
   sanitizeTributeHtml,
   splitTributeAv,
 } from "@/lib/tribute-html";
+
+type LightboxState = {
+  photos: { src: string; alt?: string }[];
+  index: number;
+};
 
 /**
  * Renders tribute text/images plus attached voice/video.
@@ -23,6 +30,8 @@ export function TributeContent({
   onDeleteMedia?: (avIndex: number) => void;
   deleteLabel?: string;
 }) {
+  const [lightbox, setLightbox] = useState<LightboxState | null>(null);
+
   const { textHtml, mediaItems } = useMemo(() => {
     if (!isHtmlContent(content)) {
       return { textHtml: "", mediaItems: [] as ReturnType<typeof listTributeMedia> };
@@ -40,6 +49,54 @@ export function TributeContent({
     return { textHtml: split.textHtml, mediaItems };
   }, [content]);
 
+  function photosFromRoot(root: ParentNode | null) {
+    if (!root) return [] as { src: string; alt?: string }[];
+    return Array.from(root.querySelectorAll("img"))
+      .map((img) => ({
+        src: img.currentSrc || img.src,
+        alt: img.alt?.trim() || "Tribute photo",
+      }))
+      .filter((p) => Boolean(p.src));
+  }
+
+  function decorateImages(root: ParentNode | null) {
+    if (!root) return;
+    root.querySelectorAll("img").forEach((img) => {
+      img.style.cursor = "zoom-in";
+      img.setAttribute("role", "button");
+      img.tabIndex = 0;
+      img.setAttribute("aria-label", "View image larger");
+    });
+  }
+
+  function openFromImage(img: HTMLImageElement) {
+    const root =
+      img.closest(".tribute-content") ?? img.parentElement ?? img;
+    decorateImages(root);
+    const photos = photosFromRoot(root);
+    const src = img.currentSrc || img.src;
+    const index = photos.findIndex((p) => p.src === src);
+    if (index < 0 || photos.length === 0) return;
+    setLightbox({ photos, index });
+  }
+
+  function handleBodyClick(e: React.MouseEvent<HTMLDivElement>) {
+    const target = e.target as HTMLElement | null;
+    if (!target || target.tagName !== "IMG") return;
+    e.preventDefault();
+    e.stopPropagation();
+    openFromImage(target as HTMLImageElement);
+  }
+
+  function handleBodyKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const target = e.target as HTMLElement | null;
+    if (!target || target.tagName !== "IMG") return;
+    e.preventDefault();
+    e.stopPropagation();
+    openFromImage(target as HTMLImageElement);
+  }
+
   if (!isHtmlContent(content)) {
     return (
       <p className="whitespace-pre-wrap leading-relaxed text-stone-700">{content}</p>
@@ -48,15 +105,28 @@ export function TributeContent({
 
   // Images alone (common with a voice memo) must still render — stripHtml ignores <img>.
   const hasBody = hasRenderableTributeBody(textHtml);
+  const htmlToShow = hasBody
+    ? textHtml
+    : mediaItems.length === 0
+      ? content
+      : "";
 
   return (
     <div className="space-y-4">
-      {hasBody && (
+      {htmlToShow ? (
         <div
-          className="tribute-content leading-relaxed text-stone-700"
-          dangerouslySetInnerHTML={{ __html: sanitizeTributeHtml(textHtml) }}
-        />
-      )}
+          ref={(node) => decorateImages(node)}
+          onClick={handleBodyClick}
+          onKeyDown={handleBodyKeyDown}
+        >
+          <div
+            className="tribute-content leading-relaxed text-stone-700"
+            dangerouslySetInnerHTML={{
+              __html: sanitizeTributeHtml(htmlToShow),
+            }}
+          />
+        </div>
+      ) : null}
 
       {mediaItems.map((item, avIndex) => (
         <div
@@ -95,12 +165,19 @@ export function TributeContent({
         </div>
       ))}
 
-      {!hasBody && mediaItems.length === 0 && (
-        <div
-          className="tribute-content leading-relaxed text-stone-700"
-          dangerouslySetInnerHTML={{ __html: sanitizeTributeHtml(content) }}
-        />
-      )}
+      {lightbox &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <PhotoLightbox
+            photos={lightbox.photos}
+            index={lightbox.index}
+            onClose={() => setLightbox(null)}
+            onIndexChange={(index) =>
+              setLightbox((prev) => (prev ? { ...prev, index } : prev))
+            }
+          />,
+          document.body
+        )}
     </div>
   );
 }
