@@ -383,7 +383,13 @@ export function KalvettuSectionPageView({
         : (style?.imageHeightPct ?? 24)
     )
   );
-  const imgFit = style?.imageFit === "cover" ? "cover" : "contain";
+  // Full-page image defaults to fill the leaf; other layouts keep the whole picture.
+  const imgFit =
+    style?.imageFit === "cover" ||
+    (style?.imageFit !== "contain" &&
+      (style?.layoutMode === "image" || layoutMode === "image"))
+      ? "cover"
+      : "contain";
   const headingOnImageTopPct = Math.max(
     2,
     Math.min(40, style?.headingOnImageTopPct ?? 9)
@@ -457,7 +463,7 @@ export function KalvettuSectionPageView({
         <img
           src={imgSrc}
           alt={effectiveHeading || heading}
-          className={`rounded ${
+          className={`${fullPageImageOnly ? "" : "rounded"} ${
             imgFit === "cover"
               ? "h-full w-full object-cover"
               : "h-full max-h-full w-full max-w-full object-contain"
@@ -622,7 +628,9 @@ export function KalvettuSectionPageView({
           ? `relative flex aspect-[148/210] w-full flex-col overflow-hidden rounded-lg ${frameClass} ${
               fullPageImageOnly && !shouldShowHeading ? "p-1" : "p-4"
             }`
-          : "relative flex h-full w-full min-h-0 flex-1 flex-col justify-start overflow-hidden px-1"
+          : `relative flex h-full w-full min-h-0 flex-1 flex-col justify-start overflow-hidden ${
+              fullPageImageOnly ? "kalvettu-full-page-image" : "px-1"
+            }`
       }
     >
       {fullPageImageOnly ? (
@@ -826,7 +834,7 @@ export function KalvettuSectionEditor({
       next.imageHeightPct = 100;
       next.showHeading = false;
       next.imagePosition = "top";
-      next.imageFit = style.imageFit ?? "contain";
+      next.imageFit = style.imageFit ?? "cover";
       next.pageTemplateRef = undefined;
       next.deityOverlayRef = undefined;
     } else if (mode === "text") {
@@ -2076,7 +2084,7 @@ export function KalvettuSectionEditor({
                     <label className="flex flex-wrap items-center gap-2">
                       <span className="text-[11px] text-stone-600">How it fits</span>
                       <select
-                        value={style.imageFit ?? "contain"}
+                        value={style.imageFit ?? "cover"}
                         onChange={(e) =>
                           onChangeStyle({
                             ...style,
@@ -2085,8 +2093,8 @@ export function KalvettuSectionEditor({
                         }
                         className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-xs"
                       >
-                        <option value="contain">Show whole image</option>
                         <option value="cover">Fill page (may crop)</option>
+                        <option value="contain">Show whole image</option>
                       </select>
                     </label>
                   )}

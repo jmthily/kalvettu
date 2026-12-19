@@ -1402,6 +1402,7 @@ export default function MemorialKalvettuPage() {
                               formatting.headingOnImageTopPct ?? 10.5;
                           } else if (nextMode === "image") {
                             formatting.imageHeightPct = 100;
+                            formatting.imageFit = formatting.imageFit ?? "cover";
                             formatting.showHeading = false;
                             formatting.headingOnImage = false;
                             formatting.pageTemplateRef = undefined;
