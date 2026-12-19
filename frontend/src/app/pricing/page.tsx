@@ -50,7 +50,7 @@ type StandaloneProduct = {
 };
 
 function formatUsd(minor: number): string {
-  if (minor === 0) return "Free";
+  if (minor === 0) return "FREE";
   const major = minor / 100;
   return `USD ${major % 1 === 0 ? major.toFixed(0) : major.toFixed(2)}`;
 }
@@ -65,10 +65,10 @@ function formatBytes(bytes: number): string {
 
 const copy = {
   en: {
-    eyebrow: "Remembering loved ones is free",
+    eyebrow: "Remembrance is free forever",
     title: "Kalvettu pricing",
     subtitle:
-      "Basic remembrance stays free forever. Optional packages preserve and share more — gallery, audio/video, events, and the full கல்வெட்டு book.",
+      "Remembrance is a basic memorial, free forever. Optional packages add gallery, audio/video, events, and the full கல்வெட்டு book.",
     annual: "Annual",
     oneTime: "One-time",
     ctaStart: "Start free",
@@ -90,15 +90,15 @@ const copy = {
     standalonesSub:
       "Buy individual services without upgrading your whole package. Not charged again if your package already includes them.",
     retention:
-      "After paid hosting ends: 30-day grace, then Free basics remain. Premium content stays readable for a 12-month recovery window. Automatic permanent deletion is disabled until policy approval.",
+      "After paid hosting ends: 30-day grace, then Remembrance basics remain. Premium content stays readable for a 12-month recovery window. Automatic permanent deletion is disabled until policy approval.",
     footnote:
       "Prices are draft USD amounts. Stripe Checkout is not live yet — bank transfer / manual card remain available in the dashboard.",
   },
   ta: {
-    eyebrow: "அன்பானவர்களை நினைவுகூர்தல் இலவசம்",
+    eyebrow: "நினைவுகள் எப்போதும் இலவசம்",
     title: "கல்வெட்டு விலைகள்",
     subtitle:
-      "அடிப்படை நினைவு எப்போதும் இலவசம். கேலரி, ஒலி/காணொளி, நிகழ்வுகள், முழு கல்வெட்டு புத்தகம் — விருப்ப சேவைகள்.",
+      "நினைவுகள் — அடிப்படை நினைவு, எப்போதும் இலவசம். கேலரி, ஒலி/காணொளி, நிகழ்வுகள், முழு கல்வெட்டு புத்தகம் — விருப்ப சேவைகள்.",
     annual: "ஆண்டு",
     oneTime: "ஒருமுறை",
     ctaStart: "இலவசமாக தொடங்கு",
@@ -120,7 +120,7 @@ const copy = {
     standalonesSub:
       "முழு தொகுப்பை மேம்படுத்தாமல் தனி சேவைகளை வாங்கலாம். தொகுப்பில் இருந்தால் மீண்டும் கட்டணம் இல்லை.",
     retention:
-      "கட்டண காலம் முடிந்த பிறகு: 30 நாள் கருணை காலம்; அடிப்படை இலவசம் நீடிக்கும். தானியங்கி நிரந்தர நீக்கம் அனுமதி இல்லாமல் இயங்காது.",
+      "கட்டண காலம் முடிந்த பிறகு: 30 நாள் கருணை காலம்; நினைவுகள் அடிப்படை நீடிக்கும். தானியங்கி நிரந்தர நீக்கம் அனுமதி இல்லாமல் இயங்காது.",
     footnote:
       "விலைகள் வரைவு USD. Stripe இன்னும் இயங்கவில்லை — டாஷ்போர்டில் வங்கி பரிமாற்றம் கிடைக்கும்.",
   },
@@ -326,21 +326,34 @@ export default function PricingPage() {
                         : `${plan.hostingYears} ${t.years}`}
                   </p>
                   <ul className="mt-4 space-y-2 text-sm text-stone-700">
-                    <li>
-                      {t.storage}: {formatBytes(plan.limits.storageBytes)}
-                    </li>
-                    <li>
-                      {t.photos}: {plan.limits.galleryPhotos.toLocaleString()}
-                    </li>
-                    <li>
-                      {t.tree}: {plan.limits.familyTreeMembers.toLocaleString()}
-                    </li>
-                    <li>
-                      {t.admins}: {plan.limits.extraAdmins}
-                    </li>
-                    <li>
-                      {t.memorials}: {plan.limits.memorialSlots}
-                    </li>
+                    {(plan.id === "free"
+                      ? lang === "ta"
+                        ? [
+                            "சுயவிவர உருவப்படம்",
+                            "வாழ்க்கை வரலாறு",
+                            "எழுத்து அஞ்சலி",
+                            "நினைவு அஞ்சலி சைகைகள்",
+                            "10 குடும்ப மர உறுப்பினர்கள்",
+                            "1 நினைவு",
+                          ]
+                        : [
+                            "Profile portrait",
+                            "Life biography",
+                            "Written tributes",
+                            "Memorial gestures",
+                            "10 family tree members",
+                            "1 memorial",
+                          ]
+                      : [
+                          `${t.storage}: ${formatBytes(plan.limits.storageBytes)}`,
+                          `${t.photos}: ${plan.limits.galleryPhotos.toLocaleString()}`,
+                          `${t.tree}: ${plan.limits.familyTreeMembers.toLocaleString()}`,
+                          `${t.admins}: ${plan.limits.extraAdmins}`,
+                          `${t.memorials}: ${plan.limits.memorialSlots}`,
+                        ]
+                    ).map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
                   </ul>
                   <div className="mt-6 flex flex-1 flex-col justify-end gap-2">
                     {disabled ? (

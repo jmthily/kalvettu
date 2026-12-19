@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { api } from "@/lib/api";
 import { planHasFeature, type PlanFeature } from "@/lib/plans";
 
 type TabKey =
@@ -30,10 +32,15 @@ const tabs: {
   },
   { key: "tributes", label: "Tributes", path: (id) => `/dashboard/memorials/${id}/tributes` },
   { key: "care", label: "Care", path: (id) => `/dashboard/memorials/${id}/care` },
-  { key: "photos", label: "Media", path: (id) => `/dashboard/memorials/${id}/photos` },
+  {
+    key: "photos",
+    label: "Media",
+    path: (id) => `/dashboard/memorials/${id}/photos`,
+    feature: "photoGallery",
+  },
   {
     key: "print",
-    label: "Kalvettu",
+    label: "Kalvettu generator",
     path: (id) => `/dashboard/memorials/${id}/print`,
     feature: "kalvettuBook",
   },
@@ -63,6 +70,30 @@ export function MemorialAdminTabs({
   /** Memorial plan — locks Events / Kalvettu / History for lower tiers. */
   plan?: string | null;
 }) {
+  const [resolvedPlan, setResolvedPlan] = useState<string | null | undefined>(
+    plan
+  );
+
+  useEffect(() => {
+    if (plan !== undefined) {
+      setResolvedPlan(plan);
+      return;
+    }
+    if (!memorialId || placeholder) return;
+    let cancelled = false;
+    api.memorials
+      .get(memorialId)
+      .then((m) => {
+        if (!cancelled) setResolvedPlan(m.plan ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setResolvedPlan(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [memorialId, placeholder, plan]);
+
   const tabClass = (isActive: boolean, enabled: boolean) => {
     if (!enabled) {
       return isActive
@@ -80,7 +111,9 @@ export function MemorialAdminTabs({
         {tabs.map((tab) => {
           const isActive = tab.key === active;
           const locked =
-            Boolean(tab.feature) && !planHasFeature(plan, tab.feature!);
+            Boolean(tab.feature) &&
+            resolvedPlan !== undefined &&
+            !planHasFeature(resolvedPlan, tab.feature!);
           if (placeholder || !memorialId) {
             return (
               <span

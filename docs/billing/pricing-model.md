@@ -2,7 +2,7 @@
 
 **Currency:** USD (integer minor units in catalogue)  
 **Market:** International  
-**Principle:** Basic remembrance free forever; premium services optional  
+**Principle:** Remembrance (நினைவுகள்) is a basic memorial, free forever; premium services optional  
 
 All amounts below are **proposed launch prices** until product approval.
 
@@ -10,7 +10,7 @@ All amounts below are **proposed launch prices** until product approval.
 
 | Package | Annual (USD) | One-time (USD) | One-time hosting |
 |---------|-------------:|---------------:|-----------------:|
-| Free | 0 | 0 | Forever (while platform operates) |
+| Remembrance (நினைவுகள்) | 0 | 0 | Forever |
 | Family | 19 | 79 | 10 years |
 | Kalvettu | 39 | 149 | 10 years |
 | Legacy | 79 | 299 | 10 years |
@@ -19,7 +19,9 @@ Legacy: feature-flagged until multi-memorial + shared storage ready.
 
 ### Limits
 
-| Limit | Free | Family | Kalvettu | Legacy |
+**Remembrance includes:** profile portrait, life biography, written tributes, memorial gestures, 10 family tree members, 1 memorial.
+
+| Limit | Remembrance | Family | Kalvettu | Legacy |
 |-------|-----:|-------:|---------:|-------:|
 | Memorials | 1 | 1 | 1 | 5 |
 | Storage | Basic portrait only | 1 GB | 3 GB | 10 GB **shared** |
@@ -55,7 +57,7 @@ If an active package already includes the feature, **do not charge** for the sta
 
 ## Upgrades
 
-Support Free→Family/Kalvettu, Family→Kalvettu/Legacy, Kalvettu→Legacy, annual↔fixed-term moves.  
+Support Remembrance→Family/Kalvettu, Family→Kalvettu/Legacy, Kalvettu→Legacy, annual↔fixed-term moves.  
 Credit policy **configurable** — never hardcode deltas (catalogue version, promos, prior purchases).  
 Never shorten existing hosting without explicit customer agreement.
 

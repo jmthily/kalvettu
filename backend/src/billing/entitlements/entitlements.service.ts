@@ -16,6 +16,16 @@ import {
   productAlreadyIncluded,
   type EffectiveEntitlements,
 } from './compose-entitlements';
+import {
+  assertExtraAdminAllowed,
+  assertFamilyTreeCapacity,
+  assertGalleryUploadAllowed,
+  assertTributeContentAllowed,
+  assertTributeUploadAllowed,
+  BOOK_UPDATE_FIELDS,
+  definedFields,
+  PORTRAIT_DECOR_FIELDS,
+} from './feature-access';
 
 export type { EffectiveEntitlements } from './compose-entitlements';
 
@@ -72,6 +82,90 @@ export class EntitlementsService {
   ): Promise<EffectiveEntitlements> {
     const profile = await this.getProfile(memorialId);
     return this.getEffectiveEntitlements(profile);
+  }
+
+  async requireFeature(
+    memorialId: string,
+    feature: FeatureKey,
+  ): Promise<EffectiveEntitlements> {
+    const profile = await this.getProfile(memorialId);
+    const ent = await this.getEffectiveEntitlements(profile);
+    this.assertFeatureAccess(ent, feature);
+    return ent;
+  }
+
+  async requireTributeContent(
+    memorialId: string,
+    message: string,
+  ): Promise<EffectiveEntitlements> {
+    const ent = await this.getEffectiveEntitlementsById(memorialId);
+    assertTributeContentAllowed(ent, message);
+    return ent;
+  }
+
+  async requireTributeUpload(
+    memorialId: string,
+    mediaType: string,
+  ): Promise<EffectiveEntitlements> {
+    const ent = await this.getEffectiveEntitlementsById(memorialId);
+    assertTributeUploadAllowed(ent, mediaType);
+    return ent;
+  }
+
+  async requireGalleryUpload(
+    memorialId: string,
+    mediaType: string,
+    currentGalleryCount: number,
+    fileSize?: number,
+  ): Promise<EffectiveEntitlements> {
+    const profile = await this.getProfile(memorialId);
+    const ent = await this.getEffectiveEntitlements(profile);
+    assertGalleryUploadAllowed(ent, mediaType, currentGalleryCount);
+    if (fileSize && fileSize > 0) {
+      this.assertQuotaAvailable(ent, profile, fileSize);
+    }
+    return ent;
+  }
+
+  async requireFamilyTreeCapacity(
+    memorialId: string,
+    currentCount: number,
+    additional = 1,
+  ): Promise<EffectiveEntitlements> {
+    const ent = await this.getEffectiveEntitlementsById(memorialId);
+    assertFamilyTreeCapacity(ent, currentCount, additional);
+    return ent;
+  }
+
+  async requirePortraitUpload(
+    memorialId: string,
+    fileSize?: number,
+  ): Promise<EffectiveEntitlements> {
+    const profile = await this.getProfile(memorialId);
+    const ent = await this.getEffectiveEntitlements(profile);
+    this.assertFeatureAccess(ent, 'basicPortrait');
+    if (fileSize && fileSize > 0) {
+      this.assertQuotaAvailable(ent, profile, fileSize);
+    }
+    return ent;
+  }
+
+  async requireExtraAdmin(memorialId: string): Promise<void> {
+    const ent = await this.getEffectiveEntitlementsById(memorialId);
+    assertExtraAdminAllowed(ent);
+  }
+
+  async requireMemorialUpdateAccess(
+    memorialId: string,
+    dto: Record<string, unknown>,
+  ): Promise<void> {
+    const ent = await this.getEffectiveEntitlementsById(memorialId);
+    if (definedFields(dto, BOOK_UPDATE_FIELDS).length > 0) {
+      this.assertFeatureAccess(ent, 'kalvettuBook');
+    }
+    if (definedFields(dto, PORTRAIT_DECOR_FIELDS).length > 0) {
+      this.assertFeatureAccess(ent, 'portraitDecor');
+    }
   }
 
   hasFeature(ent: EffectiveEntitlements, feature: FeatureKey): boolean {

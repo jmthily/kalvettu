@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
+import { PlanFeatureGate } from "@/components/PlanFeatureGate";
 import type { HistoryEntry, Memorial } from "@/lib/types";
 
 const ACTION_LABEL: Record<HistoryEntry["action"], string> = {
@@ -43,7 +44,7 @@ export default function MemorialHistoryPage() {
       >
         ← Back to memorials
       </Link>
-      <MemorialAdminTabs memorialId={id} active="history" />
+      <MemorialAdminTabs memorialId={id} active="history" plan={memorial?.plan} />
       <div className="mt-4">
         <SectionTitle
           title="History"
@@ -55,6 +56,13 @@ export default function MemorialHistoryPage() {
         />
       </div>
 
+      <PlanFeatureGate
+        memorialId={id}
+        plan={memorial?.plan}
+        ready={Boolean(memorial)}
+        feature="history"
+        title="Edit history needs a higher plan"
+      >
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
 
       {!error && entries.length === 0 && (
@@ -87,6 +95,7 @@ export default function MemorialHistoryPage() {
           </li>
         ))}
       </ol>
+      </PlanFeatureGate>
     </div>
   );
 }

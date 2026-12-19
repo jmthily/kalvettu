@@ -18,6 +18,7 @@ import {
 import { addDays, generateInviteToken, hashToken, isoNow } from '../common/utils';
 import * as bcrypt from 'bcryptjs';
 import * as jwt from 'jsonwebtoken';
+import { EntitlementsService } from '../billing/entitlements/entitlements.service';
 
 export const ADMIN_USER_SUB = 'admin';
 
@@ -38,7 +39,16 @@ export class AuthService {
     private readonly db: DynamoDbService,
     private readonly config: ConfigService,
     private readonly ses: SesService,
+    private readonly entitlements: EntitlementsService,
   ) {}
+
+  private async assertMemorialsAllowExtraAdmins(
+    grants: Record<string, MemorialPermission[]>,
+  ) {
+    for (const memorialId of Object.keys(grants)) {
+      await this.entitlements.requireExtraAdmin(memorialId);
+    }
+  }
 
   private adminsTable() {
     return this.config.get<string>('dynamodb.admins') ?? 'KalvettuAdmins';
@@ -395,6 +405,7 @@ export class AuthService {
     await this.assertOwner(user);
     const normalized = email.trim().toLowerCase();
     const grants = this.normalizeGrants(input);
+    await this.assertMemorialsAllowExtraAdmins(grants);
 
     const existing = await this.db.get<AdminRecord>(this.adminsTable(), {
       email: normalized,
@@ -593,6 +604,7 @@ export class AuthService {
       throw new BadRequestException('The site owner already has full access');
     }
     const grants = this.normalizeGrants(input);
+    await this.assertMemorialsAllowExtraAdmins(grants);
     target.grants = grants;
     target.memorialIds = Object.keys(grants);
     await this.db.put(this.adminsTable(), target);

@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Global, Module, forwardRef } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { HistoryModule } from '../history/history.module';
 import { GuardsModule } from '../common/guards/guards.module';
@@ -11,6 +11,7 @@ import { GrandfatherService } from './migration/grandfather.service';
 import { QuotesService } from './quotes/quotes.service';
 import { PurchasesService } from './purchases/purchases.service';
 
+@Global()
 @Module({
   imports: [
     forwardRef(() => AuthModule),

@@ -17,6 +17,7 @@ import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
 import { RequirePermission } from '../common/require-permission.decorator';
 import { ContributorsService } from '../contributors/contributors.service';
 import { ADMIN_USER_SUB, AuthService } from '../auth/auth.service';
+import { EntitlementsService } from '../billing/entitlements/entitlements.service';
 
 @Controller('profiles')
 export class ProfilesController {
@@ -24,6 +25,7 @@ export class ProfilesController {
     private readonly profiles: ProfilesService,
     private readonly contributors: ContributorsService,
     private readonly auth: AuthService,
+    private readonly entitlements: EntitlementsService,
   ) {}
 
   @Get('public/:slug')
@@ -69,7 +71,11 @@ export class ProfilesController {
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @RequirePermission('memorial')
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateProfileDto) {
+  async update(@Param('id') id: string, @Body() dto: UpdateProfileDto) {
+    await this.entitlements.requireMemorialUpdateAccess(
+      id,
+      dto as unknown as Record<string, unknown>,
+    );
     return this.profiles.update(id, dto);
   }
 

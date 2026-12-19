@@ -1,9 +1,9 @@
 # Feature × Entitlement Matrix (Revised)
 
-**Legend:** ✅ included · 🔢 limited · — not in Free/package · 🟡 built, needs backend gate · 🟢 built · ⚪ not built (do not advertise)  
+**Legend:** ✅ included · 🔢 limited · — not in Remembrance/package · 🟡 built, needs backend gate · 🟢 built · ⚪ not built (do not advertise)  
 **S** = also available as standalone (when enabled)
 
-| Feature | Free | Family | Kalvettu | Legacy | Built | Standalone |
+| Feature | Remembrance | Family | Kalvettu | Legacy | Built | Standalone |
 |---------|------|--------|----------|--------|-------|------------|
 | Public memorial + URL | ✅ | ✅ | ✅ | ✅ | 🟢 | — |
 | Privacy levels | ✅ | ✅ | ✅ | ✅ | 🟢 | — |

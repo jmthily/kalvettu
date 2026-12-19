@@ -220,7 +220,7 @@ export default function NewMemorialPage() {
               {loading
                 ? "Creating…"
                 : plan === "free"
-                  ? "Create Free memorial"
+                  ? "Create Remembrance memorial"
                   : `Create with ${selectedPlan.name} (${priceLabel})`}
             </button>
           </div>

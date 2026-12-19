@@ -30,6 +30,7 @@ import {
   memorialToCreateProfile,
   memorialToUpdateProfile,
 } from './memorial-mapper.util';
+import { EntitlementsService } from '../billing/entitlements/entitlements.service';
 
 const S3_PHOTO_PREFIX = 's3:';
 
@@ -41,6 +42,7 @@ export class MemorialsController {
     private readonly s3: S3Service,
     private readonly auth: AuthService,
     private readonly history: HistoryService,
+    private readonly entitlements: EntitlementsService,
   ) {}
 
   private async resolveProfilePhoto(
@@ -138,6 +140,10 @@ export class MemorialsController {
     @Param('id') id: string,
     @Body() dto: UpdateMemorialDto,
   ) {
+    await this.entitlements.requireMemorialUpdateAccess(
+      id,
+      dto as unknown as Record<string, unknown>,
+    );
     const profile = await this.profiles.update(
       id,
       memorialToUpdateProfile(dto),
@@ -159,10 +165,11 @@ export class MemorialsController {
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @RequirePermission('memorial')
   @Post(':id/profile-photo/presign')
-  presignProfilePhoto(
+  async presignProfilePhoto(
     @Param('id') id: string,
     @Body() dto: ProfilePhotoPresignDto,
   ) {
+    await this.entitlements.requirePortraitUpload(id, dto.fileSize);
     this.s3.validateUpload('photo', dto.contentType, dto.fileSize);
     const fileKey = this.s3.buildProfilePhotoKey(id, dto.fileExtension);
     return this.s3.getUploadUrl(fileKey, dto.contentType).then((uploadUrl) => ({
@@ -179,6 +186,7 @@ export class MemorialsController {
     @Param('id') id: string,
     @Body() dto: ProfilePhotoConfirmDto,
   ) {
+    await this.entitlements.requirePortraitUpload(id);
     const expectedPrefix = `profiles/${id}/profile-photo.`;
     if (!dto.fileKey.startsWith(expectedPrefix)) {
       throw new BadRequestException('Invalid profile photo key');

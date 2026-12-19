@@ -7,6 +7,8 @@ import { useParams, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
+import { PlanUpgradeBanner } from "@/components/PlanUpgradeBanner";
+import { planHasFeature } from "@/lib/plans";
 import {
   connectTributePages,
   groupTributesIntoLeaves,
@@ -733,6 +735,26 @@ export default function MemorialKalvettuPage() {
           )[editFocus] || editFocus
     : null;
 
+  if (memorial && !planHasFeature(memorial.plan, "kalvettuBook")) {
+    return (
+      <div className="mx-auto max-w-3xl p-4 sm:p-6">
+        <Link
+          href="/dashboard/memorials"
+          className="text-sm text-maroon-700 underline"
+        >
+          ← Back to memorials
+        </Link>
+        <MemorialAdminTabs memorialId={id} active="print" plan={memorial.plan} />
+        <PlanUpgradeBanner
+          memorialId={id}
+          plan={memorial.plan}
+          feature="kalvettuBook"
+          title="Kalvettu book designer needs a higher plan"
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       className={`mx-auto p-4 sm:p-6 ${
@@ -746,7 +768,9 @@ export default function MemorialKalvettuPage() {
         {editFocus ? "← Back to full Kalvettu designer" : "← Back to memorials"}
       </Link>
 
-      {!editFocus && <MemorialAdminTabs memorialId={id} active="print" />}
+      {!editFocus && (
+        <MemorialAdminTabs memorialId={id} active="print" plan={memorial?.plan} />
+      )}
 
       <SectionTitle
         title={

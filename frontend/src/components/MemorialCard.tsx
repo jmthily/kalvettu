@@ -116,7 +116,7 @@ export function MemorialCard({
             Review care
           </Link>
         )}
-        {can("media") && (
+        {can("media") && planHasFeature(plan, "photoGallery") && (
           <Link
             href={`/dashboard/memorials/${memorial.memorialId}/photos`}
             className={linkClass}
@@ -130,12 +130,14 @@ export function MemorialCard({
             href={`/dashboard/memorials/${memorial.memorialId}/print`}
             className={linkClass}
           >
-            Kalvettu
+            Kalvettu generator
           </Link>
         )}
-        <Link href={`/memorial/${memorial.slug}#media`} className={linkClass}>
-          View media
-        </Link>
+        {planHasFeature(plan, "photoGallery") && (
+          <Link href={`/memorial/${memorial.slug}#media`} className={linkClass}>
+            View media
+          </Link>
+        )}
         {planHasFeature(plan, "history") && (
           <Link
             href={`/dashboard/memorials/${memorial.memorialId}/history`}

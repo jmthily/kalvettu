@@ -9,10 +9,14 @@ import { RespondInviteDto } from './dto/respond-invite.dto';
 import { SendFamilyInviteDto } from './dto/send-family-invite.dto';
 import { SendFamilyEditorInviteDto } from './dto/send-family-editor-invite.dto';
 import { SendFriendInviteDto } from './dto/send-friend-invite.dto';
+import { EntitlementsService } from '../billing/entitlements/entitlements.service';
 
 @Controller()
 export class InvitesController {
-  constructor(private readonly invites: InvitesService) {}
+  constructor(
+    private readonly invites: InvitesService,
+    private readonly entitlements: EntitlementsService,
+  ) {}
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Post('profiles/:profileId/share-links')
@@ -32,19 +36,21 @@ export class InvitesController {
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Post('profiles/:profileId/people/:personId/invite')
-  sendInviteByPerson(
+  async sendInviteByPerson(
     @Param('profileId') profileId: string,
     @Param('personId') personId: string,
   ) {
+    await this.entitlements.requireFeature(profileId, 'familyInvites');
     return this.invites.sendFamilyInvite(profileId, { personId });
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Post('profiles/:profileId/invites/family')
-  sendFamilyInvite(
+  async sendFamilyInvite(
     @Param('profileId') profileId: string,
     @Body() dto: SendFamilyInviteDto,
   ) {
+    await this.entitlements.requireFeature(profileId, 'familyInvites');
     return this.invites.sendFamilyInvite(profileId, {
       personId: dto.personId,
       email: dto.email,
@@ -54,10 +60,11 @@ export class InvitesController {
   /** Invite an email to edit a tree person (+ optional children). */
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Post('profiles/:profileId/invites/family-editor')
-  sendFamilyEditorInvite(
+  async sendFamilyEditorInvite(
     @Param('profileId') profileId: string,
     @Body() dto: SendFamilyEditorInviteDto,
   ) {
+    await this.entitlements.requireFeature(profileId, 'familyInvites');
     return this.invites.sendFamilyEditorInvite(profileId, {
       email: dto.email,
       rootPersonId: dto.rootPersonId,
@@ -69,10 +76,11 @@ export class InvitesController {
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Post('memorials/:memorialId/invites/family-editor')
-  sendFamilyEditorInviteMemorial(
+  async sendFamilyEditorInviteMemorial(
     @Param('memorialId') memorialId: string,
     @Body() dto: SendFamilyEditorInviteDto,
   ) {
+    await this.entitlements.requireFeature(memorialId, 'familyInvites');
     return this.invites.sendFamilyEditorInvite(memorialId, {
       email: dto.email,
       rootPersonId: dto.rootPersonId,
@@ -84,10 +92,11 @@ export class InvitesController {
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Post('profiles/:profileId/invites/friend')
-  sendFriendInvite(
+  async sendFriendInvite(
     @Param('profileId') profileId: string,
     @Body() dto: SendFriendInviteDto,
   ) {
+    await this.entitlements.requireFeature(profileId, 'familyInvites');
     return this.invites.sendFriendInvite(profileId, dto.email, dto.inviteeName);
   }
 

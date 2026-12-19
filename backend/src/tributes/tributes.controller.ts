@@ -34,6 +34,7 @@ import {
   TributeImageConfirmDto,
   TributeImagePresignDto,
 } from './dto/tribute-image.dto';
+import { EntitlementsService } from '../billing/entitlements/entitlements.service';
 
 const MAX_TRIBUTE_IMAGES = 3;
 const MAX_TRIBUTE_AV = 2;
@@ -60,6 +61,7 @@ export class MemorialTributesController {
     private readonly profiles: ProfilesService,
     private readonly s3: S3Service,
     private readonly history: HistoryService,
+    private readonly entitlements: EntitlementsService,
   ) {}
 
   private async assertPublicMemorial(memorialId: string) {
@@ -147,6 +149,11 @@ export class MemorialTributesController {
     @CurrentUser() user?: AuthUserPayload,
   ) {
     await this.assertCanUploadTributeMedia(memorialId, user);
+    const inferredType = this.s3.resolveMediaType(
+      dto.mediaType,
+      dto.contentType.split(';')[0].trim().toLowerCase(),
+    );
+    await this.entitlements.requireTributeUpload(memorialId, inferredType);
     // Strip codec params so S3 signature Content-Type matches the browser PUT.
     const contentType = dto.contentType.split(';')[0].trim().toLowerCase();
     // Always derive from MIME when possible so voice/video are never rejected as photo.
@@ -186,6 +193,7 @@ export class MemorialTributesController {
     @CurrentUser() user?: AuthUserPayload,
   ) {
     assertTributeMediaLimits(dto.message);
+    await this.entitlements.requireTributeContent(memorialId, dto.message);
     const story = await this.stories.create(
       memorialId,
       user?.sub,
@@ -221,6 +229,7 @@ export class MemorialTributesController {
     @CurrentUser() user: AuthUserPayload,
   ) {
     assertTributeMediaLimits(dto.message);
+    await this.entitlements.requireTributeContent(memorialId, dto.message);
     const story = await this.stories.create(
       memorialId,
       user.sub,
@@ -252,6 +261,7 @@ export class TributesActionController {
     private readonly stories: StoriesService,
     private readonly s3: S3Service,
     private readonly history: HistoryService,
+    private readonly entitlements: EntitlementsService,
   ) {}
 
   private async toTributeResolved(story: StoryRecord) {
@@ -273,7 +283,10 @@ export class TributesActionController {
     @Param('tributeId') tributeId: string,
     @Body() dto: UpdateTributeDto,
   ) {
-    if (dto.message != null) assertTributeMediaLimits(dto.message);
+    if (dto.message != null) {
+      assertTributeMediaLimits(dto.message);
+      await this.entitlements.requireTributeContent(dto.memorialId, dto.message);
+    }
     const message =
       dto.message != null
         ? normalizeTributeHtmlForStorage(dto.message)

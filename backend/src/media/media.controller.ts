@@ -17,6 +17,7 @@ import { RequirePermission } from '../common/require-permission.decorator';
 import { CurrentUser } from '../auth/user.decorator';
 import type { AuthUserPayload } from '../common/types';
 import { ApproveMediaDto, ConfirmUploadDto, PresignUploadDto } from './dto/media.dto';
+import { EntitlementsService } from '../billing/entitlements/entitlements.service';
 
 @Controller('profiles/:profileId/media')
 @RequirePermission('media')
@@ -24,7 +25,24 @@ export class MediaController {
   constructor(
     private readonly media: MediaService,
     private readonly history: HistoryService,
+    private readonly entitlements: EntitlementsService,
   ) {}
+
+  private async assertGalleryWrite(
+    profileId: string,
+    mediaType: string,
+    fileSize?: number,
+  ) {
+    const items = await this.media.list(profileId);
+    const currentGalleryCount = items.filter((m) => m.mediaType === 'photo')
+      .length;
+    await this.entitlements.requireGalleryUpload(
+      profileId,
+      mediaType,
+      currentGalleryCount,
+      fileSize,
+    );
+  }
 
   @Get('public')
   listPublic(@Param('profileId') profileId: string) {
@@ -39,7 +57,11 @@ export class MediaController {
 
   @UseGuards(AdminAuthGuard, ContributorGuard)
   @Post('presign')
-  presign(@Param('profileId') profileId: string, @Body() dto: PresignUploadDto) {
+  async presign(
+    @Param('profileId') profileId: string,
+    @Body() dto: PresignUploadDto,
+  ) {
+    await this.assertGalleryWrite(profileId, dto.mediaType, dto.fileSize);
     return this.media.presignUpload(profileId, dto);
   }
 
@@ -50,6 +72,7 @@ export class MediaController {
     @CurrentUser() user: AuthUserPayload,
     @Body() dto: ConfirmUploadDto,
   ) {
+    await this.assertGalleryWrite(profileId, dto.mediaType, dto.fileSize);
     const item = await this.media.confirmUpload(profileId, user.sub, dto);
     await this.history.record({
       memorialId: profileId,

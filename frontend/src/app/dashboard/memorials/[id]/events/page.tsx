@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
+import { PlanFeatureGate } from "@/components/PlanFeatureGate";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
 import { formatDate } from "@/lib/utils";
 import { fileExtension } from "@/lib/file-hash";
@@ -445,13 +446,20 @@ export default function MemorialEventsPage() {
         </Link>
       </div>
 
-      <MemorialAdminTabs memorialId={id} active="events" />
+      <MemorialAdminTabs memorialId={id} active="events" plan={memorial?.plan} />
 
       <SectionTitle
         title={memorial ? `Events — ${memorial.fullName}` : "Events"}
         subtitle="Create remembrance events, attach photos, collect RSVPs, auto-reminders, WhatsApp share, and CSV export"
       />
 
+      <PlanFeatureGate
+        memorialId={id}
+        plan={memorial?.plan}
+        ready={Boolean(memorial)}
+        feature="events"
+        title="Events need a higher plan"
+      >
       {error && (
         <p ref={errorRef} className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
           {error}
@@ -953,6 +961,7 @@ export default function MemorialEventsPage() {
           onIndexChange={(index) => setLightbox((prev) => (prev ? { ...prev, index } : prev))}
         />
       )}
+      </PlanFeatureGate>
     </div>
   );
 }

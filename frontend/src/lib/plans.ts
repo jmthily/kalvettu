@@ -82,15 +82,15 @@ export const BILLING_FEATURE_FLAGS = {
 export const PLANS: Record<PlanId, PlanDefinition> = {
   free: {
     id: "free",
-    name: "Free",
-    nameTa: "இலவசம்",
-    tagline: "Basic remembrance — free forever",
+    name: "Remembrance",
+    nameTa: "நினைவுகள்",
+    tagline: "Basic memorial — free forever",
     priceAnnualUsd: 0,
     priceOneTimeUsd: 0,
-    priceLabelAnnual: "Free",
-    priceLabelOneTime: "Free",
-    billingNoteAnnual: "Free forever while Kalvettu operates",
-    billingNoteOneTime: "Free forever while Kalvettu operates",
+    priceLabelAnnual: "FREE",
+    priceLabelOneTime: "FREE",
+    billingNoteAnnual: "Forever",
+    billingNoteOneTime: "Forever",
     hostingYears: 0,
     maxMemorials: 1,
     maxAdmins: 1,
@@ -102,12 +102,12 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     active: true,
     features: ["careReview", "multiChildAdd", "bookPreviewBasic", "dataExport"],
     highlights: [
-      "Public memorial page",
-      "Biography & profile photo",
+      "Profile portrait",
+      "Life biography",
       "Written tributes",
-      "Basic family tree (up to 10)",
-      "Care gestures",
-      "Privacy settings & permanent URL",
+      "Memorial gestures",
+      "10 family tree members",
+      "1 memorial",
     ],
   },
   family: {
@@ -148,7 +148,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
       "dataExport",
     ],
     highlights: [
-      "Everything in Free",
+      "Everything in Remembrance",
       "Photo gallery & AV tributes",
       "Events, RSVP & venue QR",
       "Up to 3 extra admins",
@@ -316,7 +316,7 @@ export function paymentMethodsForPlan(plan: PlanId): {
         id: "free",
         label: "No payment needed",
         description:
-          "Start with the Free remembrance page — free forever while Kalvettu operates.",
+          "Start with Remembrance — a basic memorial, free forever.",
       },
     ];
   }
@@ -352,7 +352,7 @@ export function bankPaymentDetails() {
 }
 
 export function formatPriceMinor(priceMinor: number, currency = "USD"): string {
-  if (priceMinor === 0) return "Free";
+  if (priceMinor === 0) return "FREE";
   const major = priceMinor / 100;
   const formatted =
     major % 1 === 0 ? major.toFixed(0) : major.toFixed(2);

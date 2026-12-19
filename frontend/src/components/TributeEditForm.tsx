@@ -24,6 +24,8 @@ type TributeFormProps = {
   onCancel: () => void;
   focusVoice?: boolean;
   focusMode?: "audio" | "video";
+  allowImages?: boolean;
+  allowAv?: boolean;
 };
 
 type AvAttachment = {
@@ -53,6 +55,8 @@ export function TributeForm({
   onCancel,
   focusVoice = false,
   focusMode = "audio",
+  allowImages = true,
+  allowAv = true,
 }: TributeFormProps) {
   const isCreate = !tribute;
   const initial = splitInitial(tribute?.message);
@@ -77,8 +81,20 @@ export function TributeForm({
     const hasText = stripHtml(textHtml).length > 0;
     const hasAv = attachments.length > 0;
     const hasImages = countTributeImages(textHtml) > 0;
+    if (!allowAv && hasAv) {
+      setError("Voice and video tributes need a higher plan.");
+      return;
+    }
+    if (!allowImages && hasImages) {
+      setError("Tribute images need a higher plan.");
+      return;
+    }
     if (!hasText && !hasAv && !hasImages) {
-      setError("Add a written message or attach a voice/video recording.");
+      setError(
+        allowAv
+          ? "Add a written message or attach a voice/video recording."
+          : "Add a written message."
+      );
       return;
     }
     if (countTributeImages(textHtml) > MAX_TRIBUTE_IMAGES) {
@@ -233,8 +249,7 @@ export function TributeForm({
       />
       <LocationInput value={location} onChange={setLocation} />
 
-      {/* Recorder always available — independent of written message content */}
-      {recorder}
+      {allowAv ? recorder : null}
 
       <RichTextEditor
         key={tribute?.tributeId ?? "new"}
@@ -247,6 +262,7 @@ export function TributeForm({
         initialHtml={initial.textHtml}
         onChange={setTextHtml}
         editorApiRef={editorApiRef}
+        allowImages={allowImages}
         required={false}
         placeholder={
           isCreate

@@ -33,6 +33,8 @@ type RichTextEditorProps = {
   required?: boolean;
   /** Optional imperative handle for attaching recorded media HTML. */
   editorApiRef?: MutableRefObject<RichTextEditorHandle | null>;
+  /** Remembrance memorials allow written tributes only. */
+  allowImages?: boolean;
 };
 
 function fileExtension(name: string): string {
@@ -76,6 +78,7 @@ export function RichTextEditor({
   placeholder = "Share a story, blessing, or message…",
   required,
   editorApiRef,
+  allowImages = true,
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const urlToKeyRef = useRef<Map<string, string>>(new Map());
@@ -448,6 +451,7 @@ export function RichTextEditor({
           <ToolbarButton label="Insert link" onClick={insertLink}>
             🔗
           </ToolbarButton>
+          {allowImages && (
           <label
             title={`Insert image (max ${MAX_TRIBUTE_IMAGES})`}
             className={`rounded px-2 py-1 text-sm text-stone-600 hover:bg-white ${
@@ -466,6 +470,7 @@ export function RichTextEditor({
               onChange={handleImageUpload}
             />
           </label>
+          )}
           <ToolbarButton
             label="Clear formatting"
             onClick={() => applyFormat("removeFormat")}
@@ -538,11 +543,14 @@ export function RichTextEditor({
 
       <p className="mt-1 text-xs text-stone-500">
         Select text to change size or colour. Pasted white text is cleaned
-        automatically. Up to {MAX_TRIBUTE_IMAGES} images
-        {imageCount > 0 ? ` · ${imageCount} used` : ""}
-        {" · "}
-        up to {MAX_TRIBUTE_AV} voice/video clips
-        {avCount > 0 ? ` · ${avCount} used` : ""}
+        automatically.
+        {allowImages
+          ? ` Up to ${MAX_TRIBUTE_IMAGES} images${
+              imageCount > 0 ? ` · ${imageCount} used` : ""
+            } · up to ${MAX_TRIBUTE_AV} voice/video clips${
+              avCount > 0 ? ` · ${avCount} used` : ""
+            }`
+          : " Written tributes only on this memorial."}
       </p>
       {uploadError && <p className="mt-1 text-xs text-red-600">{uploadError}</p>}
       {required && isEmpty && (

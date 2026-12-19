@@ -13,11 +13,15 @@ import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
 import { RequirePermission } from '../common/require-permission.decorator';
 import { CreatePersonDto, UpdatePersonDto } from './dto/person.dto';
+import { EntitlementsService } from '../billing/entitlements/entitlements.service';
 
 @Controller('profiles/:profileId/people')
 @RequirePermission('family')
 export class PeopleController {
-  constructor(private readonly people: PeopleService) {}
+  constructor(
+    private readonly people: PeopleService,
+    private readonly entitlements: EntitlementsService,
+  ) {}
 
   @Get('public')
   listPublic(@Param('profileId') profileId: string) {
@@ -32,7 +36,16 @@ export class PeopleController {
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Post()
-  create(@Param('profileId') profileId: string, @Body() dto: CreatePersonDto) {
+  async create(
+    @Param('profileId') profileId: string,
+    @Body() dto: CreatePersonDto,
+  ) {
+    const people = await this.people.list(profileId);
+    await this.entitlements.requireFamilyTreeCapacity(
+      profileId,
+      people.length,
+      1,
+    );
     return this.people.create(profileId, dto);
   }
 

@@ -18,10 +18,26 @@ import { RequirePermission } from '../common/require-permission.decorator';
 import { CurrentUser } from '../auth/user.decorator';
 import type { AuthUserPayload } from '../common/types';
 import { ApproveStoryDto, CreateStoryDto } from './dto/story.dto';
+import { EntitlementsService } from '../billing/entitlements/entitlements.service';
 
 @Controller('profiles/:profileId/stories')
 export class StoriesController {
-  constructor(private readonly stories: StoriesService) {}
+  constructor(
+    private readonly stories: StoriesService,
+    private readonly entitlements: EntitlementsService,
+  ) {}
+
+  private async assertStoryContent(profileId: string, dto: CreateStoryDto) {
+    const message = dto.message ?? dto.content ?? '';
+    if (dto.storyType === 'care') {
+      await this.entitlements.requireFeature(profileId, 'careGestures');
+      return;
+    }
+    await this.entitlements.requireTributeContent(profileId, message);
+    if (dto.mediaUrl) {
+      await this.entitlements.requireTributeUpload(profileId, 'photo');
+    }
+  }
 
   @Get('public')
   listPublic(@Param('profileId') profileId: string) {
@@ -37,22 +53,24 @@ export class StoriesController {
 
   @UseGuards(OptionalAuthGuard)
   @Post('public-tribute')
-  publicTribute(
+  async publicTribute(
     @Param('profileId') profileId: string,
     @Body() dto: CreateStoryDto,
     @CurrentUser() user?: AuthUserPayload,
   ) {
+    await this.assertStoryContent(profileId, dto);
     return this.stories.create(profileId, user?.sub, dto, false);
   }
 
   @UseGuards(AdminAuthGuard, TributeContributorGuard)
   @RequirePermission('tributes')
   @Post()
-  create(
+  async create(
     @Param('profileId') profileId: string,
     @CurrentUser() user: AuthUserPayload,
     @Body() dto: CreateStoryDto,
   ) {
+    await this.assertStoryContent(profileId, dto);
     return this.stories.create(profileId, user.sub, dto, false);
   }
 

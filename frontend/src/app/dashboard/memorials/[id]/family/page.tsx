@@ -26,6 +26,7 @@ import { FamilyTreeTileForm } from "@/components/FamilyTreeTileForm";
 import { FamilyMemberBirthOrderControl } from "@/components/FamilyMemberBirthOrderControl";
 import { MemorialSiblingOrderControl } from "@/components/MemorialSiblingOrderControl";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
+import { getPlan } from "@/lib/plans";
 import type { FamilyMember, FamilyTreeExport, Memorial } from "@/lib/types";
 
 type PersonFormData = {
@@ -132,6 +133,12 @@ export default function MemorialFamilyPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const treeLimit = memorial
+    ? getPlan(memorial.plan).maxFamilyTreeMembers
+    : Number.POSITIVE_INFINITY;
+  const atTreeLimit = people.length >= treeLimit;
+  const allowFamilyInvites = memorial?.plan !== "free";
 
   useEffect(() => {
     if (memorial && people.length === 0 && !showForm) {
@@ -436,14 +443,20 @@ export default function MemorialFamilyPage() {
         ← Back to memorials
       </Link>
 
-      <MemorialAdminTabs memorialId={id} active="family" />
+      <MemorialAdminTabs memorialId={id} active="family" plan={memorial?.plan} />
+      {memorial && (
+        <p className="mb-3 text-sm text-stone-600">
+          Family tree: {people.length} of {treeLimit} members
+          {atTreeLimit ? " — upgrade to add more." : ""}
+        </p>
+      )}
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <SectionTitle
           title={memorial ? `Family — ${memorial.fullName}` : "Family tree"}
           subtitle="Row 1: both sets of parents · Row 2: memorial person & partner · Row 3+: children and their families"
         />
-        {!showForm && !showWizard && (
+        {!showForm && !showWizard && !atTreeLimit && (
           <button
             type="button"
             onClick={() => {
@@ -576,7 +589,7 @@ export default function MemorialFamilyPage() {
                   </button>
                 )}
 
-                {tileContext.member && (
+                {tileContext.member && allowFamilyInvites && (
                   <div className="rounded-lg border border-stone-100 bg-stone-50 p-3">
                     <p className="text-sm font-medium text-maroon-800">
                       Invite someone to update {tileContext.fullName}
@@ -639,7 +652,7 @@ export default function MemorialFamilyPage() {
                 )}
               </div>
 
-              {tileActions.length > 0 && (
+              {tileActions.length > 0 && !atTreeLimit && (
                 <>
                   <p className="mt-5 text-xs font-medium uppercase tracking-wider text-stone-400">
                     Add family

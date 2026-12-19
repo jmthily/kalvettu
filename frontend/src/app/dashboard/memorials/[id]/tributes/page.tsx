@@ -10,6 +10,7 @@ import { formatDate } from "@/lib/utils";
 import { TributeContent } from "@/components/TributeContent";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { mergeTributeHtml, splitTributeAv } from "@/lib/tribute-html";
+import { getPlan, planHasFeature } from "@/lib/plans";
 import type { Memorial, Tribute } from "@/lib/types";
 
 function sortTributes(tributes: Tribute[]): Tribute[] {
@@ -36,6 +37,12 @@ export default function MemorialTributesPage() {
   const [createFocusMode, setCreateFocusMode] = useState<"audio" | "video">("audio");
   const [savingOrder, setSavingOrder] = useState(false);
   const [orderDirty, setOrderDirty] = useState(false);
+  const allowTributeMedia = memorial
+    ? planHasFeature(memorial.plan, "tributeMediaFull")
+    : false;
+  const allowTributeImages = memorial
+    ? getPlan(memorial.plan).maxTributeImages > 0
+    : false;
 
   const load = useCallback(() => {
     Promise.all([api.memorials.get(id), api.tributes.list(id)])
@@ -260,6 +267,7 @@ export default function MemorialTributesPage() {
           >
             + Add tribute
           </button>
+          {allowTributeMedia && (
           <button
             type="button"
             onClick={() => openCreate(true)}
@@ -267,6 +275,7 @@ export default function MemorialTributesPage() {
           >
             🎙 Voice a new tribute
           </button>
+          )}
         </div>
       )}
 
@@ -280,8 +289,10 @@ export default function MemorialTributesPage() {
           </p>
           <TributeForm
             memorialId={id}
-            focusVoice={createFocusVoice}
+            focusVoice={createFocusVoice && allowTributeMedia}
             focusMode={createFocusMode}
+            allowImages={allowTributeImages}
+            allowAv={allowTributeMedia}
             onSaved={handleEditSaved}
             onCancel={() => {
               setShowCreateForm(false);
@@ -324,6 +335,8 @@ export default function MemorialTributesPage() {
                         tribute={t}
                         focusVoice={editFocusVoice}
                         focusMode={editFocusMode}
+                        allowImages={allowTributeImages}
+                        allowAv={allowTributeMedia}
                         onSaved={handleEditSaved}
                         onCancel={() => {
                           setEditingId(null);
@@ -441,6 +454,8 @@ export default function MemorialTributesPage() {
                         tribute={t}
                         focusVoice={editFocusVoice}
                         focusMode={editFocusMode}
+                        allowImages={allowTributeImages}
+                        allowAv={allowTributeMedia}
                         onSaved={handleEditSaved}
                         onCancel={() => {
                           setEditingId(null);

@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
+import { PlanFeatureGate } from "@/components/PlanFeatureGate";
 import { fileExtension, sha256Hex } from "@/lib/file-hash";
 import { isBookCoverPhoto } from "@/lib/book-cover";
 import type { MediaItem, Memorial } from "@/lib/types";
@@ -201,13 +202,20 @@ export default function MemorialPhotosPage() {
         </Link>
       </div>
 
-      <MemorialAdminTabs memorialId={id} active="photos" />
+      <MemorialAdminTabs memorialId={id} active="photos" plan={memorial?.plan} />
 
       <SectionTitle
         title={memorial ? `Media — ${memorial.fullName}` : "Media"}
         subtitle="Upload photos, videos, or voice recordings. New items need approval before they appear on the public memorial."
       />
 
+      <PlanFeatureGate
+        memorialId={id}
+        plan={memorial?.plan}
+        ready={Boolean(memorial)}
+        feature="photoGallery"
+        title="Media gallery needs a higher plan"
+      >
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
       {message && <p className="mt-4 text-sm text-green-700">{message}</p>}
 
@@ -304,6 +312,7 @@ export default function MemorialPhotosPage() {
           </div>
         )}
       </section>
+      </PlanFeatureGate>
     </div>
   );
 }

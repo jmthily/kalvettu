@@ -21,6 +21,7 @@ import {
 } from "@/lib/tribute-html";
 import { transcriptToHtml } from "@/lib/speech-transcript";
 import type { Memorial } from "@/lib/types";
+import { getPlan, planHasFeature } from "@/lib/plans";
 
 type AvAttachment = {
   storageHtml: string;
@@ -74,8 +75,22 @@ function ContributeForm() {
     const hasText = stripHtml(textHtml).length > 0;
     const hasAv = attachments.length > 0;
     const hasImages = countTributeImages(textHtml) > 0;
+    const allowAvSubmit = planHasFeature(memorial.plan, "tributeMediaFull");
+    const allowImagesSubmit = getPlan(memorial.plan).maxTributeImages > 0;
+    if (!allowAvSubmit && hasAv) {
+      setError("This memorial accepts written tributes only.");
+      return;
+    }
+    if (!allowImagesSubmit && hasImages) {
+      setError("This memorial accepts written tributes only.");
+      return;
+    }
     if (!hasText && !hasAv && !hasImages) {
-      setError("Please write your memory or attach a voice/video recording.");
+      setError(
+        allowAvSubmit
+          ? "Please write your memory or attach a voice/video recording."
+          : "Please write your memory."
+      );
       return;
     }
     if (countTributeImages(textHtml) > MAX_TRIBUTE_IMAGES) {
@@ -170,7 +185,10 @@ function ContributeForm() {
     );
   }
 
-  const recorder = (
+  const allowAv = planHasFeature(memorial.plan, "tributeMediaFull");
+  const allowImages = getPlan(memorial.plan).maxTributeImages > 0;
+
+  const recorder = allowAv ? (
     <div className="space-y-3">
       <TributeMediaRecorder
         memorialId={memorial.memorialId}
@@ -218,7 +236,7 @@ function ContributeForm() {
         </div>
       )}
     </div>
-  );
+  ) : null;
 
   return (
     <div className="flex min-h-screen flex-col bg-cream-50">
@@ -240,12 +258,14 @@ function ContributeForm() {
             <span className="text-stone-700">Share a memory</span>
           </nav>
           <h1 className="mt-4 break-words font-serif text-xl text-maroon-800 sm:text-2xl">
-            {voiceFirst
+            {voiceFirst && allowAv
               ? `Voice a memory of ${memorial.fullName}`
               : `Share a memory of ${memorial.fullName}`}
           </h1>
           <p className="mt-2 text-sm text-stone-600">
-            {voiceFirst
+            {!allowAv
+              ? "Write a tribute. It appears after family approval."
+              : voiceFirst
               ? "Record a voice or video memory — choose the spoken language for transcription. Typing is optional."
               : "Write a tribute, record your voice or video, or both. Voice and video appear after family approval."}
           </p>
@@ -268,6 +288,7 @@ function ContributeForm() {
             {voiceFirst && recorder}
             <RichTextEditor
               memorialId={memorial.memorialId}
+              allowImages={allowImages}
               onChange={setTextHtml}
               editorApiRef={editorApiRef}
               label={

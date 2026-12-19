@@ -35,6 +35,7 @@ import {
   PersonPhotoConfirmDto,
   PersonPhotoPresignDto,
 } from './dto/person-photo.dto';
+import { EntitlementsService } from '../billing/entitlements/entitlements.service';
 
 const S3_PHOTO_PREFIX = 's3:';
 
@@ -47,7 +48,17 @@ export class MemorialPeopleController {
     private readonly contributors: ContributorsService,
     private readonly history: HistoryService,
     private readonly s3: S3Service,
+    private readonly entitlements: EntitlementsService,
   ) {}
+
+  private async assertTreeRoom(memorialId: string, additional = 1) {
+    const people = await this.people.list(memorialId);
+    await this.entitlements.requireFamilyTreeCapacity(
+      memorialId,
+      people.length,
+      additional,
+    );
+  }
 
   private async toFamilyMemberWithPhoto(person: PersonRecord) {
     const dto = toFamilyMember(person);
@@ -129,6 +140,12 @@ export class MemorialPeopleController {
     if (!memorial) throw new NotFoundException('Memorial not found');
 
     const mode = dto.mode ?? 'merge';
+    const incoming = Array.isArray(dto.tree?.people) ? dto.tree.people.length : 0;
+    if (mode === 'replace') {
+      await this.entitlements.requireFamilyTreeCapacity(memorialId, 0, incoming);
+    } else {
+      await this.assertTreeRoom(memorialId, incoming);
+    }
     const result = await this.people.importFamilyTree(
       memorialId,
       dto.tree,
@@ -181,6 +198,7 @@ export class MemorialPeopleController {
     @Param('memorialId') memorialId: string,
     @Body() dto: CreatePersonDto,
   ) {
+    await this.assertTreeRoom(memorialId, 1);
     const person = await this.people.create(memorialId, dto);
     await this.history.record({
       memorialId,
