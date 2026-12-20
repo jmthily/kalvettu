@@ -49,6 +49,36 @@ describe('standalone coverage', () => {
     ).toBe(false);
   });
 
+  it('treats Family events as covering remembrance invitations', () => {
+    expect(
+      memorialAlreadyHasStandalone(
+        product('standalone_day31_invitation'),
+        FAMILY_FEATURES,
+      ),
+    ).toBe(true);
+    expect(
+      memorialAlreadyHasStandalone(
+        product('standalone_anniversary_invitation'),
+        FAMILY_FEATURES,
+      ),
+    ).toBe(true);
+  });
+
+  it('lets Remembrance buy a 31st-day invitation without unlocking annual invitations', () => {
+    expect(
+      memorialAlreadyHasStandalone(product('standalone_day31_invitation'), [
+        ...FREE_FEATURES,
+        'day31Invitation',
+      ]),
+    ).toBe(true);
+    expect(
+      memorialAlreadyHasStandalone(
+        product('standalone_anniversary_invitation'),
+        [...FREE_FEATURES, 'day31Invitation'],
+      ),
+    ).toBe(false);
+  });
+
   it('does not treat extra storage as already included', () => {
     expect(
       memorialAlreadyHasStandalone(

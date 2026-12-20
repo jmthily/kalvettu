@@ -97,7 +97,7 @@ export class EventsController {
     @Param('memorialId') memorialId: string,
     @Body() dto: CreateEventDto,
   ) {
-    await this.entitlements.requireFeature(memorialId, 'events');
+    await this.entitlements.requireEventAccess(memorialId, dto.eventType);
     const row = await this.events.create(
       memorialId,
       user.email ?? user.sub,
@@ -123,7 +123,11 @@ export class EventsController {
     @Param('eventId') eventId: string,
     @Body() dto: UpdateEventDto,
   ) {
-    await this.entitlements.requireFeature(memorialId, 'events');
+    const existing = await this.events.get(memorialId, eventId);
+    await this.entitlements.requireEventAccess(
+      memorialId,
+      dto.eventType ?? existing.eventType,
+    );
     const row = await this.events.update(memorialId, eventId, dto);
     await this.history.record({
       memorialId,
@@ -144,7 +148,8 @@ export class EventsController {
     @Param('memorialId') memorialId: string,
     @Param('eventId') eventId: string,
   ) {
-    await this.entitlements.requireFeature(memorialId, 'events');
+    const existing = await this.events.get(memorialId, eventId);
+    await this.entitlements.requireEventAccess(memorialId, existing.eventType);
     await this.events.remove(memorialId, eventId);
     await this.history.record({
       memorialId,
@@ -165,8 +170,8 @@ export class EventsController {
     @Param('eventId') eventId: string,
     @Body() dto: EventPhotoPresignDto,
   ) {
-    await this.entitlements.requireFeature(memorialId, 'events');
-    await this.events.get(memorialId, eventId);
+    const existing = await this.events.get(memorialId, eventId);
+    await this.entitlements.requireEventAccess(memorialId, existing.eventType);
     this.s3.validateUpload('photo', dto.contentType, dto.fileSize);
     const photoId = newId();
     const fileKey = this.s3.buildEventPhotoKey(
@@ -188,7 +193,8 @@ export class EventsController {
     @Param('eventId') eventId: string,
     @Body() dto: EventPhotoConfirmDto,
   ) {
-    await this.entitlements.requireFeature(memorialId, 'events');
+    const existing = await this.events.get(memorialId, eventId);
+    await this.entitlements.requireEventAccess(memorialId, existing.eventType);
     const expectedPrefix = `profiles/${memorialId}/events/${eventId}/photos/`;
     if (!dto.fileKey.startsWith(expectedPrefix)) {
       throw new BadRequestException('Invalid event photo key');
@@ -214,7 +220,8 @@ export class EventsController {
     @Param('eventId') eventId: string,
     @Body() dto: EventPhotoRemoveDto,
   ) {
-    await this.entitlements.requireFeature(memorialId, 'events');
+    const existing = await this.events.get(memorialId, eventId);
+    await this.entitlements.requireEventAccess(memorialId, existing.eventType);
     const expectedPrefix = `profiles/${memorialId}/events/${eventId}/photos/`;
     const key = dto.fileKey.startsWith(S3_PHOTO_PREFIX)
       ? dto.fileKey.slice(S3_PHOTO_PREFIX.length)
@@ -245,7 +252,8 @@ export class EventsController {
     @Param('eventId') eventId: string,
     @Body() dto: RSVPDto,
   ) {
-    await this.entitlements.requireFeature(memorialId, 'events');
+    const existing = await this.events.get(memorialId, eventId);
+    await this.entitlements.requireEventAccess(memorialId, existing.eventType);
     await this.assertPublicMemorial(memorialId);
     const row = await this.events.rsvp(memorialId, eventId, dto);
     await this.history.record({
@@ -292,7 +300,8 @@ export class EventsController {
     @Param('eventId') eventId: string,
     @Body() dto: SendReminderDto,
   ) {
-    await this.entitlements.requireFeature(memorialId, 'events');
+    const existing = await this.events.get(memorialId, eventId);
+    await this.entitlements.requireEventAccess(memorialId, existing.eventType);
     const profile = await this.profiles.findById(memorialId);
     if (!profile) throw new NotFoundException('Memorial not found');
     const event = await this.events.get(memorialId, eventId);

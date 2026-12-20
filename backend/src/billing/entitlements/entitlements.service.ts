@@ -26,6 +26,7 @@ import {
   assertExtraAdminAllowed,
   assertFamilyTreeCapacity,
   assertGalleryUploadAllowed,
+  assertEventTypeAccess,
   assertTributeContentAllowed,
   assertTributeUploadAllowed,
   BOOK_UPDATE_FIELDS,
@@ -97,6 +98,15 @@ export class EntitlementsService {
     const profile = await this.getProfile(memorialId);
     const ent = await this.getEffectiveEntitlements(profile);
     this.assertFeatureAccess(ent, feature);
+    return ent;
+  }
+
+  async requireEventAccess(
+    memorialId: string,
+    eventType?: string,
+  ): Promise<EffectiveEntitlements> {
+    const ent = await this.getEffectiveEntitlementsById(memorialId);
+    assertEventTypeAccess(ent, eventType);
     return ent;
   }
 

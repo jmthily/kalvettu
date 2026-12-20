@@ -45,6 +45,14 @@ describe('recommendPackageForStandalones', () => {
     expect(result.recommendation?.hostingYears).toBe(10);
   });
 
+  it('lets Family cover a 31st-day invitation because events are included', () => {
+    const family = catalogue.products.find((p) => p.productId === 'pkg_family')!;
+    const invite = catalogue.products.find(
+      (p) => p.productId === 'standalone_day31_invitation',
+    )!;
+    expect(packageCoversStandalone(family, invite)).toBe(true);
+  });
+
   it('lets Family cover a premium death notice', () => {
     const family = catalogue.products.find((p) => p.productId === 'pkg_family')!;
     const death = catalogue.products.find(

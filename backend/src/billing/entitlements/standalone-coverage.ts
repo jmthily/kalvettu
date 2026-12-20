@@ -24,11 +24,30 @@ function standalonePrice(product: CatalogueProduct): number {
   return product.prices.oneTime?.priceMinor ?? 0;
 }
 
-/** Extra storage and assisted services stay payable even when a package has base limits. */
+/** Extra storage, tree add-ons, assisted, and quoted physical work stay payable. */
 export function isAlwaysPayableStandalone(product: CatalogueProduct): boolean {
   if (product.kind !== 'standalone') return false;
+  if (product.quoteOnly || product.comingSoon) return false;
   if (product.features.length > 0) return false;
   return true;
+}
+
+/** Package `events` also covers the 31st-day and anniversary invitation standalones. */
+export function featuresSatisfyStandalone(
+  productFeatures: FeatureKey[],
+  ownedFeatures: FeatureKey[],
+): boolean {
+  if (productFeatures.length === 0) return false;
+  return productFeatures.every((feature) => {
+    if (ownedFeatures.includes(feature)) return true;
+    if (
+      (feature === 'day31Invitation' || feature === 'anniversaryInvitation') &&
+      ownedFeatures.includes('events')
+    ) {
+      return true;
+    }
+    return false;
+  });
 }
 
 /**
@@ -42,7 +61,7 @@ export function memorialAlreadyHasStandalone(
   if (product.kind !== 'standalone') return false;
   if (isAlwaysPayableStandalone(product)) return false;
   if (product.features.length === 0) return false;
-  return product.features.every((feature) => ownedFeatures.includes(feature));
+  return featuresSatisfyStandalone(product.features, ownedFeatures);
 }
 
 export function coverageForStandalone(
@@ -87,8 +106,9 @@ export function coverageForStandalone(
     };
   }
 
-  const fromPackage = product.features.every((feature) =>
-    packageFeatures.includes(feature),
+  const fromPackage = featuresSatisfyStandalone(
+    product.features,
+    packageFeatures,
   );
   return {
     productId: product.productId,

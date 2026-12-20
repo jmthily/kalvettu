@@ -19,6 +19,8 @@ type StandaloneOption = {
   priceMinor: number;
   active: boolean;
   comingSoon?: boolean;
+  priceFrom?: boolean;
+  quoteOnly?: boolean;
 };
 
 type UpgradeOption = {
@@ -171,6 +173,8 @@ export default function MemorialBillingPage() {
             ),
             active: Boolean(s.active),
             comingSoon: Boolean(s.comingSoon),
+            priceFrom: Boolean(s.priceFrom),
+            quoteOnly: Boolean(s.quoteOnly),
           }))
           .filter((s) => s.productId && (s.active || s.comingSoon));
         setStandalones(items.filter((s) => !s.productId.startsWith("assisted_")));
@@ -469,7 +473,9 @@ export default function MemorialBillingPage() {
                             ? coverage?.reason === "already_purchased"
                               ? "Already purchased · no extra charge"
                               : `Included in ${planDef.name} · no extra charge`
-                            : formatUsd(s.priceMinor)}
+                            : s.quoteOnly
+                              ? "Quotation"
+                              : `${s.priceFrom ? "from " : ""}${formatUsd(s.priceMinor)}`}
                           {s.comingSoon ? " · coming soon" : ""}
                         </span>
                       </span>

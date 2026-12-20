@@ -42,6 +42,8 @@ function publicProduct(p: CatalogueProduct) {
     features: p.features,
     active: p.active,
     comingSoon: p.comingSoon ?? false,
+    priceFrom: p.priceFrom ?? false,
+    quoteOnly: p.quoteOnly ?? false,
     recommended: p.recommended ?? false,
     displayOrder: p.displayOrder,
   };

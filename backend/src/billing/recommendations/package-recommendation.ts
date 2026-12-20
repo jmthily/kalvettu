@@ -8,7 +8,10 @@ import {
   type PlanLimits,
   type ProductCatalogueV2,
 } from '../catalogue/product-catalogue.v2';
-import { memorialAlreadyHasStandalone } from '../entitlements/standalone-coverage';
+import {
+  featuresSatisfyStandalone,
+  memorialAlreadyHasStandalone,
+} from '../entitlements/standalone-coverage';
 
 export type RecommendationContext = {
   /** Memorial plan already owned; only higher packages are suggested. */
@@ -57,21 +60,17 @@ function standalonePrice(product: CatalogueProduct): number {
   return product.prices.oneTime?.priceMinor ?? 0;
 }
 
-function packageHasFeature(
-  pkg: CatalogueProduct,
-  feature: FeatureKey,
-): boolean {
-  return pkg.features.includes(feature);
-}
-
 /** True when the package includes every feature and limit the standalone sells. */
 export function packageCoversStandalone(
   pkg: CatalogueProduct,
   standalone: CatalogueProduct,
 ): boolean {
   if (pkg.kind !== 'package' || standalone.kind !== 'standalone') return false;
-  for (const feature of standalone.features) {
-    if (!packageHasFeature(pkg, feature)) return false;
+  if (
+    standalone.features.length > 0 &&
+    !featuresSatisfyStandalone(standalone.features, pkg.features)
+  ) {
+    return false;
   }
 
   const delta = standalone.limitDelta;

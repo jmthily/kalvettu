@@ -57,8 +57,21 @@ Legacy is not sold. Existing annual memorials keep their stored billing interval
 | Kalvettu book designer | 49.99 | 1 year |
 | Additional 1 GB storage | 9.99 | 1 year |
 | Additional 5 GB storage | 29.99 | 1 year |
+| 31st-day remembrance invitation | 4.99 | One event |
+| Annual remembrance invitation | 4.99 | One event |
+| Additional 250 family tree members | 9.99 | 10 years |
+| Voice-enabled death notice upgrade | 4.99 | 90 days, coming soon |
+| Bilingual death notice – Tamil and English | 4.99 | 90 days, coming soon |
+| Memorial QR code with downloadable poster | 9.99 | One-time, coming soon |
+| Printable memorial tribute cards | 4.99 | One-time, coming soon |
+| Downloadable Kalvettu PDF without designer access | 19.99 | One-time, coming soon |
+| Memorial slideshow | from 19.99 | One-time, coming soon |
+| Physical Kalvettu book printing | Quotation | Per book, coming soon |
+| Physical memorial QR plaque | from 19.99 | Per plaque, coming soon |
 | Personalised memorial creation | from 29.99 | One-time ops, coming soon |
 | Personalised book design | from 49.99 | One-time ops, coming soon |
+
+31st-day remembrance invitations, annual remembrance invitations, and traditional Tamil Kalvettu printing are listed because they match the community this product serves.
 
 Enable only when implemented and operational.  
 If an active package already includes the feature, **do not charge** for the standalone.

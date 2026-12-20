@@ -49,12 +49,26 @@ type StandaloneProduct = {
   };
   active: boolean;
   comingSoon?: boolean;
+  priceFrom?: boolean;
+  quoteOnly?: boolean;
 };
 
 function formatUsd(minor: number): string {
   if (minor === 0) return "FREE";
   const major = minor / 100;
   return `USD ${major % 1 === 0 ? major.toFixed(0) : major.toFixed(2)}`;
+}
+
+function formatStandalonePrice(
+  product: StandaloneProduct,
+  lang: Lang,
+  fromLabel: string,
+  quoteLabel: string
+): string {
+  if (product.quoteOnly) return quoteLabel;
+  const price = formatUsd(product.prices?.oneTime?.priceMinor ?? 0);
+  if (!product.priceFrom) return price;
+  return lang === "ta" ? `${price} ${fromLabel}` : `${fromLabel} ${price}`;
 }
 
 function formatBytes(bytes: number): string {
@@ -137,6 +151,7 @@ const copy = {
     assistanceSub:
       "Ask our team to create the memorial, book, or video with you. These services are being prepared and are not available to order yet.",
     fromPrice: "from",
+    quotation: "Quotation",
     retention:
       "After paid hosting ends: 30-day grace, then Remembrance basics remain. Premium content stays readable for a 12-month recovery window. Automatic permanent deletion is disabled until policy approval.",
     footnote:
@@ -186,6 +201,7 @@ const copy = {
     assistanceSub:
       "நினைவு, புத்தகம் அல்லது காணொளியை எங்களுடன் உருவாக்க எங்கள் குழுவை கேளுங்கள். இந்த சேவைகள் தயாராகின்றன; இப்போது ஆர்டர் செய்ய முடியாது.",
     fromPrice: "முதல்",
+    quotation: "விலைப்புள்ளி",
     retention:
       "கட்டண காலம் முடிந்த பிறகு: 30 நாள் கருணை காலம்; நினைவுகள் அடிப்படை நீடிக்கும். தானியங்கி நிரந்தர நீக்கம் அனுமதி இல்லாமல் இயங்காது.",
     footnote:
@@ -217,7 +233,8 @@ export default function PricingPage() {
         setStandalones(
           items.filter(
             (s) =>
-              s.active && !s.comingSoon && !isAssistanceProduct(s.productId)
+              !isAssistanceProduct(s.productId) &&
+              (s.active || Boolean(s.comingSoon))
           )
         );
         const assisted = items.filter((s) => isAssistanceProduct(s.productId));
@@ -598,7 +615,12 @@ export default function PricingPage() {
                           {lang === "ta" ? s.descriptionTa : s.descriptionEn}
                         </span>
                         <span className="mt-2 pl-6 text-sm text-stone-800">
-                          {formatUsd(s.prices?.oneTime?.priceMinor ?? 0)}
+                          {formatStandalonePrice(
+                            s,
+                            lang,
+                            t.fromPrice,
+                            t.quotation
+                          )}
                         </span>
                       </label>
                     </li>

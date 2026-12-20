@@ -97,6 +97,7 @@ function normalizeTime(value: string): string | undefined {
 export default function MemorialEventsPage() {
   const { id } = useParams<{ id: string }>();
   const [memorial, setMemorial] = useState<Memorial | null>(null);
+  const [eventFeatures, setEventFeatures] = useState<string[]>([]);
   const [events, setEvents] = useState<MemorialEvent[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState(empty);
@@ -115,9 +116,17 @@ export default function MemorialEventsPage() {
 
   const load = useCallback(async () => {
     try {
-      const [m, ev] = await Promise.all([api.memorials.get(id), api.events.list(id)]);
+      const [m, ev, ent] = await Promise.all([
+        api.memorials.get(id),
+        api.events.list(id),
+        api.billing.entitlements(id).catch(() => null),
+      ]);
       setMemorial(m);
       setEvents(ev);
+      const features = Array.isArray(ent?.features)
+        ? (ent.features as string[])
+        : [];
+      setEventFeatures(features);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load events");
     }
@@ -126,6 +135,24 @@ export default function MemorialEventsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (eventFeatures.includes("events") || eventFeatures.length === 0) return;
+    const allowed = EVENT_TEMPLATES.filter((t) => {
+      if (t.type === "day_31") return eventFeatures.includes("day31Invitation");
+      if (t.type === "death_anniversary")
+        return eventFeatures.includes("anniversaryInvitation");
+      return false;
+    });
+    if (allowed.length === 0) return;
+    if (!allowed.some((t) => t.type === form.eventType)) {
+      setForm((prev) => ({
+        ...prev,
+        eventType: allowed[0].type,
+        title: allowed[0].title,
+      }));
+    }
+  }, [eventFeatures, form.eventType]);
 
   useEffect(() => {
     if (error) errorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -458,6 +485,11 @@ export default function MemorialEventsPage() {
         plan={memorial?.plan}
         ready={Boolean(memorial)}
         feature="events"
+        unlocked={
+          eventFeatures.includes("events") ||
+          eventFeatures.includes("day31Invitation") ||
+          eventFeatures.includes("anniversaryInvitation")
+        }
         title="Events need a higher plan"
       >
       {error && (
@@ -485,7 +517,15 @@ export default function MemorialEventsPage() {
                 setForm((prev) => ({ ...prev, eventType: type, title: tmpl?.title ?? prev.title }));
               }}
             >
-              {EVENT_TEMPLATES.map((t) => (
+              {EVENT_TEMPLATES.filter((t) => {
+                if (eventFeatures.includes("events") || eventFeatures.length === 0)
+                  return true;
+                if (t.type === "day_31")
+                  return eventFeatures.includes("day31Invitation");
+                if (t.type === "death_anniversary")
+                  return eventFeatures.includes("anniversaryInvitation");
+                return false;
+              }).map((t) => (
                 <option key={t.type} value={t.type}>{t.title}</option>
               ))}
             </select>

@@ -9,6 +9,7 @@ export function PlanFeatureGate({
   ready = true,
   feature,
   title,
+  unlocked,
   children,
 }: {
   memorialId: string;
@@ -16,10 +17,12 @@ export function PlanFeatureGate({
   ready?: boolean;
   feature: PlanFeature;
   title?: string;
+  /** When set, entitlement purchases can unlock a feature the plan itself lacks. */
+  unlocked?: boolean;
   children: React.ReactNode;
 }) {
   if (!ready) return null;
-  if (!planHasFeature(plan, feature)) {
+  if (!unlocked && !planHasFeature(plan, feature)) {
     return (
       <PlanUpgradeBanner
         memorialId={memorialId}

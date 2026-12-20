@@ -171,6 +171,49 @@ describe('composeEntitlements', () => {
     expect(ent.features).not.toContain('kalvettuBook');
   });
 
+  it('Additional family tree members add to the package cap', () => {
+    const family = catalogue.products.find((p) => p.packageId === 'family')!;
+    const tree = catalogue.products.find(
+      (p) => p.productId === 'standalone_family_tree_250',
+    )!;
+    const purchases: ActivePurchase[] = [
+      {
+        purchaseId: 'fam',
+        productId: family.productId,
+        kind: 'package',
+        packageId: 'family',
+        billingModel: 'ONE_TIME_FIXED_TERM',
+        catalogueVersion: 'v2',
+        features: [...family.features],
+        limits: { ...family.limits! },
+        status: 'active',
+        activatedAt: '2026-01-01T00:00:00.000Z',
+        expiresAt: '2036-01-01T00:00:00.000Z',
+        source: 'purchase',
+      },
+      {
+        purchaseId: 'tree',
+        productId: tree.productId,
+        kind: 'standalone',
+        billingModel: 'ONE_TIME_SERVICE',
+        catalogueVersion: 'v2',
+        features: [],
+        limitDelta: { familyTreeMembers: 250 },
+        status: 'active',
+        activatedAt: '2026-01-01T00:00:00.000Z',
+        expiresAt: '2036-01-01T00:00:00.000Z',
+        source: 'purchase',
+      },
+    ];
+    const ent = composeEntitlements({
+      memorialId: 'm1',
+      profile: baseProfile({ plan: 'family' }),
+      catalogue,
+      purchases,
+    });
+    expect(ent.limits.familyTreeMembers).toBe(500);
+  });
+
   it('Existing memorial without plan is grandfathered Kalvettu', () => {
     const ent = composeEntitlements({
       memorialId: 'm1',

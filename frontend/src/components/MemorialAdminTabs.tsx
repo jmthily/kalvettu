@@ -73,6 +73,7 @@ export function MemorialAdminTabs({
   const [resolvedPlan, setResolvedPlan] = useState<string | null | undefined>(
     plan
   );
+  const [eventUnlocked, setEventUnlocked] = useState(false);
 
   useEffect(() => {
     if (plan !== undefined) {
@@ -94,6 +95,30 @@ export function MemorialAdminTabs({
     };
   }, [memorialId, placeholder, plan]);
 
+  useEffect(() => {
+    if (!memorialId || placeholder) return;
+    let cancelled = false;
+    api.billing
+      .entitlements(memorialId)
+      .then((ent) => {
+        if (cancelled) return;
+        const features = Array.isArray(ent.features)
+          ? (ent.features as string[])
+          : [];
+        setEventUnlocked(
+          features.includes("events") ||
+            features.includes("day31Invitation") ||
+            features.includes("anniversaryInvitation")
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setEventUnlocked(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [memorialId, placeholder]);
+
   const tabClass = (isActive: boolean, enabled: boolean) => {
     if (!enabled) {
       return isActive
@@ -113,7 +138,8 @@ export function MemorialAdminTabs({
           const locked =
             Boolean(tab.feature) &&
             resolvedPlan !== undefined &&
-            !planHasFeature(resolvedPlan, tab.feature!);
+            !planHasFeature(resolvedPlan, tab.feature!) &&
+            !(tab.key === "events" && eventUnlocked);
           if (placeholder || !memorialId) {
             return (
               <span

@@ -38,6 +38,8 @@ export type FeatureKey =
   | 'kalvettuBook'
   | 'bookPrint'
   | 'deathNotice'
+  | 'day31Invitation'
+  | 'anniversaryInvitation'
   | 'funeralVideos'
   | 'pageBackground'
   | 'inlineSectionImages'
@@ -100,6 +102,10 @@ export interface CatalogueProduct {
   features: FeatureKey[];
   active: boolean;
   comingSoon?: boolean;
+  /** Show “from $X” rather than a fixed price. */
+  priceFrom?: boolean;
+  /** Physical / ops work priced by quotation. */
+  quoteOnly?: boolean;
   displayOrder: number;
   recommended?: boolean;
   stripeProductId?: string;
@@ -556,6 +562,232 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
       displayOrder: 28,
     },
     {
+      productId: 'standalone_day31_invitation',
+      kind: 'standalone',
+      nameEn: '31st-day remembrance invitation',
+      nameTa: '31ஆம் நாள் நினைவு அழைப்பு',
+      descriptionEn: 'One 31st-day remembrance event.',
+      descriptionTa: 'ஒரு 31ஆம் நாள் நினைவு நிகழ்வு.',
+      currency: 'USD',
+      billingModels: ['PER_EVENT'],
+      prices: {
+        oneTime: {
+          billingModel: 'PER_EVENT',
+          priceMinor: 499,
+          validityDays: 90,
+        },
+      },
+      features: ['day31Invitation'],
+      active: true,
+      displayOrder: 29,
+    },
+    {
+      productId: 'standalone_anniversary_invitation',
+      kind: 'standalone',
+      nameEn: 'Annual remembrance invitation',
+      nameTa: 'ஆண்டு நினைவு அழைப்பு',
+      descriptionEn: 'One annual remembrance event.',
+      descriptionTa: 'ஒரு ஆண்டு நினைவு நிகழ்வு.',
+      currency: 'USD',
+      billingModels: ['PER_EVENT'],
+      prices: {
+        oneTime: {
+          billingModel: 'PER_EVENT',
+          priceMinor: 499,
+          validityDays: 90,
+        },
+      },
+      features: ['anniversaryInvitation'],
+      active: true,
+      displayOrder: 30,
+    },
+    {
+      productId: 'standalone_voice_death_notice',
+      kind: 'standalone',
+      nameEn: 'Voice-enabled death notice upgrade',
+      nameTa: 'குரல் மரண அறிவிப்பு மேம்பாடு',
+      descriptionEn: 'Add a voice recording to the death notice. 90 days.',
+      descriptionTa: 'மரண அறிவிப்பில் குரல் பதிவு. 90 நாட்கள்.',
+      currency: 'USD',
+      billingModels: ['ONE_TIME_SERVICE'],
+      prices: {
+        oneTime: {
+          billingModel: 'ONE_TIME_SERVICE',
+          priceMinor: 499,
+          validityDays: 90,
+        },
+      },
+      features: [],
+      active: false,
+      comingSoon: true,
+      displayOrder: 31,
+    },
+    {
+      productId: 'standalone_bilingual_death_notice',
+      kind: 'standalone',
+      nameEn: 'Bilingual death notice – Tamil and English',
+      nameTa: 'இருமொழி மரண அறிவிப்பு – தமிழ் மற்றும் ஆங்கிலம்',
+      descriptionEn: 'Tamil and English death notice. 90 days.',
+      descriptionTa: 'தமிழ் மற்றும் ஆங்கில மரண அறிவிப்பு. 90 நாட்கள்.',
+      currency: 'USD',
+      billingModels: ['ONE_TIME_SERVICE'],
+      prices: {
+        oneTime: {
+          billingModel: 'ONE_TIME_SERVICE',
+          priceMinor: 499,
+          validityDays: 90,
+        },
+      },
+      features: [],
+      active: false,
+      comingSoon: true,
+      displayOrder: 32,
+    },
+    {
+      productId: 'standalone_memorial_qr_poster',
+      kind: 'standalone',
+      nameEn: 'Memorial QR code with downloadable poster',
+      nameTa: 'நினைவு QR மற்றும் பதிவிறக்க சுவரொட்டி',
+      descriptionEn: 'Memorial QR code and a downloadable poster. One-time.',
+      descriptionTa: 'நினைவு QR மற்றும் சுவரொட்டி. ஒருமுறை.',
+      currency: 'USD',
+      billingModels: ['ONE_TIME_SERVICE'],
+      prices: {
+        oneTime: {
+          billingModel: 'ONE_TIME_SERVICE',
+          priceMinor: 999,
+        },
+      },
+      features: [],
+      active: false,
+      comingSoon: true,
+      displayOrder: 33,
+    },
+    {
+      productId: 'standalone_tribute_cards',
+      kind: 'standalone',
+      nameEn: 'Printable memorial tribute cards',
+      nameTa: 'அச்சிடக்கூடிய நினைவு அஞ்சலி அட்டைகள்',
+      descriptionEn: 'Printable tribute cards. One-time.',
+      descriptionTa: 'அச்சிடக்கூடிய அஞ்சலி அட்டைகள். ஒருமுறை.',
+      currency: 'USD',
+      billingModels: ['ONE_TIME_SERVICE'],
+      prices: {
+        oneTime: {
+          billingModel: 'ONE_TIME_SERVICE',
+          priceMinor: 499,
+        },
+      },
+      features: [],
+      active: false,
+      comingSoon: true,
+      displayOrder: 34,
+    },
+    {
+      productId: 'standalone_kalvettu_pdf',
+      kind: 'standalone',
+      nameEn: 'Downloadable Kalvettu PDF without designer access',
+      nameTa: 'வடிவமைப்பாளர் இல்லாத கல்வெட்டு PDF',
+      descriptionEn: 'Download the Kalvettu PDF without the book designer. One-time.',
+      descriptionTa: 'புத்தக வடிவமைப்பின்றி கல்வெட்டு PDF. ஒருமுறை.',
+      currency: 'USD',
+      billingModels: ['ONE_TIME_SERVICE'],
+      prices: {
+        oneTime: {
+          billingModel: 'ONE_TIME_SERVICE',
+          priceMinor: 1999,
+        },
+      },
+      features: ['bookPrint'],
+      active: false,
+      comingSoon: true,
+      displayOrder: 35,
+    },
+    {
+      productId: 'standalone_memorial_slideshow',
+      kind: 'standalone',
+      nameEn: 'Memorial slideshow',
+      nameTa: 'நினைவு படக்காட்சி',
+      descriptionEn: 'Memorial photo slideshow. One-time.',
+      descriptionTa: 'நினைவு புகைப்பட காட்சி. ஒருமுறை.',
+      currency: 'USD',
+      billingModels: ['ONE_TIME_SERVICE'],
+      prices: {
+        oneTime: {
+          billingModel: 'ONE_TIME_SERVICE',
+          priceMinor: 1999,
+        },
+      },
+      features: [],
+      active: false,
+      comingSoon: true,
+      priceFrom: true,
+      displayOrder: 36,
+    },
+    {
+      productId: 'standalone_family_tree_250',
+      kind: 'standalone',
+      nameEn: 'Additional 250 family tree members',
+      nameTa: 'கூடுதல் 250 குடும்ப மர உறுப்பினர்கள்',
+      descriptionEn: 'Add 250 family tree members for 10 years.',
+      descriptionTa: '10 ஆண்டுகளுக்கு கூடுதல் 250 உறுப்பினர்கள்.',
+      currency: 'USD',
+      billingModels: ['ONE_TIME_SERVICE'],
+      prices: {
+        oneTime: {
+          billingModel: 'ONE_TIME_SERVICE',
+          priceMinor: 999,
+          validityDays: 3650,
+        },
+      },
+      limitDelta: { familyTreeMembers: 250 },
+      features: [],
+      active: true,
+      displayOrder: 37,
+    },
+    {
+      productId: 'physical_kalvettu_book',
+      kind: 'standalone',
+      nameEn: 'Physical Kalvettu book printing',
+      nameTa: 'அச்சிட்ட கல்வெட்டு புத்தகம்',
+      descriptionEn: 'Traditional Tamil Kalvettu printing, quoted per book.',
+      descriptionTa: 'பாரம்பரிய கல்வெட்டு அச்சு, புத்தகத்திற்கு விலைப்புள்ளி.',
+      currency: 'USD',
+      billingModels: ['PHYSICAL_PRODUCT'],
+      prices: {
+        oneTime: {
+          billingModel: 'PHYSICAL_PRODUCT',
+          priceMinor: 0,
+        },
+      },
+      features: [],
+      active: false,
+      comingSoon: true,
+      quoteOnly: true,
+      displayOrder: 38,
+    },
+    {
+      productId: 'physical_memorial_qr_plaque',
+      kind: 'standalone',
+      nameEn: 'Physical memorial QR plaque',
+      nameTa: 'நினைவு QR பலகை',
+      descriptionEn: 'Physical memorial QR plaque. Per plaque.',
+      descriptionTa: 'நினைவு QR பலகை. ஒரு பலகைக்கு.',
+      currency: 'USD',
+      billingModels: ['PHYSICAL_PRODUCT'],
+      prices: {
+        oneTime: {
+          billingModel: 'PHYSICAL_PRODUCT',
+          priceMinor: 1999,
+        },
+      },
+      features: [],
+      active: false,
+      comingSoon: true,
+      priceFrom: true,
+      displayOrder: 39,
+    },
+    {
       productId: 'assisted_memorial_creation',
       kind: 'standalone',
       nameEn: 'Personalised memorial creation',
@@ -725,10 +957,8 @@ export function applyLimitDelta(
       limits.tributeImages,
       delta.tributeImages ?? 0,
     ),
-    familyTreeMembers: Math.max(
-      limits.familyTreeMembers,
-      delta.familyTreeMembers ?? 0,
-    ),
+    familyTreeMembers:
+      limits.familyTreeMembers + (delta.familyTreeMembers ?? 0),
     extraAdmins: Math.max(limits.extraAdmins, delta.extraAdmins ?? 0),
     mediaBatchLimit: Math.max(
       limits.mediaBatchLimit,

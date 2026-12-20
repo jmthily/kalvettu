@@ -93,6 +93,7 @@ Cover page always comes first. Empty sections are skipped.
 
 - Public packages: Remembrance free, Family USD 49 / 10 years, Kalvettu USD 99 / 10 years.
 - Public pricing is grouped as Memorial packages (from free / USD 49 / USD 99), Standalone services (from USD 4.99), and Personalised assistance (from USD 29.99). Assistance stays coming soon until staffed.
+- Community standalone services include 31st-day and annual remembrance invitations at USD 4.99. Unbuilt extras and physical print/plaque stay coming soon; physical Kalvettu book printing is quotation-only until partners are live.
 - Owners add Family from **Billing** or **Edit Memorial → Plan**. Stripe Checkout is not live; bank transfer / manual card mark the plan `pending_payment` and unlock features.
 - Standalone checkout must skip any service already included in the memorial package or already purchased. Extra storage add-ons remain payable.
 - When selected standalones cost the same or more than a covering package, recommend that package. Family includes the premium death notice, so a USD 49.95 basket of death notice + venue QR + RSVP + gallery + AV tributes recommends Family at USD 49.

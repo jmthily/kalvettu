@@ -46,6 +46,41 @@ export function assertHasFeature(
   }
 }
 
+export function hasEventTypeAccess(
+  features: FeatureKey[],
+  eventType?: string,
+): boolean {
+  if (features.includes('events')) return true;
+  if (!eventType) {
+    return (
+      features.includes('day31Invitation') ||
+      features.includes('anniversaryInvitation')
+    );
+  }
+  if (eventType === 'day_31') return features.includes('day31Invitation');
+  if (eventType === 'death_anniversary') {
+    return features.includes('anniversaryInvitation');
+  }
+  return false;
+}
+
+export function assertEventTypeAccess(
+  ent: EffectiveEntitlements,
+  eventType?: string,
+): void {
+  if (!hasEventTypeAccess(ent.features, eventType)) {
+    throw new ForbiddenException(
+      featureDeniedMessage(
+        eventType === 'day_31'
+          ? 'day31Invitation'
+          : eventType === 'death_anniversary'
+            ? 'anniversaryInvitation'
+            : 'events',
+      ),
+    );
+  }
+}
+
 export function countHtmlTags(html: string, tag: string): number {
   const re = new RegExp(`<${tag}\\b`, 'gi');
   return (html.match(re) ?? []).length;
