@@ -777,6 +777,27 @@ export const api = {
         `/billing/memorials/${memorialId}/recommendations/package`,
         { method: "POST", body: JSON.stringify(body) }
       ),
+
+    prepareStandaloneCheckout: (
+      memorialId: string,
+      body: { productIds: string[] }
+    ) =>
+      apiFetch<{
+        payable: Array<{
+          productId: string;
+          nameEn: string;
+          priceMinor: number;
+        }>;
+        blocked: Array<{
+          productId: string;
+          nameEn: string;
+          reason: string;
+        }>;
+        payableTotalMinor: number;
+      }>(`/billing/memorials/${memorialId}/standalones/prepare`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
   },
 
   hymnLibrary: {

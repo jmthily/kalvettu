@@ -103,30 +103,20 @@ export function PackageUpgradeRecommendation({
           </h3>
           <p className="mt-2 text-sm text-stone-700">
             {ta
-              ? "நீங்கள் தேர்ந்தெடுத்த அனைத்தும், மேலும் கூடுதல் வசதிகளும் இதில் அடங்கும்."
-              : "Get everything in your selection, plus more memorial features."}
+              ? `நீங்கள் தேர்ந்தெடுத்த அனைத்தும், மேலும் ${rec.extras.familyTreeMembers.toLocaleString()} குடும்ப மர உறுப்பினர்கள் மற்றும் கூடுதல் நிர்வாகிகள், ${rec.extras.hostingYears} ஆண்டு நினைவு ஹோஸ்டிங் உடன்.`
+              : `Get everything in your selection, plus ${rec.extras.familyTreeMembers.toLocaleString()} family tree members and additional administrators, with ${
+                  rec.extras.hostingYears === 10
+                    ? "ten-year"
+                    : `${rec.extras.hostingYears}-year`
+                } memorial hosting.`}
           </p>
           <ul className="mt-3 space-y-1 text-sm text-stone-800">
-            <li>
-              {ta ? "குடும்ப மர உறுப்பினர்கள்" : "Family tree members"}:{" "}
-              {rec.extras.familyTreeMembers.toLocaleString()}
-            </li>
-            <li>
-              {ta ? "கூடுதல் நிர்வாகிகள்" : "Additional administrators"}:{" "}
-              {rec.extras.extraAdmins}
-            </li>
             <li>
               {ta ? "சேமிப்பு" : "Storage"}: {formatBytes(rec.extras.storageBytes)}
             </li>
             <li>
-              {ta ? "ஹோஸ்டிங்" : "Memorial hosting"}: {rec.extras.hostingYears}{" "}
-              {rec.extras.hostingYears === 1
-                ? ta
-                  ? "ஆண்டு"
-                  : "year"
-                : ta
-                  ? "ஆண்டுகள்"
-                  : "years"}
+              {ta ? "கேலரி படங்கள்" : "Gallery photos"}:{" "}
+              {rec.extras.galleryPhotos.toLocaleString()}
             </li>
           </ul>
           <p className="mt-3 text-sm font-medium text-maroon-900">

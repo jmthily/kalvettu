@@ -156,6 +156,7 @@ export const FAMILY_FEATURES: FeatureKey[] = [
   'events',
   'venueSignIn',
   'history',
+  'deathNotice',
 ];
 
 export const KALVETTU_FEATURES: FeatureKey[] = [
@@ -264,8 +265,8 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
       nameEn: 'Family',
       nameTa: 'குடும்பம்',
       descriptionEn:
-        'Active family memorial — gallery, AV tributes, events, venue QR.',
-      descriptionTa: 'கேலரி, ஒலி/காணொளி, நிகழ்வுகள், இட QR.',
+        'Active family memorial — gallery, AV tributes, events, venue QR, death notice.',
+      descriptionTa: 'கேலரி, ஒலி/காணொளி, நிகழ்வுகள், இட QR, மரண அறிவிப்பு.',
       currency: 'USD',
       billingModels: ['ONE_TIME_FIXED_TERM'],
       prices: {
@@ -557,10 +558,10 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
     {
       productId: 'assisted_memorial_creation',
       kind: 'standalone',
-      nameEn: 'Assisted memorial creation',
-      nameTa: 'உதவியுடன் நினைவு உருவாக்கம்',
-      descriptionEn: 'One-time service — from USD 29.99.',
-      descriptionTa: 'ஒருமுறை சேவை.',
+      nameEn: 'Personalised memorial creation',
+      nameTa: 'தனிப்பயன் நினைவு உருவாக்கம்',
+      descriptionEn: 'Professional help creating a memorial.',
+      descriptionTa: 'நினைவை உருவாக்க தொழில்முறை உதவி.',
       currency: 'USD',
       billingModels: ['ONE_TIME_SERVICE'],
       prices: {
@@ -577,10 +578,10 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
     {
       productId: 'assisted_book_design',
       kind: 'standalone',
-      nameEn: 'Assisted book design',
-      nameTa: 'உதவியுடன் புத்தக வடிவமைப்பு',
-      descriptionEn: 'One-time service — from USD 49.99.',
-      descriptionTa: 'ஒருமுறை சேவை.',
+      nameEn: 'Personalised book design',
+      nameTa: 'தனிப்பயன் புத்தக வடிவமைப்பு',
+      descriptionEn: 'Professional help designing a memorial book.',
+      descriptionTa: 'நினைவு புத்தகத்தை வடிவமைக்க தொழில்முறை உதவி.',
       currency: 'USD',
       billingModels: ['ONE_TIME_SERVICE'],
       prices: {

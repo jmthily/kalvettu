@@ -65,12 +65,39 @@ function formatBytes(bytes: number): string {
   return `${mb.toFixed(0)} MB`;
 }
 
+function isAssistanceProduct(productId: string): boolean {
+  return productId.startsWith("assisted_");
+}
+
+const FALLBACK_ASSISTANCE: StandaloneProduct[] = [
+  {
+    productId: "assisted_memorial_creation",
+    nameEn: "Personalised memorial creation",
+    nameTa: "தனிப்பயன் நினைவு உருவாக்கம்",
+    descriptionEn: "Professional help creating a memorial.",
+    descriptionTa: "நினைவை உருவாக்க தொழில்முறை உதவி.",
+    prices: { oneTime: { priceMinor: 2999 } },
+    active: false,
+    comingSoon: true,
+  },
+  {
+    productId: "assisted_book_design",
+    nameEn: "Personalised book design",
+    nameTa: "தனிப்பயன் புத்தக வடிவமைப்பு",
+    descriptionEn: "Professional help designing a memorial book.",
+    descriptionTa: "நினைவு புத்தகத்தை வடிவமைக்க தொழில்முறை உதவி.",
+    prices: { oneTime: { priceMinor: 4999 } },
+    active: false,
+    comingSoon: true,
+  },
+];
+
 const copy = {
   en: {
     eyebrow: "Remembrance is free forever",
     title: "Kalvettu pricing",
     subtitle:
-      "Three packages: Remembrance free forever, Family USD 49, and Kalvettu USD 99 for 10 years. Add-ons are optional.",
+      "Memorial packages for long-term preservation, standalone services for what the family needs, and personalised assistance when you want professional help.",
     ctaStart: "Start free",
     ctaSignIn: "Sign in",
     hosting: "Hosting",
@@ -86,9 +113,30 @@ const copy = {
     recommended: "Flagship",
     perYear: "/ year",
     once: "once",
+    category: "Category",
+    purpose: "Purpose",
+    startingPrice: "Starting price",
+    packagesTitle: "Memorial packages",
+    packagesPurpose: "Long-term preservation of memories",
+    packagesStart: "Free, USD 49, USD 99",
+    packagesLead:
+      "Long-term preservation of memories. Starting from Free, USD 49, USD 99.",
     standalonesTitle: "Standalone services",
+    standalonesPurpose: "Purchase only what the family needs",
+    standalonesStart: "USD 4.99",
+    standalonesLead:
+      "Purchase only what the family needs. Starting from USD 4.99.",
     standalonesSub:
-      "Select individual services without upgrading your whole package. If a package covers your selection for less, we will recommend it.",
+      "Select individual services without upgrading your whole package. After you sign in, services already included in that memorial package cannot be purchased again. If a package covers your selection for less, we will recommend it.",
+    assistanceTitle: "Personalised assistance",
+    assistancePurpose:
+      "Professional help creating memorials, books and videos",
+    assistanceStart: "USD 29.99",
+    assistanceLead:
+      "Professional help creating memorials, books and videos. Starting from USD 29.99.",
+    assistanceSub:
+      "Ask our team to create the memorial, book, or video with you. These services are being prepared and are not available to order yet.",
+    fromPrice: "from",
     retention:
       "After paid hosting ends: 30-day grace, then Remembrance basics remain. Premium content stays readable for a 12-month recovery window. Automatic permanent deletion is disabled until policy approval.",
     footnote:
@@ -98,7 +146,7 @@ const copy = {
     eyebrow: "நினைவுகள் எப்போதும் இலவசம்",
     title: "கல்வெட்டு விலைகள்",
     subtitle:
-      "மூன்று தொகுப்புகள்: நினைவுகள் இலவசம், குடும்பம் USD 49, கல்வெட்டு USD 99 · 10 ஆண்டுகள். தனி சேவைகள் விருப்பம்.",
+      "நீண்டகால பாதுகாப்புக்கான நினைவு தொகுப்புகள், குடும்பத்திற்கு தேவையான தனி சேவைகள், தொழில்முறை உதவி தேவைப்படும்போது தனிப்பயன் உதவி.",
     ctaStart: "இலவசமாக தொடங்கு",
     ctaSignIn: "உள்நுழை",
     hosting: "ஹோஸ்டிங்",
@@ -114,9 +162,30 @@ const copy = {
     recommended: "முதன்மை",
     perYear: "/ ஆண்டு",
     once: "ஒருமுறை",
+    category: "வகை",
+    purpose: "நோக்கம்",
+    startingPrice: "தொடக்க விலை",
+    packagesTitle: "நினைவு தொகுப்புகள்",
+    packagesPurpose: "நினைவுகளை நீண்டகாலம் பாதுகாத்தல்",
+    packagesStart: "இலவசம், USD 49, USD 99",
+    packagesLead:
+      "நினைவுகளை நீண்டகாலம் பாதுகாத்தல். தொடக்க விலை: இலவசம், USD 49, USD 99.",
     standalonesTitle: "தனி சேவைகள்",
+    standalonesPurpose: "குடும்பத்திற்கு தேவையானதை மட்டும் வாங்குதல்",
+    standalonesStart: "USD 4.99",
+    standalonesLead:
+      "குடும்பத்திற்கு தேவையானதை மட்டும் வாங்குதல். தொடக்க விலை USD 4.99.",
     standalonesSub:
-      "முழு தொகுப்பை மேம்படுத்தாமல் தனி சேவைகளை தேர்வு செய்யலாம். தொகுப்பு குறைந்த விலையில் அனைத்தையும் தந்தால் பரிந்துரைப்போம்.",
+      "முழு தொகுப்பை மேம்படுத்தாமல் தனி சேவைகளை தேர்வு செய்யலாம். உள்நுழைந்த பிறகு, அந்த நினைவின் தொகுப்பில் ஏற்கனவே உள்ள சேவைக்கு மீண்டும் கட்டணம் இல்லை. தொகுப்பு குறைந்த விலையில் அனைத்தையும் தந்தால் பரிந்துரைப்போம்.",
+    assistanceTitle: "தனிப்பயன் உதவி",
+    assistancePurpose:
+      "நினைவுகள், புத்தகங்கள் மற்றும் காணொளிகளை உருவாக்க தொழில்முறை உதவி",
+    assistanceStart: "USD 29.99",
+    assistanceLead:
+      "நினைவுகள், புத்தகங்கள் மற்றும் காணொளிகளை உருவாக்க தொழில்முறை உதவி. தொடக்க விலை USD 29.99.",
+    assistanceSub:
+      "நினைவு, புத்தகம் அல்லது காணொளியை எங்களுடன் உருவாக்க எங்கள் குழுவை கேளுங்கள். இந்த சேவைகள் தயாராகின்றன; இப்போது ஆர்டர் செய்ய முடியாது.",
+    fromPrice: "முதல்",
     retention:
       "கட்டண காலம் முடிந்த பிறகு: 30 நாள் கருணை காலம்; நினைவுகள் அடிப்படை நீடிக்கும். தானியங்கி நிரந்தர நீக்கம் அனுமதி இல்லாமல் இயங்காது.",
     footnote:
@@ -129,6 +198,8 @@ export default function PricingPage() {
   const interval = "one_time" as const;
   const [remotePlans, setRemotePlans] = useState<CataloguePlan[] | null>(null);
   const [standalones, setStandalones] = useState<StandaloneProduct[]>([]);
+  const [assistance, setAssistance] =
+    useState<StandaloneProduct[]>(FALLBACK_ASSISTANCE);
   const [selectedStandaloneIds, setSelectedStandaloneIds] = useState<string[]>(
     []
   );
@@ -141,11 +212,16 @@ export default function PricingPage() {
       .then((cat) => {
         const plans = (cat.plans as CataloguePlan[]) ?? [];
         setRemotePlans(plans);
+        const items =
+          (cat as { standalones?: StandaloneProduct[] }).standalones ?? [];
         setStandalones(
-          ((cat as { standalones?: StandaloneProduct[] }).standalones ?? []).filter(
-            (s) => s.active && !s.comingSoon
+          items.filter(
+            (s) =>
+              s.active && !s.comingSoon && !isAssistanceProduct(s.productId)
           )
         );
+        const assisted = items.filter((s) => isAssistanceProduct(s.productId));
+        if (assisted.length > 0) setAssistance(assisted);
       })
       .catch(() => setRemotePlans(null));
   }, []);
@@ -279,7 +355,51 @@ export default function PricingPage() {
             </div>
           </div>
 
-          <div className="mt-10 grid gap-5 md:grid-cols-3">
+          <div className="mt-8 overflow-x-auto rounded-2xl border border-stone-200 bg-white">
+            <table className="min-w-full text-left text-sm">
+              <thead className="bg-cream-50 text-stone-600">
+                <tr>
+                  <th className="px-4 py-3 font-medium">{t.category}</th>
+                  <th className="px-4 py-3 font-medium">{t.purpose}</th>
+                  <th className="px-4 py-3 font-medium">{t.startingPrice}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-200 text-stone-800">
+                <tr>
+                  <td className="px-4 py-3 font-medium text-maroon-900">
+                    {t.packagesTitle}
+                  </td>
+                  <td className="px-4 py-3">{t.packagesPurpose}</td>
+                  <td className="px-4 py-3 tabular-nums">{t.packagesStart}</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-maroon-900">
+                    {t.standalonesTitle}
+                  </td>
+                  <td className="px-4 py-3">{t.standalonesPurpose}</td>
+                  <td className="px-4 py-3 tabular-nums">{t.standalonesStart}</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-maroon-900">
+                    {t.assistanceTitle}
+                  </td>
+                  <td className="px-4 py-3">{t.assistancePurpose}</td>
+                  <td className="px-4 py-3 tabular-nums">{t.assistanceStart}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div className="mt-12">
+            <h2 className="font-serif text-2xl text-maroon-800">
+              {t.packagesTitle}
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm text-stone-600">
+              {t.packagesLead}
+            </p>
+          </div>
+
+          <div className="mt-6 grid gap-5 md:grid-cols-3">
             {cards.map((plan) => {
               const disabled = Boolean(plan.comingSoon);
               const flagship = Boolean(plan.recommended);
@@ -344,6 +464,28 @@ export default function PricingPage() {
                             "10 family tree members",
                             "1 memorial",
                           ]
+                      : plan.id === "family"
+                        ? lang === "ta"
+                          ? [
+                              "1 GB சேமிப்பு",
+                              "200 கேலரி படங்கள்",
+                              "ஒலி மற்றும் காணொளி அஞ்சலி",
+                              "250 குடும்ப மர உறுப்பினர்கள்",
+                              "3 கூடுதல் நிர்வாகிகள்",
+                              "இறுதிச் சடங்கு இட QR",
+                              "மரண அறிவிப்பு",
+                              "1 நினைவு",
+                            ]
+                          : [
+                              "1 GB storage",
+                              "200 gallery photos",
+                              "Voice and video tributes",
+                              "250 family tree members",
+                              "3 extra admins",
+                              "Funeral venue QR",
+                              "Premium death notice",
+                              "1 memorial",
+                            ]
                       : plan.id === "kalvettu"
                         ? lang === "ta"
                           ? [
@@ -415,6 +557,9 @@ export default function PricingPage() {
                 {t.standalonesTitle}
               </h2>
               <p className="mt-2 max-w-2xl text-sm text-stone-600">
+                {t.standalonesLead}
+              </p>
+              <p className="mt-2 max-w-2xl text-sm text-stone-600">
                 {t.standalonesSub}
               </p>
               <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -465,6 +610,43 @@ export default function PricingPage() {
                 lang={lang}
                 chooseHref="/login"
               />
+            </div>
+          )}
+
+          {assistance.length > 0 && (
+            <div className="mt-14">
+              <h2 className="font-serif text-2xl text-maroon-800">
+                {t.assistanceTitle}
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm text-stone-600">
+                {t.assistanceLead}
+              </p>
+              <p className="mt-2 max-w-2xl text-sm text-stone-600">
+                {t.assistanceSub}
+              </p>
+              <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {assistance.map((s) => (
+                  <li
+                    key={s.productId}
+                    className="rounded-xl border border-stone-200 bg-white px-4 py-3"
+                  >
+                    <p className="font-medium text-maroon-900">
+                      {lang === "ta" ? s.nameTa : s.nameEn}
+                      <span className="ml-2 text-xs font-normal text-stone-500">
+                        ({t.comingSoon})
+                      </span>
+                    </p>
+                    <p className="mt-1 text-xs text-stone-500">
+                      {lang === "ta" ? s.descriptionTa : s.descriptionEn}
+                    </p>
+                    <p className="mt-2 text-sm text-stone-800">
+                      {lang === "ta"
+                        ? `${formatUsd(s.prices?.oneTime?.priceMinor ?? 0)} ${t.fromPrice}`
+                        : `${t.fromPrice} ${formatUsd(s.prices?.oneTime?.priceMinor ?? 0)}`}
+                    </p>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 

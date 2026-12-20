@@ -8,6 +8,7 @@ import {
   type PlanLimits,
   type ProductCatalogueV2,
 } from '../catalogue/product-catalogue.v2';
+import { memorialAlreadyHasStandalone } from '../entitlements/standalone-coverage';
 
 export type RecommendationContext = {
   /** Memorial plan already owned; only higher packages are suggested. */
@@ -126,32 +127,8 @@ export function packageCoversStandalone(
 function alreadyOwned(
   standalone: CatalogueProduct,
   ownedFeatures: FeatureKey[],
-  ownedLimits?: Partial<PlanLimits>,
 ): boolean {
-  const featuresCovered = standalone.features.every((f) =>
-    ownedFeatures.includes(f),
-  );
-  if (!featuresCovered) return false;
-
-  const delta = standalone.limitDelta;
-  if (!delta) return standalone.features.length > 0;
-
-  if (
-    delta.storageBytes != null &&
-    (ownedLimits?.storageBytes ?? 0) < delta.storageBytes
-  ) {
-    return false;
-  }
-  if (
-    delta.galleryPhotos != null &&
-    (ownedLimits?.galleryPhotos ?? 0) < delta.galleryPhotos
-  ) {
-    return false;
-  }
-  if (standalone.features.length === 0 && delta.storageBytes) {
-    return (ownedLimits?.storageBytes ?? 0) >= delta.storageBytes;
-  }
-  return standalone.features.length > 0;
+  return memorialAlreadyHasStandalone(standalone, ownedFeatures);
 }
 
 function extrasFor(pkg: CatalogueProduct, hostingYears: number) {
@@ -210,7 +187,7 @@ export function recommendPackageForStandalones(
       ignoredProductIds.push(id);
       continue;
     }
-    if (alreadyOwned(product, ownedFeatures, context.ownedLimits)) {
+    if (alreadyOwned(product, ownedFeatures)) {
       alreadyCoveredProductIds.push(id);
       continue;
     }

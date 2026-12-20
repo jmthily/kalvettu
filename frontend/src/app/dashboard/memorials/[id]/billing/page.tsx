@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
-import { getPlan, type PlanId } from "@/lib/plans";
+import { bankPaymentDetails, getPlan, type PlanId } from "@/lib/plans";
 import type { Memorial } from "@/lib/types";
 import {
   PackageUpgradeRecommendation,
@@ -41,6 +41,15 @@ type ActivePurchase = {
   features?: string[];
 };
 
+type StandaloneCoverage = {
+  productId: string;
+  nameEn: string;
+  priceMinor: number;
+  included: boolean;
+  payable: boolean;
+  reason: string;
+};
+
 type EntitlementsPayload = {
   planId: PlanId;
   planStatus: string;
@@ -67,6 +76,7 @@ type EntitlementsPayload = {
     priceMinor?: number;
     hostingYears?: number;
   };
+  standaloneCoverage?: StandaloneCoverage[];
 };
 
 function formatUsd(minor: number): string {
@@ -119,11 +129,14 @@ export default function MemorialBillingPage() {
   );
   const [message, setMessage] = useState<string | null>(null);
   const [standalones, setStandalones] = useState<StandaloneOption[]>([]);
+  const [assistance, setAssistance] = useState<StandaloneOption[]>([]);
   const [selectedStandaloneIds, setSelectedStandaloneIds] = useState<string[]>(
     []
   );
   const [recommendation, setRecommendation] =
     useState<PackageRecommendationPayload | null>(null);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutNote, setCheckoutNote] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setError(null);
@@ -160,7 +173,8 @@ export default function MemorialBillingPage() {
             comingSoon: Boolean(s.comingSoon),
           }))
           .filter((s) => s.productId && (s.active || s.comingSoon));
-        setStandalones(items);
+        setStandalones(items.filter((s) => !s.productId.startsWith("assisted_")));
+        setAssistance(items.filter((s) => s.productId.startsWith("assisted_")));
       })
       .catch(() => setStandalones([]));
   }, []);
@@ -215,6 +229,48 @@ export default function MemorialBillingPage() {
 
   const planDef = getPlan(ent?.planId ?? memorial?.plan);
   const usedBytes = memorial?.storageBytesUsed ?? 0;
+  const coverageById = new Map(
+    (ent?.standaloneCoverage ?? []).map((item) => [item.productId, item])
+  );
+
+  async function prepareStandalonePayment() {
+    if (selectedStandaloneIds.length === 0) return;
+    setCheckoutBusy(true);
+    setCheckoutNote(null);
+    setError(null);
+    try {
+      const preview = await api.billing.prepareStandaloneCheckout(id, {
+        productIds: selectedStandaloneIds,
+      });
+      setSelectedStandaloneIds(preview.payable.map((item) => item.productId));
+      if (preview.payable.length === 0) {
+        setCheckoutNote(
+          "Those services are already included in this memorial package, so there is nothing to pay."
+        );
+        return;
+      }
+      const bank = bankPaymentDetails();
+      const blockedNote =
+        preview.blocked.length > 0
+          ? ` ${preview.blocked.length} selected service${
+              preview.blocked.length === 1 ? " is" : "s are"
+            } already included and ${
+              preview.blocked.length === 1 ? "was" : "were"
+            } removed.`
+          : "";
+      setCheckoutNote(
+        `Pay ${formatUsd(preview.payableTotalMinor)} for ${preview.payable
+          .map((item) => item.nameEn)
+          .join(", ")}.${blockedNote} Bank / PayID: ${bank.bankName} · BSB ${bank.bsb} · Acc ${bank.account} · PayID ${bank.payId}. Stripe Checkout is not live yet.`
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not prepare standalone payment"
+      );
+    } finally {
+      setCheckoutBusy(false);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-3xl p-4 sm:p-6">
@@ -296,6 +352,15 @@ export default function MemorialBillingPage() {
               </div>
             </dl>
             <div className="mt-4 flex flex-wrap gap-2">
+              {(ent.planId === "free" ||
+                (ent.availableUpgrades ?? []).includes("family")) && (
+                <Link
+                  href={`/dashboard/memorials/${id}/edit#plan`}
+                  className="rounded-lg bg-maroon-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-maroon-800"
+                >
+                  Add Family · USD 49 · 10 years
+                </Link>
+              )}
               <Link
                 href={`/dashboard/memorials/${id}/edit#plan`}
                 className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1.5 text-xs font-medium text-maroon-900 hover:bg-maroon-100"
@@ -359,32 +424,38 @@ export default function MemorialBillingPage() {
               Standalone services
             </h2>
             <p className="mt-1 text-sm text-stone-600">
-              Select the services you need. If a package includes them for less,
-              we recommend the package instead of stacking standalone prices.
+              Select only the services this memorial does not already have. If
+              Family or Kalvettu already includes a service, it cannot be bought
+              again. Extra storage can still be added.
             </p>
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
               {standalones.map((s) => {
-                const selectable = s.active && !s.comingSoon;
+                const coverage = coverageById.get(s.productId);
+                const included = Boolean(coverage?.included);
+                const selectable =
+                  s.active && !s.comingSoon && coverage?.payable !== false && !included;
                 const checked = selectedStandaloneIds.includes(s.productId);
                 return (
                   <li key={s.productId}>
                     <label
                       className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm ${
-                        checked
-                          ? "border-maroon-500 bg-maroon-50"
-                          : "border-stone-200"
-                      } ${selectable ? "cursor-pointer" : "opacity-60"}`}
+                        included
+                          ? "border-emerald-200 bg-emerald-50/70"
+                          : checked
+                            ? "border-maroon-500 bg-maroon-50"
+                            : "border-stone-200"
+                      } ${selectable ? "cursor-pointer" : "opacity-70"}`}
                     >
                       <input
                         type="checkbox"
                         className="mt-0.5"
-                        checked={checked}
+                        checked={included ? false : checked}
                         disabled={!selectable}
                         onChange={() => {
                           if (!selectable) return;
                           setSelectedStandaloneIds((prev) =>
                             prev.includes(s.productId)
-                              ? prev.filter((id) => id !== s.productId)
+                              ? prev.filter((pid) => pid !== s.productId)
                               : [...prev, s.productId]
                           );
                         }}
@@ -394,7 +465,11 @@ export default function MemorialBillingPage() {
                           {s.nameEn}
                         </span>
                         <span className="mt-0.5 block text-xs text-stone-500">
-                          {formatUsd(s.priceMinor)}
+                          {included
+                            ? coverage?.reason === "already_purchased"
+                              ? "Already purchased · no extra charge"
+                              : `Included in ${planDef.name} · no extra charge`
+                            : formatUsd(s.priceMinor)}
                           {s.comingSoon ? " · coming soon" : ""}
                         </span>
                       </span>
@@ -403,12 +478,56 @@ export default function MemorialBillingPage() {
                 );
               })}
             </ul>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={checkoutBusy || selectedStandaloneIds.length === 0}
+                onClick={() => void prepareStandalonePayment()}
+                className="rounded-lg bg-maroon-700 px-3 py-2 text-xs font-medium text-white hover:bg-maroon-800 disabled:opacity-50"
+              >
+                {checkoutBusy ? "Checking…" : "Pay for selected services"}
+              </button>
+              <p className="text-xs text-stone-500">
+                Included services are removed before payment.
+              </p>
+            </div>
+            {checkoutNote && (
+              <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+                {checkoutNote}
+              </p>
+            )}
             <PackageUpgradeRecommendation
               result={recommendation}
               chooseHref={`/dashboard/memorials/${id}/edit#plan`}
               chooseLabel="Change plan on Edit Memorial"
             />
           </section>
+
+          {assistance.length > 0 && (
+            <section className="rounded-xl border border-stone-200 bg-white p-4">
+              <h2 className="font-serif text-lg text-maroon-800">
+                Personalised assistance
+              </h2>
+              <p className="mt-1 text-sm text-stone-600">
+                Professional help creating memorials, books and videos, from USD
+                29.99. These services are coming soon.
+              </p>
+              <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                {assistance.map((s) => (
+                  <li
+                    key={s.productId}
+                    className="rounded-lg border border-stone-200 px-3 py-2 text-sm opacity-80"
+                  >
+                    <span className="font-medium text-stone-900">{s.nameEn}</span>
+                    <span className="mt-0.5 block text-xs text-stone-500">
+                      from {formatUsd(s.priceMinor)}
+                      {s.comingSoon ? " · coming soon" : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <section className="rounded-xl border border-stone-200 bg-white p-4">
             <h2 className="font-serif text-lg text-maroon-800">

@@ -6,6 +6,16 @@
 
 All amounts below are **proposed launch prices** until product approval.
 
+## Categories
+
+| Category | Purpose | Starting price |
+|----------|---------|----------------|
+| Memorial packages | Long-term preservation of memories | Free, $49, $99 |
+| Standalone services | Purchase only what the family needs | $4.99 |
+| Personalised assistance | Professional help creating memorials, books and videos | $29.99 |
+
+Personalised assistance is listed on the pricing page and stays coming soon until the service is staffed.
+
 ## Packages
 
 Public sale is **three packages plus add-ons**:
@@ -47,13 +57,15 @@ Legacy is not sold. Existing annual memorials keep their stored billing interval
 | Kalvettu book designer | 49.99 | 1 year |
 | Additional 1 GB storage | 9.99 | 1 year |
 | Additional 5 GB storage | 29.99 | 1 year |
-| Assisted memorial creation | from 29.99 | One-time ops |
-| Assisted book design | from 49.99 | One-time ops |
+| Personalised memorial creation | from 29.99 | One-time ops, coming soon |
+| Personalised book design | from 49.99 | One-time ops, coming soon |
 
 Enable only when implemented and operational.  
 If an active package already includes the feature, **do not charge** for the standalone.
 
-When a customer selects several standalone services, recommend a package if it **covers every selected service** and costs **the same or less** than the standalone total. Prefer the lowest-priced covering package and billing interval. Do not recommend a package that misses a selected feature (for example Family does not include the premium death notice). Show the standalone total beside the package price, extras, and savings.
+When a customer selects several standalone services, recommend a package if it **covers every selected service** and costs **the same or less** than the standalone total. Prefer the lowest-priced covering package and billing interval. Do not recommend a package that misses a selected feature. Show the standalone total beside the package price, extras, and savings.
+
+Example: Premium death notice + Venue QR + Event RSVP + Photo gallery + Audio/video tributes totals USD 49.95. Family at USD 49 covers that selection and is the better-value recommendation.
 
 ## Upgrades
 

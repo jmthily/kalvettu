@@ -26,7 +26,7 @@
 | Audit history | — | ✅ | ✅ | ✅ | 🟢 | — |
 | Basic book preview | —† | —† | ✅ | ✅ | 🟡 | — |
 | Full Kalvettu book + PDF | — | — | ✅ | ✅ | 🟡 | S book designer 1 yr |
-| Death notice designer | — | — | ✅ | ✅ | 🟡 | S 90 days |
+| Death notice designer | — | ✅ | ✅ | ✅ | 🟡 | S 90 days |
 | Funeral livestream / videos | — | — | ✅ | ✅ | 🟡 | — |
 | Data export | ✅ | ✅ | ✅ | ✅ | ⚪ | — |
 | Multiple memorials | — | — | — | 🔢5 | ⚪ | S extra Legacy slot |

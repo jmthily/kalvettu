@@ -236,6 +236,13 @@ export function composeEntitlements(input: {
     }
     planId = maxPlanId(planId, pkgId);
     for (const f of p.features) featureSet.add(f);
+    const livePackage = catalogue.products.find(
+      (x) => x.kind === 'package' && x.packageId === pkgId,
+    );
+    if (livePackage) {
+      // Expanding a live package grants the new features to current holders.
+      for (const f of livePackage.features) featureSet.add(f);
+    }
     if (p.limits) {
       // Highest package replaces Free base via max merge
       limits = mergeLimitsMax(limits, p.limits);

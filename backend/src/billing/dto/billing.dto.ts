@@ -45,3 +45,10 @@ export class PackageRecommendationDto {
   @IsIn(['annual', 'one_time'])
   billingInterval?: 'annual' | 'one_time';
 }
+
+export class StandaloneCheckoutDto {
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  productIds!: string[];
+}

@@ -98,7 +98,7 @@ Memorial still has convenience fields: `plan`, `planStatus`, `paymentMethod`, `e
 | Events / RSVP / WhatsApp | ❌ | Family+ or per-event standalone |
 | Venue QR | ❌ | Included Family+; else per-event standalone |
 | Kalvettu book / print PDF | ❌ | Kalvettu+ or standalone book designer |
-| Death notice designer | ❌ | Kalvettu+ or standalone |
+| Death notice designer | ❌ | Family+ or standalone |
 | Funeral livestream / videos | ❌ | Kalvettu+ |
 | Multi-admin | ❌ | Family+ |
 | Multiple memorials / shared storage | ❌ | Legacy (flagged) |
@@ -175,7 +175,7 @@ See [operational-cost-model.md](./operational-cost-model.md). Free forever + lon
 | Gallery already populated on Free memorials | Read-only vs force hide until purchase? Prefer **read published, block new uploads** |
 | Annual ↔ one-time credit | Policy must be configurable; no hardcoded deltas |
 | Venue QR standalone $9.99 vs included in Family | OK if assert “already included” skips charge |
-| Assisted services | Ops fulfilment — enable only when staffed |
+| Personalised assistance | From USD 29.99 — ops fulfilment, enable only when staffed |
 | Physical print | Partner contracts — Build 7 off |
 | Currency | USD primary; future multi-currency via catalogue regions |
 | Prior AUD provisional code | Must be rewritten — risk of shipping wrong prices if Vercel/App Runner deploy current UI |

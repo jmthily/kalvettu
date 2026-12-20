@@ -139,7 +139,36 @@ describe('composeEntitlements', () => {
     expect(ent.planId).toBe('family');
     expect(ent.features).toContain('venueSignIn');
     expect(ent.features).toContain('photoGallery');
+    expect(ent.features).toContain('deathNotice');
     expect(ent.limits.storageBytes).toBe(family.limits!.storageBytes);
+  });
+
+  it('Existing Family purchase gains newly added package features', () => {
+    const family = catalogue.products.find((p) => p.packageId === 'family')!;
+    const purchases: ActivePurchase[] = [
+      {
+        purchaseId: 'old-family',
+        productId: family.productId,
+        kind: 'package',
+        packageId: 'family',
+        billingModel: 'ONE_TIME_FIXED_TERM',
+        catalogueVersion: 'v2',
+        features: family.features.filter((f) => f !== 'deathNotice'),
+        limits: { ...family.limits! },
+        status: 'active',
+        activatedAt: '2026-01-01T00:00:00.000Z',
+        expiresAt: '2036-01-01T00:00:00.000Z',
+        source: 'purchase',
+      },
+    ];
+    const ent = composeEntitlements({
+      memorialId: 'm1',
+      profile: baseProfile({ plan: 'family' }),
+      catalogue,
+      purchases,
+    });
+    expect(ent.features).toContain('deathNotice');
+    expect(ent.features).not.toContain('kalvettuBook');
   });
 
   it('Existing memorial without plan is grandfathered Kalvettu', () => {

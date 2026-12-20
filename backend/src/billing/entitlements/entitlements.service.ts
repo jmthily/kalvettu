@@ -13,9 +13,15 @@ import {
 import { PurchasesService } from '../purchases/purchases.service';
 import {
   composeEntitlements,
-  productAlreadyIncluded,
   type EffectiveEntitlements,
 } from './compose-entitlements';
+import {
+  listStandaloneCoverage,
+  memorialAlreadyHasStandalone,
+  previewStandaloneCheckout,
+  type StandaloneCheckoutPreview,
+  type StandaloneCoverageItem,
+} from './standalone-coverage';
 import {
   assertExtraAdminAllowed,
   assertFamilyTreeCapacity,
@@ -259,6 +265,31 @@ export class EntitlementsService {
   ): boolean {
     const product = this.catalogue.getProduct(productId);
     if (!product || product.kind !== 'standalone') return false;
-    return productAlreadyIncluded(ent, product.features);
+    return memorialAlreadyHasStandalone(product, ent.features);
+  }
+
+  private packageFeatures(ent: EffectiveEntitlements): FeatureKey[] {
+    const pkg = this.catalogue.getPackage(ent.planId);
+    return pkg?.features ?? [];
+  }
+
+  listStandaloneCoverage(ent: EffectiveEntitlements): StandaloneCoverageItem[] {
+    return listStandaloneCoverage(
+      this.catalogue.listPublicStandalones(),
+      ent.features,
+      this.packageFeatures(ent),
+    );
+  }
+
+  previewStandaloneCheckout(
+    ent: EffectiveEntitlements,
+    productIds: string[],
+  ): StandaloneCheckoutPreview {
+    return previewStandaloneCheckout(
+      this.catalogue.listPublicStandalones(),
+      productIds,
+      ent.features,
+      this.packageFeatures(ent),
+    );
   }
 }

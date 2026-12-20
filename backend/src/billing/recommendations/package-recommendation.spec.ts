@@ -34,18 +34,23 @@ describe('recommendPackageForStandalones', () => {
     expect(result.recommendation).toBeNull();
   });
 
-  it('does not recommend Kalvettu when the basket is cheaper than USD 99', () => {
+  it('recommends Family when the example basket costs more than USD 49', () => {
     const result = recommendPackageForStandalones(catalogue, USER_EXAMPLE_IDS);
     expect(result.standaloneTotalMinor).toBe(4995);
-    expect(result.recommendation).toBeNull();
+    expect(result.recommendation?.packageId).toBe('family');
+    expect(result.recommendation?.priceMinor).toBe(4900);
+    expect(result.recommendation?.savingsMinor).toBe(95);
+    expect(result.recommendation?.extras.familyTreeMembers).toBe(250);
+    expect(result.recommendation?.extras.extraAdmins).toBe(3);
+    expect(result.recommendation?.hostingYears).toBe(10);
   });
 
-  it('does not claim Family covers a premium death notice', () => {
+  it('lets Family cover a premium death notice', () => {
     const family = catalogue.products.find((p) => p.productId === 'pkg_family')!;
     const death = catalogue.products.find(
       (p) => p.productId === 'standalone_death_notice',
     )!;
-    expect(packageCoversStandalone(family, death)).toBe(false);
+    expect(packageCoversStandalone(family, death)).toBe(true);
   });
 
   it('recommends Kalvettu one-time when covering standalones cost more than USD 99', () => {
@@ -83,7 +88,7 @@ describe('recommendPackageForStandalones', () => {
   it('skips standalones the memorial already owns', () => {
     const result = recommendPackageForStandalones(
       catalogue,
-      ['standalone_gallery_500mb', 'standalone_death_notice'],
+      ['standalone_gallery_500mb', 'standalone_book_designer'],
       {
         currentPlanId: 'family',
         ownedFeatures: [
@@ -91,12 +96,13 @@ describe('recommendPackageForStandalones', () => {
           'tributeAudioVideo',
           'events',
           'venueSignIn',
+          'deathNotice',
         ],
         ownedLimits: { storageBytes: 1024 * 1024 * 1024, galleryPhotos: 200 },
       },
     );
     expect(result.alreadyCoveredProductIds).toContain('standalone_gallery_500mb');
-    expect(result.standaloneTotalMinor).toBe(999);
+    expect(result.standaloneTotalMinor).toBe(4999);
     expect(result.recommendation).toBeNull();
   });
 });

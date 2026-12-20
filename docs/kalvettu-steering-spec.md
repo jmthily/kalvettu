@@ -89,6 +89,14 @@ Cover page always comes first. Empty sections are skipped.
 
 **Admin Print tab** (`/dashboard/memorials/:id/print`): design tribute inclusion/order, save to the memorial, then open book view (`?view=book`) or print options (`?view=book&print=1`). Online book page-turn should match the printable leaf layout.
 
+### 3.5 Billing
+
+- Public packages: Remembrance free, Family USD 49 / 10 years, Kalvettu USD 99 / 10 years.
+- Public pricing is grouped as Memorial packages (from free / USD 49 / USD 99), Standalone services (from USD 4.99), and Personalised assistance (from USD 29.99). Assistance stays coming soon until staffed.
+- Owners add Family from **Billing** or **Edit Memorial → Plan**. Stripe Checkout is not live; bank transfer / manual card mark the plan `pending_payment` and unlock features.
+- Standalone checkout must skip any service already included in the memorial package or already purchased. Extra storage add-ons remain payable.
+- When selected standalones cost the same or more than a covering package, recommend that package. Family includes the premium death notice, so a USD 49.95 basket of death notice + venue QR + RSVP + gallery + AV tributes recommends Family at USD 49.
+
 ---
 
 ## 4. Tributes & memories

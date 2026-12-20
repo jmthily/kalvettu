@@ -21,6 +21,7 @@ import {
   CreateUpgradeQuoteDto,
   GrandfatherMigrationDto,
   PackageRecommendationDto,
+  StandaloneCheckoutDto,
 } from './dto/billing.dto';
 import type { CatalogueProduct } from './catalogue/product-catalogue.v2';
 
@@ -119,7 +120,25 @@ export class BillingController {
       upgradeOptions,
       upgradeOptionsAnnual,
       storageAllowanceBytes: this.entitlements.getStorageAllowance(ent),
+      standaloneCoverage: this.entitlements.listStandaloneCoverage(ent),
     };
+  }
+
+  /**
+   * Prepare a standalone payment: drop services already in the package
+   * or already purchased, and charge only the remainder.
+   */
+  @Post('memorials/:id/standalones/prepare')
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  async prepareStandaloneCheckout(
+    @Param('id') id: string,
+    @Body() body: StandaloneCheckoutDto,
+  ) {
+    const ent = await this.entitlements.getEffectiveEntitlementsById(id);
+    return this.entitlements.previewStandaloneCheckout(
+      ent,
+      body.productIds ?? [],
+    );
   }
 
   @Post('memorials/:id/quotes/upgrade')
