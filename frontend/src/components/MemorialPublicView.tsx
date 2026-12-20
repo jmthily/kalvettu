@@ -18,6 +18,7 @@ import { TributeCard } from "@/components/TributeCard";
 import { ViewSizeControls } from "@/components/ViewSizeControls";
 import {
   TRIBUTE_FONT_SCALE_KEY,
+  tributeItemScaleKey,
   usePersistedScale,
 } from "@/lib/view-size";
 import { MediaGallery } from "@/components/MediaGallery";
@@ -425,10 +426,6 @@ function ClassicMemorial({
   const [expanded, setExpanded] = useState<Record<MemorialSectionKey, boolean>>(
     () => normalizeSectionExpanded(memorial.bookConfig?.sectionExpanded)
   );
-  const [tributeFontScale, setTributeFontScale] = usePersistedScale(
-    TRIBUTE_FONT_SCALE_KEY
-  );
-
   useEffect(() => {
     setExpanded(normalizeSectionExpanded(memorial.bookConfig?.sectionExpanded));
   }, [memorial.bookConfig?.sectionExpanded]);
@@ -718,24 +715,7 @@ function ClassicMemorial({
       "Tributes & Memories",
       <div className="space-y-3 sm:space-y-4">
         {tributes.length > 0 ? (
-          <>
-            <div className="flex justify-end">
-              <ViewSizeControls
-                label="Text"
-                scale={tributeFontScale}
-                onChange={setTributeFontScale}
-              />
-            </div>
-            {tributes.map((t) => (
-              <div
-                key={t.tributeId}
-                className="tribute-view-scale"
-                style={{ fontSize: `${tributeFontScale}rem` }}
-              >
-                <TributeCard tribute={t} />
-              </div>
-            ))}
-          </>
+          tributes.map((t) => <TributeCard key={t.tributeId} tribute={t} />)
         ) : (
           <p className="text-sm text-stone-500">
             No tributes published yet. Be the first to share a memory.
@@ -2317,9 +2297,6 @@ function BookMemorial({
   const [printPaperSize, setPrintPaperSize] = useState<"a5" | "a4">("a5");
   const [docxBusy, setDocxBusy] = useState(false);
   const [docxError, setDocxError] = useState<string | null>(null);
-  const [tributeFontScale, setTributeFontScale] = usePersistedScale(
-    TRIBUTE_FONT_SCALE_KEY
-  );
   const articleRef = useRef<HTMLElement>(null);
   const bookScrollRef = useRef<HTMLDivElement>(null);
   const printRootRef = useRef<HTMLDivElement>(null);
@@ -2383,6 +2360,12 @@ function BookMemorial({
 
   const current = pages[page] ?? pages[0];
   const isTributePage = Boolean(current?.id?.startsWith("tribute"));
+  const tributePageScaleKey = isTributePage
+    ? tributeItemScaleKey(current.id)
+    : TRIBUTE_FONT_SCALE_KEY;
+  const [tributeFontScale, setTributeFontScale] = usePersistedScale(
+    tributePageScaleKey
+  );
   const familyPage = pages.find((p) => p.id === "family");
   const printPages = (() => {
     if (familyOnlyPrint) return pages.filter((p) => p.id === "family");

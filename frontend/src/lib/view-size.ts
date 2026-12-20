@@ -14,11 +14,13 @@ export function usePersistedScale(
       const parsed = raw ? Number(raw) : NaN;
       if (Number.isFinite(parsed) && parsed >= 0.5 && parsed <= 2) {
         setScale(parsed);
+      } else {
+        setScale(initial);
       }
     } catch {
       /* ignore storage errors */
     }
-  }, [storageKey]);
+  }, [storageKey, initial]);
 
   function update(next: number) {
     setScale(next);
@@ -33,3 +35,7 @@ export function usePersistedScale(
 }
 
 export const TRIBUTE_FONT_SCALE_KEY = "kalvettu:tribute-font-scale";
+
+export function tributeItemScaleKey(tributeId: string): string {
+  return `${TRIBUTE_FONT_SCALE_KEY}:${tributeId}`;
+}

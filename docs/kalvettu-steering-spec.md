@@ -165,6 +165,7 @@ Use `TributeContent`:
 - Render text HTML sanitized (DOMPurify; allow `audio`, `video`, `source`, `controls`)
 - Extract AV with **regex** (not DOMParser alone) so signed URLs with `&` are not mangled
 - Show labelled players: “Voice message” / “Video message”
+- Each tribute on the classic wall and Review Tributes has its own **Text − / % / +** size control. Book view keeps the toolbar control, stored per tribute leaf.
 
 If Review Tributes shows no player:
 

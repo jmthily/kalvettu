@@ -6,6 +6,7 @@ import type { Tribute } from "@/lib/types";
 import type { TributeBookPageStyle } from "@/lib/kalvettu-book-config";
 import { formatDate } from "@/lib/utils";
 import { TributeContent } from "@/components/TributeContent";
+import { TributeViewScale } from "@/components/TributeViewScale";
 
 type ReactionKind = "like" | "prayer";
 
@@ -209,10 +210,10 @@ export function TributeCard({
   return (
     <div
       data-speak-block
-      className={`relative min-w-0 overflow-hidden ${
+      className={`relative min-w-0 ${
         bookMode
-          ? "h-full rounded-none border-0 bg-transparent p-0 shadow-none"
-          : "rounded-xl border border-stone-200 bg-cream-50 p-3 shadow-sm sm:p-4"
+          ? "h-full overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none"
+          : "overflow-visible rounded-xl border border-stone-200 bg-cream-50 p-3 shadow-sm sm:p-4"
       }`}
     >
       {bookMode && backgroundUrl && (
@@ -229,42 +230,55 @@ export function TributeCard({
         />
       )}
       <div className={`relative z-[1] ${bookMode ? "flex h-full flex-col p-1" : ""}`}>
-        {isContinuation ? (
-          <div className="mb-2 flex items-center justify-between gap-2 border-b border-stone-200/70 pb-1.5 text-xs text-stone-500">
-            <span className="truncate font-medium text-maroon-800">
-              {fromName ? `Continued · ${fromName}` : "Continued"}
-            </span>
-            <span className="shrink-0 text-[11px] text-stone-400">
-              Page 2 of 2
-            </span>
-          </div>
-        ) : metaLayout === "beside" ? (
-          <div className="mb-2.5 flex items-start justify-between gap-2 border-b border-stone-200/50 pb-1.5">
-            <div className="min-w-0 flex-1">{renderFromHeading()}</div>
-            {renderMetaBlock()}
-          </div>
-        ) : (
-          <div className="mb-2.5 flex flex-col gap-0.5">
-            {renderFromHeading()}
-            {renderMetaBlock()}
-          </div>
-        )}
-        <div
-          className="min-w-0 flex-1"
-          style={{
-            ...(fontSize ? { fontSize: `${fontSize}px` } : {}),
-            ...bodyNudge,
-            ...(columns > 1
-              ? {
-                  columnCount: columns,
-                  columnGap: "0.85rem",
-                  columnRule: "1px solid rgba(214, 197, 160, 0.55)",
-                }
-              : {}),
-          }}
-        >
-          <TributeContent content={displayContent} />
-        </div>
+        {(() => {
+          const tributeBody = (
+            <>
+              {isContinuation ? (
+                <div className="mb-2 flex items-center justify-between gap-2 border-b border-stone-200/70 pb-1.5 text-xs text-stone-500">
+                  <span className="truncate font-medium text-maroon-800">
+                    {fromName ? `Continued · ${fromName}` : "Continued"}
+                  </span>
+                  <span className="shrink-0 text-[11px] text-stone-400">
+                    Page 2 of 2
+                  </span>
+                </div>
+              ) : metaLayout === "beside" ? (
+                <div className="mb-2.5 flex items-start justify-between gap-2 border-b border-stone-200/50 pb-1.5">
+                  <div className="min-w-0 flex-1">{renderFromHeading()}</div>
+                  {renderMetaBlock()}
+                </div>
+              ) : (
+                <div className="mb-2.5 flex flex-col gap-0.5">
+                  {renderFromHeading()}
+                  {renderMetaBlock()}
+                </div>
+              )}
+              <div
+                className="min-w-0 flex-1"
+                style={{
+                  ...(fontSize ? { fontSize: `${fontSize}px` } : {}),
+                  ...bodyNudge,
+                  ...(columns > 1
+                    ? {
+                        columnCount: columns,
+                        columnGap: "0.85rem",
+                        columnRule: "1px solid rgba(214, 197, 160, 0.55)",
+                      }
+                    : {}),
+                }}
+              >
+                <TributeContent content={displayContent} />
+              </div>
+            </>
+          );
+          return bookMode ? (
+            tributeBody
+          ) : (
+            <TributeViewScale tributeId={tribute.tributeId}>
+              {tributeBody}
+            </TributeViewScale>
+          );
+        })()}
         {hasNextPart ? (
           <p className="mt-3 text-right text-[11px] italic text-stone-400">
             Continued on next page →
