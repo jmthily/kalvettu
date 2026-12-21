@@ -345,12 +345,8 @@ export default function EditMemorialPage() {
     }
 
     try {
-      // Fetch latest memorial first so we merge into the newest bookConfig
-      // even if Print Kalvettu was saved in another tab or backend is an older deploy.
-      const latest = await api.memorials.get(id).catch(() => memorial);
-      const existingBookConfig = (latest?.bookConfig ??
-        memorial?.bookConfig ??
-        {}) as Record<string, unknown>;
+      // Send only the bookConfig keys this form owns. The API merges them into
+      // the stored Kalvettu design so Edit Memorial does not re-post the full book.
       const payload = {
         fullName: fd.get("full_name"),
         tamilName: fd.get("tamil_name") || undefined,
@@ -369,7 +365,6 @@ export default function EditMemorialPage() {
         lifeHistory: fd.get("life_history") || undefined,
         bookSectionOrder: sectionOrder,
         bookConfig: {
-          ...existingBookConfig,
           sectionExpanded,
           deathNotice,
           funeralVideos: funeralVideos.filter((v) => v.url.trim().length > 0),

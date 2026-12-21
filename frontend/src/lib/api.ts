@@ -64,7 +64,12 @@ async function apiFetch<T>(
     const message = Array.isArray(raw)
       ? raw.join(", ")
       : raw || res.statusText || "Request failed";
-    throw new ApiError(message, res.status);
+    throw new ApiError(
+      res.status === 413 || /request entity too large/i.test(message)
+        ? "This save is too large for the server. Restart or redeploy the Kalvettu API, then try again."
+        : message,
+      res.status
+    );
   }
 
   if (res.status === 204) return {} as T;

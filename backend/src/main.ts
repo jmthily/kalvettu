@@ -1,7 +1,11 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { LOCAL_DEV_CORS_ORIGINS, LOCAL_DEV_PORTS } from './config/dev-ports';
+
+/** Kalvettu bookConfig can exceed Express's default 100kb JSON limit. */
+const JSON_BODY_LIMIT = '2mb';
 
 function parseCorsOrigins():
   | boolean
@@ -29,7 +33,11 @@ function parseCorsOrigins():
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bodyParser: false,
+  });
+  app.useBodyParser('json', { limit: JSON_BODY_LIMIT });
+  app.useBodyParser('urlencoded', { extended: true, limit: JSON_BODY_LIMIT });
 
   app.enableCors({
     origin: parseCorsOrigins(),

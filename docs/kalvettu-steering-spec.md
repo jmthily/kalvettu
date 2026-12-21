@@ -89,6 +89,8 @@ Cover page always comes first. Empty sections are skipped.
 
 **Admin Print tab** (`/dashboard/memorials/:id/print`): design tribute inclusion/order, save to the memorial, then open book view (`?view=book`) or print options (`?view=book&print=1`). Online book page-turn should match the printable leaf layout.
 
+Edit Memorial saves biography and other profile fields. It must send only the `bookConfig` keys that form owns (`sectionExpanded`, `deathNotice`, `funeralVideos`, portrait flags). The API JSON body limit is 2 MB because a full Kalvettu `bookConfig` can exceed Express's default 100 KB.
+
 ### 3.5 Billing
 
 - Public packages: Remembrance free, Family USD 49 / 10 years, Kalvettu USD 99 / 10 years.
