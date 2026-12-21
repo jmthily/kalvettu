@@ -37,7 +37,7 @@ export function SiteHeader({ memorialSlug, memorialName }: SiteHeaderProps = {})
 
   const memorialLinks = memorialSlug
     ? [
-        { href: `/memorial/${memorialSlug}#biography`, label: "Biography" },
+        { href: `/memorial/${memorialSlug}/biography`, label: "Biography" },
         { href: `/memorial/${memorialSlug}#family`, label: "Family" },
         { href: `/memorial/${memorialSlug}#media`, label: "Media" },
         ...(SHOW_EVENTS_ON_PUBLIC_MEMORIAL

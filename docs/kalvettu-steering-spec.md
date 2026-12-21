@@ -43,15 +43,17 @@ Local ports (dev): frontend `:3020`, API `:3021`.
 
 ### 3.1 Views
 
-- **Classic:** long-scroll sections with anchors (`#biography`, `#family`, `#media`, `#events`, `#tributes`, `#care`)
+- **Classic:** long-scroll sections with anchors (`#family`, `#media`, `#events`, `#tributes`, `#care`). Biography lives on its own page (`/memorial/:slug/biography`); the classic home keeps a short preview plus a link.
+- **Biography page:** full biography and life history. Linked from the memorial home hero, the classic Biography section, and the memorial top menu on every public memorial page.
 - **Book:** paginated “book” experience (`?view=book`) with:
   - Read aloud (speechSynthesis + play embedded audio/video in order)
   - Print / Save as PDF (`window.print` + print CSS)
 
 ### 3.2 Navigation
 
-- Desktop: header links for memorial sections
+- Desktop: header links for memorial sections. Biography goes to `/memorial/:slug/biography`; other sections stay on the classic page anchors.
 - Mobile: hamburger menu must expose the same links (Biography, Family, Media, Events, Tributes, Care, Book view, Share / Voice memory)
+- Public memorial pages with a top menu (classic, book, biography, death notice, contribute) must show the same memorial links, including Biography.
 - Dashboard memorial card links: View page, Edit, Family, Events, Tributes, Care, **Media**, **View media**, History
 
 ### 3.3 Media section

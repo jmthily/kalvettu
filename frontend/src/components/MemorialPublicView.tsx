@@ -195,6 +195,10 @@ function MemorialContent({
     const scrollToHash = () => {
       const hash = window.location.hash.replace(/^#/, "");
       if (!hash) return;
+      if (hash === "biography") {
+        window.location.replace(`/memorial/${slug}/biography`);
+        return;
+      }
       document.getElementById(hash)?.scrollIntoView({ behavior: "smooth", block: "start" });
     };
     const t = window.setTimeout(scrollToHash, 60);
@@ -203,7 +207,7 @@ function MemorialContent({
       window.clearTimeout(t);
       window.removeEventListener("hashchange", scrollToHash);
     };
-  }, [view]);
+  }, [slug, view]);
 
   useEffect(() => {
     // Care/Events may 404 on older API deploys — don't let that hide family/tributes/media.
@@ -316,6 +320,12 @@ function MemorialContent({
           >
             {view === "classic" ? "📖 View as book" : "↩ Back to classic view"}
           </Link>
+          <Link
+            href={`/memorial/${slug}/biography`}
+            className="inline-block rounded-lg border border-gold-200 bg-maroon-900/20 px-4 py-2.5 text-sm text-white hover:bg-maroon-900/35 sm:px-5"
+          >
+            Biography
+          </Link>
           {memorial.bookConfig?.deathNotice?.enabled && (
             <Link
               href={`/memorial/${slug}/death-notice`}
@@ -391,6 +401,46 @@ function MemorialContent({
       <div className="no-print">
         <SiteFooter />
       </div>
+    </div>
+  );
+}
+
+function biographyExcerpt(text: string, maxChars = 280): string {
+  const compact = text.replace(/\s+/g, " ").trim();
+  if (compact.length <= maxChars) return compact;
+  return `${compact.slice(0, maxChars).trim()}…`;
+}
+
+function BiographyHomePreview({
+  slug,
+  biography,
+  lifeHistory,
+}: {
+  slug: string;
+  biography?: string | null;
+  lifeHistory?: string | null;
+}) {
+  const bio = biography?.trim() ?? "";
+  const history = lifeHistory?.trim() ?? "";
+  const preview = bio || history;
+
+  return (
+    <div>
+      {preview ? (
+        <p className="break-words text-sm leading-relaxed text-stone-700 sm:text-base">
+          {biographyExcerpt(preview)}
+        </p>
+      ) : (
+        <p className="text-sm text-stone-500">
+          Biography will appear here when the family adds it.
+        </p>
+      )}
+      <Link
+        href={`/memorial/${slug}/biography`}
+        className="mt-4 inline-block text-sm font-medium text-maroon-700 underline hover:text-maroon-900"
+      >
+        Read full biography
+      </Link>
     </div>
   );
 }
@@ -552,27 +602,11 @@ function ClassicMemorial({
       "bio",
       "biography",
       "Biography",
-      memorial.biography || memorial.lifeHistory ? (
-        <>
-          {memorial.biography && (
-            <p className="break-words text-sm leading-relaxed text-stone-700 sm:text-base">
-              {memorial.biography}
-            </p>
-          )}
-          {memorial.lifeHistory && (
-            <div className={memorial.biography ? "mt-6 sm:mt-8" : ""}>
-              <SectionTitle title="Life History" />
-              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-700 sm:text-base">
-                {memorial.lifeHistory}
-              </p>
-            </div>
-          )}
-        </>
-      ) : (
-        <p className="text-sm text-stone-500">
-          Biography will appear here when the family adds it.
-        </p>
-      )
+      <BiographyHomePreview
+        slug={slug}
+        biography={memorial.biography}
+        lifeHistory={memorial.lifeHistory}
+      />
     ),
     family: renderCollapsible(
       "family",

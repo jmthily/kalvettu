@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { OtherKalvettuStrip } from "@/components/OtherKalvettuStrip";
+import { SiteFooter, SiteHeader } from "@/components/home/HomeChrome";
 import { formatLifeDates } from "@/lib/utils";
 import type { MediaItem, Memorial } from "@/lib/types";
 
@@ -75,8 +76,15 @@ export default function DeathNoticePage() {
   }
 
   return (
-    <div className="min-h-screen bg-cream-50">
-      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="flex min-h-screen flex-col bg-cream-50">
+      <div className="no-print">
+        {memorial ? (
+          <SiteHeader memorialSlug={slug} memorialName={memorial.fullName} />
+        ) : (
+          <SiteHeader />
+        )}
+      </div>
+      <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
         <div className="no-print flex flex-wrap items-center justify-between gap-3">
           <Link
             href={`/memorial/${slug}`}
@@ -230,6 +238,9 @@ export default function DeathNoticePage() {
             )}
           </>
         ) : null}
+      </div>
+      <div className="no-print">
+        <SiteFooter />
       </div>
     </div>
   );
