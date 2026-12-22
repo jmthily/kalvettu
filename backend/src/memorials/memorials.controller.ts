@@ -21,6 +21,11 @@ import type { AuthUserPayload, ProfileRecord } from '../common/types';
 import { ADMIN_USER_SUB, AuthService } from '../auth/auth.service';
 import { HistoryService } from '../history/history.service';
 import { toMemorial } from '../common/memorial-mapper';
+import {
+  normalizeTributeHtmlForStorage,
+  resolveS3Content,
+} from '../common/content-media.util';
+import { newId } from '../common/utils';
 import { CreateMemorialDto, UpdateMemorialDto } from './dto/memorial.dto';
 import {
   ProfilePhotoConfirmDto,
@@ -33,6 +38,25 @@ import {
 import { EntitlementsService } from '../billing/entitlements/entitlements.service';
 
 const S3_PHOTO_PREFIX = 's3:';
+const MAX_BIOGRAPHY_IMAGES = 12;
+
+function countHtmlImages(html?: string): number {
+  return (html?.match(/<img\b[^>]*>/gi) ?? []).length;
+}
+
+function assertBiographyMediaLimits(html?: string) {
+  if (countHtmlImages(html) > MAX_BIOGRAPHY_IMAGES) {
+    throw new BadRequestException(
+      `Biography may include at most ${MAX_BIOGRAPHY_IMAGES} images`,
+    );
+  }
+}
+
+function storeBiographyHtml(html?: string): string | undefined {
+  if (html === undefined) return undefined;
+  assertBiographyMediaLimits(html);
+  return normalizeTributeHtmlForStorage(html);
+}
 
 @Controller('memorials')
 export class MemorialsController {
@@ -57,8 +81,28 @@ export class MemorialsController {
     };
   }
 
+  private async resolveBiographyHtml(
+    profile: ProfileRecord,
+  ): Promise<ProfileRecord> {
+    const resolve = (key: string) => this.s3.getReadUrl(key);
+    const shortBio = profile.shortBio
+      ? await resolveS3Content(
+          normalizeTributeHtmlForStorage(profile.shortBio),
+          resolve,
+        )
+      : profile.shortBio;
+    const lifeHistory = profile.lifeHistory
+      ? await resolveS3Content(
+          normalizeTributeHtmlForStorage(profile.lifeHistory),
+          resolve,
+        )
+      : profile.lifeHistory;
+    return { ...profile, shortBio, lifeHistory };
+  }
+
   private async toMemorialResponse(profile: ProfileRecord) {
-    return toMemorial(await this.resolveProfilePhoto(profile));
+    const withPhoto = await this.resolveProfilePhoto(profile);
+    return toMemorial(await this.resolveBiographyHtml(withPhoto));
   }
 
   @Get('public')
@@ -116,10 +160,12 @@ export class MemorialsController {
     @Body() dto: CreateMemorialDto,
   ) {
     await this.auth.assertOwner(user);
-    const profile = await this.profiles.create(
-      ADMIN_USER_SUB,
-      memorialToCreateProfile(dto),
-    );
+    const createDto = memorialToCreateProfile({
+      ...dto,
+      biography: storeBiographyHtml(dto.biography),
+      lifeHistory: storeBiographyHtml(dto.lifeHistory),
+    });
+    const profile = await this.profiles.create(ADMIN_USER_SUB, createDto);
     await this.contributors.ensureOwner(profile.profileId, user);
     await this.history.record({
       memorialId: profile.profileId,
@@ -146,7 +192,11 @@ export class MemorialsController {
     );
     const profile = await this.profiles.update(
       id,
-      memorialToUpdateProfile(dto),
+      memorialToUpdateProfile({
+        ...dto,
+        biography: storeBiographyHtml(dto.biography),
+        lifeHistory: storeBiographyHtml(dto.lifeHistory),
+      }),
     );
     const fields = Object.entries(dto)
       .filter(([, v]) => v !== undefined)
@@ -160,6 +210,41 @@ export class MemorialsController {
       summary: `Updated memorial details${fields.length ? ` (${fields.join(', ')})` : ''}`,
     });
     return this.toMemorialResponse(profile);
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @RequirePermission('memorial')
+  @Post(':id/biography/upload/presign')
+  async presignBiographyImage(
+    @Param('id') id: string,
+    @Body() dto: ProfilePhotoPresignDto,
+  ) {
+    await this.entitlements.requirePortraitUpload(id, dto.fileSize);
+    const contentType = dto.contentType.split(';')[0].trim().toLowerCase();
+    const mediaType = this.s3.resolveMediaType('photo', contentType);
+    if (mediaType !== 'photo') {
+      throw new BadRequestException('Biography uploads must be images');
+    }
+    this.s3.validateUpload(mediaType, contentType, dto.fileSize);
+    const ext = (dto.fileExtension || 'jpg').replace(/^\./, '').toLowerCase();
+    const fileKey = this.s3.buildBiographyUploadKey(id, newId(), ext);
+    const uploadUrl = await this.s3.getUploadUrl(fileKey, contentType);
+    return { fileKey, uploadUrl };
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @RequirePermission('memorial')
+  @Post(':id/biography/upload/confirm')
+  async confirmBiographyImage(
+    @Param('id') id: string,
+    @Body() dto: ProfilePhotoConfirmDto,
+  ) {
+    const expectedPrefix = `profiles/${id}/biography/`;
+    if (!dto.fileKey.startsWith(expectedPrefix)) {
+      throw new BadRequestException('Invalid biography image key');
+    }
+    const imageUrl = await this.s3.getReadUrl(dto.fileKey);
+    return { fileKey: dto.fileKey, imageUrl };
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)

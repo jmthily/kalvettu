@@ -223,7 +223,17 @@ export default function MemorialKalvettuPage() {
         setVisibility(cfg.visibility ?? {});
         setSectionStyles(cfg.sectionStyles ?? {});
         setSamarpanam(m.bookSamarpanam ?? "");
-        setBiography(m.biography ?? m.lifeHistory ?? "");
+        setBiography(
+          [m.biography, m.lifeHistory]
+            .map((part) =>
+              (part ?? "")
+                .replace(/<[^>]*>/g, " ")
+                .replace(/\s+/g, " ")
+                .trim()
+            )
+            .filter(Boolean)
+            .join("\n\n")
+        );
         setMudivurai(m.bookMudivurai ?? "");
 
         setFrontCover(cfg.frontCover ?? buildDefaultFrontCover(m));

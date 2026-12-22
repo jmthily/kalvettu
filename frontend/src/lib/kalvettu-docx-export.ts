@@ -30,6 +30,7 @@ import {
 } from "@/lib/book-tributes";
 import {
   countTributeImages,
+  isHtmlContent,
   listTributeMedia,
   splitTributeAv,
   stripHtml,
@@ -878,13 +879,19 @@ export function buildKalvettuDocxSections(
 
     if (pageId === "bio") {
       const style = bookCfg.sectionStyles?.biography;
-      const bio = [memorial.biography?.trim(), memorial.lifeHistory?.trim()]
-        .filter(Boolean)
-        .join("\n\n");
+      const bioParts = [memorial.biography?.trim(), memorial.lifeHistory?.trim()].filter(
+        Boolean
+      ) as string[];
+      const bio = bioParts.join("\n\n");
+      const bioExport = sectionExportBody(bio, style, mediaForResolve);
+      if (bioParts.some((part) => isHtmlContent(part))) {
+        bioExport.html = bioParts.join("<p></p>");
+        bioExport.plain = stripHtml(bio) || undefined;
+      }
       sections.push({
         id: pageId,
         title: sectionHeading("Biography", style),
-        ...sectionExportBody(bio, style, mediaForResolve),
+        ...bioExport,
       });
       continue;
     }

@@ -44,6 +44,7 @@ type Props = {
   lang?: "en" | "ta";
   chooseHref?: string;
   chooseLabel?: string;
+  onChoose?: () => void;
 };
 
 export function PackageUpgradeRecommendation({
@@ -51,6 +52,7 @@ export function PackageUpgradeRecommendation({
   lang = "en",
   chooseHref = "/login",
   chooseLabel,
+  onChoose,
 }: Props) {
   if (!result || result.selected.length === 0) return null;
 
@@ -122,13 +124,24 @@ export function PackageUpgradeRecommendation({
           <p className="mt-3 text-sm font-medium text-maroon-900">
             {ta ? "நீங்கள் சேமிப்பது" : "You save"} {formatUsd(rec.savingsMinor)}
           </p>
-          <Link
-            href={chooseHref}
-            className="mt-4 inline-flex rounded-lg bg-maroon-700 px-4 py-2 text-sm font-medium text-white hover:bg-maroon-800"
-          >
-            {chooseLabel ??
-              (ta ? "இந்த தொகுப்பை தேர்வு செய்க" : "Choose this package")}
-          </Link>
+          {onChoose ? (
+            <button
+              type="button"
+              onClick={onChoose}
+              className="mt-4 inline-flex rounded-lg bg-maroon-700 px-4 py-2 text-sm font-medium text-white hover:bg-maroon-800"
+            >
+              {chooseLabel ??
+                (ta ? "இந்த தொகுப்பை தேர்வு செய்க" : "Choose this package")}
+            </button>
+          ) : (
+            <Link
+              href={chooseHref}
+              className="mt-4 inline-flex rounded-lg bg-maroon-700 px-4 py-2 text-sm font-medium text-white hover:bg-maroon-800"
+            >
+              {chooseLabel ??
+                (ta ? "இந்த தொகுப்பை தேர்வு செய்க" : "Choose this package")}
+            </Link>
+          )}
         </section>
       ) : (
         <section className="rounded-xl border border-stone-200 bg-cream-50 p-4 text-sm text-stone-600">

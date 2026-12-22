@@ -155,6 +155,10 @@ export class S3Service {
     return `profiles/${profileId}/tribute-uploads/${mediaId}.${ext}`;
   }
 
+  buildBiographyUploadKey(profileId: string, mediaId: string, ext: string): string {
+    return `profiles/${profileId}/biography/${mediaId}.${ext}`;
+  }
+
   async getUploadUrl(key: string, contentType: string): Promise<string> {
     const command = new PutObjectCommand({
       Bucket: this.bucket,

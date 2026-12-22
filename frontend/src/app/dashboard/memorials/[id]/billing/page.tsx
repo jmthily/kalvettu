@@ -1,12 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
-import { bankPaymentDetails, getPlan, type PlanId } from "@/lib/plans";
+import { PlanPicker } from "@/components/PlanPicker";
+import {
+  bankPaymentDetails,
+  getPlan,
+  isBillingInterval,
+  isPlanId,
+  planPriceLabel,
+  resolvePlanId,
+  type BillingInterval,
+  type PaymentMethod,
+  type PlanId,
+} from "@/lib/plans";
+import {
+  featuresFromCataloguePlans,
+  packageFeaturesFor,
+  previewStandaloneForPackage,
+  standaloneFeaturesFor,
+} from "@/lib/standalone-coverage";
 import type { Memorial } from "@/lib/types";
 import {
   PackageUpgradeRecommendation,
@@ -21,6 +38,7 @@ type StandaloneOption = {
   comingSoon?: boolean;
   priceFrom?: boolean;
   quoteOnly?: boolean;
+  features: string[];
 };
 
 type UpgradeOption = {
@@ -120,6 +138,19 @@ function daysRemaining(iso?: string): string {
   return `${days} days`;
 }
 
+function isPaymentMethod(value: unknown): value is PaymentMethod {
+  return value === "free" || value === "bank_transfer" || value === "card_manual";
+}
+
+function standaloneIsPurchased(
+  productId: string,
+  coverage: StandaloneCoverage | undefined,
+  purchases: ActivePurchase[]
+): boolean {
+  if (coverage?.reason === "already_purchased") return true;
+  return purchases.some((item) => item.productId === productId);
+}
+
 export default function MemorialBillingPage() {
   const { id } = useParams<{ id: string }>();
   const [memorial, setMemorial] = useState<Memorial | null>(null);
@@ -139,6 +170,16 @@ export default function MemorialBillingPage() {
     useState<PackageRecommendationPayload | null>(null);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [checkoutNote, setCheckoutNote] = useState<string | null>(null);
+  const [catalogueFeatures, setCatalogueFeatures] = useState<
+    Partial<Record<PlanId, string[]>>
+  >({});
+  const [selectedPlan, setSelectedPlan] = useState<PlanId>("kalvettu");
+  const [billingInterval, setBillingInterval] =
+    useState<BillingInterval>("one_time");
+  const [paymentMethod, setPaymentMethod] =
+    useState<PaymentMethod>("bank_transfer");
+  const [planSaving, setPlanSaving] = useState(false);
+  const [planMessage, setPlanMessage] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setError(null);
@@ -149,6 +190,20 @@ export default function MemorialBillingPage() {
       .then(([m, e]) => {
         setMemorial(m);
         setEnt(e);
+        const nextPlan = resolvePlanId(e.planId ?? m.plan, {
+          grandfather: !m.plan,
+        });
+        setSelectedPlan(nextPlan);
+        setBillingInterval(
+          isBillingInterval(m.billingInterval) ? m.billingInterval : "one_time"
+        );
+        setPaymentMethod(
+          isPaymentMethod(m.paymentMethod)
+            ? m.paymentMethod
+            : nextPlan === "free"
+              ? "free"
+              : "bank_transfer"
+        );
       })
       .catch((err) =>
         setError(err instanceof Error ? err.message : "Could not load billing")
@@ -163,25 +218,90 @@ export default function MemorialBillingPage() {
     api.billing
       .catalogue()
       .then((cat) => {
+        setCatalogueFeatures(featuresFromCataloguePlans(cat.plans));
         const items = (cat.standalones ?? [])
-          .map((s) => ({
-            productId: String(s.productId ?? ""),
-            nameEn: String(s.nameEn ?? s.productId ?? ""),
-            priceMinor: Number(
-              (s.prices as { oneTime?: { priceMinor?: number } } | undefined)
-                ?.oneTime?.priceMinor ?? 0
-            ),
-            active: Boolean(s.active),
-            comingSoon: Boolean(s.comingSoon),
-            priceFrom: Boolean(s.priceFrom),
-            quoteOnly: Boolean(s.quoteOnly),
-          }))
+          .map((s) => {
+            const productId = String(s.productId ?? "");
+            const features = Array.isArray(s.features)
+              ? s.features.map((item) => String(item))
+              : standaloneFeaturesFor(productId);
+            return {
+              productId,
+              nameEn: String(s.nameEn ?? s.productId ?? ""),
+              priceMinor: Number(
+                (s.prices as { oneTime?: { priceMinor?: number } } | undefined)
+                  ?.oneTime?.priceMinor ?? 0
+              ),
+              active: Boolean(s.active),
+              comingSoon: Boolean(s.comingSoon),
+              priceFrom: Boolean(s.priceFrom),
+              quoteOnly: Boolean(s.quoteOnly),
+              features,
+            };
+          })
           .filter((s) => s.productId && (s.active || s.comingSoon));
         setStandalones(items.filter((s) => !s.productId.startsWith("assisted_")));
         setAssistance(items.filter((s) => s.productId.startsWith("assisted_")));
       })
       .catch(() => setStandalones([]));
   }, []);
+
+  const savedPlanId = resolvePlanId(ent?.planId ?? memorial?.plan, {
+    grandfather: !memorial?.plan,
+  });
+  const selectedPlanDef = getPlan(selectedPlan);
+  const planUnsaved = selectedPlan !== savedPlanId;
+  const selectedPackageFeatures = packageFeaturesFor(
+    selectedPlan,
+    catalogueFeatures
+  );
+
+  const coverageById = useMemo(
+    () =>
+      new Map(
+        (ent?.standaloneCoverage ?? []).map((item) => [item.productId, item])
+      ),
+    [ent?.standaloneCoverage]
+  );
+  const purchases = ent?.activeAddOns ?? ent?.activePurchases ?? [];
+
+  const previewById = useMemo(() => {
+    const next = new Map<
+      string,
+      ReturnType<typeof previewStandaloneForPackage>
+    >();
+    for (const item of standalones) {
+      const coverage = coverageById.get(item.productId);
+      next.set(
+        item.productId,
+        previewStandaloneForPackage({
+          productId: item.productId,
+          features: item.features,
+          selectedPackageFeatures,
+          alreadyPurchased: standaloneIsPurchased(
+            item.productId,
+            coverage,
+            purchases
+          ),
+          active: item.active,
+          comingSoon: item.comingSoon,
+          quoteOnly: item.quoteOnly,
+        })
+      );
+    }
+    return next;
+  }, [
+    standalones,
+    coverageById,
+    selectedPackageFeatures,
+    purchases,
+  ]);
+
+  useEffect(() => {
+    setSelectedStandaloneIds((prev) =>
+      prev.filter((productId) => previewById.get(productId)?.payable)
+    );
+  }, [previewById]);
 
   useEffect(() => {
     if (!id) return;
@@ -207,6 +327,55 @@ export default function MemorialBillingPage() {
     };
   }, [id, selectedStandaloneIds, ent?.activeAddOns]);
 
+  async function handleSavePlan() {
+    setPlanSaving(true);
+    setPlanMessage(null);
+    setError(null);
+    try {
+      const planStatus =
+        selectedPlan === "free"
+          ? "active"
+          : paymentMethod === "bank_transfer" || paymentMethod === "card_manual"
+            ? memorial?.plan === selectedPlan &&
+              memorial?.billingInterval === billingInterval &&
+              memorial?.planStatus === "active"
+              ? "active"
+              : "pending_payment"
+            : "active";
+      const updated = await api.memorials.update(id, {
+        plan: selectedPlan,
+        planStatus,
+        paymentMethod: selectedPlan === "free" ? "free" : paymentMethod,
+        billingInterval:
+          selectedPlan === "free" ? undefined : billingInterval,
+      });
+      setMemorial(updated);
+      const price = planPriceLabel(selectedPlan, billingInterval);
+      setPlanMessage(
+        planStatus === "pending_payment"
+          ? `${getPlan(selectedPlan).name} (${price}) saved. Features unlocked — payment marked pending.`
+          : `${getPlan(selectedPlan).name} (${price}) saved and active.`
+      );
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save plan");
+    } finally {
+      setPlanSaving(false);
+    }
+  }
+
+  function selectRecommendedPackage() {
+    const packageId = recommendation?.recommendation?.packageId;
+    if (!isPlanId(packageId) || packageId === "legacy") return;
+    setSelectedPlan(packageId);
+    setBillingInterval("one_time");
+    setPaymentMethod(packageId === "free" ? "free" : "bank_transfer");
+    document.getElementById("packages")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }
+
   async function requestQuote(toPlan: PlanId) {
     setQuoteBusy(toPlan);
     setMessage(null);
@@ -217,7 +386,7 @@ export default function MemorialBillingPage() {
       setMessage(
         `Upgrade quote to ${getPlan(toPlan).name}: ${formatUsd(
           Number(quote.amountMinor ?? 0)
-        )} due (valid 1 hour). Stripe Checkout is not live yet — use Save plan on Edit Memorial or bank transfer for now.`
+        )} due (valid 1 hour). Stripe Checkout is not live yet — save the plan below and pay by bank transfer for now.`
       );
       load();
     } catch (err) {
@@ -233,12 +402,15 @@ export default function MemorialBillingPage() {
 
   const planDef = getPlan(ent?.planId ?? memorial?.plan);
   const usedBytes = memorial?.storageBytesUsed ?? 0;
-  const coverageById = new Map(
-    (ent?.standaloneCoverage ?? []).map((item) => [item.productId, item])
-  );
 
   async function prepareStandalonePayment() {
     if (selectedStandaloneIds.length === 0) return;
+    if (planUnsaved) {
+      setCheckoutNote(
+        "Save the selected package first. Add-on payment uses the saved memorial package."
+      );
+      return;
+    }
     setCheckoutBusy(true);
     setCheckoutNote(null);
     setError(null);
@@ -277,7 +449,7 @@ export default function MemorialBillingPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl p-4 sm:p-6">
+    <div className="mx-auto max-w-6xl p-4 sm:p-6">
       <Link
         href="/dashboard/memorials"
         className="text-sm text-maroon-700 underline"
@@ -293,7 +465,7 @@ export default function MemorialBillingPage() {
 
       <SectionTitle
         title="Billing & hosting"
-        subtitle={`${memorial?.fullName ?? "Memorial"} — package, hosting period, usage, and upgrades. Visitors never see this.`}
+        subtitle={`${memorial?.fullName ?? "Memorial"} — package, payment, hosting period, usage, and upgrades. Visitors never see this.`}
       />
 
       {error && (
@@ -305,6 +477,17 @@ export default function MemorialBillingPage() {
         <p className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
           {message}
         </p>
+      )}
+
+      {memorial?.planStatus === "pending_payment" && (
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <p className="font-medium">Payment pending</p>
+          <p className="mt-1">
+            Your <strong>{getPlan(memorial.plan).name}</strong> features are
+            available now. Complete bank transfer / card payment using the
+            details below.
+          </p>
+        </div>
       )}
 
       {ent && (
@@ -358,19 +541,19 @@ export default function MemorialBillingPage() {
             <div className="mt-4 flex flex-wrap gap-2">
               {(ent.planId === "free" ||
                 (ent.availableUpgrades ?? []).includes("family")) && (
-                <Link
-                  href={`/dashboard/memorials/${id}/edit#plan`}
+                <a
+                  href="#packages"
                   className="rounded-lg bg-maroon-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-maroon-800"
                 >
                   Add Family · USD 49 · 10 years
-                </Link>
+                </a>
               )}
-              <Link
-                href={`/dashboard/memorials/${id}/edit#plan`}
+              <a
+                href="#packages"
                 className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1.5 text-xs font-medium text-maroon-900 hover:bg-maroon-100"
               >
-                Change plan on Edit Memorial
-              </Link>
+                Choose a package
+              </a>
               <Link
                 href="/pricing"
                 className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
@@ -378,6 +561,72 @@ export default function MemorialBillingPage() {
                 View public pricing
               </Link>
             </div>
+          </section>
+
+          <section
+            id="packages"
+            className="scroll-mt-20 rounded-xl border border-maroon-200 bg-white p-4"
+          >
+            <h2 className="font-serif text-lg text-maroon-800">
+              Plan &amp; payment
+            </h2>
+            <p className="mt-1 text-sm text-stone-600">
+              Choose Remembrance, Family, or Kalvettu. Standalone services below
+              update to show what the selected package includes.
+            </p>
+            <div className="mt-4">
+              <PlanPicker
+                plan={selectedPlan}
+                paymentMethod={paymentMethod}
+                billingInterval={billingInterval}
+                onPlanChange={setSelectedPlan}
+                onPaymentMethodChange={setPaymentMethod}
+                onBillingIntervalChange={setBillingInterval}
+                currentId={savedPlanId}
+              />
+            </div>
+            {selectedPlan !== "free" && paymentMethod === "bank_transfer" && (
+              <div className="mt-4 rounded-lg border border-stone-200 bg-cream-50/80 p-3 text-xs text-stone-700">
+                {(() => {
+                  const bank = bankPaymentDetails();
+                  const price = planPriceLabel(selectedPlan, billingInterval);
+                  return (
+                    <>
+                      <p className="font-medium text-stone-800">
+                        Pay {price} — bank / PayID
+                      </p>
+                      <p className="mt-1">
+                        {bank.bankName} · BSB {bank.bsb} · Acc {bank.account} ·
+                        PayID {bank.payId}
+                      </p>
+                      <p className="mt-1">
+                        Reference: {bank.referencePrefix}-
+                        {(memorial?.fullName ?? "Memorial")
+                          .replace(/\s+/g, "")
+                          .slice(0, 18)}
+                      </p>
+                    </>
+                  );
+                })()}
+              </div>
+            )}
+            {planUnsaved && (
+              <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+                Showing add-on coverage for {selectedPlanDef.name}. Save the
+                plan to apply this package to the memorial.
+              </p>
+            )}
+            {planMessage && (
+              <p className="mt-3 text-sm text-emerald-800">{planMessage}</p>
+            )}
+            <button
+              type="button"
+              disabled={planSaving}
+              onClick={() => void handleSavePlan()}
+              className="mt-4 rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
+            >
+              {planSaving ? "Saving plan…" : "Save plan"}
+            </button>
           </section>
 
           <section className="rounded-xl border border-stone-200 bg-white p-4">
@@ -428,17 +677,29 @@ export default function MemorialBillingPage() {
               Standalone services
             </h2>
             <p className="mt-1 text-sm text-stone-600">
-              Select only the services this memorial does not already have. If
-              Family or Kalvettu already includes a service, it cannot be bought
-              again. Extra storage can still be added.
+              Each add-on shows whether {selectedPlanDef.name} includes it.
+              Select only the services this package does not already have. Extra
+              storage can still be added.
             </p>
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
               {standalones.map((s) => {
-                const coverage = coverageById.get(s.productId);
-                const included = Boolean(coverage?.included);
-                const selectable =
-                  s.active && !s.comingSoon && coverage?.payable !== false && !included;
+                const preview = previewById.get(s.productId);
+                const includedInPackage = Boolean(
+                  preview?.includedInSelectedPackage
+                );
+                const alreadyPurchased = Boolean(preview?.alreadyPurchased);
+                const included = includedInPackage || alreadyPurchased;
+                const selectable = Boolean(preview?.payable);
                 const checked = selectedStandaloneIds.includes(s.productId);
+                const coverageNote = includedInPackage
+                  ? `Included in ${selectedPlanDef.name} · no extra charge`
+                  : alreadyPurchased
+                    ? "Already purchased · no extra charge"
+                    : s.quoteOnly
+                      ? `Not included in ${selectedPlanDef.name} · Quotation`
+                      : `Not included in ${selectedPlanDef.name} · ${
+                          s.priceFrom ? "from " : ""
+                        }${formatUsd(s.priceMinor)}`;
                 return (
                   <li key={s.productId}>
                     <label
@@ -469,13 +730,10 @@ export default function MemorialBillingPage() {
                           {s.nameEn}
                         </span>
                         <span className="mt-0.5 block text-xs text-stone-500">
-                          {included
-                            ? coverage?.reason === "already_purchased"
-                              ? "Already purchased · no extra charge"
-                              : `Included in ${planDef.name} · no extra charge`
-                            : s.quoteOnly
+                          {coverageNote ??
+                            (s.quoteOnly
                               ? "Quotation"
-                              : `${s.priceFrom ? "from " : ""}${formatUsd(s.priceMinor)}`}
+                              : `${s.priceFrom ? "from " : ""}${formatUsd(s.priceMinor)}`)}
                           {s.comingSoon ? " · coming soon" : ""}
                         </span>
                       </span>
@@ -487,14 +745,20 @@ export default function MemorialBillingPage() {
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={checkoutBusy || selectedStandaloneIds.length === 0}
+                disabled={
+                  checkoutBusy ||
+                  selectedStandaloneIds.length === 0 ||
+                  planUnsaved
+                }
                 onClick={() => void prepareStandalonePayment()}
                 className="rounded-lg bg-maroon-700 px-3 py-2 text-xs font-medium text-white hover:bg-maroon-800 disabled:opacity-50"
               >
                 {checkoutBusy ? "Checking…" : "Pay for selected services"}
               </button>
               <p className="text-xs text-stone-500">
-                Included services are removed before payment.
+                {planUnsaved
+                  ? "Save the selected package before paying for add-ons."
+                  : "Included services are removed before payment."}
               </p>
             </div>
             {checkoutNote && (
@@ -504,8 +768,8 @@ export default function MemorialBillingPage() {
             )}
             <PackageUpgradeRecommendation
               result={recommendation}
-              chooseHref={`/dashboard/memorials/${id}/edit#plan`}
-              chooseLabel="Change plan on Edit Memorial"
+              onChoose={selectRecommendedPackage}
+              chooseLabel="Choose this package"
             />
           </section>
 

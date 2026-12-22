@@ -11,6 +11,7 @@ import {
   sanitizeTributeHtml,
   stripHtml,
   stripInvisibleTextColors,
+  toEditorHtml,
 } from "@/lib/tribute-html";
 import {
   TamilKeyboard,
@@ -35,6 +36,12 @@ type RichTextEditorProps = {
   editorApiRef?: MutableRefObject<RichTextEditorHandle | null>;
   /** Remembrance memorials allow written tributes only. */
   allowImages?: boolean;
+  /** Biography editing does not attach voice/video. */
+  allowAv?: boolean;
+  maxImages?: number;
+  uploadImage?: (
+    file: File
+  ) => Promise<{ fileKey: string; imageUrl: string }>;
 };
 
 function fileExtension(name: string): string {
@@ -79,6 +86,9 @@ export function RichTextEditor({
   required,
   editorApiRef,
   allowImages = true,
+  allowAv = true,
+  maxImages = MAX_TRIBUTE_IMAGES,
+  uploadImage,
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const urlToKeyRef = useRef<Map<string, string>>(new Map());
@@ -96,7 +106,7 @@ export function RichTextEditor({
   useEffect(() => {
     if (initializedRef.current || !editorRef.current) return;
     if (initialHtml) {
-      const cleaned = sanitizeTributeHtml(initialHtml);
+      const cleaned = sanitizeTributeHtml(toEditorHtml(initialHtml));
       editorRef.current.innerHTML = cleaned;
       setIsEmpty(stripHtml(cleaned).length === 0 && countTributeAv(cleaned) === 0);
       setImageCount(countTributeImages(cleaned));
@@ -301,9 +311,9 @@ export function RichTextEditor({
     const picked = Array.from(e.target.files ?? []);
     if (picked.length === 0) return;
 
-    const remaining = MAX_TRIBUTE_IMAGES - imageCount;
+    const remaining = maxImages - imageCount;
     if (remaining <= 0) {
-      setUploadError(`You can add up to ${MAX_TRIBUTE_IMAGES} images per memory.`);
+      setUploadError(`You can add up to ${maxImages} images.`);
       e.target.value = "";
       return;
     }
@@ -314,26 +324,31 @@ export function RichTextEditor({
     setUploading(true);
     setUploadError(
       trimmedCount > 0
-        ? `Only ${remaining} more image(s) can be added (max ${MAX_TRIBUTE_IMAGES} per memory).`
+        ? `Only ${remaining} more image(s) can be added (max ${maxImages}).`
         : null
     );
     try {
       for (const file of batch) {
         const contentType = (file.type || "").split(";")[0].trim() || "image/jpeg";
-        const { fileKey, uploadUrl } = await api.tributes.presignImage(memorialId, {
-          contentType,
-          fileSize: file.size,
-          fileExtension: fileExtension(file.name),
-        });
-
-        const uploadRes = await fetch(uploadUrl, {
-          method: "PUT",
-          body: file,
-          headers: { "Content-Type": contentType },
-        });
-        if (!uploadRes.ok) throw new Error("Image upload failed");
-
-        const { imageUrl } = await api.tributes.confirmImage(memorialId, fileKey);
+        let fileKey: string;
+        let imageUrl: string;
+        if (uploadImage) {
+          ({ fileKey, imageUrl } = await uploadImage(file));
+        } else {
+          const presign = await api.tributes.presignImage(memorialId, {
+            contentType,
+            fileSize: file.size,
+            fileExtension: fileExtension(file.name),
+          });
+          fileKey = presign.fileKey;
+          const uploadRes = await fetch(presign.uploadUrl, {
+            method: "PUT",
+            body: file,
+            headers: { "Content-Type": contentType },
+          });
+          if (!uploadRes.ok) throw new Error("Image upload failed");
+          ({ imageUrl } = await api.tributes.confirmImage(memorialId, fileKey));
+        }
         urlToKeyRef.current.set(imageUrl, fileKey);
 
         editorRef.current?.focus();
@@ -453,9 +468,9 @@ export function RichTextEditor({
           </ToolbarButton>
           {allowImages && (
           <label
-            title={`Insert image (max ${MAX_TRIBUTE_IMAGES})`}
+            title={`Insert image (max ${maxImages})`}
             className={`rounded px-2 py-1 text-sm text-stone-600 hover:bg-white ${
-              imageCount >= MAX_TRIBUTE_IMAGES
+              imageCount >= maxImages
                 ? "cursor-not-allowed opacity-40"
                 : "cursor-pointer"
             }`}
@@ -466,7 +481,7 @@ export function RichTextEditor({
               accept="image/jpeg,image/png,image/webp,image/gif"
               multiple
               className="hidden"
-              disabled={uploading || imageCount >= MAX_TRIBUTE_IMAGES}
+              disabled={uploading || imageCount >= maxImages}
               onChange={handleImageUpload}
             />
           </label>
@@ -545,10 +560,14 @@ export function RichTextEditor({
         Select text to change size or colour. Pasted white text is cleaned
         automatically.
         {allowImages
-          ? ` Up to ${MAX_TRIBUTE_IMAGES} images${
+          ? ` Up to ${maxImages} images${
               imageCount > 0 ? ` · ${imageCount} used` : ""
-            } · up to ${MAX_TRIBUTE_AV} voice/video clips${
-              avCount > 0 ? ` · ${avCount} used` : ""
+            }${
+              allowAv
+                ? ` · up to ${MAX_TRIBUTE_AV} voice/video clips${
+                    avCount > 0 ? ` · ${avCount} used` : ""
+                  }`
+                : ""
             }`
           : " Written tributes only on this memorial."}
       </p>

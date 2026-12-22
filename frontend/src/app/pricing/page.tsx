@@ -1,42 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Navbar, SiteFooter } from "@/components/Navbar";
 import {
   PackageUpgradeRecommendation,
   type PackageRecommendationPayload,
 } from "@/components/PackageUpgradeRecommendation";
+import { PlanPackageCards } from "@/components/PlanPackageCards";
 import { api } from "@/lib/api";
-import {
-  PUBLIC_PLAN_ORDER,
-  PLANS,
-  type PlanId,
-} from "@/lib/plans";
 
 type Lang = "en" | "ta";
-
-type CataloguePlan = {
-  id: PlanId;
-  nameEn: string;
-  nameTa: string;
-  descriptionEn: string;
-  descriptionTa: string;
-  priceMinor: number;
-  annualPriceMinor?: number;
-  oneTimePriceMinor?: number;
-  hostingYears: number;
-  limits: {
-    storageBytes: number;
-    galleryPhotos: number;
-    familyTreeMembers: number;
-    extraAdmins: number;
-    memorialSlots: number;
-  };
-  active: boolean;
-  comingSoon?: boolean;
-  recommended?: boolean;
-};
 
 type StandaloneProduct = {
   productId: string;
@@ -69,14 +43,6 @@ function formatStandalonePrice(
   const price = formatUsd(product.prices?.oneTime?.priceMinor ?? 0);
   if (!product.priceFrom) return price;
   return lang === "ta" ? `${price} ${fromLabel}` : `${fromLabel} ${price}`;
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes <= 25 * 1024 * 1024) return "Portrait only";
-  const gb = bytes / (1024 * 1024 * 1024);
-  if (gb >= 1) return `${gb % 1 === 0 ? gb.toFixed(0) : gb.toFixed(1)} GB`;
-  const mb = bytes / (1024 * 1024);
-  return `${mb.toFixed(0)} MB`;
 }
 
 function isAssistanceProduct(productId: string): boolean {
@@ -124,7 +90,7 @@ const copy = {
     admins: "Extra admins",
     memorials: "Memorials",
     comingSoon: "Coming soon",
-    recommended: "Flagship",
+    recommended: "Recommended",
     perYear: "/ year",
     once: "once",
     category: "Category",
@@ -174,7 +140,7 @@ const copy = {
     admins: "கூடுதல் நிர்வாகிகள்",
     memorials: "நினைவுகள்",
     comingSoon: "விரைவில்",
-    recommended: "முதன்மை",
+    recommended: "பரிந்துரை",
     perYear: "/ ஆண்டு",
     once: "ஒருமுறை",
     category: "வகை",
@@ -212,7 +178,6 @@ const copy = {
 export default function PricingPage() {
   const [lang, setLang] = useState<Lang>("en");
   const interval = "one_time" as const;
-  const [remotePlans, setRemotePlans] = useState<CataloguePlan[] | null>(null);
   const [standalones, setStandalones] = useState<StandaloneProduct[]>([]);
   const [assistance, setAssistance] =
     useState<StandaloneProduct[]>(FALLBACK_ASSISTANCE);
@@ -226,8 +191,6 @@ export default function PricingPage() {
     api.billing
       .catalogue()
       .then((cat) => {
-        const plans = (cat.plans as CataloguePlan[]) ?? [];
-        setRemotePlans(plans);
         const items =
           (cat as { standalones?: StandaloneProduct[] }).standalones ?? [];
         setStandalones(
@@ -240,7 +203,7 @@ export default function PricingPage() {
         const assisted = items.filter((s) => isAssistanceProduct(s.productId));
         if (assisted.length > 0) setAssistance(assisted);
       })
-      .catch(() => setRemotePlans(null));
+      .catch(() => setStandalones([]));
   }, []);
 
   const t = copy[lang];
@@ -274,52 +237,6 @@ export default function PricingPage() {
         ? prev.filter((id) => id !== productId)
         : [...prev, productId]
     );
-  }
-
-  const cards = useMemo(() => {
-    if (remotePlans?.length) {
-      return [...remotePlans]
-        .filter((plan) => PUBLIC_PLAN_ORDER.includes(plan.id))
-        .sort(
-          (a, b) => PUBLIC_PLAN_ORDER.indexOf(a.id) - PUBLIC_PLAN_ORDER.indexOf(b.id)
-        );
-    }
-    return PUBLIC_PLAN_ORDER.map((id) => {
-      const p = PLANS[id];
-      return {
-        id,
-        nameEn: p.name,
-        nameTa: p.nameTa,
-        descriptionEn: p.tagline,
-        descriptionTa: p.tagline,
-        priceMinor: Math.round(p.priceOneTimeUsd * 100),
-        annualPriceMinor: Math.round(p.priceAnnualUsd * 100),
-        oneTimePriceMinor: Math.round(p.priceOneTimeUsd * 100),
-        hostingYears: p.hostingYears,
-        limits: {
-          storageBytes:
-            id === "free"
-              ? 25 * 1024 * 1024
-              : id === "family"
-                ? 1024 * 1024 * 1024
-                : id === "kalvettu"
-                  ? 3 * 1024 * 1024 * 1024
-                  : 10 * 1024 * 1024 * 1024,
-          galleryPhotos: p.maxMediaPhotos,
-          familyTreeMembers: p.maxFamilyTreeMembers,
-          extraAdmins: Math.max(0, p.maxAdmins - 1),
-          memorialSlots: p.maxMemorials,
-        },
-        active: p.active,
-        comingSoon: p.comingSoon,
-        recommended: p.recommended,
-      } satisfies CataloguePlan;
-    });
-  }, [remotePlans]);
-
-  function displayPrice(plan: CataloguePlan): number {
-    if (plan.id === "free") return 0;
-    return plan.oneTimePriceMinor ?? plan.priceMinor;
   }
 
   return (
@@ -416,156 +333,36 @@ export default function PricingPage() {
             </p>
           </div>
 
-          <div className="mt-6 grid gap-5 md:grid-cols-3">
-            {cards.map((plan) => {
-              const disabled = Boolean(plan.comingSoon);
-              const flagship = Boolean(plan.recommended);
-              const price = displayPrice(plan);
-              return (
-                <article
-                  key={plan.id}
-                  className={`relative flex flex-col rounded-2xl border p-5 ${
-                    flagship && !disabled
-                      ? "border-maroon-600 bg-white shadow-md ring-2 ring-maroon-600/20"
-                      : disabled
-                        ? "border-stone-200 bg-stone-50/80"
-                        : "border-stone-200 bg-white"
-                  }`}
-                >
-                  {flagship && !disabled && (
-                    <span className="absolute -top-2.5 left-4 rounded-full bg-maroon-700 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
-                      {t.recommended}
-                    </span>
-                  )}
-                  {disabled && (
-                    <span className="absolute -top-2.5 right-4 rounded-full bg-stone-600 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
-                      {t.comingSoon}
-                    </span>
-                  )}
-                  <h2 className="font-serif text-xl text-maroon-900">
-                    {lang === "ta" ? plan.nameTa : plan.nameEn}
-                  </h2>
-                  <p className="mt-1 text-sm text-stone-500">
-                    {lang === "ta" ? plan.descriptionTa : plan.descriptionEn}
-                  </p>
-                  <p className="mt-4 font-serif text-3xl text-stone-900">
-                    {formatUsd(price)}
-                    {price > 0 && (
-                      <span className="ml-1 text-sm font-sans font-normal text-stone-500">
-                        {t.once}
-                      </span>
-                    )}
-                  </p>
-                  <p className="mt-1 text-sm text-stone-600">
-                    {t.hosting}:{" "}
-                    {plan.hostingYears === 0
-                      ? t.forever
-                      : `${plan.hostingYears} ${t.years}`}
-                  </p>
-                  <ul className="mt-4 space-y-2 text-sm text-stone-700">
-                    {(plan.id === "free"
-                      ? lang === "ta"
-                        ? [
-                            "சுயவிவர உருவப்படம்",
-                            "வாழ்க்கை வரலாறு",
-                            "எழுத்து அஞ்சலி",
-                            "நினைவு அஞ்சலி சைகைகள்",
-                            "10 குடும்ப மர உறுப்பினர்கள்",
-                            "1 நினைவு",
-                          ]
-                        : [
-                            "Profile portrait",
-                            "Life biography",
-                            "Written tributes",
-                            "Memorial gestures",
-                            "10 family tree members",
-                            "1 memorial",
-                          ]
-                      : plan.id === "family"
-                        ? lang === "ta"
-                          ? [
-                              "1 GB சேமிப்பு",
-                              "200 கேலரி படங்கள்",
-                              "ஒலி மற்றும் காணொளி அஞ்சலி",
-                              "250 குடும்ப மர உறுப்பினர்கள்",
-                              "3 கூடுதல் நிர்வாகிகள்",
-                              "இறுதிச் சடங்கு இட QR",
-                              "மரண அறிவிப்பு",
-                              "1 நினைவு",
-                            ]
-                          : [
-                              "1 GB storage",
-                              "200 gallery photos",
-                              "Voice and video tributes",
-                              "250 family tree members",
-                              "3 extra admins",
-                              "Funeral venue QR",
-                              "Premium death notice",
-                              "1 memorial",
-                            ]
-                      : plan.id === "kalvettu"
-                        ? lang === "ta"
-                          ? [
-                              "முழு டிஜிட்டல் கல்வெட்டு",
-                              "3 GB சேமிப்பு",
-                              "500 கேலரி படங்கள்",
-                              "1,000 குடும்ப மர உறுப்பினர்கள்",
-                              "10 கூடுதல் நிர்வாகிகள்",
-                              "டிஜிட்டல் நினைவு புத்தகம்",
-                              "அச்சுக்குத் தயாரான PDF",
-                              "நிரந்தர நினைவு QR",
-                              "1 நினைவு",
-                            ]
-                          : [
-                              "Complete digital Kalvettu",
-                              "3 GB storage",
-                              "500 gallery photos",
-                              "1,000 family tree members",
-                              "10 extra admins",
-                              "Digital memorial book",
-                              "Print-ready PDF",
-                              "Permanent memorial QR",
-                              "1 memorial",
-                            ]
-                        : [
-                            `${t.storage}: ${formatBytes(plan.limits.storageBytes)}`,
-                            `${t.photos}: ${plan.limits.galleryPhotos.toLocaleString()}`,
-                            `${t.tree}: ${plan.limits.familyTreeMembers.toLocaleString()}`,
-                            `${t.admins}: ${plan.limits.extraAdmins}`,
-                            `${t.memorials}: ${plan.limits.memorialSlots}`,
-                          ]
-                    ).map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                  <div className="mt-6 flex flex-1 flex-col justify-end gap-2">
-                    {disabled ? (
-                      <span className="rounded-lg border border-stone-300 px-4 py-2.5 text-center text-sm text-stone-500">
-                        {t.comingSoon}
-                      </span>
-                    ) : plan.id === "free" ? (
-                      <Link
-                        href="/setup"
-                        className="rounded-lg border border-maroon-300 bg-maroon-50 px-4 py-2.5 text-center text-sm font-medium text-maroon-900 hover:bg-maroon-100"
-                      >
-                        {t.ctaStart}
-                      </Link>
-                    ) : (
-                      <Link
-                        href="/login"
-                        className={`rounded-lg px-4 py-2.5 text-center text-sm font-medium text-white ${
-                          flagship
-                            ? "bg-maroon-700 hover:bg-maroon-800"
-                            : "bg-maroon-800/90 hover:bg-maroon-800"
-                        }`}
-                      >
-                        {t.ctaSignIn}
-                      </Link>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
+          <div className="mt-6">
+            <PlanPackageCards
+              highlightLimit={4}
+              actions={{
+                free: (
+                  <Link
+                    href="/setup"
+                    className="block rounded-lg border border-maroon-300 bg-maroon-50 px-4 py-2.5 text-center text-sm font-medium text-maroon-900 hover:bg-maroon-100"
+                  >
+                    {t.ctaStart}
+                  </Link>
+                ),
+                family: (
+                  <Link
+                    href="/login"
+                    className="block rounded-lg bg-maroon-800/90 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-maroon-800"
+                  >
+                    {t.ctaSignIn}
+                  </Link>
+                ),
+                kalvettu: (
+                  <Link
+                    href="/login"
+                    className="block rounded-lg bg-maroon-700 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-maroon-800"
+                  >
+                    {t.ctaSignIn}
+                  </Link>
+                ),
+              }}
+            />
           </div>
 
           {standalones.length > 0 && (

@@ -189,6 +189,19 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ fileKey }),
       }),
+    presignBiographyImage: (
+      id: string,
+      body: { contentType: string; fileSize: number; fileExtension: string }
+    ) =>
+      apiFetch<{ fileKey: string; uploadUrl: string }>(
+        `/memorials/${id}/biography/upload/presign`,
+        { method: "POST", body: JSON.stringify(body) }
+      ),
+    confirmBiographyImage: (id: string, fileKey: string) =>
+      apiFetch<{ fileKey: string; imageUrl: string }>(
+        `/memorials/${id}/biography/upload/confirm`,
+        { method: "POST", body: JSON.stringify({ fileKey }) }
+      ),
     listPeoplePublic: (memorialId: string) =>
       apiFetch<FamilyMember[]>(
         `/memorials/${memorialId}/people/public`,

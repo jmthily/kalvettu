@@ -141,6 +141,33 @@ export function stripHtml(html: string): string {
   return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 
+function escapeHtmlText(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+/** Convert stored biography text or HTML into editor-ready HTML. */
+export function toEditorHtml(content: string): string {
+  const raw = content ?? "";
+  if (!raw.trim()) return "";
+  if (isHtmlContent(raw)) return raw;
+  return raw
+    .split(/\n{2,}/)
+    .map((para) => `<p>${escapeHtmlText(para).replace(/\n/g, "<br>")}</p>`)
+    .join("");
+}
+
+export function biographyPlainText(content?: string | null): string {
+  const raw = content?.trim() ?? "";
+  if (!raw) return "";
+  return isHtmlContent(raw) ? stripHtml(raw) : raw.replace(/\s+/g, " ").trim();
+}
+
+/** Max images allowed in one biography or life-history field. */
+export const MAX_BIOGRAPHY_IMAGES = 12;
+
 /** Max images allowed in one tribute / shared memory. */
 export const MAX_TRIBUTE_IMAGES = 3;
 /** Max voice/video clips in one tribute. */

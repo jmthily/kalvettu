@@ -24,8 +24,10 @@ import {
 import { MediaGallery } from "@/components/MediaGallery";
 import { MediaAccessGate } from "@/components/MediaAccessGate";
 import { memorialMediaIsPrivate } from "@/lib/media-access";
+import { biographyPlainText, isHtmlContent } from "@/lib/tribute-html";
 import { SiteHeader, SiteFooter } from "@/components/home/HomeChrome";
 import { SectionTitle } from "@/components/SectionTitle";
+import { BiographyBody } from "@/components/BiographyBody";
 import { FormInput, TextAreaInput } from "@/components/FormInput";
 import { calendarYear, formatDate, formatLifeDates } from "@/lib/utils";
 import { formatGender } from "@/lib/gender";
@@ -406,7 +408,7 @@ function MemorialContent({
 }
 
 function biographyExcerpt(text: string, maxChars = 280): string {
-  const compact = text.replace(/\s+/g, " ").trim();
+  const compact = biographyPlainText(text);
   if (compact.length <= maxChars) return compact;
   return `${compact.slice(0, maxChars).trim()}…`;
 }
@@ -420,8 +422,8 @@ function BiographyHomePreview({
   biography?: string | null;
   lifeHistory?: string | null;
 }) {
-  const bio = biography?.trim() ?? "";
-  const history = lifeHistory?.trim() ?? "";
+  const bio = biographyPlainText(biography);
+  const history = biographyPlainText(lifeHistory);
   const preview = bio || history;
 
   return (
@@ -2012,16 +2014,22 @@ function BookMemorial({
           break;
         }
         case "biography": {
+          const bioHtml = memorial.biography?.trim() ?? "";
+          const lifeHtml = memorial.lifeHistory?.trim() ?? "";
           const bioText = [
-            memorial.biography?.trim(),
-            memorial.lifeHistory?.trim(),
+            biographyPlainText(bioHtml),
+            biographyPlainText(lifeHtml),
           ]
             .filter(Boolean)
             .join("\n\n");
+          const bioIsRich =
+            isHtmlContent(bioHtml) || isHtmlContent(lifeHtml);
           const bioStyle = styleOfSection("biography");
           if (
             isSectionVisible(bookCfg, "biography") &&
             (bioText ||
+              bioHtml ||
+              lifeHtml ||
               bioStyle?.imageRef ||
               bioStyle?.customCanvas?.useCustom)
           ) {
@@ -2044,16 +2052,22 @@ function BookMemorial({
                   />
                 ) : (
                   <div className="space-y-4">
-                    {memorial.biography?.trim() && (
-                      <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
-                        {memorial.biography}
-                      </p>
-                    )}
-                    {memorial.lifeHistory?.trim() && (
-                      <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
-                        {memorial.lifeHistory}
-                      </p>
-                    )}
+                    {bioHtml &&
+                      (bioIsRich ? (
+                        <BiographyBody content={bioHtml} emptyLabel="" />
+                      ) : (
+                        <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
+                          {bioHtml}
+                        </p>
+                      ))}
+                    {lifeHtml &&
+                      (bioIsRich ? (
+                        <BiographyBody content={lifeHtml} emptyLabel="" />
+                      ) : (
+                        <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
+                          {lifeHtml}
+                        </p>
+                      ))}
                   </div>
                 ),
             });

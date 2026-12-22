@@ -6,22 +6,17 @@ import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { FormInput, TextAreaInput } from "@/components/FormInput";
+import { RichTextEditor } from "@/components/RichTextEditor";
+import { uploadBiographyImage } from "@/lib/biography-upload";
+import { MAX_BIOGRAPHY_IMAGES } from "@/lib/tribute-html";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
-import { PlanPicker } from "@/components/PlanPicker";
 import type { MediaItem, Memorial } from "@/lib/types";
 import type { DeathNoticeConfig, FuneralVideoItem } from "@/lib/kalvettu-book-config";
 import { KALVETTU_ASSET_CAPTION_PREFIX } from "@/lib/book-cover";
 import {
-  bankPaymentDetails,
   getPlan,
-  isBillingInterval,
   planHasFeature,
-  planPriceLabel,
-  resolvePlanId,
-  type BillingInterval,
-  type PaymentMethod,
-  type PlanId,
 } from "@/lib/plans";
 import {
   MEMORIAL_TIMEZONE_OPTIONS,
@@ -81,13 +76,6 @@ export default function EditMemorialPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [memorial, setMemorial] = useState<Memorial | null>(null);
-  const [selectedPlan, setSelectedPlan] = useState<PlanId>("kalvettu");
-  const [billingInterval, setBillingInterval] =
-    useState<BillingInterval>("one_time");
-  const [paymentMethod, setPaymentMethod] =
-    useState<PaymentMethod>("bank_transfer");
-  const [planSaving, setPlanSaving] = useState(false);
-  const [planMessage, setPlanMessage] = useState<string | null>(null);
   const [galleryPhotos, setGalleryPhotos] = useState<MediaItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -124,6 +112,8 @@ export default function EditMemorialPage() {
     useState<BookCoverMode>("profile");
   const [bookCoverMediaId, setBookCoverMediaId] = useState("");
   const [bookCoverBottomMediaId, setBookCoverBottomMediaId] = useState("");
+  const [biographyHtml, setBiographyHtml] = useState("");
+  const [lifeHistoryHtml, setLifeHistoryHtml] = useState("");
 
   const load = useCallback(() => {
     Promise.all([
@@ -132,14 +122,8 @@ export default function EditMemorialPage() {
     ])
       .then(([m, media]) => {
         setMemorial(m);
-        setSelectedPlan(resolvePlanId(m.plan, { grandfather: !m.plan }));
-        setBillingInterval(
-          isBillingInterval(m.billingInterval) ? m.billingInterval : "one_time"
-        );
-        setPaymentMethod(
-          (m.paymentMethod as PaymentMethod | null) ||
-            (m.plan === "free" ? "free" : "bank_transfer")
-        );
+        setBiographyHtml(m.biography ?? "");
+        setLifeHistoryHtml(m.lifeHistory ?? "");
         setSectionOrder(normalizeSectionOrder(m.bookSectionOrder));
         setSectionExpanded(
           normalizeSectionExpanded(m.bookConfig?.sectionExpanded)
@@ -361,8 +345,8 @@ export default function EditMemorialPage() {
         dateOfPassing:
           toDateInputValue(String(fd.get("date_of_passing") || "")) || undefined,
         timezone: (fd.get("timezone") as string) || undefined,
-        biography: fd.get("biography") || undefined,
-        lifeHistory: fd.get("life_history") || undefined,
+        biography: biographyHtml,
+        lifeHistory: lifeHistoryHtml,
         bookSectionOrder: sectionOrder,
         bookConfig: {
           sectionExpanded,
@@ -417,42 +401,6 @@ export default function EditMemorialPage() {
     return <p className="p-6 text-stone-500">Loading…</p>;
   }
 
-  async function handleSavePlan() {
-    setPlanSaving(true);
-    setPlanMessage(null);
-    setError(null);
-    try {
-      const planStatus =
-        selectedPlan === "free"
-          ? "active"
-          : paymentMethod === "bank_transfer" || paymentMethod === "card_manual"
-            ? memorial?.plan === selectedPlan &&
-              memorial?.billingInterval === billingInterval &&
-              memorial?.planStatus === "active"
-              ? "active"
-              : "pending_payment"
-            : "active";
-      const updated = await api.memorials.update(id, {
-        plan: selectedPlan,
-        planStatus,
-        paymentMethod: selectedPlan === "free" ? "free" : paymentMethod,
-        billingInterval:
-          selectedPlan === "free" ? undefined : billingInterval,
-      });
-      setMemorial(updated);
-      const price = planPriceLabel(selectedPlan, billingInterval);
-      setPlanMessage(
-        planStatus === "pending_payment"
-          ? `${getPlan(selectedPlan).name} (${price}) saved. Features unlocked — payment marked pending.`
-          : `${getPlan(selectedPlan).name} (${price}) saved and active.`
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save plan");
-    } finally {
-      setPlanSaving(false);
-    }
-  }
-
   const canDeathNotice = planHasFeature(memorial?.plan, "deathNotice");
   const canFuneralVideos = planHasFeature(memorial?.plan, "funeralVideos");
   const canPortraitDecor = planHasFeature(memorial?.plan, "portraitDecor");
@@ -482,7 +430,14 @@ export default function EditMemorialPage() {
           <p className="font-medium">Payment pending</p>
           <p className="mt-1">
             Your <strong>{getPlan(memorial.plan).name}</strong> features are available now.
-            Complete bank transfer / card payment when ready (see Plan &amp; billing below).
+            Complete bank transfer / card payment when ready on{" "}
+            <Link
+              href={`/dashboard/memorials/${id}/billing`}
+              className="font-medium underline"
+            >
+              Billing
+            </Link>
+            .
           </p>
         </div>
       )}
@@ -492,73 +447,20 @@ export default function EditMemorialPage() {
           onSubmit={handleSubmit}
           className="mt-6 space-y-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6"
         >
-          <div
-            id="plan"
-            className="scroll-mt-20 space-y-3 rounded-xl border border-maroon-200 bg-maroon-50/30 p-4"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <p className="text-sm font-medium text-maroon-900">
-                  Plan &amp; billing
-                </p>
-                <p className="text-xs text-stone-600">
-                  Current: <strong>{getPlan(memorial.plan).name}</strong>
-                  {memorial.billingInterval
-                    ? ` · ${memorial.billingInterval === "annual" ? "annual" : "one-time"}`
-                    : ""}
-                  {memorial.planStatus
-                    ? ` · ${memorial.planStatus.replace("_", " ")}`
-                    : ""}
-                  . Changing plan updates which admin features are available.
-                </p>
-              </div>
-            </div>
-            <PlanPicker
-              plan={selectedPlan}
-              paymentMethod={paymentMethod}
-              billingInterval={billingInterval}
-              onPlanChange={setSelectedPlan}
-              onPaymentMethodChange={setPaymentMethod}
-              onBillingIntervalChange={setBillingInterval}
-              compact
-            />
-            {selectedPlan !== "free" && paymentMethod === "bank_transfer" && (
-              <div className="rounded-lg border border-stone-200 bg-white p-3 text-xs text-stone-700">
-                {(() => {
-                  const bank = bankPaymentDetails();
-                  const price = planPriceLabel(selectedPlan, billingInterval);
-                  return (
-                    <>
-                      <p className="font-medium text-stone-800">
-                        Pay {price}
-                        {billingInterval === "annual" ? " / year" : " once"} — bank
-                        / PayID
-                      </p>
-                      <p className="mt-1">
-                        {bank.bankName} · BSB {bank.bsb} · Acc {bank.account} ·
-                        PayID {bank.payId}
-                      </p>
-                      <p className="mt-1">
-                        Reference: {bank.referencePrefix}-
-                        {memorial.fullName.replace(/\s+/g, "").slice(0, 18)}
-                      </p>
-                    </>
-                  );
-                })()}
-              </div>
-            )}
-            {planMessage && (
-              <p className="text-sm text-emerald-800">{planMessage}</p>
-            )}
-            <button
-              type="button"
-              disabled={planSaving}
-              onClick={() => void handleSavePlan()}
-              className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
+          <p className="text-xs text-stone-600">
+            Current package: <strong>{getPlan(memorial.plan).name}</strong>
+            {memorial.planStatus
+              ? ` · ${memorial.planStatus.replace("_", " ")}`
+              : ""}
+            . Plan and payment are on{" "}
+            <Link
+              href={`/dashboard/memorials/${id}/billing`}
+              className="text-maroon-700 underline"
             >
-              {planSaving ? "Saving plan…" : "Save plan"}
-            </button>
-          </div>
+              Billing
+            </Link>
+            .
+          </p>
           <div className="space-y-4 border-b border-stone-100 pb-5">
             <p className="text-sm font-medium text-stone-700">Profile photo</p>
             <div className="flex items-center gap-4">
@@ -930,17 +832,31 @@ export default function EditMemorialPage() {
               kept for event times and timestamps.
             </p>
           </div>
-          <TextAreaInput
+          <RichTextEditor
+            key={`edit-bio-${memorial.updatedAt}`}
+            memorialId={memorial.memorialId}
             label="Biography"
-            name="biography"
-            rows={4}
-            defaultValue={memorial.biography ?? ""}
+            placeholder="Write the biography. Use Tamil typing, formatting, and images."
+            initialHtml={biographyHtml}
+            onChange={setBiographyHtml}
+            allowAv={false}
+            maxImages={MAX_BIOGRAPHY_IMAGES}
+            uploadImage={(file) =>
+              uploadBiographyImage(memorial.memorialId, file)
+            }
           />
-          <TextAreaInput
+          <RichTextEditor
+            key={`edit-life-${memorial.updatedAt}`}
+            memorialId={memorial.memorialId}
             label="Life history"
-            name="life_history"
-            rows={6}
-            defaultValue={memorial.lifeHistory ?? ""}
+            placeholder="Add a longer life history if you wish."
+            initialHtml={lifeHistoryHtml}
+            onChange={setLifeHistoryHtml}
+            allowAv={false}
+            maxImages={MAX_BIOGRAPHY_IMAGES}
+            uploadImage={(file) =>
+              uploadBiographyImage(memorial.memorialId, file)
+            }
           />
 
           <div className="rounded-xl border border-stone-200 bg-cream-50/80 p-4">
@@ -1014,12 +930,12 @@ export default function EditMemorialPage() {
                 </p>
               </div>
               {!canDeathNotice && (
-                <a
-                  href="#plan"
+                <Link
+                  href={`/dashboard/memorials/${id}/billing`}
                   className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900"
                 >
-                  Needs Kalvettu plan ↑
-                </a>
+                  Needs Kalvettu plan
+                </Link>
               )}
               {canDeathNotice && memorial?.slug && (
                 <Link
@@ -1285,12 +1201,12 @@ export default function EditMemorialPage() {
                 </p>
               </div>
               {!canFuneralVideos ? (
-                <a
-                  href="#plan"
+                <Link
+                  href={`/dashboard/memorials/${id}/billing`}
                   className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900"
                 >
-                  Needs Kalvettu plan ↑
-                </a>
+                  Needs Kalvettu plan
+                </Link>
               ) : (
                 <button
                   type="button"

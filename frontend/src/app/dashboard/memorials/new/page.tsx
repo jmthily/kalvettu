@@ -83,7 +83,7 @@ export default function NewMemorialPage() {
 
       if (planStatus === "pending_payment") {
         router.push(
-          `/dashboard/memorials/${memorial.memorialId}/edit?payment=pending#plan`
+          `/dashboard/memorials/${memorial.memorialId}/billing?payment=pending#packages`
         );
       } else {
         router.push(`/dashboard/memorials/${memorial.memorialId}/edit`);
