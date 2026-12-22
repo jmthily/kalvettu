@@ -2208,7 +2208,7 @@ export default function MemorialKalvettuPage() {
         <KalvettuSectionEditor
           title="5. Biography / Life Story"
           pageHeading="Biography"
-          subtitle="Life story — appears before Memories & Tributes. Text is edited in Edit Memorial."
+          subtitle="Life story — appears before Memories & Tributes. Text is edited on the biography page."
           editKey="biography"
           workspacePath={workspacePath}
           largeWorkspace={editFocus === "biography"}
@@ -2224,7 +2224,7 @@ export default function MemorialKalvettuPage() {
           onUploadImage={uploadKalvettuImage}
           rows={6}
           readOnlyText
-          readOnlyNote="Biography text is edited in Edit Memorial only. Here you can toggle visibility in the book, style the page, or add a section image."
+          readOnlyNote="Biography text is edited on the biography page. Here you can toggle visibility in the book, style the page, or add a section image."
           onToggleVisible={(v) => setVis("biography", v)}
           onChangeText={() => {}}
           onChangeStyle={(next) => setStyleOf("biography", next)}

@@ -5,10 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { FormInput, TextAreaInput } from "@/components/FormInput";
-import { RichTextEditor } from "@/components/RichTextEditor";
-import { uploadBiographyImage } from "@/lib/biography-upload";
-import { MAX_BIOGRAPHY_IMAGES } from "@/lib/tribute-html";
+import { FormInput } from "@/components/FormInput";
+import { biographyPlainText } from "@/lib/tribute-html";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import type { MediaItem, Memorial } from "@/lib/types";
@@ -112,9 +110,6 @@ export default function EditMemorialPage() {
     useState<BookCoverMode>("profile");
   const [bookCoverMediaId, setBookCoverMediaId] = useState("");
   const [bookCoverBottomMediaId, setBookCoverBottomMediaId] = useState("");
-  const [biographyHtml, setBiographyHtml] = useState("");
-  const [lifeHistoryHtml, setLifeHistoryHtml] = useState("");
-
   const load = useCallback(() => {
     Promise.all([
       api.memorials.get(id),
@@ -122,8 +117,6 @@ export default function EditMemorialPage() {
     ])
       .then(([m, media]) => {
         setMemorial(m);
-        setBiographyHtml(m.biography ?? "");
-        setLifeHistoryHtml(m.lifeHistory ?? "");
         setSectionOrder(normalizeSectionOrder(m.bookSectionOrder));
         setSectionExpanded(
           normalizeSectionExpanded(m.bookConfig?.sectionExpanded)
@@ -345,8 +338,6 @@ export default function EditMemorialPage() {
         dateOfPassing:
           toDateInputValue(String(fd.get("date_of_passing") || "")) || undefined,
         timezone: (fd.get("timezone") as string) || undefined,
-        biography: biographyHtml,
-        lifeHistory: lifeHistoryHtml,
         bookSectionOrder: sectionOrder,
         bookConfig: {
           sectionExpanded,
@@ -832,32 +823,34 @@ export default function EditMemorialPage() {
               kept for event times and timestamps.
             </p>
           </div>
-          <RichTextEditor
-            key={`edit-bio-${memorial.updatedAt}`}
-            memorialId={memorial.memorialId}
-            label="Biography"
-            placeholder="Write the biography. Use Tamil typing, formatting, and images."
-            initialHtml={biographyHtml}
-            onChange={setBiographyHtml}
-            allowAv={false}
-            maxImages={MAX_BIOGRAPHY_IMAGES}
-            uploadImage={(file) =>
-              uploadBiographyImage(memorial.memorialId, file)
-            }
-          />
-          <RichTextEditor
-            key={`edit-life-${memorial.updatedAt}`}
-            memorialId={memorial.memorialId}
-            label="Life history"
-            placeholder="Add a longer life history if you wish."
-            initialHtml={lifeHistoryHtml}
-            onChange={setLifeHistoryHtml}
-            allowAv={false}
-            maxImages={MAX_BIOGRAPHY_IMAGES}
-            uploadImage={(file) =>
-              uploadBiographyImage(memorial.memorialId, file)
-            }
-          />
+          <div className="rounded-xl border border-stone-200 bg-cream-50/80 p-4">
+            <p className="text-sm font-medium text-stone-800">Biography</p>
+            <p className="mt-1 text-xs text-stone-500">
+              Add or edit the biography on the biography page, with fonts,
+              colour, images, and Tamil typing. This form keeps the public page
+              sections and their order.
+            </p>
+            {biographyPlainText(memorial.biography) ||
+            biographyPlainText(memorial.lifeHistory) ? (
+              <p className="mt-2 line-clamp-3 text-sm text-stone-700">
+                {biographyPlainText(memorial.biography) ||
+                  biographyPlainText(memorial.lifeHistory)}
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-stone-500">
+                No biography written yet.
+              </p>
+            )}
+            <Link
+              href={`/memorial/${memorial.slug}/biography`}
+              className="mt-3 inline-flex rounded-lg bg-maroon-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-maroon-800"
+            >
+              {biographyPlainText(memorial.biography) ||
+              biographyPlainText(memorial.lifeHistory)
+                ? "Edit biography"
+                : "Add biography"}
+            </Link>
+          </div>
 
           <div className="rounded-xl border border-stone-200 bg-cream-50/80 p-4">
             <p className="text-sm font-medium text-stone-800">

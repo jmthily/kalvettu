@@ -92,9 +92,9 @@ export default function BiographyPage() {
                 setSaveMessage(null);
                 setError(null);
               }}
-              className="rounded-lg bg-maroon-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-maroon-800"
+              className="rounded-lg bg-maroon-700 px-4 py-2 text-sm font-medium text-white hover:bg-maroon-800"
             >
-              {hasBiography ? "Edit biography" : "Add biography"}
+              {hasBiography ? "Edit biography" : "+ Add biography"}
             </button>
           )}
         </div>
@@ -135,12 +135,24 @@ export default function BiographyPage() {
             </div>
 
             {editing ? (
-              <div className="mt-6 space-y-6">
+              <form
+                className="mt-6 space-y-6"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleSave();
+                }}
+              >
+                <p className="text-sm text-stone-600">
+                  Write the biography the same way as a tribute: select text to
+                  change font, size, or colour, upload images, and type in Tamil.
+                  These formatting tools are shared with tribute and other
+                  memorial edits.
+                </p>
                 <RichTextEditor
                   key={`bio-${memorial.updatedAt}-${editing}`}
                   memorialId={memorial.memorialId}
                   label="Biography"
-                  placeholder="Write the biography. Use Tamil typing, formatting, and images."
+                  placeholder="Write the biography. Use fonts, colour, images, and Tamil typing."
                   initialHtml={biographyHtml}
                   onChange={setBiographyHtml}
                   allowAv={false}
@@ -162,14 +174,17 @@ export default function BiographyPage() {
                     uploadBiographyImage(memorial.memorialId, file)
                   }
                 />
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-col-reverse gap-2 sm:flex-row">
                   <button
-                    type="button"
-                    onClick={() => void handleSave()}
+                    type="submit"
                     disabled={saving}
-                    className="rounded-lg bg-maroon-700 px-4 py-2 text-sm font-medium text-white hover:bg-maroon-800 disabled:opacity-50"
+                    className="w-full rounded-lg bg-maroon-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-maroon-800 disabled:opacity-50 sm:w-auto sm:py-2"
                   >
-                    {saving ? "Saving…" : "Save biography"}
+                    {saving
+                      ? "Saving…"
+                      : hasBiography
+                        ? "Save changes"
+                        : "Add biography"}
                   </button>
                   <button
                     type="button"
@@ -179,12 +194,12 @@ export default function BiographyPage() {
                       setEditing(false);
                       setError(null);
                     }}
-                    className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm text-stone-700 hover:bg-stone-50"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-sm text-stone-700 hover:bg-stone-50 sm:w-auto sm:py-2"
                   >
                     Cancel
                   </button>
                 </div>
-              </div>
+              </form>
             ) : (
               <>
                 <div className="mt-6">

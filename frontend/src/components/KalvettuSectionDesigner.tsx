@@ -1696,7 +1696,7 @@ export function KalvettuSectionEditor({
                         value
                       ) : (
                         <span className="italic text-stone-400">
-                          No biography written yet. Add it in Edit Memorial.
+                          No biography written yet. Add it on the biography page.
                         </span>
                       )}
                     </div>

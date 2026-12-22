@@ -19,6 +19,10 @@ import {
   type TamilTypingMode,
 } from "@/components/TamilKeyboard";
 import { transliterateTanglishToTamil } from "@/lib/tamil-transliterate";
+import {
+  KALVETTU_FONT_OPTIONS,
+  type KalvettuFontKey,
+} from "@/lib/kalvettu-book-config";
 
 export type RichTextEditorHandle = {
   appendHtml: (html: string) => void;
@@ -92,6 +96,7 @@ export function RichTextEditor({
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const urlToKeyRef = useRef<Map<string, string>>(new Map());
+  const savedRangeRef = useRef<Range | null>(null);
   const initializedRef = useRef(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -157,24 +162,49 @@ export function RichTextEditor({
     };
   }, [editorApiRef, syncValue]);
 
+  function saveSelection() {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+    if (!editorRef.current?.contains(range.commonAncestorContainer)) return;
+    savedRangeRef.current = range.cloneRange();
+  }
+
+  function restoreSelection() {
+    const range = savedRangeRef.current;
+    const sel = window.getSelection();
+    if (!range || !sel) return false;
+    editorRef.current?.focus();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    return true;
+  }
+
   function applyFormat(command: FormatCommand, value?: string) {
+    restoreSelection();
     editorRef.current?.focus();
     document.execCommand("styleWithCSS", false, "true");
     document.execCommand(command, false, value);
+    saveSelection();
     syncValue();
   }
 
-  function applyFontSize(cssSize: string) {
+  function applyInlineStyle(
+    cssProp: "fontSize" | "fontFamily",
+    cssVal: string,
+    missingSelectionMessage: string
+  ) {
+    restoreSelection();
     editorRef.current?.focus();
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
-      setUploadError("Select some text first, then choose a size.");
+      setUploadError(missingSelectionMessage);
       return;
     }
     const range = sel.getRangeAt(0);
     if (!editorRef.current?.contains(range.commonAncestorContainer)) return;
     const span = document.createElement("span");
-    span.style.fontSize = cssSize;
+    span.style[cssProp] = cssVal;
     try {
       span.appendChild(range.extractContents());
       range.insertNode(span);
@@ -183,17 +213,38 @@ export function RichTextEditor({
       sel.removeAllRanges();
       sel.addRange(next);
       setUploadError(null);
+      saveSelection();
       syncValue();
     } catch {
-      setUploadError("Could not change font size for that selection.");
+      setUploadError("Could not change formatting for that selection.");
     }
+  }
+
+  function applyFontSize(cssSize: string) {
+    applyInlineStyle(
+      "fontSize",
+      cssSize,
+      "Select some text first, then choose a size."
+    );
+  }
+
+  function applyFontFamily(fontKey: KalvettuFontKey) {
+    const option = KALVETTU_FONT_OPTIONS.find((item) => item.value === fontKey);
+    if (!option) return;
+    applyInlineStyle(
+      "fontFamily",
+      option.css,
+      "Select some text first, then choose a font."
+    );
   }
 
   function applyTextColor(color: string) {
     setTextColor(color);
+    restoreSelection();
     editorRef.current?.focus();
     document.execCommand("styleWithCSS", false, "true");
     document.execCommand("foreColor", false, color);
+    saveSelection();
     syncValue();
   }
 
@@ -386,9 +437,36 @@ export function RichTextEditor({
           </ToolbarButton>
           <span className="mx-1 w-px self-stretch bg-stone-200" aria-hidden />
           <select
+            aria-label="Font"
+            title="Font for selected text"
+            defaultValue=""
+            onMouseDown={saveSelection}
+            onChange={(e) => {
+              const fontKey = e.target.value as KalvettuFontKey | "";
+              e.target.value = "";
+              if (!fontKey) return;
+              applyFontFamily(fontKey);
+            }}
+            className="h-7 max-w-[9.5rem] rounded border border-stone-300 bg-white px-1 text-xs text-stone-700"
+          >
+            <option value="">Font…</option>
+            {(["Default", "Tamil", "English"] as const).map((group) => (
+              <optgroup key={group} label={group}>
+                {KALVETTU_FONT_OPTIONS.filter((item) => item.group === group).map(
+                  (item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  )
+                )}
+              </optgroup>
+            ))}
+          </select>
+          <select
             aria-label="Font size"
             title="Font size for selected text"
             defaultValue=""
+            onMouseDown={saveSelection}
             onChange={(e) => {
               const css = e.target.value;
               e.target.value = "";
@@ -412,6 +490,7 @@ export function RichTextEditor({
             <input
               type="color"
               value={textColor}
+              onMouseDown={saveSelection}
               onChange={(e) => applyTextColor(e.target.value)}
               className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
             />
@@ -540,9 +619,14 @@ export function RichTextEditor({
           data-placeholder={placeholder}
           className="rich-text-editor min-h-[180px] px-3 py-3 text-sm leading-relaxed text-stone-700 outline-none"
           onClick={handleEditorClick}
+          onKeyUp={saveSelection}
+          onMouseUp={saveSelection}
           onInput={handleEditorInput}
           onPaste={handlePaste}
-          onBlur={syncValue}
+          onBlur={() => {
+            saveSelection();
+            syncValue();
+          }}
           suppressContentEditableWarning
         />
       </div>
@@ -557,8 +641,8 @@ export function RichTextEditor({
       </div>
 
       <p className="mt-1 text-xs text-stone-500">
-        Select text to change size or colour. Pasted white text is cleaned
-        automatically.
+        Select text to change font, size, or colour. Pasted white text is cleaned
+        automatically. Tamil typing is below.
         {allowImages
           ? ` Up to ${maxImages} images${
               imageCount > 0 ? ` · ${imageCount} used` : ""

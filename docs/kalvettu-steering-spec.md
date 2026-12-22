@@ -45,7 +45,7 @@ Local ports (dev): frontend `:3020`, API `:3021`.
 
 - **Classic:** long-scroll sections with anchors (`#family`, `#media`, `#events`, `#tributes`, `#care`). Biography lives on its own page (`/memorial/:slug/biography`); the classic home keeps a short preview plus a link.
 - **Biography page:** full biography and life history. Linked from the memorial home hero, the classic Biography section, and the memorial top menu on every public memorial page.
-- Signed-in admins with memorial permission can add/edit biography on that page: rich formatting, images, and Tamil typing. Store HTML with `s3:` image keys; resolve signed URLs on read and HTML-escape `&` in those attributes.
+- Signed-in admins with memorial permission add/edit biography on that page, similar to tribute add/edit: shared rich-text tools for font, size, colour, images, and Tamil typing. The same editor tools apply to tributes and other rich-text memorial edits. Store HTML with `s3:` image keys; resolve signed URLs on read and HTML-escape `&` in those attributes.
 - **Book:** paginated “book” experience (`?view=book`) with:
   - Read aloud (speechSynthesis + play embedded audio/video in order)
   - Print / Save as PDF (`window.print` + print CSS)
@@ -92,7 +92,7 @@ Cover page always comes first. Empty sections are skipped.
 
 **Admin Print tab** (`/dashboard/memorials/:id/print`): design tribute inclusion/order, save to the memorial, then open book view (`?view=book`) or print options (`?view=book&print=1`). Online book page-turn should match the printable leaf layout.
 
-Edit Memorial saves biography and other profile fields. Plan and payment are managed on Billing. Biography and life history use the same rich editor (formatting, images, Tamil). It must send only the `bookConfig` keys that form owns (`sectionExpanded`, `deathNotice`, `funeralVideos`, portrait flags). The API JSON body limit is 2 MB because a full Kalvettu `bookConfig` can exceed Express's default 100 KB.
+Edit Memorial saves profile fields and the public-page section order / expand-collapse defaults. Biography and life history are added or edited on the biography page. Plan and payment are managed on Billing. Edit Memorial must send only the `bookConfig` keys that form owns (`sectionExpanded`, `deathNotice`, `funeralVideos`, portrait flags) and must not overwrite biography. The API JSON body limit is 2 MB because a full Kalvettu `bookConfig` can exceed Express's default 100 KB.
 
 ### 3.5 Billing
 

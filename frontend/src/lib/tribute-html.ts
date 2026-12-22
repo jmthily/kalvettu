@@ -108,9 +108,73 @@ export function stripInvisibleTextColors(html: string): string {
   return root.innerHTML;
 }
 
+const ALLOWED_STYLE_PROPS = new Set([
+  "color",
+  "font-size",
+  "font-family",
+  "font-weight",
+  "font-style",
+  "text-align",
+  "text-decoration",
+  "width",
+  "max-width",
+  "height",
+]);
+
+function isSafeCssValue(prop: string, value: string): boolean {
+  const v = value.trim();
+  if (!v || v.length > 240) return false;
+  if (/url\s*\(|expression|javascript|@import|behavior/i.test(v)) return false;
+  if (prop === "font-family") {
+    return /^[a-zA-Z0-9\s,"'\-_.,()]+$/.test(v);
+  }
+  if (prop === "font-size") {
+    return /^(\d+(\.\d+)?)(px|em|rem|%)$/.test(v);
+  }
+  if (prop === "width" || prop === "max-width" || prop === "height") {
+    return /^(auto|(\d+(\.\d+)?)(px|em|rem|%))$/.test(v);
+  }
+  if (prop === "color") {
+    return /^(#([0-9a-f]{3}|[0-9a-f]{6})|rgba?\([^)]+\)|[a-z]+)$/i.test(v);
+  }
+  return /^[a-z0-9\s-]+$/i.test(v);
+}
+
+/** Keep only safe inline styles used by the shared rich-text editor. */
+export function sanitizeInlineStyles(html: string): string {
+  if (!html || typeof window === "undefined") return html;
+  const doc = new DOMParser().parseFromString(
+    `<div id="root">${html}</div>`,
+    "text/html"
+  );
+  const root = doc.getElementById("root");
+  if (!root) return html;
+
+  root.querySelectorAll<HTMLElement>("*").forEach((el) => {
+    const style = el.getAttribute("style");
+    if (!style) return;
+    const next = style
+      .split(";")
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .filter((part) => {
+        const idx = part.indexOf(":");
+        if (idx < 0) return false;
+        const prop = part.slice(0, idx).trim().toLowerCase();
+        const value = part.slice(idx + 1).trim();
+        return ALLOWED_STYLE_PROPS.has(prop) && isSafeCssValue(prop, value);
+      })
+      .join("; ");
+    if (next) el.setAttribute("style", next);
+    else el.removeAttribute("style");
+  });
+
+  return root.innerHTML;
+}
+
 export function sanitizeTributeHtml(html: string): string {
   if (typeof window === "undefined") return html;
-  const cleaned = stripInvisibleTextColors(html);
+  const cleaned = sanitizeInlineStyles(stripInvisibleTextColors(html));
   return DOMPurify.sanitize(cleaned, {
     ALLOWED_TAGS,
     ALLOWED_ATTR: [
