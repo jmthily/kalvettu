@@ -128,13 +128,23 @@ export interface BookCoverDesign {
   bgColor?: string;
   bgGradientTo?: string;
   borderColor?: string;
+  /** Full-page parchment / frame under canvas content. Static path or `media:<id>`. */
+  parchmentRef?: string;
+  /** Deity art layered on the parchment. Static path or `media:<id>`. */
+  deityRef?: string;
+  /** Skanda-style (above banner) or Saraswati-style (below banner). */
+  deityPlacement?: DeityOverlayPlacement;
+  /** Optional fine-tune of deity top position (% from page top). */
+  deityTopPct?: number;
+  /** Deity width as % of page width (default from PARCHMENT_LAYOUT). */
+  deityWidthPct?: number;
   elements: CoverElement[];
 }
 
 /**
  * Page 3 layout:
- * - classic — framed memorial portrait + birth/passing labels + திதி வெண்பா
- * - other values — same guided modes as other Kalvettu sections (full image, words, etc.)
+ * - classic — framed memorial portrait + birth/passing labels + திதி வெண்பா (book view until the canvas is saved)
+ * - other values — saved flexible layouts that still render until the page is saved from the freeform canvas
  */
 export type InnerCoverContentMode =
   | "classic"
@@ -465,7 +475,7 @@ function sectionHtmlPlain(html?: string): string {
  */
 export function sectionCanvasShouldRender(
   style?: SectionPageStyle | null
-): boolean {
+): style is SectionPageStyle & { customCanvas: BookCoverDesign } {
   const canvas = style?.customCanvas;
   if (!canvas?.elements?.length) return false;
   if (canvas.useCustom) return true;
@@ -821,8 +831,42 @@ export function buildSectionDefaultCanvas(opts: {
   style?: SectionPageStyle;
   lang?: "ta" | "en";
 }): BookCoverDesign {
-  const elements: CoverElement[] = [
-    {
+  const style = opts.style;
+  const parchmentRef =
+    style?.pageTemplateRef ||
+    (style?.layoutMode === "parchment" ? ORNATE_PARCHMENT_NEUTRAL : undefined);
+  const frame = PARCHMENT_FRAME_GALLERY.find((f) => f.src === parchmentRef);
+  const isNeutralParchment = Boolean(parchmentRef) && frame?.neutral !== false;
+  const deityRef = isNeutralParchment
+    ? style?.deityOverlayRef || undefined
+    : undefined;
+  const placement: DeityOverlayPlacement =
+    style?.deityOverlayPlacement ?? "belowBanner";
+  const elements: CoverElement[] = [];
+  const showHeading = style?.showHeading !== false && Boolean(opts.heading.trim());
+  const fullPageImage =
+    style?.layoutMode === "image" || (style?.imageHeightPct ?? 0) >= 90;
+
+  if (isNeutralParchment && showHeading) {
+    elements.push({
+      id: "sec-heading",
+      kind: "text",
+      x: 14,
+      y: Math.max(
+        6,
+        (style?.headingOnImageTopPct ?? PARCHMENT_LAYOUT.bannerTopPct) - 2.2
+      ),
+      w: 72,
+      text: opts.heading,
+      fontSize: 13,
+      color: "#fff8e7",
+      bold: true,
+      align: "center",
+      font: "serif",
+      lang: opts.lang,
+    });
+  } else if (!parchmentRef && showHeading && !fullPageImage) {
+    elements.push({
       id: "sec-heading",
       kind: "text",
       x: 8,
@@ -835,13 +879,26 @@ export function buildSectionDefaultCanvas(opts: {
       align: "center",
       font: "serif",
       lang: opts.lang,
-    },
-  ];
-  const imgRef = opts.style?.imageRef;
-  const imgPos = opts.style?.imagePosition ?? "top";
-  const imgH = opts.style?.imageHeightPct ?? 22;
+    });
+  }
 
-  if (imgRef && imgPos === "top") {
+  const imgRef = parchmentRef ? undefined : style?.imageRef;
+  const imgPos = style?.imagePosition ?? "top";
+  const imgH = style?.imageHeightPct ?? 22;
+
+  if (imgRef && fullPageImage) {
+    elements.push({
+      id: "sec-image",
+      kind: "image",
+      x: 0,
+      y: 0,
+      w: 100,
+      h: 100,
+      imageRef: imgRef,
+      fit: style?.imageFit ?? "cover",
+      rounded: false,
+    });
+  } else if (imgRef && imgPos === "top") {
     elements.push({
       id: "sec-image",
       kind: "image",
@@ -850,28 +907,42 @@ export function buildSectionDefaultCanvas(opts: {
       w: 50,
       h: imgH,
       imageRef: imgRef,
-      fit: "contain",
+      fit: style?.imageFit ?? "contain",
       rounded: true,
     });
   }
 
-  elements.push({
-    id: "sec-body",
-    kind: "text",
-    x: 8,
-    y: imgRef && imgPos === "top" ? 15 + imgH : 14,
-    w: 84,
-    text: opts.text,
-    fontSize: opts.style?.fontSize ?? 12.5,
-    color: opts.style?.color ?? "#44403c",
-    bold: Boolean(opts.style?.bold),
-    italic: Boolean(opts.style?.italic),
-    align: opts.style?.align ?? "left",
-    font: opts.style?.fontFamily ?? "serif",
-    lang: opts.lang,
-  });
+  const bodyY = parchmentRef
+    ? !deityRef
+      ? PARCHMENT_LAYOUT.content.topPctNoDeity
+      : placement === "aboveBanner"
+        ? PARCHMENT_LAYOUT.content.topPctAboveBanner
+        : PARCHMENT_LAYOUT.content.topPctBelowBanner
+    : imgRef && fullPageImage
+      ? 78
+      : imgRef && imgPos === "top"
+        ? 15 + imgH
+        : 14;
 
-  if (imgRef && imgPos !== "top") {
+  if (opts.text.trim() || !fullPageImage) {
+    elements.push({
+      id: "sec-body",
+      kind: "text",
+      x: parchmentRef ? PARCHMENT_LAYOUT.content.sidePct : 8,
+      y: bodyY,
+      w: parchmentRef ? 100 - PARCHMENT_LAYOUT.content.sidePct * 2 : 84,
+      text: opts.text,
+      fontSize: style?.fontSize ?? 12.5,
+      color: style?.color ?? "#44403c",
+      bold: Boolean(style?.bold),
+      italic: Boolean(style?.italic),
+      align: style?.align ?? (parchmentRef ? "center" : "left"),
+      font: style?.fontFamily ?? "serif",
+      lang: opts.lang,
+    });
+  }
+
+  if (imgRef && !fullPageImage && imgPos !== "top") {
     elements.push({
       id: "sec-image",
       kind: "image",
@@ -880,18 +951,48 @@ export function buildSectionDefaultCanvas(opts: {
       w: 50,
       h: imgH,
       imageRef: imgRef,
-      fit: "contain",
+      fit: style?.imageFit ?? "contain",
       rounded: true,
     });
   }
 
   return {
     useCustom: true,
-    bgColor: "#fffdf8",
-    bgGradientTo: "#faf5ea",
+    bgColor: parchmentRef ? "#f7eedb" : "#fffdf8",
+    bgGradientTo: parchmentRef ? "#efe1c6" : "#faf5ea",
     borderColor: "#d6c5a0",
+    parchmentRef,
+    deityRef,
+    deityPlacement: parchmentRef ? placement : undefined,
+    deityTopPct: style?.deityOverlayTopPct,
+    deityWidthPct: style?.deityOverlayWidthPct,
     elements,
   };
+}
+
+/** Canvas shown in the generator: keep leftover freeform art, else convert the saved page. */
+export function buildSectionCanvasForEditor(opts: {
+  heading: string;
+  text: string;
+  style?: SectionPageStyle;
+  lang?: "ta" | "en";
+}): BookCoverDesign {
+  const canvas = opts.style?.customCanvas;
+  if (canvas?.elements?.length) {
+    return {
+      ...canvas,
+      useCustom: true,
+      parchmentRef: canvas.parchmentRef ?? opts.style?.pageTemplateRef,
+      deityRef: canvas.deityRef ?? opts.style?.deityOverlayRef,
+      deityPlacement:
+        canvas.deityPlacement ??
+        opts.style?.deityOverlayPlacement ??
+        "belowBanner",
+      deityTopPct: canvas.deityTopPct ?? opts.style?.deityOverlayTopPct,
+      deityWidthPct: canvas.deityWidthPct ?? opts.style?.deityOverlayWidthPct,
+    };
+  }
+  return buildSectionDefaultCanvas(opts);
 }
 
 export interface DeityArtOption {

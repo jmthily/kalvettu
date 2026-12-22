@@ -24,17 +24,12 @@ import { formatDate } from "@/lib/utils";
 import type { MediaItem, Memorial, Tribute } from "@/lib/types";
 import {
   CUSTOM_PAGE_PLACEMENT_OPTIONS,
-  INNER_COVER_CONTENT_MODE_OPTIONS,
-  KALVETTU_FONT_OPTIONS,
   KALVETTU_PAGE_FRAME_OPTIONS,
-  LEFT_BIRTH_LABEL_OPTIONS,
-  RIGHT_PASSING_LABEL_OPTIONS,
   KALVETTU_MOVABLE_CHAPTERS,
   THOTHIRAM_SECTIONS,
   buildDefaultBackCover,
   buildDefaultFrontCover,
   normalizeKalvettuChapterOrder,
-  resolveKalvettuFontFamily,
   resolveTributeBookStyle,
   type BookCoverDesign,
   type BookPageBackgroundConfig,
@@ -43,7 +38,6 @@ import {
   type InnerCoverConfig,
   type InnerCoverContentMode,
   type KalvettuBookConfig,
-  type KalvettuFontKey,
   type KalvettuMovableChapterId,
   type KalvettuPageFrameId,
   type KalvettuSectionId,
@@ -52,7 +46,6 @@ import {
   type ThothiramKey,
   type ThothiramSectionData,
   type TributeBookPageStyle,
-  sectionCanvasShouldRender,
   type TributesBookConfig,
 } from "@/lib/kalvettu-book-config";
 import { TributeBookStyleEditor } from "@/components/TributeBookStyleEditor";
@@ -73,11 +66,7 @@ import {
   categoryForThothiramKey,
   poolCategoriesForThothiramKey,
 } from "@/lib/hymn-library";
-import {
-  KalvettuSectionEditor,
-  KalvettuSectionPageView,
-} from "@/components/KalvettuSectionDesigner";
-import { MemorialPortraitGestures } from "@/components/MemorialPortraitGestures";
+import { KalvettuSectionEditor } from "@/components/KalvettuSectionDesigner";
 
 type TributeMode = "all" | "selected";
 type PhotoMode = "all" | "selected";
@@ -671,7 +660,7 @@ export default function MemorialKalvettuPage() {
               pageHeading={
                 cont.title?.trim() || `${pageHeading} (தொடர்ச்சி ${contIdx + 2})`
               }
-              subtitle="Additional A5 leaf — full-page image, words, or image + words."
+              subtitle="Additional A5 leaf — freeform canvas with parchment and deity under the canvas."
               placeholder="Continue content on this page…"
               value={cont.text}
               style={cont.formatting ?? {}}
@@ -815,7 +804,7 @@ export default function MemorialKalvettuPage() {
         subtitle={
           editFocus
             ? "Large single-page workspace — save when done, or return to the full designer."
-            : "Design front & back covers (drag images, resize text), customize the portrait & திதி வெண்பா, add தோத்திரப் பாடல்கள் with deity images, tributes, photos, நன்றி நவிலல், ஊர்ச்சிறப்பு, and வம்சாவளி. Use Edit large / New tab on any page for a bigger workspace."
+            : "Design each page on a freeform A5 canvas. Under the canvas, choose parchment and a deity from existing uploads or upload new images. Use Edit large / New tab on any page for a bigger workspace."
         }
       />
 
@@ -1257,7 +1246,7 @@ export default function MemorialKalvettuPage() {
           </div>
           <KalvettuCoverDesigner
             title="1. Front Cover Page Design (முன் அட்டை)"
-            subtitle="Default 2-image layout or click Customize design to drag images, resize words, and edit Tamil/English text."
+            subtitle="Drag images and text on the A5 canvas. Under the canvas, choose parchment and a deity, or upload new images."
             design={frontCover}
             defaultDesign={buildDefaultFrontCover(memorial)}
             coverTopUrl={coverTopUrl}
@@ -1325,7 +1314,7 @@ export default function MemorialKalvettuPage() {
         <KalvettuSectionEditor
           title="2. சமர்ப்பணம் (Samarpanam)"
           pageHeading="சமர்ப்பணம்"
-          subtitle="Page 2 — family dedication. Full-page image, words, or image + words (Tamil or English)."
+          subtitle="Page 2 — family dedication. Freeform A5 canvas with parchment and deity under the canvas."
           placeholder="Write or paste the சமர்ப்பணம் dedication…"
           value={samarpanam}
           style={styleOf("samarpanam")}
@@ -1383,9 +1372,7 @@ export default function MemorialKalvettuPage() {
                 </h2>
               </div>
               <p className="mt-0.5 text-xs text-stone-500">
-                Classic framed portrait, or replace the page with a full image,
-                words, image + words, or heading on a page picture — same options
-                as other Kalvettu sections.
+                Freeform A5 canvas. Choose parchment and a deity under the canvas, or upload new images.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1407,126 +1394,14 @@ export default function MemorialKalvettuPage() {
 
           {(openInnerCover || editFocus === "innerCover") && (
           <div className="space-y-3 border-t border-stone-100 pt-3">
-            {/* Page 3 content mode — classic portrait or flexible layouts */}
-            <div className="space-y-2 rounded-lg border border-maroon-200/70 bg-maroon-50/40 p-3 text-xs">
-              <p className="font-medium text-maroon-900">
-                How do you want to fill Page 3?
-              </p>
-              <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-                {INNER_COVER_CONTENT_MODE_OPTIONS.map((mode) => {
-                  const selected =
-                    (innerCover.contentMode ?? "classic") === mode.value;
-                  return (
-                    <button
-                      key={mode.value}
-                      type="button"
-                      title={mode.hint}
-                      onClick={() => {
-                        const nextMode = mode.value as InnerCoverContentMode;
-                        setInnerCover((p) => {
-                          const next: InnerCoverConfig = {
-                            ...p,
-                            contentMode: nextMode,
-                          };
-                          if (nextMode === "classic") {
-                            return next;
-                          }
-                          const baseText =
-                            p.pageText?.trim() ||
-                            p.thithiVenba?.trim() ||
-                            "";
-                          const formatting: SectionPageStyle = {
-                            ...(p.formatting ?? {}),
-                            layoutMode: nextMode,
-                            showHeading: nextMode !== "image",
-                            headingText:
-                              p.formatting?.headingText ??
-                              memorial?.fullName ??
-                              "நினைவு",
-                          };
-                          if (nextMode === "headingOnImage") {
-                            formatting.imagePosition = "top";
-                            formatting.imageHeightPct = 50;
-                            formatting.headingOnImage = true;
-                            formatting.headingOnImageTopPct =
-                              formatting.headingOnImageTopPct ?? 9;
-                            formatting.pageTemplateRef = undefined;
-                            formatting.deityOverlayRef = undefined;
-                          } else if (nextMode === "parchment") {
-                            formatting.headingOnImage = false;
-                            formatting.imageRef = undefined;
-                            formatting.pageTemplateRef =
-                              formatting.pageTemplateRef ||
-                              "/kalvettu/frames/ornate-parchment-neutral.jpg";
-                            formatting.deityOverlayPlacement =
-                              formatting.deityOverlayPlacement ?? "belowBanner";
-                            formatting.headingOnImageTopPct =
-                              formatting.headingOnImageTopPct ?? 10.5;
-                          } else if (nextMode === "image") {
-                            formatting.imageHeightPct = 100;
-                            formatting.imageFit = formatting.imageFit ?? "cover";
-                            formatting.showHeading = false;
-                            formatting.headingOnImage = false;
-                            formatting.pageTemplateRef = undefined;
-                            formatting.deityOverlayRef = undefined;
-                          } else if (nextMode === "text") {
-                            formatting.imageRef = undefined;
-                            formatting.headingOnImage = false;
-                            formatting.pageTemplateRef = undefined;
-                            formatting.deityOverlayRef = undefined;
-                          } else {
-                            formatting.headingOnImage = false;
-                            formatting.pageTemplateRef = undefined;
-                            formatting.deityOverlayRef = undefined;
-                            if ((formatting.imageHeightPct ?? 0) >= 90) {
-                              formatting.imageHeightPct = 28;
-                            }
-                          }
-                          return {
-                            ...next,
-                            pageText: baseText,
-                            formatting,
-                          };
-                        });
-                        markDirty();
-                      }}
-                      className={`rounded-lg border px-2.5 py-2 text-left transition ${
-                        selected
-                          ? "border-maroon-600 bg-white text-maroon-950 shadow-sm ring-1 ring-maroon-600/30"
-                          : "border-stone-200 bg-white/80 text-stone-700 hover:border-maroon-300"
-                      }`}
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <span
-                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${
-                            selected
-                              ? "bg-maroon-700 text-white"
-                              : "bg-stone-200 text-stone-600"
-                          }`}
-                        >
-                          {mode.step}
-                        </span>
-                        <span className="font-medium">{mode.label}</span>
-                      </span>
-                      <span className="mt-1 block text-[11px] leading-snug text-stone-500">
-                        {mode.hint}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {(innerCover.contentMode ?? "classic") !== "classic" ||
-            sectionCanvasShouldRender(innerCover.formatting) ? (
-              <KalvettuSectionEditor
-                title="Page 3 — custom layout"
+            <KalvettuSectionEditor
+                title="Page 3 — freeform canvas"
                 pageHeading={
                   innerCover.formatting?.headingText ??
                   memorial?.fullName ??
                   "நினைவு"
                 }
-                subtitle="Upload a full-page image, write words, or combine image + திதி வெண்பா."
+                subtitle="Drag images and text on the A5 page. Under the canvas, choose parchment and a deity for this section."
                 placeholder="Write திதி வெண்பா or other text for this page…"
                 value={
                   innerCover.pageText ?? innerCover.thithiVenba ?? ""
@@ -1588,388 +1463,6 @@ export default function MemorialKalvettuPage() {
                   markDirty();
                 }}
               />
-            ) : (
-          <div className="grid gap-4 md:grid-cols-[1fr_240px]">
-            <div className="space-y-3">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="flex flex-col gap-1 text-xs">
-                  <span className="font-medium text-stone-700">Photo shape</span>
-                  <select
-                    value={innerCover.shape ?? "oval"}
-                    onChange={(e) => {
-                      setInnerCover((p) => ({
-                        ...p,
-                        shape: e.target.value as InnerCoverConfig["shape"],
-                      }));
-                      markDirty();
-                    }}
-                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
-                  >
-                    <option value="circle">Circle (வட்டம்)</option>
-                    <option value="oval">Oval (நீள்வட்டம்)</option>
-                    <option value="square">Square (சதுரம்)</option>
-                    <option value="rectangle">Rectangle (செவ்வகம்)</option>
-                  </select>
-                </label>
-
-                <label className="flex flex-col gap-1 text-xs">
-                  <span className="font-medium text-stone-700">Frame style</span>
-                  <select
-                    value={innerCover.frameStyle ?? "ornate"}
-                    onChange={(e) => {
-                      setInnerCover((p) => ({
-                        ...p,
-                        frameStyle: e.target
-                          .value as InnerCoverConfig["frameStyle"],
-                      }));
-                      markDirty();
-                    }}
-                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
-                  >
-                    <option value="ornate">Ornate Gold</option>
-                    <option value="medium">Classic</option>
-                    <option value="plain">Minimal</option>
-                  </select>
-                </label>
-
-                <label className="flex flex-col gap-1 text-xs">
-                  <span className="font-medium text-stone-700">
-                    Flower garland
-                  </span>
-                  <select
-                    value={innerCover.garlandStyle ?? "thick"}
-                    onChange={(e) => {
-                      setInnerCover((p) => ({
-                        ...p,
-                        garlandStyle: e.target
-                          .value as InnerCoverConfig["garlandStyle"],
-                      }));
-                      markDirty();
-                    }}
-                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
-                  >
-                    <option value="thick">Thick Garland</option>
-                    <option value="classic">Classic Garland</option>
-                    <option value="thin">Thin Garland</option>
-                    <option value="none">No Garland</option>
-                  </select>
-                </label>
-
-                <label className="flex flex-col gap-1 text-xs font-medium text-stone-700">
-                  Photo size
-                  <select
-                    value={innerCover.photoSize ?? "lg"}
-                    onChange={(e) => {
-                      setInnerCover((p) => ({
-                        ...p,
-                        photoSize: e.target.value as InnerCoverConfig["photoSize"],
-                      }));
-                      markDirty();
-                    }}
-                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
-                  >
-                    <option value="sm">Small (~5 cm)</option>
-                    <option value="md">Medium (~7 cm)</option>
-                    <option value="lg">Large (~9 cm)</option>
-                  </select>
-                </label>
-
-                <div className="w-[10rem]">
-                  <NumberStepper
-                    label="Fine-tune size"
-                    suffix="%"
-                    value={innerCover.photoScalePct ?? 100}
-                    min={50}
-                    max={130}
-                    step={5}
-                    onChange={(photoScalePct) => {
-                      setInnerCover((p) => ({ ...p, photoScalePct }));
-                      markDirty();
-                    }}
-                  />
-                </div>
-
-                <label className="flex items-center gap-2 self-end rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-700">
-                  <input
-                    type="checkbox"
-                    checked={innerCover.showSideLamps ?? true}
-                    onChange={(e) => {
-                      setInnerCover((p) => ({
-                        ...p,
-                        showSideLamps: e.target.checked,
-                      }));
-                      markDirty();
-                    }}
-                  />
-                  Long lamps on sides
-                </label>
-
-                <label className="flex items-center gap-2 self-end rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium text-stone-700">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(innerCover.bottomFlowers)}
-                    onChange={(e) => {
-                      setInnerCover((p) => ({
-                        ...p,
-                        bottomFlowers: e.target.checked,
-                      }));
-                      markDirty();
-                    }}
-                  />
-                  Bunch of flowers at bottom
-                </label>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-2 rounded-lg border border-stone-200 bg-cream-50/50 p-3">
-                  <p className="text-xs font-medium text-maroon-900">
-                    Left label (Birth)
-                  </p>
-                  <select
-                    value={
-                      LEFT_BIRTH_LABEL_OPTIONS.some(
-                        (o) => o.value === innerCover.leftLabel
-                      )
-                        ? innerCover.leftLabel
-                        : "__custom__"
-                    }
-                    onChange={(e) => {
-                      if (e.target.value !== "__custom__") {
-                        setInnerCover((p) => ({
-                          ...p,
-                          leftLabel: e.target.value,
-                        }));
-                        markDirty();
-                      }
-                    }}
-                    className="w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
-                  >
-                    {LEFT_BIRTH_LABEL_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                    <option value="__custom__">Custom label…</option>
-                  </select>
-                  <input
-                    type="text"
-                    value={innerCover.leftLabel ?? ""}
-                    onChange={(e) => {
-                      setInnerCover((p) => ({
-                        ...p,
-                        leftLabel: e.target.value,
-                      }));
-                      markDirty();
-                    }}
-                    placeholder="மண்ணில் / தாயின் மடியில்"
-                    className="w-full rounded border border-stone-300 bg-white px-2.5 py-1 text-xs"
-                  />
-                  <input
-                    type="text"
-                    value={innerCover.leftDate ?? ""}
-                    onChange={(e) => {
-                      setInnerCover((p) => ({
-                        ...p,
-                        leftDate: e.target.value,
-                      }));
-                      markDirty();
-                    }}
-                    placeholder="Birth date (e.g. 12.04.1942)"
-                    className="w-full rounded border border-stone-300 bg-white px-2.5 py-1 text-xs"
-                  />
-                </div>
-
-                <div className="space-y-2 rounded-lg border border-stone-200 bg-cream-50/50 p-3">
-                  <p className="text-xs font-medium text-maroon-900">
-                    Right label (Passing)
-                  </p>
-                  <select
-                    value={
-                      RIGHT_PASSING_LABEL_OPTIONS.some(
-                        (o) => o.value === innerCover.rightLabel
-                      )
-                        ? innerCover.rightLabel
-                        : "__custom__"
-                    }
-                    onChange={(e) => {
-                      if (e.target.value !== "__custom__") {
-                        setInnerCover((p) => ({
-                          ...p,
-                          rightLabel: e.target.value,
-                        }));
-                        markDirty();
-                      }
-                    }}
-                    className="w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
-                  >
-                    {RIGHT_PASSING_LABEL_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                    <option value="__custom__">Custom label…</option>
-                  </select>
-                  <input
-                    type="text"
-                    value={innerCover.rightLabel ?? ""}
-                    onChange={(e) => {
-                      setInnerCover((p) => ({
-                        ...p,
-                        rightLabel: e.target.value,
-                      }));
-                      markDirty();
-                    }}
-                    placeholder="விண்ணில் / இறைவன் மடியில்"
-                    className="w-full rounded border border-stone-300 bg-white px-2.5 py-1 text-xs"
-                  />
-                  <input
-                    type="text"
-                    value={innerCover.rightDate ?? ""}
-                    onChange={(e) => {
-                      setInnerCover((p) => ({
-                        ...p,
-                        rightDate: e.target.value,
-                      }));
-                      markDirty();
-                    }}
-                    placeholder="Passing date (e.g. 08.11.2025)"
-                    className="w-full rounded border border-stone-300 bg-white px-2.5 py-1 text-xs"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-xs font-medium text-stone-700">
-                    திதி வெண்பா (Thithi Venba)
-                  </label>
-                  <select
-                    value={innerCover.fontFamily ?? "serif"}
-                    onChange={(e) => {
-                      setInnerCover((p) => ({
-                        ...p,
-                        fontFamily: e.target.value as KalvettuFontKey,
-                      }));
-                      markDirty();
-                    }}
-                    aria-label="Page 3 font"
-                    className="rounded border border-stone-300 bg-white px-2 py-0.5 text-xs text-stone-800"
-                  >
-                    {(["Default", "Tamil", "English"] as const).map((grp) => (
-                      <optgroup key={grp} label={`${grp} fonts`}>
-                        {KALVETTU_FONT_OPTIONS.filter(
-                          (f) => f.group === grp
-                        ).map((f) => (
-                          <option key={f.value} value={f.value}>
-                            {f.label}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                </div>
-                <textarea
-                  rows={4}
-                  value={innerCover.thithiVenba ?? ""}
-                  onChange={(e) => {
-                    setInnerCover((p) => ({
-                      ...p,
-                      thithiVenba: e.target.value,
-                    }));
-                    markDirty();
-                  }}
-                  placeholder="Write or paste the திதி வெண்பா verse to appear beneath the framed portrait…"
-                  className="w-full rounded-lg border border-stone-300 bg-cream-50/40 px-3 py-2 text-sm leading-relaxed text-stone-800 placeholder:text-stone-400 focus:border-maroon-500 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            {/* Live A5 preview of Page 3 */}
-            <div className="space-y-1">
-              <p className="text-center text-[11px] font-medium text-stone-500">
-                Live A5 Page 3 Preview
-              </p>
-              <div
-                className="mx-auto flex aspect-[148/210] max-w-[240px] flex-col items-center justify-between overflow-hidden rounded-lg border border-stone-300 bg-gradient-to-b from-[#fffdf8] to-[#faf5ea] p-2.5 text-center shadow-sm"
-                style={{
-                  fontFamily: resolveKalvettuFontFamily(innerCover.fontFamily),
-                }}
-              >
-                <div className="flex w-full flex-[3] min-h-0 items-center justify-center overflow-hidden">
-                  {memorial?.profilePhotoUrl ? (
-                    <div className="flex origin-center scale-[0.42] items-center justify-center gap-3">
-                      {(innerCover.showSideLamps ?? true) && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src="/memorial/kuthu-vilakku.svg"
-                          alt=""
-                          className="h-44 w-auto shrink-0 object-contain"
-                        />
-                      )}
-                      <MemorialPortraitGestures
-                        photoUrl={memorial.profilePhotoUrl}
-                        name={memorial.fullName}
-                        care={[]}
-                        size={innerCover.photoSize ?? "lg"}
-                        scalePct={innerCover.photoScalePct}
-                        shape={innerCover.shape ?? "oval"}
-                        frameStyle={innerCover.frameStyle ?? "ornate"}
-                        garland={(innerCover.garlandStyle ?? "thick") !== "none"}
-                        garlandStyle={innerCover.garlandStyle ?? "thick"}
-                        bottomFlowers={Boolean(innerCover.bottomFlowers)}
-                        gesturePlacement="around"
-                        richDecor={memorial.portraitRichDecor}
-                      />
-                      {(innerCover.showSideLamps ?? true) && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src="/memorial/kuthu-vilakku.svg"
-                          alt=""
-                          className="h-44 w-auto shrink-0 object-contain"
-                        />
-                      )}
-                    </div>
-                  ) : (
-                    <span className="text-[10px] text-stone-400">
-                      No profile photo
-                    </span>
-                  )}
-                </div>
-
-                {(innerCover.leftDate || innerCover.rightDate) && (
-                  <div className="grid w-full shrink-0 grid-cols-2 gap-1 border-y border-gold-300/70 py-1 text-[9px]">
-                    <div>
-                      <p className="font-serif font-semibold text-maroon-800" lang="ta">
-                        {innerCover.leftLabel || "மண்ணில்"}
-                      </p>
-                      <p className="text-stone-700">{innerCover.leftDate}</p>
-                    </div>
-                    <div className="border-l border-gold-300/60">
-                      <p className="font-serif font-semibold text-maroon-800" lang="ta">
-                        {innerCover.rightLabel || "விண்ணில்"}
-                      </p>
-                      <p className="text-stone-700">{innerCover.rightDate}</p>
-                    </div>
-                  </div>
-                )}
-
-                <div className="shrink-0 space-y-0.5 pt-1">
-                  <p className="font-serif text-[11px] font-semibold text-maroon-800">
-                    {memorial?.fullName}
-                  </p>
-                  {innerCover.thithiVenba?.trim() && (
-                    <p
-                      className="line-clamp-4 whitespace-pre-wrap font-serif text-[8px] leading-tight text-stone-700"
-                      lang="ta"
-                    >
-                      {innerCover.thithiVenba}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-            )}
           </div>
           )}
           <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
@@ -1986,8 +1479,8 @@ export default function MemorialKalvettuPage() {
               </h2>
               <p className="text-xs text-stone-500">
                 Defaults included for 4.1–4.7 (multi-page where noted). Edit
-                freely — words, full-frame image, or combination with Tamil /
-                English. Add another page next to any hymn. Shared தேவாரம் /
+                each hymn on the freeform A5 canvas, then choose parchment and
+                a deity under the canvas. Add another page next to any hymn. Shared தேவாரம் /
                 thothiram texts live in the{" "}
                 <Link
                   href="/dashboard/hymn-library"
@@ -2033,7 +1526,7 @@ export default function MemorialKalvettuPage() {
                 <KalvettuSectionEditor
                   title={`${sec.code} ${sec.title} — Page 1`}
                   pageHeading={sec.tamilTitle}
-                  subtitle={`${sec.subtitle} Choose default wording, full-page image, words, or image + words.`}
+                  subtitle={`${sec.subtitle} Freeform A5 canvas with parchment and deity under the canvas.`}
                   placeholder={sec.placeholder}
                   value={data?.text ?? ""}
                   style={mergedStyle}
@@ -2127,7 +1620,7 @@ export default function MemorialKalvettuPage() {
                         cont.title?.trim() ||
                         `${sec.tamilTitle} (தொடர்ச்சி ${contIdx + 2})`
                       }
-                      subtitle="Continue verses — default wording, full-page image, words, or image + words."
+                      subtitle="Continue verses on a freeform A5 canvas. Choose parchment and a deity under the canvas."
                       placeholder="Continue verses on this page…"
                       value={cont.text}
                       style={cont.formatting ?? {}}
@@ -3149,8 +2642,8 @@ export default function MemorialKalvettuPage() {
                   <KalvettuSectionEditor
                     title={cp.title || `Custom Page ${idx + 1}`}
                     pageHeading={cp.title || `Custom Page ${idx + 1}`}
-                    subtitle="Add text, format font/color, attach an image or diagram, or switch to Freeform A5 Canvas to drag multiple items."
-                    placeholder="Write text, captions, or switch to Freeform A5 Canvas to place images & diagrams…"
+                    subtitle="Freeform A5 canvas. Choose parchment and a deity under the canvas, or upload new images."
+                    placeholder="Write text or captions for this canvas page…"
                     value={cp.text}
                     style={cp.style}
                     visible={cp.visible}
@@ -3214,7 +2707,7 @@ export default function MemorialKalvettuPage() {
         </div>
         <KalvettuCoverDesigner
           title="10. Back Cover Page — கீதாசாரம் (Keethasaram)"
-          subtitle="Last page / back cover of the Kalvettu book. Pre-filled with கீதாசாரம் — drag, resize, or edit any text and image."
+          subtitle="Last page / back cover of the Kalvettu book. Freeform A5 canvas with parchment and deity under the canvas."
           design={backCover}
           defaultDesign={buildDefaultBackCover()}
           coverTopUrl={coverTopUrl}

@@ -4,15 +4,30 @@ import { useEffect, useRef, useState } from "react";
 import {
   DEITY_ART_GALLERY,
   KALVETTU_FONT_OPTIONS,
+  PARCHMENT_FRAME_GALLERY,
+  PARCHMENT_LAYOUT,
   resolveKalvettuFontFamily,
   type BookCoverDesign,
   type CoverElement,
+  type DeityOverlayPlacement,
   type KalvettuFontKey,
 } from "@/lib/kalvettu-book-config";
 import { NumberStepper } from "@/components/NumberStepper";
 import type { MediaItem } from "@/lib/types";
 
 const LAMP_IMAGE_SRC = "/memorial/kuthu-vilakku.svg";
+
+function kalvettuPhotoMedia(media: MediaItem[]): MediaItem[] {
+  return media.filter((m) => m.mediaType === "photo" && m.fileUrl);
+}
+
+function kalvettuMediaLabel(item: MediaItem, index: number): string {
+  const raw = (item.caption?.trim() || `Photo ${index + 1}`).replace(
+    /^\[kalvettu-book\]\s*/i,
+    ""
+  );
+  return raw.length > 34 ? `${raw.slice(0, 32)}…` : raw;
+}
 
 export function resolveCoverImageSrc(
   imageRef: string | undefined,
@@ -81,6 +96,17 @@ export function KalvettuCoverCanvas({
   const bgTop = design.bgColor ?? "#f7eedb";
   const bgBottom = design.bgGradientTo ?? bgTop;
   const borderColor = design.borderColor ?? "#c9a24b";
+  const resolveOpts = { coverTopUrl, coverBottomUrl, media };
+  const parchmentSrc = resolveCoverImageSrc(design.parchmentRef, resolveOpts);
+  const deitySrc = resolveCoverImageSrc(design.deityRef, resolveOpts);
+  const deityPlacement: DeityOverlayPlacement =
+    design.deityPlacement ?? "belowBanner";
+  const deityDefaults =
+    deityPlacement === "aboveBanner"
+      ? PARCHMENT_LAYOUT.deityAbove
+      : PARCHMENT_LAYOUT.deityBelow;
+  const deityTop = design.deityTopPct ?? deityDefaults.topPct;
+  const deityWidth = design.deityWidthPct ?? deityDefaults.widthPct;
 
   return (
     <div
@@ -107,12 +133,38 @@ export function KalvettuCoverCanvas({
       }}
       className="relative aspect-[148/210] w-full overflow-hidden rounded-lg border-2 select-none"
     >
+      {parchmentSrc && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={parchmentSrc}
+          alt=""
+          aria-hidden
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+        />
+      )}
+      {deitySrc && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={deitySrc}
+          alt=""
+          aria-hidden
+          className="pointer-events-none absolute left-1/2 z-[1] -translate-x-1/2 object-contain drop-shadow"
+          style={{
+            top: `${deityTop}%`,
+            width: `${deityWidth}%`,
+            maxHeight: deityPlacement === "aboveBanner" ? "9%" : "24%",
+          }}
+        />
+      )}
+
       {/* Subtle inner decorative border */}
-      <div
-        className="pointer-events-none absolute inset-2 rounded border opacity-55"
-        style={{ borderColor }}
-        aria-hidden
-      />
+      {!parchmentSrc && (
+        <div
+          className="pointer-events-none absolute inset-2 rounded border opacity-55"
+          style={{ borderColor }}
+          aria-hidden
+        />
+      )}
 
       {design.elements.map((el) => {
         const isSelected = interactive && selectedId === el.id;
@@ -121,6 +173,7 @@ export function KalvettuCoverCanvas({
           left: `${el.x}%`,
           top: `${el.y}%`,
           width: `${el.w}%`,
+          zIndex: 2,
           ...(el.kind === "image" && el.h ? { height: `${el.h}%` } : {}),
         };
 
@@ -237,6 +290,8 @@ export function KalvettuCoverDesigner({
   onToggleVisible,
   onUploadImage,
   onChange,
+  startExpanded = false,
+  lockOpen = false,
 }: {
   title: string;
   subtitle: string;
@@ -251,12 +306,23 @@ export function KalvettuCoverDesigner({
   /** Upload any image file from device and return its `media:<id>` ref. */
   onUploadImage?: (file: File) => Promise<string | null>;
   onChange: (next: BookCoverDesign) => void;
+  /** Open the A5 canvas immediately (section pages). */
+  startExpanded?: boolean;
+  /** Keep the canvas open; hide the collapse toggle. */
+  lockOpen?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(
     design.elements[0]?.id ?? null
   );
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(Boolean(startExpanded || lockOpen));
   const [uploading, setUploading] = useState(false);
+  const photoMedia = kalvettuPhotoMedia(media);
+  const parchmentFrame = PARCHMENT_FRAME_GALLERY.find(
+    (f) => f.src === design.parchmentRef
+  );
+  const showDeityControls = Boolean(
+    design.parchmentRef && parchmentFrame?.neutral !== false
+  );
 
   async function handleFileUpload(
     e: React.ChangeEvent<HTMLInputElement>,
@@ -269,7 +335,16 @@ export function KalvettuCoverDesigner({
     try {
       const ref = await onUploadImage(file);
       if (!ref) return;
-      if (targetElementId) {
+      if (targetElementId === "parchment") {
+        onChange({ ...design, useCustom: true, parchmentRef: ref });
+      } else if (targetElementId === "deity") {
+        onChange({
+          ...design,
+          useCustom: true,
+          deityRef: ref,
+          deityPlacement: design.deityPlacement ?? "belowBanner",
+        });
+      } else if (targetElementId) {
         updateElement(targetElementId, { imageRef: ref });
       } else {
         addImageElement(ref);
@@ -396,6 +471,7 @@ export function KalvettuCoverDesigner({
           <p className="mt-0.5 text-xs text-stone-500">{subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {!lockOpen && (
           <button
             type="button"
             onClick={() => {
@@ -412,6 +488,7 @@ export function KalvettuCoverDesigner({
                 ? "Edit custom design"
                 : "Customize design"}
           </button>
+          )}
           {design.useCustom && (
             <button
               type="button"
@@ -430,7 +507,7 @@ export function KalvettuCoverDesigner({
         </div>
       </div>
 
-      {!expanded && (
+      {!expanded && !lockOpen && (
         <p className="mt-2 text-xs text-stone-500">
           {design.useCustom
             ? `Custom A5 design active (${design.elements.length} elements). Click "Edit custom design" to move or resize images and text.`
@@ -438,7 +515,7 @@ export function KalvettuCoverDesigner({
         </p>
       )}
 
-      {expanded && (
+      {(expanded || lockOpen) && (
         <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,260px)_1fr]">
           {/* Left: Live draggable A5 canvas */}
           <div className="space-y-2">
@@ -476,8 +553,8 @@ export function KalvettuCoverDesigner({
                 type="button"
                 onClick={() =>
                   addImageElement(
-                    media[0]
-                      ? `media:${media[0].mediaId}`
+                    photoMedia[0]
+                      ? `media:${photoMedia[0].mediaId}`
                       : DEITY_ART_GALLERY[0].src
                   )
                 }
@@ -496,6 +573,187 @@ export function KalvettuCoverDesigner({
                     className="hidden"
                   />
                 </label>
+              )}
+            </div>
+
+            <div className="space-y-2 rounded-lg border border-amber-200/80 bg-amber-50/40 p-2.5 text-xs">
+              <label className="flex flex-col gap-1">
+                <span className="font-medium text-stone-700">Parchment</span>
+                <select
+                  value={design.parchmentRef ?? ""}
+                  onChange={(e) => {
+                    const parchmentRef = e.target.value || undefined;
+                    const frame = PARCHMENT_FRAME_GALLERY.find(
+                      (f) => f.src === parchmentRef
+                    );
+                    onChange({
+                      ...design,
+                      useCustom: true,
+                      parchmentRef,
+                      deityRef:
+                        frame && !frame.neutral ? undefined : design.deityRef,
+                    });
+                  }}
+                  className="rounded border border-stone-300 bg-white px-2 py-1 text-xs"
+                >
+                  <option value="">No parchment</option>
+                  <optgroup label="Built-in frames">
+                    {PARCHMENT_FRAME_GALLERY.map((frame) => (
+                      <option key={frame.id} value={frame.src}>
+                        {frame.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                  {photoMedia.length > 0 && (
+                    <optgroup label="Uploaded images">
+                      {photoMedia.map((m, idx) => (
+                        <option
+                          key={m.mediaId}
+                          value={`media:${m.mediaId}`}
+                        >
+                          {kalvettuMediaLabel(m, idx)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+              </label>
+              {onUploadImage && (
+                <label className="inline-flex cursor-pointer items-center rounded border border-maroon-300 bg-white px-2.5 py-1 text-[11px] font-medium text-maroon-800 hover:bg-maroon-50">
+                  {uploading ? "Uploading…" : "↑ Upload parchment"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploading}
+                    onChange={(e) => void handleFileUpload(e, "parchment")}
+                    className="hidden"
+                  />
+                </label>
+              )}
+
+              {showDeityControls && (
+                <>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-medium text-stone-700">
+                      Deity on the parchment
+                    </span>
+                    <select
+                      value={design.deityRef ?? ""}
+                      onChange={(e) =>
+                        onChange({
+                          ...design,
+                          useCustom: true,
+                          deityRef: e.target.value || undefined,
+                          deityPlacement: design.deityPlacement ?? "belowBanner",
+                        })
+                      }
+                      className="rounded border border-stone-300 bg-white px-2 py-1 text-xs"
+                    >
+                      <option value="">No deity</option>
+                      <optgroup label="Built-in deities">
+                        {DEITY_ART_GALLERY.map((d) => (
+                          <option key={d.id} value={d.src}>
+                            {d.tamilLabel} — {d.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                      {photoMedia.length > 0 && (
+                        <optgroup label="Uploaded images">
+                          {photoMedia.map((m, idx) => (
+                            <option
+                              key={m.mediaId}
+                              value={`media:${m.mediaId}`}
+                            >
+                              {kalvettuMediaLabel(m, idx)}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                    </select>
+                  </label>
+                  {onUploadImage && (
+                    <label className="inline-flex cursor-pointer items-center rounded border border-maroon-300 bg-white px-2.5 py-1 text-[11px] font-medium text-maroon-800 hover:bg-maroon-50">
+                      {uploading ? "Uploading…" : "↑ Upload deity"}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploading}
+                        onChange={(e) => void handleFileUpload(e, "deity")}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
+                  {design.deityRef && (
+                    <div className="space-y-2">
+                      <p className="text-[11px] font-medium text-stone-700">
+                        Deity placement
+                      </p>
+                      <div className="flex flex-wrap gap-1">
+                        {(
+                          [
+                            {
+                              value: "aboveBanner" as const,
+                              label: "Above banner",
+                            },
+                            {
+                              value: "belowBanner" as const,
+                              label: "Below banner",
+                            },
+                          ] as const
+                        ).map((opt) => {
+                          const active =
+                            (design.deityPlacement ?? "belowBanner") ===
+                            opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() =>
+                                onChange({
+                                  ...design,
+                                  useCustom: true,
+                                  deityPlacement: opt.value,
+                                  deityTopPct: undefined,
+                                  deityWidthPct: undefined,
+                                })
+                              }
+                              className={`rounded border px-2 py-1 ${
+                                active
+                                  ? "border-maroon-600 bg-maroon-50 text-maroon-900"
+                                  : "border-stone-300 text-stone-600"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="max-w-[11rem]">
+                        <NumberStepper
+                          label="Deity size"
+                          suffix="%"
+                          value={
+                            design.deityWidthPct ??
+                            ((design.deityPlacement ?? "belowBanner") ===
+                            "aboveBanner"
+                              ? PARCHMENT_LAYOUT.deityAbove.widthPct
+                              : PARCHMENT_LAYOUT.deityBelow.widthPct)
+                          }
+                          min={16}
+                          max={48}
+                          step={1}
+                          onChange={(deityWidthPct) =>
+                            onChange({
+                              ...design,
+                              useCustom: true,
+                              deityWidthPct,
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -815,17 +1073,16 @@ export function KalvettuCoverDesigner({
                             </option>
                           ))}
                         </optgroup>
-                        {media.length > 0 && (
+                        {photoMedia.length > 0 && (
                           <optgroup label="Uploaded Memorial Photos">
-                            {media.map((m, idx) => {
-                              const raw = (m.caption?.trim() || `Photo ${idx + 1}`).replace(/^\[kalvettu-book\]\s*/i, "");
-                              const short = raw.length > 34 ? `${raw.slice(0, 32)}…` : raw;
-                              return (
-                                <option key={m.mediaId} value={`media:${m.mediaId}`}>
-                                  {short}
-                                </option>
-                              );
-                            })}
+                            {photoMedia.map((m, idx) => (
+                              <option
+                                key={m.mediaId}
+                                value={`media:${m.mediaId}`}
+                              >
+                                {kalvettuMediaLabel(m, idx)}
+                              </option>
+                            ))}
                           </optgroup>
                         )}
                       </select>
