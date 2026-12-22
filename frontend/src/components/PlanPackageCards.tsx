@@ -36,6 +36,8 @@ export function PlanPackageCards({
       className={
         compact ? "grid gap-3 sm:grid-cols-2" : "grid gap-3 sm:grid-cols-3"
       }
+      role={onSelect ? "radiogroup" : undefined}
+      aria-label={onSelect ? "Memorial package" : undefined}
     >
       {visiblePlans.map((id) => {
         const p = PLANS[id];
@@ -46,7 +48,7 @@ export function PlanPackageCards({
         const className = `relative flex h-full flex-col rounded-xl border p-4 text-left transition ${
           disabled
             ? "cursor-not-allowed border-stone-200 bg-stone-50 opacity-80"
-            : selected || current
+            : selected
               ? "border-maroon-600 bg-maroon-50 ring-2 ring-maroon-600/30"
               : "border-stone-200 bg-white hover:border-maroon-300"
         }`;
@@ -102,6 +104,8 @@ export function PlanPackageCards({
             <button
               key={id}
               type="button"
+              role="radio"
+              aria-checked={selected}
               disabled={disabled}
               onClick={() => onSelect?.(id)}
               className={className}

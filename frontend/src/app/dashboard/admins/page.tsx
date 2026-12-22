@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { FormInput } from "@/components/FormInput";
 import { SectionTitle } from "@/components/SectionTitle";
-import { formatDate } from "@/lib/utils";
+import { copyTextToClipboard, formatDate } from "@/lib/utils";
 import type {
   AdminAccount,
   AdminInvite,
@@ -115,6 +115,8 @@ export default function AdminsPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastInviteLink, setLastInviteLink] = useState<string | null>(null);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const inviteLinkRef = useRef<HTMLTextAreaElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [resendingId, setResendingId] = useState<string | null>(null);
 
@@ -142,12 +144,33 @@ export default function AdminsPage() {
     );
   }, [load]);
 
+  useEffect(() => {
+    if (!lastInviteLink) return;
+    setCopyState("idle");
+    const field = inviteLinkRef.current;
+    if (!field) return;
+    field.focus();
+    field.select();
+  }, [lastInviteLink]);
+
+  async function copyInviteLink() {
+    if (!lastInviteLink) return;
+    const ok = await copyTextToClipboard(lastInviteLink, inviteLinkRef.current);
+    setCopyState(ok ? "copied" : "failed");
+    if (ok) {
+      window.setTimeout(() => {
+        setCopyState((current) => (current === "copied" ? "idle" : current));
+      }, 2500);
+    }
+  }
+
   async function handleInvite(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     setMessage(null);
     setLastInviteLink(null);
+    setCopyState("idle");
     try {
       const res = await api.auth.inviteAdmin(inviteEmail.trim(), inviteGrants);
       if (res.alreadyAdmin) {
@@ -181,6 +204,7 @@ export default function AdminsPage() {
     setError(null);
     setMessage(null);
     setLastInviteLink(null);
+    setCopyState("idle");
     try {
       const res = await api.auth.resendAdminInvite(invite.inviteId);
       if (res.emailDelivered) {
@@ -312,15 +336,35 @@ export default function AdminsPage() {
             </button>
             {lastInviteLink && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
-                <p className="font-medium">Invite link (share manually if email did not arrive)</p>
-                <p className="mt-1 break-all text-xs">{lastInviteLink}</p>
-                <button
-                  type="button"
-                  className="mt-2 text-maroon-800 underline"
-                  onClick={() => navigator.clipboard.writeText(lastInviteLink)}
-                >
-                  Copy link
-                </button>
+                <label htmlFor="admin-invite-link" className="font-medium">
+                  Invite link (share manually if email did not arrive)
+                </label>
+                <textarea
+                  id="admin-invite-link"
+                  ref={inviteLinkRef}
+                  readOnly
+                  rows={3}
+                  value={lastInviteLink}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="mt-2 w-full resize-y break-all rounded-md border border-amber-200 bg-white px-2.5 py-2 text-xs text-stone-800 outline-none focus:border-maroon-700"
+                />
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    className="rounded-lg bg-maroon-700 px-3 py-1.5 text-sm text-white hover:bg-maroon-800"
+                    onClick={() => void copyInviteLink()}
+                  >
+                    {copyState === "copied" ? "Copied" : "Copy link"}
+                  </button>
+                  {copyState === "copied" && (
+                    <p className="text-xs text-green-800">Link copied. Paste it to share.</p>
+                  )}
+                  {copyState === "failed" && (
+                    <p className="text-xs text-amber-900">
+                      Select the link above and copy it with ⌘C / Ctrl+C.
+                    </p>
+                  )}
+                </div>
               </div>
             )}
           </form>

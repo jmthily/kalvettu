@@ -140,3 +140,56 @@ export function normalizeMemorialTimezone(
   const match = MEMORIAL_TIMEZONE_OPTIONS.find((o) => o.value === raw.trim());
   return match ? match.value : raw.trim();
 }
+
+function copyWithExecCommand(
+  text: string,
+  field?: HTMLInputElement | HTMLTextAreaElement | null
+): boolean {
+  const el = field ?? document.createElement("textarea");
+  const created = el !== field;
+  if (created) {
+    const ta = el as HTMLTextAreaElement;
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "0";
+    ta.style.left = "-9999px";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+  }
+  const wasReadOnly = el.readOnly;
+  el.readOnly = false;
+  el.value = text;
+  el.focus();
+  el.select();
+  el.setSelectionRange(0, text.length);
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    el.readOnly = wasReadOnly;
+    if (created && el.parentNode) el.parentNode.removeChild(el);
+  }
+}
+
+/** Copy text with Clipboard API, falling back to a selectable field / execCommand. */
+export async function copyTextToClipboard(
+  text: string,
+  field?: HTMLInputElement | HTMLTextAreaElement | null
+): Promise<boolean> {
+  if (!text) return false;
+  // Run the legacy copy first so the click gesture is still active.
+  if (typeof document !== "undefined" && copyWithExecCommand(text, field)) {
+    return true;
+  }
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Secure-context, permission, or focus failures.
+  }
+  return false;
+}

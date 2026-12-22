@@ -97,7 +97,7 @@ Edit Memorial saves profile fields and the public-page section order / expand-co
 ### 3.5 Billing
 
 - Public packages: Remembrance free, Family USD 49 / 10 years, Kalvettu USD 99 / 10 years.
-- Public `/pricing` and memorial Billing show the same package cards: bilingual names, taglines, one-time prices, hosting notes, and the first four highlights with checkmarks. Kalvettu is Recommended. Plan choice, payment method, bank details, and Save plan live on Billing. Edit Memorial does not include Plan & billing.
+- Public `/pricing` and memorial Billing show the same package cards: bilingual names, taglines, one-time prices, hosting notes, and the first four highlights with checkmarks. Kalvettu is Recommended. Only one package is selected at a time; the saved package keeps a Current badge. Plan choice, payment method, bank details, and Save plan live on Billing. Edit Memorial does not include Plan & billing.
 - Public pricing is grouped as Memorial packages (from free / USD 49 / USD 99), Standalone services (from USD 4.99), and Personalised assistance (from USD 29.99). Assistance stays coming soon until staffed.
 - Community standalone services include 31st-day and annual remembrance invitations at USD 4.99. Unbuilt extras and physical print/plaque stay coming soon; physical Kalvettu book printing is quotation-only until partners are live.
 - Owners add Family from **Billing**. Stripe Checkout is not live; bank transfer / manual card mark the plan `pending_payment` and unlock features.
