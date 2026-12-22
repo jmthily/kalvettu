@@ -26,7 +26,10 @@
 | Audit history | — | ✅ | ✅ | ✅ | 🟢 | — |
 | Basic book preview | —† | —† | ✅ | ✅ | 🟡 | — |
 | Full Kalvettu book + PDF | — | — | ✅ | ✅ | 🟡 | S book designer 1 yr |
-| Death notice designer | — | ✅ | ✅ | ✅ | 🟡 | S 90 days |
+| Basic death notice | ✅ | ✅ | ✅ | ✅ | 🟢 | — |
+| Premium death notice | — | ✅ | ✅ | ✅ | 🟢 | S 90 days |
+| Print-ready PDF | — | — | ✅ | ✅ | 🟡 | S coming soon |
+| Memorial book QR | — | — | ✅ | ✅ | 🟢 | S coming soon |
 | Funeral livestream / videos | — | — | ✅ | ✅ | 🟡 | — |
 | Data export | ✅ | ✅ | ✅ | ✅ | ⚪ | — |
 | Multiple memorials | — | — | — | 🔢5 | ⚪ | S extra Legacy slot |

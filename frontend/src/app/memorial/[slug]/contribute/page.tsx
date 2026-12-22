@@ -75,8 +75,12 @@ function ContributeForm() {
     const hasText = stripHtml(textHtml).length > 0;
     const hasAv = attachments.length > 0;
     const hasImages = countTributeImages(textHtml) > 0;
-    const allowAvSubmit = planHasFeature(memorial.plan, "tributeMediaFull");
-    const allowImagesSubmit = getPlan(memorial.plan).maxTributeImages > 0;
+    const allowAvSubmit =
+      Boolean(memorial.features?.includes("tributeAudioVideo")) ||
+      planHasFeature(memorial.plan, "tributeMediaFull");
+    const allowImagesSubmit =
+      (memorial.tributeImageLimit ?? getPlan(memorial.plan).maxTributeImages) >
+        0;
     if (!allowAvSubmit && hasAv) {
       setError("This memorial accepts written tributes only.");
       return;
@@ -185,8 +189,11 @@ function ContributeForm() {
     );
   }
 
-  const allowAv = planHasFeature(memorial.plan, "tributeMediaFull");
-  const allowImages = getPlan(memorial.plan).maxTributeImages > 0;
+  const allowAv =
+    Boolean(memorial.features?.includes("tributeAudioVideo")) ||
+    planHasFeature(memorial.plan, "tributeMediaFull");
+  const allowImages =
+    (memorial.tributeImageLimit ?? getPlan(memorial.plan).maxTributeImages) > 0;
 
   const recorder = allowAv ? (
     <div className="space-y-3">

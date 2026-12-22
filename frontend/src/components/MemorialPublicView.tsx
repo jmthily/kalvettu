@@ -422,9 +422,8 @@ function BiographyHomePreview({
   biography?: string | null;
   lifeHistory?: string | null;
 }) {
-  const bio = biographyPlainText(biography);
-  const history = biographyPlainText(lifeHistory);
-  const preview = bio || history;
+  const preview =
+    biographyPlainText(biography) || biographyPlainText(lifeHistory);
 
   return (
     <div>

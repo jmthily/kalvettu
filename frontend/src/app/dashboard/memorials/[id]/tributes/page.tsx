@@ -38,16 +38,30 @@ export default function MemorialTributesPage() {
   const [createFocusMode, setCreateFocusMode] = useState<"audio" | "video">("audio");
   const [savingOrder, setSavingOrder] = useState(false);
   const [orderDirty, setOrderDirty] = useState(false);
+  const [entitlementFeatures, setEntitlementFeatures] = useState<string[]>([]);
   const allowTributeMedia = memorial
-    ? planHasFeature(memorial.plan, "tributeMediaFull")
+    ? entitlementFeatures.includes("tributeAudioVideo") ||
+      planHasFeature(memorial.plan, "tributeMediaFull")
     : false;
   const allowTributeImages = memorial
-    ? getPlan(memorial.plan).maxTributeImages > 0
+    ? (memorial.tributeImageLimit ?? getPlan(memorial.plan).maxTributeImages) >
+        0 || entitlementFeatures.includes("photoGallery")
     : false;
   const load = useCallback(() => {
-    Promise.all([api.memorials.get(id), api.tributes.list(id)])
-      .then(([m, t]) => {
+    Promise.all([
+      api.memorials.get(id),
+      api.tributes.list(id),
+      api.billing.entitlements(id).catch(() => null),
+    ])
+      .then(([m, t, ent]) => {
         setMemorial(m);
+        setEntitlementFeatures(
+          Array.isArray(ent?.features)
+            ? (ent.features as string[])
+            : Array.isArray(m.features)
+              ? m.features
+              : []
+        );
         setTributes(t);
         setOrderedApproved(sortTributes(t.filter((x) => x.approved)));
         setOrderDirty(false);

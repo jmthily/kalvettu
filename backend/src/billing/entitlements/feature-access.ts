@@ -24,6 +24,22 @@ export const BOOK_UPDATE_FIELDS = [
   'bookConfig',
 ] as const;
 
+/** Edit Memorial may write these bookConfig keys without the Kalvettu designer. */
+export const EDIT_MEMORIAL_BOOK_CONFIG_KEYS = [
+  'sectionExpanded',
+  'deathNotice',
+  'funeralVideos',
+  'portraitBottomFlowers',
+  'portraitScalePct',
+] as const;
+
+const PREMIUM_DEATH_NOTICE_KEYS = [
+  'imageMediaId',
+  'imageMediaIds',
+  'mediaOutlet',
+  'publishedDate',
+] as const;
+
 export const PORTRAIT_DECOR_FIELDS = [
   'portraitFrameStyle',
   'portraitGarland',
@@ -165,4 +181,61 @@ export function definedFields(
   fields: readonly string[],
 ): string[] {
   return fields.filter((field) => dto[field] !== undefined);
+}
+
+function bookConfigRecord(
+  dto: Record<string, unknown>,
+): Record<string, unknown> | null {
+  const cfg = dto.bookConfig;
+  if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) return null;
+  return cfg as Record<string, unknown>;
+}
+
+function deathNoticeHasPremiumFields(notice: unknown): boolean {
+  if (!notice || typeof notice !== 'object' || Array.isArray(notice)) {
+    return false;
+  }
+  const record = notice as Record<string, unknown>;
+  return PREMIUM_DEATH_NOTICE_KEYS.some((key) => {
+    const value = record[key];
+    if (value == null || value === '') return false;
+    if (Array.isArray(value)) return value.length > 0;
+    return true;
+  });
+}
+
+/** Gate memorial PATCH fields by package / standalone entitlements. */
+export function assertMemorialUpdateFeatures(
+  ent: EffectiveEntitlements,
+  dto: Record<string, unknown>,
+): void {
+  const bookFields = definedFields(dto, BOOK_UPDATE_FIELDS);
+  const cfg = bookConfigRecord(dto);
+  const cfgKeys = cfg ? Object.keys(cfg) : [];
+  const designerTopLevel = bookFields.filter(
+    (field) => field !== 'bookSectionOrder' && field !== 'bookConfig',
+  );
+  const designerConfig = cfgKeys.filter(
+    (key) =>
+      !(EDIT_MEMORIAL_BOOK_CONFIG_KEYS as readonly string[]).includes(key),
+  );
+  if (designerTopLevel.length > 0 || designerConfig.length > 0) {
+    assertHasFeature(ent, 'kalvettuBook');
+  }
+  if (cfg && 'deathNotice' in cfg) {
+    const premium = ent.features.includes('deathNotice');
+    const basic = premium || ent.features.includes('basicDeathNotice');
+    if (!basic) {
+      throw new ForbiddenException(featureDeniedMessage('basicDeathNotice'));
+    }
+    if (!premium && deathNoticeHasPremiumFields(cfg.deathNotice)) {
+      throw new ForbiddenException(featureDeniedMessage('deathNotice'));
+    }
+  }
+  if (cfg && Array.isArray(cfg.funeralVideos) && cfg.funeralVideos.length > 0) {
+    assertHasFeature(ent, 'funeralVideos');
+  }
+  if (definedFields(dto, PORTRAIT_DECOR_FIELDS).length > 0) {
+    assertHasFeature(ent, 'portraitDecor');
+  }
 }

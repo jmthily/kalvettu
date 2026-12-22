@@ -9,7 +9,10 @@ import { uploadBiographyImage } from "@/lib/biography-upload";
 import { BiographyBody } from "@/components/BiographyBody";
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { SiteFooter, SiteHeader } from "@/components/home/HomeChrome";
-import { MAX_BIOGRAPHY_IMAGES } from "@/lib/tribute-html";
+import {
+  combinedBiographyHtml,
+  MAX_BIOGRAPHY_IMAGES,
+} from "@/lib/tribute-html";
 import { formatLifeDates } from "@/lib/utils";
 import type { Memorial } from "@/lib/types";
 
@@ -20,7 +23,6 @@ export default function BiographyPage() {
   const [canEdit, setCanEdit] = useState(false);
   const [editing, setEditing] = useState(false);
   const [biographyHtml, setBiographyHtml] = useState("");
-  const [lifeHistoryHtml, setLifeHistoryHtml] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
@@ -29,8 +31,7 @@ export default function BiographyPage() {
       .getPublic(slug)
       .then(async (m) => {
         setMemorial(m);
-        setBiographyHtml(m.biography ?? "");
-        setLifeHistoryHtml(m.lifeHistory ?? "");
+        setBiographyHtml(combinedBiographyHtml(m.biography, m.lifeHistory));
         if (!isAuthenticated()) return;
         try {
           await api.memorials.get(m.memorialId);
@@ -42,9 +43,11 @@ export default function BiographyPage() {
       .catch(() => setError("Biography not found."));
   }, [slug]);
 
-  const biography = memorial?.biography?.trim() ?? "";
-  const lifeHistory = memorial?.lifeHistory?.trim() ?? "";
-  const hasBiography = Boolean(biography || lifeHistory);
+  const biography = combinedBiographyHtml(
+    memorial?.biography,
+    memorial?.lifeHistory
+  );
+  const hasBiography = Boolean(biography.trim());
 
   async function handleSave() {
     if (!memorial) return;
@@ -54,11 +57,12 @@ export default function BiographyPage() {
     try {
       const updated = await api.memorials.update(memorial.memorialId, {
         biography: biographyHtml,
-        lifeHistory: lifeHistoryHtml,
+        lifeHistory: "",
       });
       setMemorial(updated);
-      setBiographyHtml(updated.biography ?? "");
-      setLifeHistoryHtml(updated.lifeHistory ?? "");
+      setBiographyHtml(
+        combinedBiographyHtml(updated.biography, updated.lifeHistory)
+      );
       setEditing(false);
       setSaveMessage("Biography saved.");
     } catch (err) {
@@ -85,17 +89,25 @@ export default function BiographyPage() {
             ← Back to memorial
           </Link>
           {canEdit && !editing && (
-            <button
-              type="button"
-              onClick={() => {
-                setEditing(true);
-                setSaveMessage(null);
-                setError(null);
-              }}
-              className="rounded-lg bg-maroon-700 px-4 py-2 text-sm font-medium text-white hover:bg-maroon-800"
-            >
-              {hasBiography ? "Edit biography" : "+ Add biography"}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href={`/dashboard/memorials/${memorial?.memorialId}/biography`}
+                className="rounded-lg border border-maroon-300 bg-white px-4 py-2 text-sm font-medium text-maroon-800 hover:bg-maroon-50"
+              >
+                Open in dashboard
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditing(true);
+                  setSaveMessage(null);
+                  setError(null);
+                }}
+                className="rounded-lg bg-maroon-700 px-4 py-2 text-sm font-medium text-white hover:bg-maroon-800"
+              >
+                {hasBiography ? "Edit biography" : "+ Add biography"}
+              </button>
+            </div>
           )}
         </div>
 
@@ -161,19 +173,6 @@ export default function BiographyPage() {
                     uploadBiographyImage(memorial.memorialId, file)
                   }
                 />
-                <RichTextEditor
-                  key={`life-${memorial.updatedAt}-${editing}`}
-                  memorialId={memorial.memorialId}
-                  label="Life history"
-                  placeholder="Add a longer life history if you wish."
-                  initialHtml={lifeHistoryHtml}
-                  onChange={setLifeHistoryHtml}
-                  allowAv={false}
-                  maxImages={MAX_BIOGRAPHY_IMAGES}
-                  uploadImage={(file) =>
-                    uploadBiographyImage(memorial.memorialId, file)
-                  }
-                />
                 <div className="flex flex-col-reverse gap-2 sm:flex-row">
                   <button
                     type="submit"
@@ -189,8 +188,12 @@ export default function BiographyPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setBiographyHtml(memorial.biography ?? "");
-                      setLifeHistoryHtml(memorial.lifeHistory ?? "");
+                      setBiographyHtml(
+                        combinedBiographyHtml(
+                          memorial.biography,
+                          memorial.lifeHistory
+                        )
+                      );
                       setEditing(false);
                       setError(null);
                     }}
@@ -201,28 +204,9 @@ export default function BiographyPage() {
                 </div>
               </form>
             ) : (
-              <>
-                <div className="mt-6">
-                  <BiographyBody
-                    content={biography}
-                    emptyLabel={
-                      lifeHistory
-                        ? ""
-                        : "Biography will appear here when the family adds it."
-                    }
-                  />
-                </div>
-                {lifeHistory && (
-                  <div className="mt-8 border-t border-stone-100 pt-6">
-                    <h2 className="font-serif text-xl text-maroon-800">
-                      Life History
-                    </h2>
-                    <div className="mt-3">
-                      <BiographyBody content={lifeHistory} emptyLabel="" />
-                    </div>
-                  </div>
-                )}
-              </>
+              <div className="mt-6">
+                <BiographyBody content={biography} />
+              </div>
             )}
 
             <div className="mt-8 flex flex-wrap justify-center gap-3 border-t border-stone-100 pt-5">

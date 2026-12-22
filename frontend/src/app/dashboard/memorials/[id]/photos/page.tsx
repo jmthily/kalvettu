@@ -30,14 +30,23 @@ export default function MemorialPhotosPage() {
   const [busy, setBusy] = useState(false);
   const [caption, setCaption] = useState("");
   const [uploadKind, setUploadKind] = useState<UploadKind>("photo");
+  const [entitlementFeatures, setEntitlementFeatures] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     try {
-      const [m, media] = await Promise.all([
+      const [m, media, ent] = await Promise.all([
         api.memorials.get(id),
         api.media.list(id),
+        api.billing.entitlements(id).catch(() => null),
       ]);
       setMemorial(m);
+      setEntitlementFeatures(
+        Array.isArray(ent?.features)
+          ? (ent.features as string[])
+          : Array.isArray(m.features)
+            ? m.features
+            : []
+      );
       setItems(
         media.filter(
           (x) =>
@@ -216,6 +225,10 @@ export default function MemorialPhotosPage() {
         ready={Boolean(memorial)}
         feature="photoGallery"
         title="Media gallery needs a higher plan"
+        unlocked={
+          entitlementFeatures.includes("photoGallery") ||
+          entitlementFeatures.includes("tributeAudioVideo")
+        }
       >
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
       {message && <p className="mt-4 text-sm text-green-700">{message}</p>}

@@ -70,15 +70,20 @@ export function coverageForStandalone(
   packageFeatures: FeatureKey[],
 ): StandaloneCoverageItem {
   const priceMinor = standalonePrice(product);
-  if (!product.active) {
+  const alreadyHas = memorialAlreadyHasStandalone(product, ownedFeatures);
+  if (alreadyHas) {
+    const fromPackage = featuresSatisfyStandalone(
+      product.features,
+      packageFeatures,
+    );
     return {
       productId: product.productId,
       nameEn: product.nameEn,
       nameTa: product.nameTa,
       priceMinor,
-      included: false,
+      included: true,
       payable: false,
-      reason: 'inactive',
+      reason: fromPackage ? 'included_in_package' : 'already_purchased',
     };
   }
   if (product.comingSoon) {
@@ -92,32 +97,26 @@ export function coverageForStandalone(
       reason: 'coming_soon',
     };
   }
-
-  const alreadyHas = memorialAlreadyHasStandalone(product, ownedFeatures);
-  if (!alreadyHas) {
+  if (!product.active) {
     return {
       productId: product.productId,
       nameEn: product.nameEn,
       nameTa: product.nameTa,
       priceMinor,
       included: false,
-      payable: true,
-      reason: 'available',
+      payable: false,
+      reason: 'inactive',
     };
   }
 
-  const fromPackage = featuresSatisfyStandalone(
-    product.features,
-    packageFeatures,
-  );
   return {
     productId: product.productId,
     nameEn: product.nameEn,
     nameTa: product.nameTa,
     priceMinor,
-    included: true,
-    payable: false,
-    reason: fromPackage ? 'included_in_package' : 'already_purchased',
+    included: false,
+    payable: true,
+    reason: 'available',
   };
 }
 

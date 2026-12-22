@@ -44,8 +44,8 @@ Local ports (dev): frontend `:3020`, API `:3021`.
 ### 3.1 Views
 
 - **Classic:** long-scroll sections with anchors (`#family`, `#media`, `#events`, `#tributes`, `#care`). Biography lives on its own page (`/memorial/:slug/biography`); the classic home keeps a short preview plus a link.
-- **Biography page:** full biography and life history. Linked from the memorial home hero, the classic Biography section, and the memorial top menu on every public memorial page.
-- Signed-in admins with memorial permission add/edit biography on that page, similar to tribute add/edit: shared rich-text tools for font, size, colour, images, and Tamil typing. The same editor tools apply to tributes and other rich-text memorial edits. Store HTML with `s3:` image keys; resolve signed URLs on read and HTML-escape `&` in those attributes.
+- **Biography page:** full biography. Linked from the memorial home hero, the classic Biography section, and the memorial top menu on every public memorial page. Admin add/edit lives on `/dashboard/memorials/:id/biography`.
+- Signed-in admins with memorial permission add/edit biography with shared rich-text tools for font, size, colour, images, and Tamil typing. The same editor tools apply to tributes and other rich-text memorial edits. Store HTML with `s3:` image keys; resolve signed URLs on read and HTML-escape `&` in those attributes. Older `lifeHistory` text is shown as part of biography and is cleared into `biography` on the next save.
 - **Book:** paginated “book” experience (`?view=book`) with:
   - Read aloud (speechSynthesis + play embedded audio/video in order)
   - Print / Save as PDF (`window.print` + print CSS)
@@ -55,7 +55,8 @@ Local ports (dev): frontend `:3020`, API `:3021`.
 - Desktop: header links for memorial sections. Biography goes to `/memorial/:slug/biography`; other sections stay on the classic page anchors.
 - Mobile: hamburger menu must expose the same links (Biography, Family, Media, Events, Tributes, Care, Book view, Share / Voice memory)
 - Public memorial pages with a top menu (classic, book, biography, death notice, contribute) must show the same memorial links, including Biography.
-- Dashboard memorial card links: View page, Edit, Family, Events, Tributes, Care, **Media**, **View media**, History
+- Dashboard memorial card links: View page, Edit, **Biography**, Family, Events, Tributes, Care, **Media**, **View media**, History
+- Admin memorial tabs include **Biography** after Edit on every dashboard memorial page.
 
 ### 3.3 Media section
 
@@ -92,14 +93,16 @@ Cover page always comes first. Empty sections are skipped.
 
 **Admin Print tab** (`/dashboard/memorials/:id/print`): design tribute inclusion/order, save to the memorial, then open book view (`?view=book`) or print options (`?view=book&print=1`). Online book page-turn should match the printable leaf layout.
 
-Edit Memorial saves profile fields and the public-page section order / expand-collapse defaults. Biography and life history are added or edited on the biography page. Plan and payment are managed on Billing. Edit Memorial must send only the `bookConfig` keys that form owns (`sectionExpanded`, `deathNotice`, `funeralVideos`, portrait flags) and must not overwrite biography. The API JSON body limit is 2 MB because a full Kalvettu `bookConfig` can exceed Express's default 100 KB.
+Edit Memorial saves profile fields and the public-page section order / expand-collapse defaults. Biography is added or edited on the dashboard Biography section. Plan and payment are managed on Billing. Edit Memorial must send only the `bookConfig` keys that form owns (`sectionExpanded`, `deathNotice`, `funeralVideos`, portrait flags) and must not overwrite biography. Edit Memorial does not include biography. Saving those keys does not require the Kalvettu designer. Basic death notice is included on every package; premium notice fields need `deathNotice`. The API JSON body limit is 2 MB because a full Kalvettu `bookConfig` can exceed Express's default 100 KB.
 
 ### 3.5 Billing
 
 - Public packages: Remembrance free, Family USD 49 / 10 years, Kalvettu USD 99 / 10 years.
 - Public `/pricing` and memorial Billing show the same package cards: bilingual names, taglines, one-time prices, hosting notes, and the first four highlights with checkmarks. Kalvettu is Recommended. Only one package is selected at a time; the saved package keeps a Current badge. Plan choice, payment method, bank details, and Save plan live on Billing. Edit Memorial does not include Plan & billing.
 - Public pricing is grouped as Memorial packages (from free / USD 49 / USD 99), Standalone services (from USD 4.99), and Personalised assistance (from USD 29.99). Assistance stays coming soon until staffed.
-- Community standalone services include 31st-day and annual remembrance invitations at USD 4.99. Unbuilt extras and physical print/plaque stay coming soon; physical Kalvettu book printing is quotation-only until partners are live.
+- Public `/pricing` lists package coverage for basic death notice (included on every package), premium death notice, venue QR, event RSVP, photo gallery, audio/video tributes, book designer, print-ready PDF, memorial book QR, extra storage, and assisted services.
+- Remembrance includes a basic death notice. Premium death notice (newspaper name, photos, PDF) is USD 9.99 on Remembrance and included on Family and Kalvettu. Edit Memorial may save `bookSectionOrder` and Edit Memorial `bookConfig` keys without the Kalvettu designer. Designer `bookConfig` keys still need `kalvettuBook`.
+- Community standalone services include 31st-day and annual remembrance invitations at USD 4.99. Unbuilt extras and physical print/plaque stay coming soon; physical Kalvettu book printing is quotation-only until partners are live. Print-ready PDF and Memorial book QR stay coming soon for purchase; Kalvettu includes both.
 - Owners add Family from **Billing**. Stripe Checkout is not live; bank transfer / manual card mark the plan `pending_payment` and unlock features.
 - Standalone services on Billing show whether the package currently chosen on Billing includes each add-on (included, not included, or already purchased). Checkout must skip any service already included in the saved memorial package or already purchased. Extra storage add-ons remain payable.
 - When selected standalones cost the same or more than a covering package, recommend that package. Family includes the premium death notice, so a USD 49.95 basket of death notice + venue QR + RSVP + gallery + AV tributes recommends Family at USD 49.

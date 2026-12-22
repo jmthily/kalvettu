@@ -7,6 +7,7 @@ import { planHasFeature, type PlanFeature } from "@/lib/plans";
 
 type TabKey =
   | "edit"
+  | "biography"
   | "family"
   | "events"
   | "tributes"
@@ -23,6 +24,11 @@ const tabs: {
   feature?: PlanFeature;
 }[] = [
   { key: "edit", label: "Edit", path: (id) => `/dashboard/memorials/${id}/edit` },
+  {
+    key: "biography",
+    label: "Biography",
+    path: (id) => `/dashboard/memorials/${id}/biography`,
+  },
   { key: "family", label: "Family", path: (id) => `/dashboard/memorials/${id}/family` },
   {
     key: "events",
@@ -73,7 +79,7 @@ export function MemorialAdminTabs({
   const [resolvedPlan, setResolvedPlan] = useState<string | null | undefined>(
     plan
   );
-  const [eventUnlocked, setEventUnlocked] = useState(false);
+  const [entitlementFeatures, setEntitlementFeatures] = useState<string[]>([]);
 
   useEffect(() => {
     if (plan !== undefined) {
@@ -105,14 +111,10 @@ export function MemorialAdminTabs({
         const features = Array.isArray(ent.features)
           ? (ent.features as string[])
           : [];
-        setEventUnlocked(
-          features.includes("events") ||
-            features.includes("day31Invitation") ||
-            features.includes("anniversaryInvitation")
-        );
+        setEntitlementFeatures(features);
       })
       .catch(() => {
-        if (!cancelled) setEventUnlocked(false);
+        if (!cancelled) setEntitlementFeatures([]);
       });
     return () => {
       cancelled = true;
@@ -135,11 +137,20 @@ export function MemorialAdminTabs({
       <div className="flex w-max min-w-full flex-nowrap items-center gap-1.5 rounded-xl border border-stone-200 bg-white p-2 sm:gap-2">
         {tabs.map((tab) => {
           const isActive = tab.key === active;
+          const entitlementUnlocked =
+            (tab.feature ? entitlementFeatures.includes(tab.feature) : false) ||
+            (tab.key === "events" &&
+              (entitlementFeatures.includes("events") ||
+                entitlementFeatures.includes("day31Invitation") ||
+                entitlementFeatures.includes("anniversaryInvitation"))) ||
+            (tab.key === "photos" &&
+              (entitlementFeatures.includes("photoGallery") ||
+                entitlementFeatures.includes("tributeAudioVideo")));
           const locked =
             Boolean(tab.feature) &&
             resolvedPlan !== undefined &&
             !planHasFeature(resolvedPlan, tab.feature!) &&
-            !(tab.key === "events" && eventUnlocked);
+            !entitlementUnlocked;
           if (placeholder || !memorialId) {
             return (
               <span

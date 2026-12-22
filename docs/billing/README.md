@@ -97,8 +97,10 @@ Memorial still has convenience fields: `plan`, `planStatus`, `paymentMethod`, `e
 | Audio / video tributes | ❌ | Family+ or standalone AV storage |
 | Events / RSVP / WhatsApp | ❌ | Family+ or per-event standalone |
 | Venue QR | ❌ | Included Family+; else per-event standalone |
-| Kalvettu book / print PDF | ❌ | Kalvettu+ or standalone book designer |
-| Death notice designer | ❌ | Family+ or standalone |
+| Kalvettu book designer | ❌ | Kalvettu+ or standalone book designer |
+| Print-ready PDF / memorial book QR | ❌ | Included on Kalvettu; paid add-ons coming soon |
+| Basic death notice | ✅ | Every package |
+| Premium death notice | ❌ | Family+ or standalone |
 | Funeral livestream / videos | ❌ | Kalvettu+ |
 | Multi-admin | ❌ | Family+ |
 | Multiple memorials / shared storage | ❌ | Legacy (flagged) |

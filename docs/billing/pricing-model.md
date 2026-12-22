@@ -30,7 +30,7 @@ Legacy is not sold. Existing annual memorials keep their stored billing interval
 
 ### Limits
 
-**Remembrance includes:** profile portrait, life biography, written tributes, memorial gestures, 10 family tree members, 1 memorial.
+**Remembrance includes:** profile portrait, life biography, written tributes, memorial gestures, basic death notice, 10 family tree members, 1 memorial.
 
 | Limit | Remembrance | Family | Kalvettu |
 |-------|-----:|-------:|---------:|
@@ -49,6 +49,7 @@ Legacy is not sold. Existing annual memorials keep their stored billing interval
 
 | Service | USD | Validity |
 |---------|----:|----------|
+| Basic death notice | Included | Every package |
 | Premium death notice | 9.99 | One announcement, 90 days |
 | Venue QR attendance | 9.99 | One event |
 | Event invitation & RSVP | 4.99 | One event |
@@ -64,7 +65,8 @@ Legacy is not sold. Existing annual memorials keep their stored billing interval
 | Bilingual death notice – Tamil and English | 4.99 | 90 days, coming soon |
 | Memorial QR code with downloadable poster | 9.99 | One-time, coming soon |
 | Printable memorial tribute cards | 4.99 | One-time, coming soon |
-| Downloadable Kalvettu PDF without designer access | 19.99 | One-time, coming soon |
+| Print-ready PDF | 19.99 | One-time, coming soon; included on Kalvettu |
+| Memorial book QR | 9.99 | One-time, coming soon; included on Kalvettu |
 | Memorial slideshow | from 19.99 | One-time, coming soon |
 | Physical Kalvettu book printing | Quotation | Per book, coming soon |
 | Physical memorial QR plaque | from 19.99 | Per plaque, coming soon |

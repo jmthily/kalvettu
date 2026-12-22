@@ -9,6 +9,10 @@ import {
 } from "@/components/PackageUpgradeRecommendation";
 import { PlanPackageCards } from "@/components/PlanPackageCards";
 import { api } from "@/lib/api";
+import {
+  PACKAGE_SERVICE_COVERAGE,
+  coverageCellLabel,
+} from "@/lib/package-service-coverage";
 
 type Lang = "en" | "ta";
 
@@ -101,6 +105,13 @@ const copy = {
     packagesStart: "Free, USD 49, USD 99",
     packagesLead:
       "Long-term preservation of memories. Starting from Free, USD 49, USD 99.",
+    coverageTitle: "What each package includes",
+    coverageLead:
+      "Standalone services stay available when a package does not already include them. Print-ready PDF, memorial book QR, extra storage, and assisted services remain paid add-ons. Unbuilt extras stay coming soon.",
+    service: "Service",
+    freePlan: "Free",
+    familyPlan: "Family ($49/10 yrs)",
+    kalvettuPlan: "Kalvettu ($99/10 yrs)",
     standalonesTitle: "Standalone services",
     standalonesPurpose: "Purchase only what the family needs",
     standalonesStart: "USD 4.99",
@@ -151,6 +162,13 @@ const copy = {
     packagesStart: "இலவசம், USD 49, USD 99",
     packagesLead:
       "நினைவுகளை நீண்டகாலம் பாதுகாத்தல். தொடக்க விலை: இலவசம், USD 49, USD 99.",
+    coverageTitle: "ஒவ்வொரு தொகுப்பிலும் உள்ளவை",
+    coverageLead:
+      "தொகுப்பில் இல்லாத தனி சேவைகளை தனியாக வாங்கலாம். அச்சுக்குத் தயாரான PDF, நினைவு புத்தக QR, கூடுதல் சேமிப்பு, உதவி சேவைகள் கூடுதல் கட்டணம். தயாராகாத சேவைகள் விரைவில்.",
+    service: "சேவை",
+    freePlan: "இலவசம்",
+    familyPlan: "குடும்பம் ($49/10 ஆண்டு)",
+    kalvettuPlan: "கல்வெட்டு ($99/10 ஆண்டு)",
     standalonesTitle: "தனி சேவைகள்",
     standalonesPurpose: "குடும்பத்திற்கு தேவையானதை மட்டும் வாங்குதல்",
     standalonesStart: "USD 4.99",
@@ -322,6 +340,45 @@ export default function PricingPage() {
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          <div className="mt-10">
+            <h2 className="font-serif text-2xl text-maroon-800">
+              {t.coverageTitle}
+            </h2>
+            <p className="mt-2 max-w-3xl text-sm text-stone-600">
+              {t.coverageLead}
+            </p>
+            <div className="mt-4 overflow-x-auto rounded-2xl border border-stone-200 bg-white">
+              <table className="min-w-full text-left text-sm">
+                <thead className="bg-cream-50 text-stone-600">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">{t.service}</th>
+                    <th className="px-4 py-3 font-medium">{t.freePlan}</th>
+                    <th className="px-4 py-3 font-medium">{t.familyPlan}</th>
+                    <th className="px-4 py-3 font-medium">{t.kalvettuPlan}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-200 text-stone-800">
+                  {PACKAGE_SERVICE_COVERAGE.map((row) => (
+                    <tr key={row.id}>
+                      <td className="px-4 py-3 font-medium text-maroon-900">
+                        {lang === "ta" ? row.nameTa : row.nameEn}
+                      </td>
+                      <td className="px-4 py-3">
+                        {coverageCellLabel(row.free, lang)}
+                      </td>
+                      <td className="px-4 py-3">
+                        {coverageCellLabel(row.family, lang)}
+                      </td>
+                      <td className="px-4 py-3">
+                        {coverageCellLabel(row.kalvettu, lang)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="mt-12">

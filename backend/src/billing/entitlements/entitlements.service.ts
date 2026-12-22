@@ -29,9 +29,7 @@ import {
   assertEventTypeAccess,
   assertTributeContentAllowed,
   assertTributeUploadAllowed,
-  BOOK_UPDATE_FIELDS,
-  definedFields,
-  PORTRAIT_DECOR_FIELDS,
+  assertMemorialUpdateFeatures,
 } from './feature-access';
 
 export type { EffectiveEntitlements } from './compose-entitlements';
@@ -176,12 +174,7 @@ export class EntitlementsService {
     dto: Record<string, unknown>,
   ): Promise<void> {
     const ent = await this.getEffectiveEntitlementsById(memorialId);
-    if (definedFields(dto, BOOK_UPDATE_FIELDS).length > 0) {
-      this.assertFeatureAccess(ent, 'kalvettuBook');
-    }
-    if (definedFields(dto, PORTRAIT_DECOR_FIELDS).length > 0) {
-      this.assertFeatureAccess(ent, 'portraitDecor');
-    }
+    assertMemorialUpdateFeatures(ent, dto);
   }
 
   hasFeature(ent: EffectiveEntitlements, feature: FeatureKey): boolean {

@@ -6,7 +6,6 @@ import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { FormInput } from "@/components/FormInput";
-import { biographyPlainText } from "@/lib/tribute-html";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import type { MediaItem, Memorial } from "@/lib/types";
@@ -74,6 +73,7 @@ export default function EditMemorialPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [memorial, setMemorial] = useState<Memorial | null>(null);
+  const [entitlementFeatures, setEntitlementFeatures] = useState<string[]>([]);
   const [galleryPhotos, setGalleryPhotos] = useState<MediaItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -114,9 +114,13 @@ export default function EditMemorialPage() {
     Promise.all([
       api.memorials.get(id),
       api.media.list(id).catch(() => [] as MediaItem[]),
+      api.billing.entitlements(id).catch(() => null),
     ])
-      .then(([m, media]) => {
+      .then(([m, media, ent]) => {
         setMemorial(m);
+        setEntitlementFeatures(
+          Array.isArray(ent?.features) ? (ent.features as string[]) : []
+        );
         setSectionOrder(normalizeSectionOrder(m.bookSectionOrder));
         setSectionExpanded(
           normalizeSectionExpanded(m.bookConfig?.sectionExpanded)
@@ -324,6 +328,26 @@ export default function EditMemorialPage() {
     try {
       // Send only the bookConfig keys this form owns. The API merges them into
       // the stored Kalvettu design so Edit Memorial does not re-post the full book.
+      const canPremiumDeathNoticeNow =
+        entitlementFeatures.includes("deathNotice") ||
+        planHasFeature(memorial?.plan, "deathNotice");
+      const noticeToSave = canPremiumDeathNoticeNow
+        ? deathNotice
+        : {
+            enabled: deathNotice.enabled,
+            heading: deathNotice.heading,
+            headingTamil: deathNotice.headingTamil,
+            headingEnglish: deathNotice.headingEnglish,
+            headingOther: deathNotice.headingOther,
+            body: deathNotice.body,
+            showOtherKalvettu: deathNotice.showOtherKalvettu,
+          };
+      const canFuneralVideosNow =
+        entitlementFeatures.includes("funeralVideos") ||
+        planHasFeature(memorial?.plan, "funeralVideos");
+      const canPortraitDecorNow =
+        entitlementFeatures.includes("portraitDecor") ||
+        planHasFeature(memorial?.plan, "portraitDecor");
       const payload = {
         fullName: fd.get("full_name"),
         tamilName: fd.get("tamil_name") || undefined,
@@ -341,19 +365,29 @@ export default function EditMemorialPage() {
         bookSectionOrder: sectionOrder,
         bookConfig: {
           sectionExpanded,
-          deathNotice,
-          funeralVideos: funeralVideos.filter((v) => v.url.trim().length > 0),
+          deathNotice: noticeToSave,
+          ...(canFuneralVideosNow
+            ? {
+                funeralVideos: funeralVideos.filter(
+                  (v) => v.url.trim().length > 0
+                ),
+              }
+            : {}),
           portraitBottomFlowers,
           portraitScalePct,
         },
         portraitSize,
         portraitShape,
-        portraitFrameStyle,
-        portraitGarland: portraitGarlandStyle !== "none",
-        portraitGarlandStyle,
-        portraitGesturePlacement,
-        portraitRichDecor,
-        portraitBackdrop,
+        ...(canPortraitDecorNow
+          ? {
+              portraitFrameStyle,
+              portraitGarland: portraitGarlandStyle !== "none",
+              portraitGarlandStyle,
+              portraitGesturePlacement,
+              portraitRichDecor,
+              portraitBackdrop,
+            }
+          : {}),
       };
       const updated = await api.memorials.update(id, payload);
 
@@ -362,16 +396,18 @@ export default function EditMemorialPage() {
       const shapeSaved =
         normalizePortraitShape(updated.portraitShape) === portraitShape;
       const frameSaved =
+        !canPortraitDecorNow ||
         normalizePortraitFrameStyle(updated.portraitFrameStyle) ===
-        portraitFrameStyle;
+          portraitFrameStyle;
       const garlandSaved =
+        !canPortraitDecorNow ||
         normalizePortraitGarlandStyle(
           updated.portraitGarlandStyle,
           updated.portraitGarland
         ) === portraitGarlandStyle;
       const backdropSaved =
-        normalizePortraitBackdrop(updated.portraitBackdrop) ===
-        portraitBackdrop;
+        !canPortraitDecorNow ||
+        normalizePortraitBackdrop(updated.portraitBackdrop) === portraitBackdrop;
       if (!shapeSaved || !frameSaved || !garlandSaved || !backdropSaved) {
         setMemorial(updated);
         setError(
@@ -392,9 +428,19 @@ export default function EditMemorialPage() {
     return <p className="p-6 text-stone-500">Loading…</p>;
   }
 
-  const canDeathNotice = planHasFeature(memorial?.plan, "deathNotice");
-  const canFuneralVideos = planHasFeature(memorial?.plan, "funeralVideos");
-  const canPortraitDecor = planHasFeature(memorial?.plan, "portraitDecor");
+  const canPremiumDeathNotice =
+    entitlementFeatures.includes("deathNotice") ||
+    planHasFeature(memorial?.plan, "deathNotice");
+  const canDeathNotice =
+    canPremiumDeathNotice ||
+    entitlementFeatures.includes("basicDeathNotice") ||
+    planHasFeature(memorial?.plan, "basicDeathNotice");
+  const canFuneralVideos =
+    entitlementFeatures.includes("funeralVideos") ||
+    planHasFeature(memorial?.plan, "funeralVideos");
+  const canPortraitDecor =
+    entitlementFeatures.includes("portraitDecor") ||
+    planHasFeature(memorial?.plan, "portraitDecor");
   const canSectionDefaults = planHasFeature(
     memorial?.plan,
     "sectionExpandDefaults"
@@ -824,35 +870,6 @@ export default function EditMemorialPage() {
             </p>
           </div>
           <div className="rounded-xl border border-stone-200 bg-cream-50/80 p-4">
-            <p className="text-sm font-medium text-stone-800">Biography</p>
-            <p className="mt-1 text-xs text-stone-500">
-              Add or edit the biography on the biography page, with fonts,
-              colour, images, and Tamil typing. This form keeps the public page
-              sections and their order.
-            </p>
-            {biographyPlainText(memorial.biography) ||
-            biographyPlainText(memorial.lifeHistory) ? (
-              <p className="mt-2 line-clamp-3 text-sm text-stone-700">
-                {biographyPlainText(memorial.biography) ||
-                  biographyPlainText(memorial.lifeHistory)}
-              </p>
-            ) : (
-              <p className="mt-2 text-sm text-stone-500">
-                No biography written yet.
-              </p>
-            )}
-            <Link
-              href={`/memorial/${memorial.slug}/biography`}
-              className="mt-3 inline-flex rounded-lg bg-maroon-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-maroon-800"
-            >
-              {biographyPlainText(memorial.biography) ||
-              biographyPlainText(memorial.lifeHistory)
-                ? "Edit biography"
-                : "Add biography"}
-            </Link>
-          </div>
-
-          <div className="rounded-xl border border-stone-200 bg-cream-50/80 p-4">
             <p className="text-sm font-medium text-stone-800">
               Memorial page section order &amp; expand/collapse defaults
             </p>
@@ -927,7 +944,7 @@ export default function EditMemorialPage() {
                   href={`/dashboard/memorials/${id}/billing`}
                   className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900"
                 >
-                  Needs Kalvettu plan
+                  Open Billing
                 </Link>
               )}
               {canDeathNotice && memorial?.slug && (
@@ -942,7 +959,8 @@ export default function EditMemorialPage() {
             </div>
             {!canDeathNotice ? (
               <p className="text-xs text-stone-500">
-                Upgrade to the Kalvettu or Legacy plan to configure Death Notice.
+                Basic death notice is included on every package. Open Billing if
+                this memorial cannot save a death notice yet.
               </p>
             ) : (
               <>
@@ -1026,6 +1044,7 @@ export default function EditMemorialPage() {
                 <p className="text-[11px] text-stone-500">
                   At least one heading is required when the Death Notice page is enabled.
                 </p>
+                {canPremiumDeathNotice ? (
                 <label className="block text-xs text-stone-700">
                   Media / Newspaper name (optional)
                   <input
@@ -1041,6 +1060,12 @@ export default function EditMemorialPage() {
                     className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
                   />
                 </label>
+                ) : (
+                  <p className="text-xs text-stone-500">
+                    Remembrance includes a basic death notice. Newspaper name,
+                    photos, and PDF uploads are part of Premium death notice.
+                  </p>
+                )}
                 <label className="block text-xs text-stone-700">
                   Death notice text (Tamil / English)
                   <textarea
@@ -1056,6 +1081,7 @@ export default function EditMemorialPage() {
                     className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
                   />
                 </label>
+                {canPremiumDeathNotice ? (
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-3">
                     <label className="inline-flex cursor-pointer items-center rounded-lg border border-maroon-300 bg-white px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-50">
@@ -1177,6 +1203,7 @@ export default function EditMemorialPage() {
                     );
                   })()}
                 </div>
+                ) : null}
               </div>
             )}
               </>

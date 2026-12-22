@@ -49,7 +49,6 @@ export default function NewMemorialPage() {
       date_of_birth: String(fd.get("date_of_birth") || ""),
       date_of_passing: String(fd.get("date_of_passing") || ""),
       biography: String(fd.get("biography") || ""),
-      life_history: String(fd.get("life_history") || ""),
     });
     setStep("plan");
   }
@@ -73,7 +72,6 @@ export default function NewMemorialPage() {
         dateOfBirth: draft.date_of_birth || undefined,
         dateOfPassing: draft.date_of_passing || undefined,
         biography: draft.biography || undefined,
-        lifeHistory: draft.life_history || undefined,
         privacyLevel: "public",
         plan,
         planStatus,
@@ -117,8 +115,7 @@ export default function NewMemorialPage() {
           <FormInput label="Village" name="village" />
           <FormInput label="Date of birth" name="date_of_birth" type="date" />
           <FormInput label="Date of passing" name="date_of_passing" type="date" />
-          <TextAreaInput label="Biography" name="biography" rows={4} />
-          <TextAreaInput label="Life history" name="life_history" rows={6} />
+          <TextAreaInput label="Biography" name="biography" rows={6} />
           {error && <p className="text-sm text-red-600">{error}</p>}
           <button
             type="submit"

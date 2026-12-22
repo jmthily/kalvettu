@@ -74,6 +74,9 @@ export interface Memorial {
   hostingExpiresAt?: string | null;
   grandfathered?: boolean | null;
   storageBytesUsed?: number | null;
+  /** Effective catalogue features, including standalone purchases. */
+  features?: string[] | null;
+  tributeImageLimit?: number | null;
 }
 
 export interface FamilyMember {

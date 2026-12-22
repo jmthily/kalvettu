@@ -28,6 +28,8 @@ describe('composeEntitlements', () => {
     });
     expect(ent.planId).toBe('free');
     expect(ent.features).toContain('tributesWrite');
+    expect(ent.features).toContain('basicDeathNotice');
+    expect(ent.features).not.toContain('deathNotice');
     expect(ent.features).not.toContain('photoGallery');
     expect(ent.features).not.toContain('tributeAudioVideo');
     expect(ent.features).not.toContain('kalvettuBook');

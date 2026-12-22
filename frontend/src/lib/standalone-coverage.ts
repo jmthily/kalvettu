@@ -10,6 +10,7 @@ export const PACKAGE_FEATURES: Record<PlanId, string[]> = {
     "careGestures",
     "bookPreviewBasic",
     "dataExport",
+    "basicDeathNotice",
   ],
   family: [
     "publicMemorial",
@@ -19,6 +20,7 @@ export const PACKAGE_FEATURES: Record<PlanId, string[]> = {
     "careGestures",
     "bookPreviewBasic",
     "dataExport",
+    "basicDeathNotice",
     "portraitDecor",
     "tributeAudioVideo",
     "photoGallery",
@@ -38,6 +40,7 @@ export const PACKAGE_FEATURES: Record<PlanId, string[]> = {
     "careGestures",
     "bookPreviewBasic",
     "dataExport",
+    "basicDeathNotice",
     "portraitDecor",
     "tributeAudioVideo",
     "photoGallery",
@@ -50,6 +53,7 @@ export const PACKAGE_FEATURES: Record<PlanId, string[]> = {
     "deathNotice",
     "kalvettuBook",
     "bookPrint",
+    "bookQr",
     "funeralVideos",
     "pageBackground",
     "inlineSectionImages",
@@ -62,6 +66,7 @@ export const PACKAGE_FEATURES: Record<PlanId, string[]> = {
     "careGestures",
     "bookPreviewBasic",
     "dataExport",
+    "basicDeathNotice",
     "portraitDecor",
     "tributeAudioVideo",
     "photoGallery",
@@ -74,6 +79,7 @@ export const PACKAGE_FEATURES: Record<PlanId, string[]> = {
     "deathNotice",
     "kalvettuBook",
     "bookPrint",
+    "bookQr",
     "funeralVideos",
     "pageBackground",
     "inlineSectionImages",
@@ -100,6 +106,8 @@ export const FALLBACK_STANDALONE_FEATURES: Record<string, string[]> = {
   standalone_storage_5gb: [],
   standalone_day31_invitation: ["day31Invitation"],
   standalone_anniversary_invitation: ["anniversaryInvitation"],
+  standalone_kalvettu_pdf: ["bookPrint"],
+  standalone_memorial_book_qr: ["bookQr"],
 };
 
 export type StandaloneCoveragePreview = {

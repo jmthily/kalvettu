@@ -78,6 +78,14 @@ export function MemorialCard({
         )}
         {can("memorial") && (
           <Link
+            href={`/dashboard/memorials/${memorial.memorialId}/biography`}
+            className={linkClass}
+          >
+            Biography
+          </Link>
+        )}
+        {can("memorial") && (
+          <Link
             href={`/dashboard/memorials/${memorial.memorialId}/billing`}
             className={linkClass}
           >

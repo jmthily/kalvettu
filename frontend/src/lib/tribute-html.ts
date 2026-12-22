@@ -229,7 +229,20 @@ export function biographyPlainText(content?: string | null): string {
   return isHtmlContent(raw) ? stripHtml(raw) : raw.replace(/\s+/g, " ").trim();
 }
 
-/** Max images allowed in one biography or life-history field. */
+/** One biography: older life-history text is appended when it is still stored separately. */
+export function combinedBiographyHtml(
+  biography?: string | null,
+  lifeHistory?: string | null
+): string {
+  const bio = biography?.trim() ?? "";
+  const life = lifeHistory?.trim() ?? "";
+  if (!life) return biography ?? "";
+  if (!bio) return lifeHistory ?? "";
+  if (biographyPlainText(bio) === biographyPlainText(life)) return bio;
+  return `${bio}<p></p>${life}`;
+}
+
+/** Max images allowed in one biography. */
 export const MAX_BIOGRAPHY_IMAGES = 12;
 
 /** Max images allowed in one tribute / shared memory. */

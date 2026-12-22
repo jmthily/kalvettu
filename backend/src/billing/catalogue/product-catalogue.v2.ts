@@ -37,6 +37,8 @@ export type FeatureKey =
   | 'bookPreviewBasic'
   | 'kalvettuBook'
   | 'bookPrint'
+  | 'bookQr'
+  | 'basicDeathNotice'
   | 'deathNotice'
   | 'day31Invitation'
   | 'anniversaryInvitation'
@@ -149,6 +151,7 @@ export const FREE_FEATURES: FeatureKey[] = [
   'careGestures',
   'bookPreviewBasic',
   'dataExport',
+  'basicDeathNotice',
 ];
 
 export const FAMILY_FEATURES: FeatureKey[] = [
@@ -162,6 +165,7 @@ export const FAMILY_FEATURES: FeatureKey[] = [
   'events',
   'venueSignIn',
   'history',
+  'basicDeathNotice',
   'deathNotice',
 ];
 
@@ -169,6 +173,7 @@ export const KALVETTU_FEATURES: FeatureKey[] = [
   ...FAMILY_FEATURES,
   'kalvettuBook',
   'bookPrint',
+  'bookQr',
   'deathNotice',
   'funeralVideos',
   'pageBackground',
@@ -365,9 +370,11 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
       productId: 'standalone_death_notice',
       kind: 'standalone',
       nameEn: 'Premium death notice',
-      nameTa: 'மரண அறிவிப்பு',
-      descriptionEn: 'One announcement, 90 days.',
-      descriptionTa: 'ஒரு அறிவிப்பு, 90 நாட்கள்.',
+      nameTa: 'பிரீமியம் மரண அறிவிப்பு',
+      descriptionEn:
+        'Newspaper name, notice photos or PDF, one announcement, 90 days.',
+      descriptionTa:
+        'செய்தித்தாள் பெயர், அறிவிப்பு படங்கள் அல்லது PDF. ஒரு அறிவிப்பு, 90 நாட்கள்.',
       currency: 'USD',
       billingModels: ['ONE_TIME_SERVICE'],
       prices: {
@@ -685,10 +692,10 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
     {
       productId: 'standalone_kalvettu_pdf',
       kind: 'standalone',
-      nameEn: 'Downloadable Kalvettu PDF without designer access',
-      nameTa: 'வடிவமைப்பாளர் இல்லாத கல்வெட்டு PDF',
-      descriptionEn: 'Download the Kalvettu PDF without the book designer. One-time.',
-      descriptionTa: 'புத்தக வடிவமைப்பின்றி கல்வெட்டு PDF. ஒருமுறை.',
+      nameEn: 'Print-ready PDF',
+      nameTa: 'அச்சுக்குத் தயாரான PDF',
+      descriptionEn: 'Download a print-ready Kalvettu PDF. One-time.',
+      descriptionTa: 'அச்சுக்குத் தயாரான கல்வெட்டு PDF. ஒருமுறை.',
       currency: 'USD',
       billingModels: ['ONE_TIME_SERVICE'],
       prices: {
@@ -701,6 +708,26 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
       active: false,
       comingSoon: true,
       displayOrder: 35,
+    },
+    {
+      productId: 'standalone_memorial_book_qr',
+      kind: 'standalone',
+      nameEn: 'Memorial book QR',
+      nameTa: 'நினைவு புத்தக QR',
+      descriptionEn: 'QR code that opens the online Kalvettu book. One-time.',
+      descriptionTa: 'ஆன்லைன் கல்வெட்டு புத்தகத்தைத் திறக்கும் QR. ஒருமுறை.',
+      currency: 'USD',
+      billingModels: ['ONE_TIME_SERVICE'],
+      prices: {
+        oneTime: {
+          billingModel: 'ONE_TIME_SERVICE',
+          priceMinor: 999,
+        },
+      },
+      features: ['bookQr'],
+      active: false,
+      comingSoon: true,
+      displayOrder: 36,
     },
     {
       productId: 'standalone_memorial_slideshow',
@@ -721,7 +748,7 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
       active: false,
       comingSoon: true,
       priceFrom: true,
-      displayOrder: 36,
+      displayOrder: 37,
     },
     {
       productId: 'standalone_family_tree_250',
@@ -742,7 +769,7 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
       limitDelta: { familyTreeMembers: 250 },
       features: [],
       active: true,
-      displayOrder: 37,
+      displayOrder: 38,
     },
     {
       productId: 'physical_kalvettu_book',
@@ -763,7 +790,7 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
       active: false,
       comingSoon: true,
       quoteOnly: true,
-      displayOrder: 38,
+      displayOrder: 39,
     },
     {
       productId: 'physical_memorial_qr_plaque',
@@ -784,7 +811,7 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
       active: false,
       comingSoon: true,
       priceFrom: true,
-      displayOrder: 39,
+      displayOrder: 40,
     },
     {
       productId: 'assisted_memorial_creation',
@@ -804,7 +831,7 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
       features: [],
       active: false,
       comingSoon: true,
-      displayOrder: 40,
+      displayOrder: 41,
     },
     {
       productId: 'assisted_book_design',
@@ -824,7 +851,7 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
       features: [],
       active: false,
       comingSoon: true,
-      displayOrder: 41,
+      displayOrder: 42,
     },
   ],
 };

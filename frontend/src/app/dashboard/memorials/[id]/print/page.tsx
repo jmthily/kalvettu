@@ -121,6 +121,7 @@ export default function MemorialKalvettuPage() {
   const showEdit = (...keys: string[]) =>
     !editFocus || keys.some((k) => k === editFocus);
   const [memorial, setMemorial] = useState<Memorial | null>(null);
+  const [entitlementFeatures, setEntitlementFeatures] = useState<string[]>([]);
   const [approved, setApproved] = useState<Tribute[]>([]);
   const [photos, setPhotos] = useState<MediaItem[]>([]);
   const [allMedia, setAllMedia] = useState<MediaItem[]>([]);
@@ -204,8 +205,16 @@ export default function MemorialKalvettuPage() {
       api.memorials.get(id),
       api.tributes.list(id),
       api.media.list(id).catch(() => [] as MediaItem[]),
+      api.billing.entitlements(id).catch(() => null),
     ])
-      .then(([m, tributes, media]) => {
+      .then(([m, tributes, media, ent]) => {
+        setEntitlementFeatures(
+          Array.isArray(ent?.features)
+            ? (ent.features as string[])
+            : Array.isArray(m.features)
+              ? m.features
+              : []
+        );
         const sortedTributes = sortApproved(tributes.filter((t) => t.approved));
         const approvedPhotos = media.filter(
           (item) =>
@@ -745,7 +754,17 @@ export default function MemorialKalvettuPage() {
           )[editFocus] || editFocus
     : null;
 
-  if (memorial && !planHasFeature(memorial.plan, "kalvettuBook")) {
+  const canDesigner =
+    entitlementFeatures.includes("kalvettuBook") ||
+    planHasFeature(memorial?.plan, "kalvettuBook");
+  const canBookPrint =
+    entitlementFeatures.includes("bookPrint") ||
+    planHasFeature(memorial?.plan, "bookPrint");
+  const canBookQr =
+    entitlementFeatures.includes("bookQr") ||
+    planHasFeature(memorial?.plan, "bookQr");
+
+  if (memorial && !canDesigner) {
     return (
       <div className="mx-auto max-w-3xl p-4 sm:p-6">
         <Link
@@ -848,12 +867,15 @@ export default function MemorialKalvettuPage() {
             >
               Open online book
             </Link>
+            {canBookPrint ? (
             <Link
               href={`/memorial/${memorial.slug}?view=book&print=1`}
               className="inline-flex justify-center rounded-lg border border-maroon-300 px-4 py-2 text-sm text-maroon-800 hover:bg-maroon-50"
             >
               Open book &amp; print options
             </Link>
+            ) : null}
+            {canBookQr ? (
             <button
               type="button"
               onClick={() => setBookQrMode("view")}
@@ -861,6 +883,7 @@ export default function MemorialKalvettuPage() {
             >
               Share QR code
             </button>
+            ) : null}
           </div>
         </div>
       )}

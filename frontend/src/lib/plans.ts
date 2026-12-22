@@ -25,7 +25,9 @@ export type PlanFeature =
   | "multiChildAdd"
   | "portraitDecor"
   | "sectionExpandDefaults"
+  | "basicDeathNotice"
   | "deathNotice"
+  | "bookQr"
   | "funeralVideos"
   | "kalvettuBook"
   | "bookPrint"
@@ -102,12 +104,19 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     storageLabel: "Portrait only",
     mediaBatchLimit: 1,
     active: true,
-    features: ["careReview", "multiChildAdd", "bookPreviewBasic", "dataExport"],
+    features: [
+      "careReview",
+      "multiChildAdd",
+      "bookPreviewBasic",
+      "dataExport",
+      "basicDeathNotice",
+    ],
     highlights: [
       "Profile portrait",
       "Life biography",
       "Written tributes",
       "Memorial gestures",
+      "Basic death notice",
       "10 family tree members",
       "1 memorial",
     ],
@@ -141,6 +150,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
       "multiChildAdd",
       "portraitDecor",
       "sectionExpandDefaults",
+      "basicDeathNotice",
       "deathNotice",
       "tributeMediaFull",
       "photoGallery",
@@ -191,10 +201,12 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
       "multiChildAdd",
       "portraitDecor",
       "sectionExpandDefaults",
+      "basicDeathNotice",
       "deathNotice",
       "funeralVideos",
       "kalvettuBook",
       "bookPrint",
+      "bookQr",
       "pageBackground",
       "inlineSectionImages",
       "tributeMediaFull",
@@ -247,10 +259,12 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
       "multiChildAdd",
       "portraitDecor",
       "sectionExpandDefaults",
+      "basicDeathNotice",
       "deathNotice",
       "funeralVideos",
       "kalvettuBook",
       "bookPrint",
+      "bookQr",
       "pageBackground",
       "inlineSectionImages",
       "tributeMediaFull",

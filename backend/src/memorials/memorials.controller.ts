@@ -100,9 +100,23 @@ export class MemorialsController {
     return { ...profile, shortBio, lifeHistory };
   }
 
-  private async toMemorialResponse(profile: ProfileRecord) {
+  private async toMemorialResponse(
+    profile: ProfileRecord,
+    options?: { withEntitlements?: boolean },
+  ) {
     const withPhoto = await this.resolveProfilePhoto(profile);
-    return toMemorial(await this.resolveBiographyHtml(withPhoto));
+    const memorial = toMemorial(await this.resolveBiographyHtml(withPhoto));
+    if (!options?.withEntitlements) return memorial;
+    try {
+      const ent = await this.entitlements.getEffectiveEntitlements(profile);
+      return {
+        ...memorial,
+        features: ent.features,
+        tributeImageLimit: ent.limits.tributeImages,
+      };
+    } catch {
+      return memorial;
+    }
   }
 
   @Get('public')
@@ -128,7 +142,7 @@ export class MemorialsController {
     if (!profile || level !== 'public') {
       throw new NotFoundException('Memorial not found');
     }
-    return this.toMemorialResponse(profile);
+    return this.toMemorialResponse(profile, { withEntitlements: true });
   }
 
   @UseGuards(AdminAuthGuard)
@@ -150,7 +164,7 @@ export class MemorialsController {
   async get(@Param('id') id: string) {
     const profile = await this.profiles.findById(id);
     if (!profile) throw new NotFoundException('Memorial not found');
-    return this.toMemorialResponse(profile);
+    return this.toMemorialResponse(profile, { withEntitlements: true });
   }
 
   @UseGuards(AdminAuthGuard)

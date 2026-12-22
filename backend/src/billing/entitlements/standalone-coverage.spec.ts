@@ -1,5 +1,6 @@
 import { PRODUCT_CATALOGUE_V2, FAMILY_FEATURES, KALVETTU_FEATURES, FREE_FEATURES } from '../catalogue/product-catalogue.v2';
 import {
+  coverageForStandalone,
   memorialAlreadyHasStandalone,
   previewStandaloneCheckout,
 } from './standalone-coverage';
@@ -86,6 +87,49 @@ describe('standalone coverage', () => {
         FAMILY_FEATURES,
       ),
     ).toBe(false);
+  });
+
+  it('keeps premium death notice payable on Remembrance', () => {
+    expect(
+      memorialAlreadyHasStandalone(
+        product('standalone_death_notice'),
+        FREE_FEATURES,
+      ),
+    ).toBe(false);
+  });
+
+  it('shows Kalvettu print-ready PDF and book QR as included even while coming soon', () => {
+    const pdf = coverageForStandalone(
+      product('standalone_kalvettu_pdf'),
+      KALVETTU_FEATURES,
+      KALVETTU_FEATURES,
+    );
+    const qr = coverageForStandalone(
+      product('standalone_memorial_book_qr'),
+      KALVETTU_FEATURES,
+      KALVETTU_FEATURES,
+    );
+    expect(pdf.included).toBe(true);
+    expect(pdf.reason).toBe('included_in_package');
+    expect(qr.included).toBe(true);
+    expect(qr.reason).toBe('included_in_package');
+  });
+
+  it('keeps print-ready PDF and book QR coming soon on Family', () => {
+    const pdf = coverageForStandalone(
+      product('standalone_kalvettu_pdf'),
+      FAMILY_FEATURES,
+      FAMILY_FEATURES,
+    );
+    expect(pdf.included).toBe(false);
+    expect(pdf.reason).toBe('coming_soon');
+    expect(
+      coverageForStandalone(
+        product('standalone_memorial_book_qr'),
+        FAMILY_FEATURES,
+        FAMILY_FEATURES,
+      ).reason,
+    ).toBe('coming_soon');
   });
 
   it('lets Remembrance buy gallery and venue QR', () => {
