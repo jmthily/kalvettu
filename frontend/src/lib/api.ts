@@ -654,6 +654,12 @@ export const api = {
         {},
         false
       ),
+    listBook: (memorialId: string) =>
+      apiFetch<MediaItem[]>(
+        `/profiles/${memorialId}/media/public/book`,
+        {},
+        false
+      ),
     requestAccess: (
       memorialId: string,
       body: {

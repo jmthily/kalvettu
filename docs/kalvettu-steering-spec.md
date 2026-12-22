@@ -71,6 +71,7 @@ Tribute-attached voice/video live **inside the tribute message**, not only in th
 Gallery visibility is `mediaVisibility` on the memorial (`private` default; `public` optional):
 
 - Private: classic and book Media sections show **Request permission**. Visitors enter email. Family members can be matched/linked later; friends must choose the family-tree person they are linked to.
+- Private gallery lock applies to the Media gallery only. Images already placed on published Kalvettu covers, designed pages, page backgrounds, and the death notice stay visible so the saved book still renders. `GET /profiles/:id/media/public/book` returns only those published book/death-notice items.
 - Admin confirms the request and links it in the family tree on the Media dashboard.
 - After approval, each later visit still requires **Request permission**. If that email is already approved, access is granted immediately and `viewCount` is incremented.
 - Granted viewers can look at media; the gallery blocks download controls, context-menu save, and drag. Signed URLs use `Content-Disposition: inline`.

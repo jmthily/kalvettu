@@ -65,6 +65,11 @@ export class MediaController {
     return this.mediaAccess.listPublicMedia(profileId, accessToken);
   }
 
+  @Get('public/book')
+  listBook(@Param('profileId') profileId: string) {
+    return this.mediaAccess.listBookMedia(profileId);
+  }
+
   @Post('access/request')
   requestAccess(
     @Param('profileId') profileId: string,

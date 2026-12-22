@@ -52,6 +52,7 @@ import {
   type ThothiramKey,
   type ThothiramSectionData,
   type TributeBookPageStyle,
+  sectionCanvasShouldRender,
   type TributesBookConfig,
 } from "@/lib/kalvettu-book-config";
 import { TributeBookStyleEditor } from "@/components/TributeBookStyleEditor";
@@ -204,7 +205,9 @@ export default function MemorialKalvettuPage() {
     Promise.all([
       api.memorials.get(id),
       api.tributes.list(id),
-      api.media.list(id).catch(() => [] as MediaItem[]),
+      api.media
+        .list(id)
+        .catch(() => api.media.listBook(id).catch(() => [] as MediaItem[])),
       api.billing.entitlements(id).catch(() => null),
     ])
       .then(([m, tributes, media, ent]) => {
@@ -460,7 +463,9 @@ export default function MemorialKalvettuPage() {
       const finalId = saved.mediaId || mediaId;
       await api.media.approve(id, finalId, true);
       setPhotoCaption("");
-      const media = await api.media.list(id).catch(() => [] as MediaItem[]);
+      const media = await api.media
+        .list(id)
+        .catch(() => api.media.listBook(id).catch(() => [] as MediaItem[]));
       const approvedPhotos = media.filter(
         (item) =>
           item.mediaType === "photo" &&
@@ -1512,7 +1517,8 @@ export default function MemorialKalvettuPage() {
               </div>
             </div>
 
-            {(innerCover.contentMode ?? "classic") !== "classic" ? (
+            {(innerCover.contentMode ?? "classic") !== "classic" ||
+            sectionCanvasShouldRender(innerCover.formatting) ? (
               <KalvettuSectionEditor
                 title="Page 3 — custom layout"
                 pageHeading={

@@ -68,6 +68,7 @@ import {
   type KalvettuSectionId,
   type SectionPageStyle,
   type ThothiramContinuationPage,
+  sectionCanvasShouldRender,
 } from "@/lib/kalvettu-book-config";
 import { mergeEmptyThothiramWithDefaults } from "@/lib/kalvettu-hymn-defaults";
 import {
@@ -177,6 +178,7 @@ function MemorialContent({
   const [family, setFamily] = useState<FamilyMember[]>([]);
   const [tributes, setTributes] = useState<Tribute[]>([]);
   const [media, setMedia] = useState<MediaItem[]>([]);
+  const [bookMedia, setBookMedia] = useState<MediaItem[]>([]);
   const [mediaLocked, setMediaLocked] = useState(() =>
     memorialMediaIsPrivate(memorial.mediaVisibility)
   );
@@ -240,12 +242,14 @@ function MemorialContent({
       settled(api.memorials.listPeoplePublic(memorial.memorialId), []),
       settled(api.tributes.listPublic(memorial.memorialId), []),
       loadMedia(),
+      settled(api.media.listBook(memorial.memorialId), [] as MediaItem[]),
       settled(api.care.listPublic(memorial.memorialId), []),
       settled(api.events.listPublic(memorial.memorialId), []),
-    ]).then(([fam, trib, med, careRows, eventRows]) => {
+    ]).then(([fam, trib, med, bookItems, careRows, eventRows]) => {
       setFamily(fam);
       setTributes(trib);
       setMedia(med);
+      setBookMedia(bookItems);
       setCare(careRows);
       setEvents(eventRows);
     });
@@ -262,6 +266,18 @@ function MemorialContent({
   const photos = allApprovedPhotos.filter(
     (m) => !isBookCoverPhoto(m, memorial)
   );
+  const bookResolvePhotos = (() => {
+    const byId = new Map<string, MediaItem>();
+    for (const item of bookMedia) {
+      if (item.mediaType === "photo" && item.approved) {
+        byId.set(item.mediaId, item);
+      }
+    }
+    if (!mediaLocked) {
+      for (const item of allApprovedPhotos) byId.set(item.mediaId, item);
+    }
+    return [...byId.values()];
+  })();
   const videos = media.filter((m) => m.mediaType === "video" && m.approved);
   const audios = media.filter((m) => m.mediaType === "audio" && m.approved);
 
@@ -379,7 +395,7 @@ function MemorialContent({
             memorial={memorial}
             family={family}
             photos={photos}
-            coverPhotos={mediaLocked ? [] : allApprovedPhotos}
+            coverPhotos={bookResolvePhotos}
             videos={videos}
             audios={audios}
             tributes={tributes}
@@ -1436,7 +1452,7 @@ function BookMemorial({
     const shouldHideHeader = (s?: SectionPageStyle): boolean =>
       Boolean(
         s?.showHeading === false ||
-          s?.customCanvas?.useCustom ||
+          sectionCanvasShouldRender(s) ||
           s?.layoutMode === "image" ||
           s?.layoutMode === "headingOnImage" ||
           s?.layoutMode === "parchment" ||
@@ -1448,7 +1464,7 @@ function BookMemorial({
     const hasCustomStyle = (s?: SectionPageStyle): boolean =>
       Boolean(
         s &&
-          (s.customCanvas?.useCustom ||
+          (sectionCanvasShouldRender(s) ||
             s.richHtml ||
             s.headingText !== undefined ||
             s.showHeading === false ||
@@ -1522,16 +1538,20 @@ function BookMemorial({
     const thithiVenba = innerCfg.thithiVenba?.trim() ?? "";
     const innerPageText =
       innerCfg.pageText?.trim() || thithiVenba || "";
+    const innerCanvasActive = sectionCanvasShouldRender(innerCfg.formatting);
     const innerFlexStyle: SectionPageStyle | undefined =
-      innerContentMode !== "classic"
+      innerContentMode !== "classic" || innerCanvasActive
         ? {
             ...(innerCfg.formatting ?? {}),
-            layoutMode: innerContentMode,
+            layoutMode:
+              innerContentMode !== "classic"
+                ? innerContentMode
+                : (innerCfg.formatting?.layoutMode ?? "combination"),
           }
         : undefined;
 
     const innerCoverPage: BookPage =
-      innerContentMode !== "classic" && innerFlexStyle
+      innerFlexStyle
         ? {
             id: "memorial-cover",
             title: resolvedTitle(
@@ -1685,7 +1705,7 @@ function BookMemorial({
           cp.placement === placement &&
           (cp.text.trim() ||
             cp.style?.imageRef ||
-            cp.style?.customCanvas?.useCustom)
+            sectionCanvasShouldRender(cp.style))
       );
       for (const cp of list) {
         result.push({
@@ -1724,7 +1744,7 @@ function BookMemorial({
         if (
           !contText &&
           !contStyle.imageRef &&
-          !contStyle.customCanvas?.useCustom
+          !sectionCanvasShouldRender(contStyle)
         ) {
           return;
         }
@@ -1947,7 +1967,7 @@ function BookMemorial({
                 mergedStyle.imageRef ||
                 mergedStyle.pageTemplateRef ||
                 mergedStyle.deityOverlayRef ||
-                mergedStyle.customCanvas?.useCustom
+                sectionCanvasShouldRender(mergedStyle)
             );
 
             if (hymnVisible && hasHymnContent) {
@@ -1979,7 +1999,7 @@ function BookMemorial({
                 if (
                   !contText &&
                   !contStyle.imageRef &&
-                  !contStyle.customCanvas?.useCustom
+                  !sectionCanvasShouldRender(contStyle)
                 ) {
                   return;
                 }
@@ -2030,7 +2050,7 @@ function BookMemorial({
               bioHtml ||
               lifeHtml ||
               bioStyle?.imageRef ||
-              bioStyle?.customCanvas?.useCustom)
+              sectionCanvasShouldRender(bioStyle))
           ) {
             result.push({
               id: "bio",
@@ -2117,7 +2137,7 @@ function BookMemorial({
             isSectionVisible(bookCfg, "nanriNavilalTamil") &&
             (nanriTamil ||
               nanriStyle?.imageRef ||
-              nanriStyle?.customCanvas?.useCustom)
+              sectionCanvasShouldRender(nanriStyle))
           ) {
             result.push({
               id: "nanri-navilal-ta",
@@ -2153,7 +2173,7 @@ function BookMemorial({
             isSectionVisible(bookCfg, "acknowledgementsEnglish") &&
             (ackEnglish ||
               ackStyle?.imageRef ||
-              ackStyle?.customCanvas?.useCustom)
+              sectionCanvasShouldRender(ackStyle))
           ) {
             result.push({
               id: "acknowledgements-en",
@@ -2193,7 +2213,7 @@ function BookMemorial({
             isSectionVisible(bookCfg, "oorchirappu") &&
             (oorchirappuText ||
               oorchirappuStyle?.imageRef ||
-              oorchirappuStyle?.customCanvas?.useCustom)
+              sectionCanvasShouldRender(oorchirappuStyle))
           ) {
             result.push({
               id: "oorchirappu",
@@ -2227,7 +2247,7 @@ function BookMemorial({
             isSectionVisible(bookCfg, "mudivurai") &&
             (mudivuraiText ||
               mudivuraiStyle?.imageRef ||
-              mudivuraiStyle?.customCanvas?.useCustom)
+              sectionCanvasShouldRender(mudivuraiStyle))
           ) {
             result.push({
               id: "mudivurai",

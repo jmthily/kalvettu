@@ -17,6 +17,7 @@ import {
   SECTION_CONTENT_MODE_OPTIONS,
   type SectionLayoutMode,
   type SectionPageStyle,
+  sectionCanvasShouldRender,
 } from "@/lib/kalvettu-book-config";
 import {
   KalvettuCoverCanvas,
@@ -187,7 +188,7 @@ export function KalvettuSectionPageView({
     return () => ro.disconnect();
   }, []);
 
-  if (style?.customCanvas?.useCustom) {
+  if (sectionCanvasShouldRender(style) && style?.customCanvas) {
     return (
       <div
         className={
@@ -746,7 +747,7 @@ export function KalvettuSectionEditor({
       style.imageRef ||
       style.pageTemplateRef ||
       style.deityOverlayRef ||
-      style.customCanvas?.useCustom
+      sectionCanvasShouldRender(style)
   );
   const [expanded, setExpanded] = useState(startExpanded || largeWorkspace);
   useEffect(() => {

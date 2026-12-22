@@ -451,6 +451,32 @@ export interface SectionPageStyle {
   customCanvas?: BookCoverDesign;
 }
 
+function sectionHtmlPlain(html?: string): string {
+  return (html ?? "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Render a saved freeform canvas when it is the active design, or when the
+ * guided page is empty but the canvas still holds the last saved images/text.
+ */
+export function sectionCanvasShouldRender(
+  style?: SectionPageStyle | null
+): boolean {
+  const canvas = style?.customCanvas;
+  if (!canvas?.elements?.length) return false;
+  if (canvas.useCustom) return true;
+  return (
+    !style?.imageRef &&
+    !style?.pageTemplateRef &&
+    !style?.deityOverlayRef &&
+    !sectionHtmlPlain(style?.richHtml)
+  );
+}
+
 export type KalvettuSectionId =
   | "frontCover"
   | "samarpanam"

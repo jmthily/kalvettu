@@ -22,6 +22,7 @@ import {
   type KalvettuSectionId,
   type SectionPageStyle,
   type ThothiramKey,
+  sectionCanvasShouldRender,
 } from "@/lib/kalvettu-book-config";
 import { mergeEmptyThothiramWithDefaults } from "@/lib/kalvettu-hymn-defaults";
 import {
@@ -106,7 +107,7 @@ function sectionHeading(
 }
 
 function canvasTextPlain(style?: SectionPageStyle | null): string {
-  if (!style?.customCanvas?.useCustom) return "";
+  if (!sectionCanvasShouldRender(style)) return "";
   return (style.customCanvas.elements ?? [])
     .filter((e) => e.kind === "text" && e.text?.trim())
     .map((e) => e.text!.trim())

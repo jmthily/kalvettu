@@ -291,6 +291,7 @@ function hymnHasUserContent(data?: ThothiramSectionData): boolean {
       data.formatting?.deityOverlayRef ||
       data.formatting?.richHtml?.trim() ||
       data.formatting?.customCanvas?.useCustom ||
+      Boolean(data.formatting?.customCanvas?.elements?.length) ||
       (data.continuationPages && data.continuationPages.length > 0)
   );
 }

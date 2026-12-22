@@ -15,6 +15,7 @@ import type {
 } from '../common/types';
 import { isoNow } from '../common/utils';
 import { MediaService } from './media.service';
+import { collectPublishedBookMediaIds } from './book-media.util';
 import {
   isMediaAccessRecord,
   mediaAccessId,
@@ -81,6 +82,18 @@ export class MediaAccessService {
       );
     }
     return this.media.listPublicApproved(profileId);
+  }
+
+  /**
+   * Published Kalvettu / death-notice images stay readable when the gallery is
+   * private. Other approved gallery items still need permission.
+   */
+  async listBookMedia(profileId: string): Promise<MediaRecord[]> {
+    const profile = await this.requireProfile(profileId);
+    const ids = collectPublishedBookMediaIds(profile);
+    if (ids.size === 0) return [];
+    const approved = await this.media.listPublicApproved(profileId);
+    return approved.filter((item) => ids.has(item.mediaId));
   }
 
   async requestAccess(

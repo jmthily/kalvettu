@@ -30,8 +30,10 @@ export default function DeathNoticePage() {
         ];
         if (imgIds.length > 0) {
           const media = await api.media
-            .listPublic(m.memorialId)
-            .catch(() => [] as MediaItem[]);
+            .listBook(m.memorialId)
+            .catch(() =>
+              api.media.listPublic(m.memorialId).catch(() => [] as MediaItem[])
+            );
           const resolved = imgIds
             .map((mid) => media.find((x) => x.mediaId === mid))
             .filter((x): x is MediaItem => Boolean(x?.fileUrl))
