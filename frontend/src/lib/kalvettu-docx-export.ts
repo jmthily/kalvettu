@@ -108,7 +108,7 @@ function sectionHeading(
 
 function canvasTextPlain(style?: SectionPageStyle | null): string {
   if (!sectionCanvasShouldRender(style)) return "";
-  return (style.customCanvas.elements ?? [])
+  return (style?.customCanvas?.elements ?? [])
     .filter((e) => e.kind === "text" && e.text?.trim())
     .map((e) => e.text!.trim())
     .join("\n\n");
