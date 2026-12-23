@@ -215,6 +215,18 @@ html {
     padding: 3.5mm 4mm 4mm;
   }
 
+  .book-print-page:has(.kalvettu-canvas-leaf) > img {
+    display: none;
+  }
+
+  .book-print-page__sheet:has(.kalvettu-canvas-leaf) {
+    padding: 0;
+  }
+
+  .book-print-page__sheet:has(.kalvettu-canvas-leaf) .book-print-page__fit {
+    height: 100%;
+  }
+
   .book-print-page__fit {
     flex: 1 1 auto;
     min-height: 0;
@@ -531,6 +543,17 @@ html {
   padding: 3.5mm 4mm 4mm;
 }
 
+.book-print-only.book-print-only--measure
+  .book-print-page:has(.kalvettu-canvas-leaf)
+  > img {
+  display: none;
+}
+
+.book-print-only.book-print-only--measure
+  .book-print-page__sheet:has(.kalvettu-canvas-leaf) {
+  padding: 0;
+}
+
 .book-print-only.book-print-only--measure .book-print-page__fit {
   flex: 1 1 auto;
   min-height: 0;
@@ -715,9 +738,45 @@ html {
   pointer-events: none;
 }
 
+/* Freeform canvas pages are the A5 leaf. Fill the sheet so the book
+   page-background frame does not show as a gap around the design. */
+.book-scroll__sheet:has(.kalvettu-canvas-leaf) {
+  padding: 0;
+}
+
+.book-scroll__sheet:has(.kalvettu-canvas-leaf) > img {
+  display: none;
+}
+
+.book-scroll__sheet:has(.kalvettu-canvas-leaf) .book-scroll__body {
+  overflow: hidden;
+}
+
+.book-scroll__sheet:has(.kalvettu-canvas-leaf) .book-scroll__folio {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.28rem;
+  margin: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
 @media print {
   .book-print-page__sheet:has(.kalvettu-full-page-image) {
     padding: 3.5mm 4mm 4mm;
+  }
+
+  .book-print-page:has(.kalvettu-canvas-leaf) > img {
+    display: none;
+  }
+
+  .book-print-page__sheet:has(.kalvettu-canvas-leaf) {
+    padding: 0;
+  }
+
+  .book-print-page__sheet:has(.kalvettu-canvas-leaf) .book-print-page__fit {
+    height: 100%;
   }
 }
 

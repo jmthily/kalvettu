@@ -157,7 +157,7 @@ export function KalvettuSectionPageView({
         className={
           fitFrame
             ? "mx-auto w-full"
-            : "flex h-full w-full items-center justify-center"
+            : "kalvettu-canvas-leaf h-full w-full"
         }
       >
         <KalvettuCoverCanvas
@@ -165,6 +165,7 @@ export function KalvettuSectionPageView({
           coverTopUrl={coverTopUrl}
           coverBottomUrl={coverBottomUrl}
           media={media}
+          fillLeaf={!fitFrame}
         />
       </div>
     );

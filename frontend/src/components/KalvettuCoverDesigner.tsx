@@ -59,6 +59,7 @@ export function KalvettuCoverCanvas({
   media,
   selectedId,
   interactive = false,
+  fillLeaf = false,
   onSelect,
   onMoveElement,
 }: {
@@ -68,6 +69,8 @@ export function KalvettuCoverCanvas({
   media?: MediaItem[];
   selectedId?: string | null;
   interactive?: boolean;
+  /** Book / print leaf: stretch to the A5 sheet instead of the editor card. */
+  fillLeaf?: boolean;
   onSelect?: (id: string | null) => void;
   onMoveElement?: (id: string, x: number, y: number) => void;
 }) {
@@ -131,7 +134,11 @@ export function KalvettuCoverCanvas({
         background: `linear-gradient(180deg, ${bgTop} 0%, ${bgBottom} 100%)`,
         borderColor,
       }}
-      className="relative aspect-[148/210] w-full overflow-hidden rounded-lg border-2 select-none"
+      className={
+        fillLeaf
+          ? "relative h-full w-full overflow-hidden select-none"
+          : "relative aspect-[148/210] w-full overflow-hidden rounded-lg border-2 select-none"
+      }
     >
       {parchmentSrc && (
         // eslint-disable-next-line @next/next/no-img-element
