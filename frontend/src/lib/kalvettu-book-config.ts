@@ -895,7 +895,7 @@ export function buildSectionDefaultCanvas(opts: {
       w: 100,
       h: 100,
       imageRef: imgRef,
-      fit: style?.imageFit ?? "cover",
+      fit: style?.imageFit ?? "contain",
       rounded: false,
     });
   } else if (imgRef && imgPos === "top") {

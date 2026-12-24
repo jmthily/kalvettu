@@ -16,6 +16,32 @@ import { NumberStepper } from "@/components/NumberStepper";
 import type { MediaItem } from "@/lib/types";
 
 const LAMP_IMAGE_SRC = "/memorial/kuthu-vilakku.svg";
+const A5_ASPECT = 148 / 210;
+
+/** One image that is the page itself, with no heading or body text over it. */
+function lonePageImage(design: BookCoverDesign): CoverElement | null {
+  if (design.parchmentRef || design.deityRef) return null;
+  const images = design.elements.filter(
+    (el) => el.kind === "image" && el.imageRef
+  );
+  const otherContent = design.elements.some((el) => {
+    if (el.kind === "image") return false;
+    if (el.kind === "text") return Boolean(el.text?.trim());
+    return true;
+  });
+  if (images.length !== 1 || otherContent) return null;
+  const image = images[0];
+  if ((image.w ?? 0) < 85 || (image.h ?? 0) < 85) return null;
+  return image;
+}
+
+/** Share of the image Fill box would crop away on this frame. */
+function fillCropAmount(imageAspect: number, frameAspect: number): number {
+  if (imageAspect <= 0 || frameAspect <= 0) return 0;
+  return imageAspect > frameAspect
+    ? 1 - frameAspect / imageAspect
+    : 1 - imageAspect / frameAspect;
+}
 
 function kalvettuPhotoMedia(media: MediaItem[]): MediaItem[] {
   return media.filter((m) => m.mediaType === "photo" && m.fileUrl);
@@ -76,6 +102,8 @@ export function KalvettuCoverCanvas({
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
+  const [frameAspect, setFrameAspect] = useState(A5_ASPECT);
+  const [pageImageAspect, setPageImageAspect] = useState<number | null>(null);
   const dragRef = useRef<{
     id: string;
     startClientX: number;
@@ -89,6 +117,9 @@ export function KalvettuCoverCanvas({
     if (!el) return;
     const update = () => {
       if (el.clientWidth > 0) setScale(el.clientWidth / 360);
+      if (el.clientWidth > 0 && el.clientHeight > 0) {
+        setFrameAspect(el.clientWidth / el.clientHeight);
+      }
     };
     update();
     const ro = new ResizeObserver(update);
@@ -110,6 +141,35 @@ export function KalvettuCoverCanvas({
       : PARCHMENT_LAYOUT.deityBelow;
   const deityTop = design.deityTopPct ?? deityDefaults.topPct;
   const deityWidth = design.deityWidthPct ?? deityDefaults.widthPct;
+  const pageImage = lonePageImage(design);
+  const pageImageSrc = pageImage
+    ? resolveCoverImageSrc(pageImage.imageRef, resolveOpts)
+    : null;
+
+  useEffect(() => {
+    setPageImageAspect(null);
+    if (!pageImageSrc) return;
+    let cancelled = false;
+    const measure = new Image();
+    measure.onload = () => {
+      if (cancelled || !measure.naturalWidth || !measure.naturalHeight) return;
+      setPageImageAspect(measure.naturalWidth / measure.naturalHeight);
+    };
+    measure.src = pageImageSrc;
+    return () => {
+      cancelled = true;
+    };
+  }, [pageImageSrc]);
+
+  // Fill box on a page-sized design crops edge art such as a lamp.
+  // Fit the whole image to the A5 leaf when that crop would be obvious.
+  const showFullArtwork = Boolean(
+    pageImage &&
+      pageImageSrc &&
+      pageImage.fit === "cover" &&
+      pageImageAspect &&
+      fillCropAmount(pageImageAspect, frameAspect) > 0.04
+  );
 
   return (
     <div
@@ -165,7 +225,7 @@ export function KalvettuCoverCanvas({
       )}
 
       {/* Subtle inner decorative border */}
-      {!parchmentSrc && (
+      {!parchmentSrc && !showFullArtwork && (
         <div
           className="pointer-events-none absolute inset-2 rounded border opacity-55"
           style={{ borderColor }}
@@ -204,6 +264,41 @@ export function KalvettuCoverCanvas({
             coverBottomUrl,
             media,
           });
+          if (showFullArtwork && pageImage && el.id === pageImage.id && src) {
+            return (
+              <div
+                key={el.id}
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  zIndex: 2,
+                }}
+                onClick={(e) => {
+                  if (!interactive) return;
+                  e.stopPropagation();
+                  onSelect?.(el.id);
+                }}
+                onPointerDown={handlePointerDown}
+                className={`${
+                  interactive ? "cursor-grab active:cursor-grabbing" : ""
+                } ${
+                  isSelected
+                    ? "ring-2 ring-inset ring-maroon-600"
+                    : interactive
+                      ? "hover:ring-1 hover:ring-inset hover:ring-maroon-400/70"
+                      : ""
+                }`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={src}
+                  alt=""
+                  draggable={false}
+                  className="h-full w-full object-fill"
+                />
+              </div>
+            );
+          }
           return (
             <div
               key={el.id}
@@ -1108,14 +1203,24 @@ export function KalvettuCoverDesigner({
                         </label>
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            const onlyPageImage =
+                              design.elements.filter((el) => el.kind === "image")
+                                .length === 1 &&
+                              design.elements.every(
+                                (el) =>
+                                  el.kind === "image" || !el.text?.trim()
+                              );
                             updateElement(selected.id, {
                               x: 0,
                               y: 0,
                               w: 100,
                               h: 100,
-                            })
-                          }
+                              ...(onlyPageImage
+                                ? { fit: "contain" as const, rounded: false }
+                                : {}),
+                            });
+                          }}
                           className="rounded border border-stone-300 bg-white px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
                           title="Expand image to fill 100% width and 100% height of the A5 page"
                         >
