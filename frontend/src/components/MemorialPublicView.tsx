@@ -59,6 +59,7 @@ import {
   buildDefaultBackCover,
   isSectionVisible,
   normalizeKalvettuChapterOrder,
+  pageNumberPositionForBookPage,
   resolveKalvettuFontFamily,
   resolvePageFrame,
   resolveTributeBookStyle,
@@ -76,6 +77,7 @@ import {
   resolveCoverImageSrc,
 } from "@/components/KalvettuCoverDesigner";
 import { KalvettuSectionPageView } from "@/components/KalvettuSectionDesigner";
+import { KalvettuProfileTemplateView } from "@/components/KalvettuProfileTemplate";
 import { isBookCoverPhoto } from "@/lib/book-cover";
 import { parseVideoUrl } from "@/lib/video-embed";
 import {
@@ -1557,7 +1559,28 @@ function BookMemorial({
         : undefined;
 
     const innerCoverPage: BookPage =
-      innerFlexStyle
+      innerCfg.layoutSource === "template"
+        ? {
+            id: "memorial-cover",
+            title: "Memorial Cover",
+            hideHeader: true,
+            render: () => (
+              <KalvettuProfileTemplateView
+                memorial={memorial}
+                media={coverPhotos}
+                innerCover={innerCfg}
+                dates={{
+                  birth: memorial.dateOfBirth
+                    ? formatDate(memorial.dateOfBirth)
+                    : "",
+                  passing: memorial.dateOfPassing
+                    ? formatDate(memorial.dateOfPassing)
+                    : "",
+                }}
+              />
+            ),
+          }
+        : innerFlexStyle
         ? {
             id: "memorial-cover",
             title: resolvedTitle(
@@ -3066,6 +3089,14 @@ function BookMemorial({
                   style={{ opacity: pageBg?.imageOpacity ?? 0.25 }}
                 />
               )}
+              {pageNumberPositionForBookPage(
+                current.id,
+                memorial.bookConfig
+              ) === "top" && (
+                <p className="book-scroll__folio book-scroll__folio--top relative z-10">
+                  {String(page + 1).padStart(2, "0")}
+                </p>
+              )}
               <div className="book-scroll__body relative z-10">
                 {current.id !== "cover" &&
                   current.id !== "memorial-cover" &&
@@ -3078,9 +3109,14 @@ function BookMemorial({
                   )}
                 {current.render()}
               </div>
-              <p className="book-scroll__folio relative z-10">
-                {String(page + 1).padStart(2, "0")}
-              </p>
+              {pageNumberPositionForBookPage(
+                current.id,
+                memorial.bookConfig
+              ) !== "top" && (
+                <p className="book-scroll__folio relative z-10">
+                  {String(page + 1).padStart(2, "0")}
+                </p>
+              )}
             </div>
           </article>
           );
@@ -3174,7 +3210,13 @@ function BookMemorial({
                 p.pageFrame ?? memorial.bookConfig?.pageFrame ?? "classic"
               }`}
             >
-              <div className="book-print-page__fit">
+              {pageNumberPositionForBookPage(p.id, memorial.bookConfig) ===
+                "top" && (
+                <p className="book-print-page__folio book-print-page__folio--top">
+                  {String(pageNumber).padStart(2, "0")}
+                </p>
+              )}
+            <div className="book-print-page__fit">
                 {!familyOnlyPrint &&
                   p.id !== "cover" &&
                   p.id !== "memorial-cover" &&
@@ -3187,9 +3229,12 @@ function BookMemorial({
                 )}
                 {p.render()}
               </div>
-              <p className="book-print-page__folio">
-                {String(pageNumber).padStart(2, "0")}
-              </p>
+              {pageNumberPositionForBookPage(p.id, memorial.bookConfig) !==
+                "top" && (
+                <p className="book-print-page__folio">
+                  {String(pageNumber).padStart(2, "0")}
+                </p>
+              )}
             </div>
           </article>
           );

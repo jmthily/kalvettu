@@ -31,6 +31,7 @@ import {
   buildDefaultFrontCover,
   normalizeKalvettuChapterOrder,
   resolveTributeBookStyle,
+  resolvedProfileTemplate,
   type BookCoverDesign,
   type BookPageBackgroundConfig,
   type CustomBookPage,
@@ -67,6 +68,7 @@ import {
   poolCategoriesForThothiramKey,
 } from "@/lib/hymn-library";
 import { KalvettuSectionEditor } from "@/components/KalvettuSectionDesigner";
+import { KalvettuProfileTemplateEditor } from "@/components/KalvettuProfileTemplate";
 
 type TributeMode = "all" | "selected";
 type PhotoMode = "all" | "selected";
@@ -247,6 +249,9 @@ export default function MemorialKalvettuPage() {
         const passDisplay = m.dateOfPassing ? formatDate(m.dateOfPassing) : "";
         setInnerCover({
           contentMode: cfg.innerCover?.contentMode ?? "classic",
+          layoutSource: cfg.innerCover?.layoutSource,
+          profileTemplate: cfg.innerCover?.profileTemplate,
+          pageNumberPosition: cfg.innerCover?.pageNumberPosition,
           shape:
             cfg.innerCover?.shape ??
             (m.portraitShape === "square"
@@ -1372,7 +1377,7 @@ export default function MemorialKalvettuPage() {
                 </h2>
               </div>
               <p className="mt-0.5 text-xs text-stone-500">
-                Freeform A5 canvas. Choose parchment and a deity under the canvas, or upload new images.
+                Use the profile template, or keep the existing freeform canvas.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1394,6 +1399,71 @@ export default function MemorialKalvettuPage() {
 
           {(openInnerCover || editFocus === "innerCover") && (
           <div className="space-y-3 border-t border-stone-100 pt-3">
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setInnerCover((p) => ({
+                    ...p,
+                    layoutSource: "template",
+                    profileTemplate:
+                      p.profileTemplate ??
+                      resolvedProfileTemplate(p, {
+                        birth: memorial?.dateOfBirth
+                          ? formatDate(memorial.dateOfBirth)
+                          : "",
+                        passing: memorial?.dateOfPassing
+                          ? formatDate(memorial.dateOfPassing)
+                          : "",
+                      }),
+                  }));
+                  markDirty();
+                }}
+                className={`rounded-lg px-2.5 py-1 text-xs ${
+                  innerCover.layoutSource === "template"
+                    ? "bg-maroon-700 text-white"
+                    : "border border-stone-300 text-stone-700"
+                }`}
+              >
+                Profile template
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInnerCover((p) => ({
+                    ...p,
+                    layoutSource: "canvas",
+                  }));
+                  markDirty();
+                }}
+                className={`rounded-lg px-2.5 py-1 text-xs ${
+                  innerCover.layoutSource !== "template"
+                    ? "bg-maroon-700 text-white"
+                    : "border border-stone-300 text-stone-700"
+                }`}
+              >
+                Existing configuration
+              </button>
+            </div>
+            {innerCover.layoutSource === "template" && memorial ? (
+              <KalvettuProfileTemplateEditor
+                memorial={memorial}
+                media={allMedia}
+                innerCover={innerCover}
+                dates={{
+                  birth: memorial.dateOfBirth
+                    ? formatDate(memorial.dateOfBirth)
+                    : "",
+                  passing: memorial.dateOfPassing
+                    ? formatDate(memorial.dateOfPassing)
+                    : "",
+                }}
+                onChange={(next) => {
+                  setInnerCover(next);
+                  markDirty();
+                }}
+              />
+            ) : (
             <KalvettuSectionEditor
                 title="Page 3 — freeform canvas"
                 pageHeading={
@@ -1447,8 +1517,13 @@ export default function MemorialKalvettuPage() {
                           : "combination";
                     return {
                       ...p,
+                      layoutSource: "canvas",
                       contentMode: mode,
                       formatting: nextStyle,
+                      pageNumberPosition:
+                        nextStyle.pageNumberPosition ??
+                        nextStyle.customCanvas?.pageNumberPosition ??
+                        "bottom",
                     };
                   });
                   markDirty();
@@ -1463,6 +1538,7 @@ export default function MemorialKalvettuPage() {
                   markDirty();
                 }}
               />
+            )}
           </div>
           )}
           <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />

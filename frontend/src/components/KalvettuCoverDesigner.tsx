@@ -14,8 +14,16 @@ import {
 } from "@/lib/kalvettu-book-config";
 import { NumberStepper } from "@/components/NumberStepper";
 import type { MediaItem } from "@/lib/types";
+import {
+  PORTRAIT_FLOWERS_SRC,
+  PORTRAIT_GARLAND_THICK_SRC,
+  PORTRAIT_INCENSE_HOLDER_SRC,
+  PORTRAIT_LAMP_SRC,
+  PORTRAIT_SHORT_LAMP_SRC,
+} from "@/lib/portrait-cover";
+import { normalizePageNumberPosition } from "@/lib/kalvettu-book-config";
 
-const LAMP_IMAGE_SRC = "/memorial/kuthu-vilakku.svg";
+const LAMP_IMAGE_SRC = PORTRAIT_LAMP_SRC;
 const A5_ASPECT = 148 / 210;
 
 /** One image that is the page itself, with no heading or body text over it. */
@@ -66,7 +74,11 @@ export function resolveCoverImageSrc(
   if (!imageRef) return null;
   if (imageRef === "cover-top") return opts.coverTopUrl ?? null;
   if (imageRef === "cover-bottom") return opts.coverBottomUrl ?? null;
-  if (imageRef === "lamp") return LAMP_IMAGE_SRC;
+  if (imageRef === "lamp" || imageRef === "lamp-tall") return LAMP_IMAGE_SRC;
+  if (imageRef === "lamp-short") return PORTRAIT_SHORT_LAMP_SRC;
+  if (imageRef === "incense") return PORTRAIT_INCENSE_HOLDER_SRC;
+  if (imageRef === "flowers") return PORTRAIT_FLOWERS_SRC;
+  if (imageRef === "garland") return PORTRAIT_GARLAND_THICK_SRC;
   if (imageRef.startsWith("media:")) {
     const id = imageRef.slice("media:".length);
     return opts.media?.find((m) => m.mediaId === id)?.fileUrl ?? null;
@@ -678,6 +690,43 @@ export function KalvettuCoverDesigner({
               )}
             </div>
 
+            <div className="space-y-2 rounded-lg border border-stone-200 bg-white p-2.5 text-xs">
+              <span className="font-medium text-stone-700">Page number</span>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ["bottom", "Bottom"],
+                    ["top", "Top"],
+                  ] as const
+                ).map(([value, label]) => {
+                  const active =
+                    normalizePageNumberPosition(design.pageNumberPosition) ===
+                    value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() =>
+                        onChange({
+                          ...design,
+                          useCustom: true,
+                          pageNumberPosition: value,
+                        })
+                      }
+                      className={`rounded-lg px-2.5 py-1 text-xs ${
+                        active
+                          ? "bg-maroon-700 text-white"
+                          : "border border-stone-300 text-stone-700"
+                      }`}
+                    >
+                      {label}
+                      {value === "bottom" ? " (default)" : ""}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="space-y-2 rounded-lg border border-amber-200/80 bg-amber-50/40 p-2.5 text-xs">
               <label className="flex flex-col gap-1">
                 <span className="font-medium text-stone-700">Parchment</span>
@@ -1167,7 +1216,11 @@ export function KalvettuCoverDesigner({
                         <option value="cover-bottom">
                           Uploaded Bottom Cover Image
                         </option>
-                        <option value="lamp">Brass Kuthu Vilakku Lamp</option>
+                        <option value="lamp">Tall brass lamp</option>
+                        <option value="lamp-short">Short lamp</option>
+                        <option value="incense">Incense sticks</option>
+                        <option value="flowers">Flowers</option>
+                        <option value="garland">Flower garland</option>
                         <optgroup label="Devotional Art">
                           {DEITY_ART_GALLERY.map((d) => (
                             <option key={d.id} value={d.src}>

@@ -744,6 +744,7 @@ export function KalvettuSectionEditor({
       deityOverlayTopPct: nextDesign.deityTopPct,
       deityOverlayWidthPct: nextDesign.deityWidthPct,
       customCanvas: { ...nextDesign, useCustom: true },
+      pageNumberPosition: nextDesign.pageNumberPosition ?? "bottom",
     });
   }
 

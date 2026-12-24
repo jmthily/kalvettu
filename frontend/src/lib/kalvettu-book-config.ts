@@ -120,9 +120,19 @@ export interface CoverElement {
   rounded?: boolean;
 }
 
+export type PageNumberPosition = "top" | "bottom";
+
+export function normalizePageNumberPosition(
+  raw?: string | null
+): PageNumberPosition {
+  return raw === "top" ? "top" : "bottom";
+}
+
 export interface BookCoverDesign {
   /** When false, renders the standard automatic Kalvettu layout. */
   useCustom: boolean;
+  /** Page number placement. Default bottom. */
+  pageNumberPosition?: PageNumberPosition;
   /** Editable page title / heading label (e.g. replaces default "கீதாசாரம்" on back cover). */
   pageTitle?: string;
   bgColor?: string;
@@ -154,12 +164,39 @@ export type InnerCoverContentMode =
   | "headingOnImage"
   | "parchment";
 
+export type ProfilePageLayoutSource = "template" | "canvas";
+export type ProfileLampStyle = "none" | "tall" | "short";
+export type ProfilePhotoShape = "square" | "rectangle";
+
+export interface ProfilePageTemplate {
+  /** `profile` uses the memorial portrait; otherwise `media:<id>`. */
+  photoRef?: string;
+  shape?: ProfilePhotoShape;
+  lampStyle?: ProfileLampStyle;
+  showIncense?: boolean;
+  showFlowers?: boolean;
+  garlandStyle?: "none" | "thin" | "thick";
+  leftLabel?: string;
+  leftDate?: string;
+  rightLabel?: string;
+  rightDate?: string;
+  venba?: string;
+  pageNumberPosition?: PageNumberPosition;
+}
+
 export interface InnerCoverConfig {
   /**
    * How to fill Page 3. Default / omitted = classic portrait layout.
    * Use image / text / combination / headingOnImage for flexible section layouts.
    */
   contentMode?: InnerCoverContentMode;
+  /**
+   * Profile page can use the built-in portrait template or the existing
+   * freeform canvas / saved configuration.
+   */
+  layoutSource?: ProfilePageLayoutSource;
+  profileTemplate?: ProfilePageTemplate;
+  pageNumberPosition?: PageNumberPosition;
   shape?: "circle" | "oval" | "square" | "rectangle";
   photoSize?: "sm" | "md" | "lg";
   /** Fine-grained portrait size percentage (50–130%, default 100). */
@@ -459,6 +496,19 @@ export interface SectionPageStyle {
   deityOverlayTopPct?: number;
   /** When `useCustom` is true, renders full draggable A5 canvas instead of simple flow layout. */
   customCanvas?: BookCoverDesign;
+  /** Page number placement for this leaf. Default bottom. */
+  pageNumberPosition?: PageNumberPosition;
+}
+
+export function pageNumberPositionFromStyle(
+  style?: SectionPageStyle | null,
+  canvas?: BookCoverDesign | null
+): PageNumberPosition {
+  return normalizePageNumberPosition(
+    canvas?.pageNumberPosition ??
+      style?.customCanvas?.pageNumberPosition ??
+      style?.pageNumberPosition
+  );
 }
 
 function sectionHtmlPlain(html?: string): string {
@@ -816,6 +866,136 @@ export function resolvePageFrame(
   return style?.pageFrame ?? cfg?.pageFrame ?? "classic";
 }
 
+const BOOK_PAGE_SECTION: Record<string, KalvettuSectionId> = {
+  cover: "frontCover",
+  "back-cover": "backCover",
+  samarpanam: "samarpanam",
+  "memorial-cover": "innerCover",
+  bio: "biography",
+  media: "photos",
+  "nanri-navilal-ta": "nanriNavilalTamil",
+  "acknowledgements-en": "acknowledgementsEnglish",
+  oorchirappu: "oorchirappu",
+  mudivurai: "mudivurai",
+  family: "family",
+};
+
+export function resolvedProfileTemplate(
+  inner?: InnerCoverConfig | null,
+  dates?: { birth?: string; passing?: string }
+): Required<
+  Pick<
+    ProfilePageTemplate,
+    | "photoRef"
+    | "shape"
+    | "lampStyle"
+    | "showIncense"
+    | "showFlowers"
+    | "garlandStyle"
+    | "leftLabel"
+    | "leftDate"
+    | "rightLabel"
+    | "rightDate"
+    | "venba"
+    | "pageNumberPosition"
+  >
+> {
+  const t = inner?.profileTemplate ?? {};
+  const garland =
+    t.garlandStyle ??
+    (inner?.garlandStyle === "none" ||
+    inner?.garlandStyle === "thin" ||
+    inner?.garlandStyle === "thick"
+      ? inner.garlandStyle
+      : "thick");
+  return {
+    photoRef: t.photoRef?.trim() || "profile",
+    shape: t.shape === "square" ? "square" : "rectangle",
+    lampStyle:
+      t.lampStyle === "none" || t.lampStyle === "short" ? t.lampStyle : "tall",
+    showIncense: t.showIncense ?? true,
+    showFlowers: t.showFlowers ?? true,
+    garlandStyle: garland,
+    leftLabel: t.leftLabel ?? inner?.leftLabel ?? "மண்ணில்",
+    leftDate: t.leftDate ?? inner?.leftDate ?? dates?.birth ?? "",
+    rightLabel: t.rightLabel ?? inner?.rightLabel ?? "விண்ணில்",
+    rightDate: t.rightDate ?? inner?.rightDate ?? dates?.passing ?? "",
+    venba: t.venba ?? inner?.thithiVenba ?? inner?.pageText ?? "",
+    pageNumberPosition: normalizePageNumberPosition(
+      t.pageNumberPosition ?? inner?.pageNumberPosition
+    ),
+  };
+}
+
+export function pageNumberPositionForBookPage(
+  pageId: string,
+  cfg?: KalvettuBookConfig | null
+): PageNumberPosition {
+  if (!cfg) return "bottom";
+  if (pageId === "cover") {
+    return normalizePageNumberPosition(cfg.frontCover?.pageNumberPosition);
+  }
+  if (pageId === "back-cover") {
+    return normalizePageNumberPosition(cfg.backCover?.pageNumberPosition);
+  }
+  if (pageId === "memorial-cover") {
+    const inner = cfg.innerCover;
+    if (inner?.layoutSource === "template") {
+      return resolvedProfileTemplate(inner).pageNumberPosition;
+    }
+    return pageNumberPositionFromStyle(
+      inner?.formatting,
+      inner?.formatting?.customCanvas
+    );
+  }
+  if (pageId.startsWith("thothiram-")) {
+    const rest = pageId.slice("thothiram-".length);
+    const contAt = rest.indexOf("-cont-");
+    if (contAt >= 0) {
+      const key = rest.slice(0, contAt) as ThothiramKey;
+      const contId = rest.slice(contAt + "-cont-".length);
+      const cont = cfg.thothiram?.[key]?.continuationPages?.find(
+        (item) => item.id === contId
+      );
+      return pageNumberPositionFromStyle(cont?.formatting);
+    }
+    const key = rest as ThothiramKey;
+    const saved = cfg.thothiram?.[key];
+    const sectionStyle = cfg.sectionStyles?.[`thothiram.${key}`];
+    return pageNumberPositionFromStyle({
+      ...(saved?.formatting ?? {}),
+      ...(sectionStyle ?? {}),
+      customCanvas:
+        sectionStyle?.customCanvas ?? saved?.formatting?.customCanvas,
+    });
+  }
+  if (pageId.startsWith("custom-")) {
+    const id = pageId.slice("custom-".length);
+    const page = cfg.customPages?.find((item) => item.id === id);
+    return pageNumberPositionFromStyle(page?.style);
+  }
+  if (pageId.startsWith("extra-")) {
+    const rest = pageId.slice("extra-".length);
+    const keys = Object.keys(cfg.sectionExtraPages ?? {}).sort(
+      (a, b) => b.length - a.length
+    );
+    for (const sectionKey of keys) {
+      const prefix = `${sectionKey}-`;
+      if (!rest.startsWith(prefix)) continue;
+      const contId = rest.slice(prefix.length);
+      const cont = cfg.sectionExtraPages?.[sectionKey]?.find(
+        (item) => item.id === contId
+      );
+      if (cont) return pageNumberPositionFromStyle(cont.formatting);
+    }
+  }
+  const sectionId = BOOK_PAGE_SECTION[pageId];
+  if (sectionId) {
+    return pageNumberPositionFromStyle(cfg.sectionStyles?.[sectionId]);
+  }
+  return "bottom";
+}
+
 export function isSectionVisible(
   cfg: KalvettuBookConfig | null | undefined,
   id: KalvettuSectionId
@@ -966,6 +1146,7 @@ export function buildSectionDefaultCanvas(opts: {
     deityPlacement: parchmentRef ? placement : undefined,
     deityTopPct: style?.deityOverlayTopPct,
     deityWidthPct: style?.deityOverlayWidthPct,
+    pageNumberPosition: style?.pageNumberPosition ?? "bottom",
     elements,
   };
 }
@@ -990,9 +1171,15 @@ export function buildSectionCanvasForEditor(opts: {
         "belowBanner",
       deityTopPct: canvas.deityTopPct ?? opts.style?.deityOverlayTopPct,
       deityWidthPct: canvas.deityWidthPct ?? opts.style?.deityOverlayWidthPct,
+      pageNumberPosition:
+        canvas.pageNumberPosition ?? opts.style?.pageNumberPosition ?? "bottom",
     };
   }
-  return buildSectionDefaultCanvas(opts);
+  const fallback = buildSectionDefaultCanvas(opts);
+  return {
+    ...fallback,
+    pageNumberPosition: opts.style?.pageNumberPosition ?? "bottom",
+  };
 }
 
 export interface DeityArtOption {

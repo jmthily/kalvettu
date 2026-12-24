@@ -108,8 +108,10 @@ export const PORTRAIT_GARLAND_THICK_SRC = "/memorial/garland-thick.png";
 /** @deprecated Prefer style-specific sources. */
 export const PORTRAIT_GARLAND_SRC = PORTRAIT_GARLAND_THIN_SRC;
 export const PORTRAIT_LAMP_SRC = "/memorial/kuthu-vilakku.png";
+export const PORTRAIT_SHORT_LAMP_SRC = "/memorial/gestures/lamp.png";
 export const PORTRAIT_PANNEER_SEMBU_SRC = "/memorial/panneer-sembu.png";
 export const PORTRAIT_INCENSE_HOLDER_SRC = "/memorial/incense-holder.png";
+export const PORTRAIT_FLOWERS_SRC = "/memorial/gestures/flowers.png";
 
 export const PORTRAIT_GESTURE_ICON_SRC: Record<string, string> = {
   flowers: "/memorial/gestures/flowers.png",
