@@ -26,18 +26,13 @@ import { normalizePageNumberPosition } from "@/lib/kalvettu-book-config";
 const LAMP_IMAGE_SRC = PORTRAIT_LAMP_SRC;
 const A5_ASPECT = 148 / 210;
 
-/** One image that is the page itself, with no heading or body text over it. */
-function lonePageImage(design: BookCoverDesign): CoverElement | null {
+/** One large image that is the page artwork, even when heading or verse sits on it. */
+function dominantPageImage(design: BookCoverDesign): CoverElement | null {
   if (design.parchmentRef || design.deityRef) return null;
   const images = design.elements.filter(
     (el) => el.kind === "image" && el.imageRef
   );
-  const otherContent = design.elements.some((el) => {
-    if (el.kind === "image") return false;
-    if (el.kind === "text") return Boolean(el.text?.trim());
-    return true;
-  });
-  if (images.length !== 1 || otherContent) return null;
+  if (images.length !== 1) return null;
   const image = images[0];
   if ((image.w ?? 0) < 85 || (image.h ?? 0) < 85) return null;
   return image;
@@ -153,7 +148,7 @@ export function KalvettuCoverCanvas({
       : PARCHMENT_LAYOUT.deityBelow;
   const deityTop = design.deityTopPct ?? deityDefaults.topPct;
   const deityWidth = design.deityWidthPct ?? deityDefaults.widthPct;
-  const pageImage = lonePageImage(design);
+  const pageImage = dominantPageImage(design);
   const pageImageSrc = pageImage
     ? resolveCoverImageSrc(pageImage.imageRef, resolveOpts)
     : null;
@@ -173,14 +168,22 @@ export function KalvettuCoverCanvas({
     };
   }, [pageImageSrc]);
 
-  // Fill box on a page-sized design crops edge art such as a lamp.
-  // Fit the whole image to the A5 leaf when that crop would be obvious.
+  const pageImageInset = Boolean(
+    pageImage &&
+      ((pageImage.x ?? 0) > 0.5 ||
+        (pageImage.y ?? 0) > 0.5 ||
+        (pageImage.w ?? 0) < 99.5 ||
+        (pageImage.h ?? 0) < 99.5)
+  );
+  // A near-full parchment or photo should fill the A5 leaf. Fill box on a
+  // page-sized design also crops edge art, so fit the whole image when needed.
   const showFullArtwork = Boolean(
     pageImage &&
       pageImageSrc &&
-      pageImage.fit === "cover" &&
-      pageImageAspect &&
-      fillCropAmount(pageImageAspect, frameAspect) > 0.04
+      (pageImageInset ||
+        (pageImage.fit === "cover" &&
+          pageImageAspect &&
+          fillCropAmount(pageImageAspect, frameAspect) > 0.04))
   );
 
   return (
