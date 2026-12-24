@@ -330,6 +330,8 @@ export interface MediaAccessRecord {
   updatedAt: string;
   approvedAt?: string;
   approvedBy?: string;
+  deniedAt?: string;
+  deniedBy?: string;
 }
 
 /** JWT identity — admin, share link, or scoped family editor. */
@@ -361,6 +363,7 @@ export interface HistoryRecord {
     | 'update'
     | 'delete'
     | 'approve'
+    | 'decline'
     | 'reorder'
     | 'import'
     | 'billing.complimentary_grant'

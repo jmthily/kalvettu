@@ -222,8 +222,14 @@ function MemorialContent({
       try {
         const status = await api.media.publicStatus(memorial.memorialId);
         if (status.locked) {
-          setMediaLocked(true);
-          return [];
+          try {
+            const preview = await api.media.listPublic(memorial.memorialId);
+            setMediaLocked(false);
+            return preview;
+          } catch {
+            setMediaLocked(true);
+            return [];
+          }
         }
         setMediaLocked(false);
         return api.media.listPublic(memorial.memorialId);

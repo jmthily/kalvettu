@@ -48,8 +48,12 @@ export function MediaAccessAdmin({
     () => requests.filter((r) => r.status === "pending"),
     [requests]
   );
-  const decided = useMemo(
-    () => requests.filter((r) => r.status !== "pending"),
+  const granted = useMemo(
+    () => requests.filter((r) => r.status === "approved"),
+    [requests]
+  );
+  const declined = useMemo(
+    () => requests.filter((r) => r.status === "denied"),
     [requests]
   );
 
@@ -90,8 +94,8 @@ export function MediaAccessAdmin({
         <p className="mt-1 text-sm text-stone-600">
           Private media stays hidden until someone requests permission with
           their email. Link each request to a family-tree person, then grant
-          access. Each later view is counted when they click Request permission
-          again.
+          or decline. Granted and declined requests are listed separately.
+          Each later view is counted when they request permission again.
         </p>
       </div>
 
@@ -131,9 +135,17 @@ export function MediaAccessAdmin({
         onUpdate={updateRequest}
       />
       <RequestGroup
-        title={`Granted and declined (${decided.length})`}
-        empty="No reviewed requests yet."
-        rows={decided}
+        title={`Granted (${granted.length})`}
+        empty="No granted requests yet."
+        rows={granted}
+        people={people}
+        busyEmail={busyEmail}
+        onUpdate={updateRequest}
+      />
+      <RequestGroup
+        title={`Declined (${declined.length})`}
+        empty="No declined requests yet."
+        rows={declined}
         people={people}
         busyEmail={busyEmail}
         onUpdate={updateRequest}
@@ -181,8 +193,25 @@ function RequestGroup({
                     {` · ${row.viewCount ?? 0} view${
                       (row.viewCount ?? 0) === 1 ? "" : "s"
                     }`}
-                    {row.status !== "pending" ? ` · ${row.status}` : ""}
                   </p>
+                  {row.status === "approved" && (
+                    <p className="text-xs text-emerald-800">
+                      Granted
+                      {row.approvedBy ? ` by ${row.approvedBy}` : ""}
+                      {row.approvedAt
+                        ? ` · ${new Date(row.approvedAt).toLocaleString()}`
+                        : ""}
+                    </p>
+                  )}
+                  {row.status === "denied" && (
+                    <p className="text-xs text-red-700">
+                      Declined
+                      {row.deniedBy ? ` by ${row.deniedBy}` : ""}
+                      {row.deniedAt
+                        ? ` · ${new Date(row.deniedAt).toLocaleString()}`
+                        : ""}
+                    </p>
+                  )}
                 </div>
               </div>
               <label className="mt-2 block text-sm text-stone-700">

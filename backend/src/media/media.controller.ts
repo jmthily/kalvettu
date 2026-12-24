@@ -13,6 +13,7 @@ import { MediaService } from './media.service';
 import { MediaAccessService } from './media-access.service';
 import { HistoryService } from '../history/history.service';
 import { AdminAuthGuard } from '../auth/admin-auth.guard';
+import { OptionalAuthGuard } from '../auth/optional-auth.guard';
 import { ContributorGuard } from '../common/guards/contributor.guard';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
 import { RequirePermission } from '../common/require-permission.decorator';
@@ -57,12 +58,14 @@ export class MediaController {
     return this.mediaAccess.publicStatus(profileId);
   }
 
+  @UseGuards(OptionalAuthGuard)
   @Get('public')
   listPublic(
     @Param('profileId') profileId: string,
     @Query('accessToken') accessToken?: string,
+    @CurrentUser() user?: AuthUserPayload,
   ) {
-    return this.mediaAccess.listPublicMedia(profileId, accessToken);
+    return this.mediaAccess.listPublicMedia(profileId, accessToken, user);
   }
 
   @Get('public/book')
@@ -96,15 +99,28 @@ export class MediaController {
       dto,
       user.email ?? user.sub,
     );
+    const actorEmail = user.email ?? user.sub;
+    const who = item.linkedPersonName
+      ? `${item.email} (${item.linkedPersonName})`
+      : item.email;
+    const summary =
+      dto.status === 'approved'
+        ? `Granted media access to ${who}`
+        : dto.status === 'denied'
+          ? `Declined media access for ${who}`
+          : `Linked media request for ${who}`;
     await this.history.record({
       memorialId: profileId,
-      actorEmail: user.email ?? user.sub,
-      action: dto.status === 'approved' ? 'approve' : 'update',
+      actorEmail,
+      action:
+        dto.status === 'approved'
+          ? 'approve'
+          : dto.status === 'denied'
+            ? 'decline'
+            : 'update',
       entity: 'media',
       entityId: item.mediaId,
-      summary: `${dto.status ?? 'Updated'} media access for ${item.email}${
-        item.linkedPersonName ? ` (${item.linkedPersonName})` : ''
-      }`,
+      summary,
     });
     return item;
   }

@@ -9,6 +9,7 @@ import { DynamoDbService } from '../dynamodb/dynamodb.service';
 import { PeopleService } from '../people/people.service';
 import { ProfilesService } from '../profiles/profiles.service';
 import type {
+  AuthUserPayload,
   MediaAccessRecord,
   MediaRecord,
   MediaVisitorType,
@@ -64,9 +65,16 @@ export class MediaAccessService {
   async listPublicMedia(
     profileId: string,
     accessToken?: string,
+    user?: AuthUserPayload,
   ): Promise<MediaRecord[]> {
     const profile = await this.requireProfile(profileId);
     if (!memorialMediaIsPrivate(profile.mediaVisibility)) {
+      return this.media.listPublicApproved(profileId);
+    }
+    if (
+      user &&
+      (await this.auth.canAccessMemorial(user, profileId, 'media'))
+    ) {
       return this.media.listPublicApproved(profileId);
     }
     if (!accessToken) {
@@ -119,6 +127,19 @@ export class MediaAccessService {
     if (existing?.status === 'approved') {
       return this.grantApprovedView(profileId, existing);
     }
+    if (existing?.status === 'pending') {
+      const latestPending = await this.getAccess(profileId, email);
+      if (latestPending?.status === 'approved') {
+        return this.grantApprovedView(profileId, latestPending);
+      }
+      if (latestPending?.status === 'pending') {
+        return {
+          status: 'pending',
+          message:
+            'Request sent. The family can grant or decline this request. After access is granted, click Check again and view photos.',
+        };
+      }
+    }
 
     const people = await this.people.list(profileId);
     const matched = people.find(
@@ -159,18 +180,22 @@ export class MediaAccessService {
       updatedAt: now,
     };
     await this.db.put(this.table(), record);
+    const latest = await this.getAccess(profileId, email);
+    if (latest?.status === 'approved') {
+      return this.grantApprovedView(profileId, latest);
+    }
 
     if (existing?.status === 'denied') {
       return {
         status: 'pending',
         message:
-          'Your previous request was declined. A new request is waiting for family review.',
+          'Your previous request was declined. A new request is waiting for the family to grant or decline. After access is granted, this page will open the photos. You can also click Check again and view photos.',
       };
     }
     return {
       status: 'pending',
       message:
-        'Request sent. The family will confirm your email and link you in the family tree before media can be viewed.',
+        'Request sent. The family can grant or decline this request. After access is granted, this page will open the photos. You can also click Check again and view photos.',
     };
   }
 
@@ -225,9 +250,11 @@ export class MediaAccessService {
       status: nextStatus,
       updatedAt: now,
       approvedAt:
-        nextStatus === 'approved' ? existing.approvedAt ?? now : existing.approvedAt,
+        nextStatus === 'approved' ? now : existing.approvedAt,
       approvedBy:
         nextStatus === 'approved' ? actorEmail : existing.approvedBy,
+      deniedAt: nextStatus === 'denied' ? now : existing.deniedAt,
+      deniedBy: nextStatus === 'denied' ? actorEmail : existing.deniedBy,
     };
     await this.db.put(this.table(), updated);
     return updated;

@@ -652,7 +652,7 @@ export const api = {
           accessToken ? `?accessToken=${encodeURIComponent(accessToken)}` : ""
         }`,
         {},
-        false
+        true
       ),
     listBook: (memorialId: string) =>
       apiFetch<MediaItem[]>(

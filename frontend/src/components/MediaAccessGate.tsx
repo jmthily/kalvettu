@@ -53,8 +53,13 @@ export function MediaAccessGate({
       });
       rememberMediaEmail(memorialId, trimmed);
       setMessage(result.message);
-      if (result.status === "approved" && result.items) {
-        onGranted(result.items);
+      if (result.status === "approved" || result.status === "public") {
+        const items =
+          result.items ??
+          (result.accessToken
+            ? await api.media.listPublic(memorialId, result.accessToken)
+            : null);
+        if (items) onGranted(items);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not request permission");
@@ -72,8 +77,8 @@ export function MediaAccessGate({
       <p className="text-sm text-stone-600">
         Photos, videos, and recordings are shared only after the family grants
         permission. Enter your email, then click Request permission. After you
-        are confirmed, the same button opens the media and records the view.
-        Viewing is allowed; downloading is not.
+        are confirmed, click Check again and view photos. Viewing is allowed;
+        downloading is not.
       </p>
 
       <div className="flex flex-wrap gap-2">
@@ -147,7 +152,11 @@ export function MediaAccessGate({
         disabled={busy}
         className="rounded-lg bg-maroon-700 px-4 py-2.5 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
       >
-        {busy ? "Checking…" : "Request permission"}
+        {busy
+          ? "Checking…"
+          : message
+            ? "Check again and view photos"
+            : "Request permission"}
       </button>
     </form>
   );

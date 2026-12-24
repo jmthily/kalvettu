@@ -19,6 +19,6 @@ import { PeopleModule } from '../people/people.module';
   ],
   controllers: [MediaController, MediaUploadController],
   providers: [MediaService, MediaAccessService],
-  exports: [MediaService],
+  exports: [MediaService, MediaAccessService],
 })
 export class MediaModule {}

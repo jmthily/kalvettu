@@ -128,7 +128,7 @@ export interface HistoryEntry {
   memorialId: string;
   historyId: string;
   actorEmail: string;
-  action: "create" | "update" | "delete" | "approve" | "reorder";
+  action: "create" | "update" | "delete" | "approve" | "decline" | "reorder";
   entity: "memorial" | "person" | "tribute" | "media";
   entityId?: string;
   summary: string;
@@ -261,6 +261,8 @@ export interface MediaAccessRequest {
   updatedAt: string;
   approvedAt?: string;
   approvedBy?: string;
+  deniedAt?: string;
+  deniedBy?: string;
 }
 
 export interface MediaAccessResult {

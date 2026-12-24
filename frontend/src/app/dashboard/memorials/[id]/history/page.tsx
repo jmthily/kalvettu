@@ -14,6 +14,7 @@ const ACTION_LABEL: Record<HistoryEntry["action"], string> = {
   update: "Edited",
   delete: "Deleted",
   approve: "Approved",
+  decline: "Declined",
   reorder: "Reordered",
 };
 
@@ -83,7 +84,9 @@ export default function MemorialHistoryPage() {
           >
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="rounded-full bg-maroon-50 px-2.5 py-0.5 font-medium text-maroon-700">
-                {ACTION_LABEL[entry.action] ?? entry.action}
+                {entry.summary.startsWith("Granted media access")
+                  ? "Granted"
+                  : ACTION_LABEL[entry.action] ?? entry.action}
               </span>
               <span className="capitalize text-stone-500">{entry.entity}</span>
               <span className="text-stone-400">
