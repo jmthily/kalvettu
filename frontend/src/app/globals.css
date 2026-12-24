@@ -209,6 +209,32 @@ html {
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    position: relative;
+  }
+
+  .book-print-page__folio {
+    flex-shrink: 0;
+    margin: 2mm 0 0;
+    text-align: center;
+    font-size: 8pt;
+    letter-spacing: 0.12em;
+    color: rgb(120 53 15);
+  }
+
+  .book-print-page__sheet:has(.kalvettu-full-page-image) .book-print-page__folio,
+  .book-print-page__sheet:has(.kalvettu-canvas-leaf) .book-print-page__folio {
+    position: absolute;
+    left: 50%;
+    right: auto;
+    bottom: 2.2mm;
+    width: auto;
+    margin: 0;
+    padding: 0.2mm 2.2mm;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    background: rgb(255 252 247 / 0.92);
+    z-index: 30;
+    pointer-events: none;
   }
 
   .book-print-page__sheet:has(.kalvettu-full-page-image) {
@@ -731,11 +757,18 @@ html {
 
 .book-scroll__sheet:has(.kalvettu-full-page-image) .book-scroll__folio {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0.28rem;
+  left: 50%;
+  right: auto;
+  bottom: 0.32rem;
+  width: auto;
   margin: 0;
+  padding: 0.05rem 0.45rem;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: rgb(255 252 247 / 0.92);
   pointer-events: none;
+  z-index: 30;
+  color: rgb(120 53 15);
 }
 
 /* Freeform canvas pages are the A5 leaf. Fill the sheet so the book
@@ -754,12 +787,18 @@ html {
 
 .book-scroll__sheet:has(.kalvettu-canvas-leaf) .book-scroll__folio {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0.28rem;
+  left: 50%;
+  right: auto;
+  bottom: 0.32rem;
+  width: auto;
   margin: 0;
+  padding: 0.05rem 0.45rem;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: rgb(255 252 247 / 0.92);
   pointer-events: none;
-  z-index: 3;
+  z-index: 30;
+  color: rgb(120 53 15);
 }
 
 @media print {

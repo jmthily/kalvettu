@@ -93,7 +93,7 @@ Fields on memorial / profile (when present):
 
 Cover page always comes first. Empty sections are skipped.
 
-**Admin Print tab** (`/dashboard/memorials/:id/print`): design tribute inclusion/order, save to the memorial, then open book view (`?view=book`) or print options (`?view=book&print=1`). Online book page-turn should match the printable leaf layout.
+**Admin Print tab** (`/dashboard/memorials/:id/print`): design tribute inclusion/order, save to the memorial, then open book view (`?view=book`) or print options (`?view=book&print=1`). Online book page-turn should match the printable leaf layout. Every book leaf, including சமர்ப்பணம் and other full-page canvas pages, shows a page number by default in online view and print.
 
 Kalvettu generator page editing uses the freeform A5 canvas only. Under the canvas, each page can choose a parchment and a deity: built-in frames/art, or any existing uploaded image, plus an upload for new parchment and deity images. The deity sits on the parchment. Each section keeps its own parchment and deity choice. Saved guided, parchment, and leftover canvas pages still render in the online book until that page is saved from the canvas. Image refs stay `media:<mediaId>` or static `/kalvettu/...` paths. When a page is only one large image and Fill box would crop a noticeable part of that image, the designer and book fit the whole image to the A5 leaf so the design has no empty margin and edge art such as a lamp stays visible.
 

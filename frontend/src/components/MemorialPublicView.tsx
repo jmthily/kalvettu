@@ -3132,6 +3132,7 @@ function BookMemorial({
           </header>
         )}
         {printPages.map((p) => {
+          const pageNumber = pages.findIndex((pg) => pg.id === p.id) + 1;
           const pageBg = memorial.bookConfig?.pageBackground;
           const applyPageBg =
             p.id !== "cover" &&
@@ -3186,6 +3187,9 @@ function BookMemorial({
                 )}
                 {p.render()}
               </div>
+              <p className="book-print-page__folio">
+                {String(pageNumber).padStart(2, "0")}
+              </p>
             </div>
           </article>
           );
