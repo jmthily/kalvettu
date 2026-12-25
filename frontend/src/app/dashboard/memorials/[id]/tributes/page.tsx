@@ -194,7 +194,7 @@ export default function MemorialTributesPage() {
   function renderFromWhom(t: Tribute) {
     return (
       <>
-        <p className="font-medium text-maroon-800">
+        <p className="font-bold text-maroon-800">
           Tribute from {t.name || "Anonymous"}
         </p>
         {t.relationship && (
@@ -451,7 +451,7 @@ export default function MemorialTributesPage() {
                           </div>
                         )}
                         <div className="min-w-0">
-                          <p className="break-words font-medium text-maroon-800">
+                          <p className="break-words font-bold text-maroon-800">
                             {index + 1}. Tribute from {t.name || "Anonymous"}
                           </p>
                           {t.relationship && (

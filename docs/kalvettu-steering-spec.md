@@ -51,7 +51,7 @@ Local ports (dev): frontend `:3020`, API `:3021`.
   - Print / Save as PDF (`window.print` + print CSS)
   - Book − / % / + enlarges the online leaf above the A5 reading size. Print stays one A5 leaf per page.
   - Biography flows onto following A5 leaves (`bio`, `bio-p2`, …) instead of scrolling inside one page. The life story can be edited on the Biography page or on each automatic leaf in the Kalvettu designer. Font size and X/Y from that canvas apply to every biography leaf. Each leaf is filled from the measured page box, so a smaller or larger font reflows the biography across pages. The designer lists every automatic biography leaf so each page can be opened and edited, and Preview can turn through every biography book page.
-  - Memories & Tributes paginate onto A5 leaves, including continuation pages and shared pages. The designer lists every automatic tribute leaf with the same text, images, and recordings as the book. Click a leaf to open that tribute’s layout, and a smaller or larger font or column count can reflow the tribute leaves.
+  - Memories & Tributes paginate onto A5 leaves, including continuation pages and shared pages. The designer lists every automatic tribute leaf with the same text, images, and recordings as the book. Every tribute leaf uses the same heading, body, column, and page formatting from Defaults, and the “Tribute from” heading is bold. Click a leaf to change that tribute’s displayed name and background. A smaller or larger default font or column count can reflow the tribute leaves.
   - Hymn, memorial profile, and other designed leaves keep their words inside the A5 frame, above the page number.
 
 ### 3.2 Navigation
@@ -193,7 +193,7 @@ Use `TributeContent`:
 - Show labelled players: “Voice message” / “Video message”
 - Each tribute on the classic wall and Review Tributes has its own **Text − / % / +** size control. Book view keeps the toolbar control, stored per tribute leaf.
 
-Kalvettu designer Memories & Tributes lists every included tribute leaf, with tribute images shown on the A5 preview. Each preview fits the leaf the same way as book view, including shared pages. Click a leaf to open that tribute’s layout.
+Kalvettu designer Memories & Tributes lists every included tribute leaf, with tribute images shown on the A5 preview. Each preview fits the leaf the same way as book view, including shared pages. Every tribute leaf uses the same heading, body, column, and page formatting, and the “Tribute from” heading is bold. A tribute can still keep its own displayed name and background picture. Click a leaf to open that tribute’s layout.
 
 If Review Tributes shows no player:
 

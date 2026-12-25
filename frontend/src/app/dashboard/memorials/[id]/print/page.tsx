@@ -2213,8 +2213,8 @@ export default function MemorialKalvettuPage() {
               Defaults for every tribute page
             </p>
             <p className="text-[11px] text-stone-500">
-              Applied unless a tribute overrides them. Smaller fonts and more
-              columns help keep long messages on one page.
+              Applied to every tribute page. Headings are bold. Smaller fonts
+              and more columns help keep long messages on one page.
             </p>
             <TributeBookStyleEditor
               value={tributesBook.defaults ?? {}}
@@ -2451,6 +2451,7 @@ export default function MemorialKalvettuPage() {
                             ? tributePreviewPart
                             : 1
                         }
+                        sharedFormatting
                         onChange={(next) => {
                           setTributesBook((prev) => ({
                             ...prev,

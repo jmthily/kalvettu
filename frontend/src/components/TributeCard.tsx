@@ -154,7 +154,7 @@ export function TributeCard({
     if (!fromName) return null;
     if (fromLayout === "nameOnly") {
       return (
-        <p className="break-words font-medium text-maroon-800" style={fromStyle}>
+        <p className="break-words font-bold text-maroon-800" style={fromStyle}>
           {fromName}
         </p>
       );
@@ -162,13 +162,13 @@ export function TributeCard({
     if (fromLayout === "stack") {
       return (
         <div style={fromStyle}>
-          <p className="break-words font-medium text-maroon-800">Tribute from</p>
-          <p className="break-words font-medium text-maroon-800">{fromName}</p>
+          <p className="break-words font-bold text-maroon-800">Tribute from</p>
+          <p className="break-words font-bold text-maroon-800">{fromName}</p>
         </div>
       );
     }
     return (
-      <p className="break-words font-medium text-maroon-800" style={fromStyle}>
+      <p className="break-words font-bold text-maroon-800" style={fromStyle}>
         Tribute from {fromName}
       </p>
     );
@@ -246,7 +246,7 @@ export function TributeCard({
             <>
               {isContinuation ? (
                 <div className="mb-2 flex items-center justify-between gap-2 border-b border-stone-200/70 pb-1.5 text-xs text-stone-500">
-                  <span className="truncate font-medium text-maroon-800">
+                  <span className="truncate font-bold text-maroon-800">
                     {fromName ? `Continued · ${fromName}` : "Continued"}
                   </span>
                   <span className="shrink-0 text-[11px] text-stone-400">

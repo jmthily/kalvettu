@@ -4,7 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { NumberStepper } from "@/components/NumberStepper";
 import { TributeBookLeafPreview } from "@/components/TributeBookLeafPreview";
 import { splitTributeForBook, type TributeBookLeaf } from "@/lib/book-tributes";
-import type { TributeBookPageStyle } from "@/lib/kalvettu-book-config";
+import {
+  applySharedTributeFormatting,
+  type TributeBookPageStyle,
+} from "@/lib/kalvettu-book-config";
 import type { MediaItem, Tribute } from "@/lib/types";
 
 /** Compact controls + live A5 preview for tribute leaves in Print Kalvettu. */
@@ -20,6 +23,7 @@ export function TributeBookStyleEditor({
   pageTributes,
   styleForTribute,
   previewPart,
+  sharedFormatting = false,
 }: {
   value: TributeBookPageStyle;
   onChange: (next: TributeBookPageStyle) => void;
@@ -40,6 +44,11 @@ export function TributeBookStyleEditor({
   styleForTribute?: (tributeId: string) => TributeBookPageStyle;
   /** When set, open the matching continuation page of a 2-page tribute. */
   previewPart?: 1 | 2;
+  /**
+   * Per-tribute editor: keep name and background editable, and use the
+   * shared defaults for heading, body, columns, and page layout.
+   */
+  sharedFormatting?: boolean;
 }) {
   const [showPreview, setShowPreview] = useState(true);
   const [previewPage, setPreviewPage] = useState<1 | 2>(1);
@@ -55,8 +64,11 @@ export function TributeBookStyleEditor({
   }, [previewPart, tribute?.tributeId]);
 
   const mergedStyle: TributeBookPageStyle = useMemo(
-    () => ({ ...(baseStyle ?? {}), ...value }),
-    [baseStyle, value]
+    () =>
+      sharedFormatting
+        ? applySharedTributeFormatting(baseStyle, value)
+        : { ...(baseStyle ?? {}), ...value },
+    [baseStyle, value, sharedFormatting]
   );
 
   const leafTributes = useMemo(() => {
@@ -96,6 +108,12 @@ export function TributeBookStyleEditor({
 
   function styleOnLeaf(t: Tribute): TributeBookPageStyle {
     if (tribute && t.tributeId === tribute.tributeId) return mergedStyle;
+    if (sharedFormatting) {
+      return applySharedTributeFormatting(
+        baseStyle,
+        styleForTribute?.(t.tributeId)
+      );
+    }
     return {
       ...(baseStyle ?? {}),
       ...(styleForTribute?.(t.tributeId) ?? {}),
@@ -124,6 +142,13 @@ export function TributeBookStyleEditor({
             className="mt-0.5 w-full rounded border border-stone-300 px-2 py-1.5 text-xs"
           />
         </label>
+        {sharedFormatting ? (
+          <p className="text-[10px] leading-snug text-stone-500">
+            Heading, body text, columns, and pages follow Defaults for every
+            tribute page. The heading is bold.
+          </p>
+        ) : (
+          <>
         <div className="grid gap-2 sm:grid-cols-3">
           <label className="flex flex-col gap-0.5">
             <span className="text-[10px] text-stone-500">From layout</span>
@@ -202,8 +227,12 @@ export function TributeBookStyleEditor({
         <p className="text-[10px] text-stone-400">
           X: − left / + right · Y: − up / + down
         </p>
+          </>
+        )}
       </div>
 
+      {!sharedFormatting && (
+        <>
       <div className="space-y-1.5 rounded border border-stone-100 bg-stone-50/80 p-2">
         <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-stone-700">
           <input
@@ -376,6 +405,8 @@ export function TributeBookStyleEditor({
           </label>
         </div>
       </div>
+        </>
+      )}
 
       <div className="space-y-1.5 border-t border-stone-100 pt-2">
         <p className="text-[10px] font-medium text-stone-600">

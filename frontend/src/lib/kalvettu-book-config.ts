@@ -788,14 +788,54 @@ export interface TributesBookConfig {
   sharedPages?: string[][];
 }
 
+/** Text layout shared by every tribute leaf. Name and background can still differ. */
+const TRIBUTE_SHARED_FORMAT_KEYS = [
+  "fromLayout",
+  "fromFontSize",
+  "fromAlign",
+  "fromOffsetX",
+  "fromOffsetY",
+  "showMeta",
+  "showRelationship",
+  "showLocation",
+  "showDate",
+  "metaLayout",
+  "metaFontSize",
+  "metaOffsetX",
+  "metaOffsetY",
+  "fontSize",
+  "bodyOffsetX",
+  "bodyOffsetY",
+  "columns",
+  "pageMode",
+] as const satisfies readonly (keyof TributeBookPageStyle)[];
+
+export function applySharedTributeFormatting(
+  defaults: TributeBookPageStyle | undefined,
+  override: TributeBookPageStyle | undefined
+): TributeBookPageStyle {
+  const merged: TributeBookPageStyle = {
+    ...(defaults ?? {}),
+    ...(override ?? {}),
+  };
+  for (const key of TRIBUTE_SHARED_FORMAT_KEYS) {
+    if (defaults && defaults[key] !== undefined) {
+      merged[key] = defaults[key] as never;
+    } else {
+      delete merged[key];
+    }
+  }
+  return merged;
+}
+
 export function resolveTributeBookStyle(
   cfg: TributesBookConfig | null | undefined,
   tributeId: string
 ): TributeBookPageStyle {
-  return {
-    ...(cfg?.defaults ?? {}),
-    ...(cfg?.byTributeId?.[tributeId] ?? {}),
-  };
+  return applySharedTributeFormatting(
+    cfg?.defaults,
+    cfg?.byTributeId?.[tributeId]
+  );
 }
 
 /**
