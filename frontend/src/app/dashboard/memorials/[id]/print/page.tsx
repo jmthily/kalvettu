@@ -5,6 +5,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { useParams, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
+import { BiographyBody } from "@/components/BiographyBody";
+import { splitBiographyForBook } from "@/lib/book-biography";
+import { combinedBiographyHtml } from "@/lib/tribute-html";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { PlanUpgradeBanner } from "@/components/PlanUpgradeBanner";
@@ -121,6 +124,7 @@ export default function MemorialKalvettuPage() {
   // Book chapters & structured config
   const [samarpanam, setSamarpanam] = useState("");
   const [biography, setBiography] = useState("");
+  const [biographyHtml, setBiographyHtml] = useState("");
   const [mudivurai, setMudivurai] = useState("");
   const [frontCover, setFrontCover] = useState<BookCoverDesign | null>(null);
   const [pageBackground, setPageBackground] = useState<BookPageBackgroundConfig>({});
@@ -226,6 +230,11 @@ export default function MemorialKalvettuPage() {
         setVisibility(cfg.visibility ?? {});
         setSectionStyles(cfg.sectionStyles ?? {});
         setSamarpanam(m.bookSamarpanam ?? "");
+        const nextBiographyHtml = combinedBiographyHtml(
+          m.biography,
+          m.lifeHistory
+        );
+        setBiographyHtml(nextBiographyHtml);
         setBiography(
           [m.biography, m.lifeHistory]
             .map((part) =>
@@ -782,6 +791,21 @@ export default function MemorialKalvettuPage() {
       </div>
     );
   }
+
+  const biographyStyle = styleOf("biography");
+  const biographyBookChunks = splitBiographyForBook(
+    biographyHtml || biography,
+    biographyStyle
+  );
+  const biographyFirstChunk = biographyBookChunks[0] ?? "";
+  const biographyCanvasText = biographyFirstChunk
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const biographyHeading =
+    biographyStyle.headingText !== undefined
+      ? biographyStyle.headingText
+      : "Biography";
 
   return (
     <div
@@ -1811,12 +1835,32 @@ export default function MemorialKalvettuPage() {
         <KalvettuSectionEditor
           title="5. Biography / Life Story"
           pageHeading="Biography"
-          subtitle="Life story — appears before Memories & Tributes. Text is edited on the biography page."
+          subtitle="Life story — appears before Memories & Tributes. A long biography continues on the next book pages automatically. Text is edited on the biography page."
           editKey="biography"
           workspacePath={workspacePath}
           largeWorkspace={editFocus === "biography"}
           placeholder="Write the biography…"
           value={biography}
+          canvasText={
+            biographyBookChunks.length > 1
+              ? biographyCanvasText || biography
+              : undefined
+          }
+          previewContent={
+            biographyBookChunks.length > 1 ? (
+              <div className="kalvettu-biography-leaf min-h-0 overflow-hidden">
+                {biographyHeading.trim() ? (
+                  <h2 className="mb-4 text-center font-serif text-xl text-maroon-800 sm:mb-5 sm:text-2xl">
+                    {biographyHeading}
+                  </h2>
+                ) : null}
+                <BiographyBody
+                  content={biographyFirstChunk}
+                  emptyLabel=""
+                />
+              </div>
+            ) : undefined
+          }
           style={styleOf("biography")}
           visible={isVis("biography")}
           lang="en"
@@ -1827,7 +1871,7 @@ export default function MemorialKalvettuPage() {
           onUploadImage={uploadKalvettuImage}
           rows={6}
           readOnlyText
-          readOnlyNote="Biography text is edited on the biography page. Here you can toggle visibility in the book, style the page, or add a section image."
+          readOnlyNote="Biography text is edited on the biography page. The canvas and Preview show the first book page; remaining text continues on the following A5 pages. Extra pages after that are optional designed leaves."
           onToggleVisible={(v) => setVis("biography", v)}
           onChangeText={() => {}}
           onChangeStyle={(next) => setStyleOf("biography", next)}

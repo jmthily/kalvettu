@@ -24,7 +24,15 @@ import {
 import { MediaGallery } from "@/components/MediaGallery";
 import { MediaAccessGate } from "@/components/MediaAccessGate";
 import { memorialMediaIsPrivate } from "@/lib/media-access";
-import { biographyPlainText, isHtmlContent } from "@/lib/tribute-html";
+import {
+  biographyPlainText,
+  combinedBiographyHtml,
+} from "@/lib/tribute-html";
+import {
+  biographyBookPageId,
+  isBiographyBookPage,
+  splitBiographyForBook,
+} from "@/lib/book-biography";
 import { SiteHeader, SiteFooter } from "@/components/home/HomeChrome";
 import { SectionTitle } from "@/components/SectionTitle";
 import { BiographyBody } from "@/components/BiographyBody";
@@ -2065,14 +2073,13 @@ function BookMemorial({
         case "biography": {
           const bioHtml = memorial.biography?.trim() ?? "";
           const lifeHtml = memorial.lifeHistory?.trim() ?? "";
+          const bioCombined = combinedBiographyHtml(bioHtml, lifeHtml).trim();
           const bioText = [
             biographyPlainText(bioHtml),
             biographyPlainText(lifeHtml),
           ]
             .filter(Boolean)
             .join("\n\n");
-          const bioIsRich =
-            isHtmlContent(bioHtml) || isHtmlContent(lifeHtml);
           const bioStyle = styleOfSection("biography");
           if (
             isSectionVisible(bookCfg, "biography") &&
@@ -2082,43 +2089,47 @@ function BookMemorial({
               bioStyle?.imageRef ||
               sectionCanvasShouldRender(bioStyle))
           ) {
-            result.push({
-              id: "bio",
-              title: resolvedTitle("Biography", bioStyle),
-              hideHeader: shouldHideHeader(bioStyle),
-              pageFrame: frameFor(bioStyle),
-              render: () =>
-                hasCustomStyle(bioStyle) ? (
-                  <KalvettuSectionPageView
-                    heading="Biography"
-                    text={bioText}
-                    style={bioStyle}
-                    lang="en"
-                    coverTopUrl={coverImageUrl}
-                    coverBottomUrl={coverBottomImageUrl}
-                    media={coverPhotos}
-                    showHeading={false}
-                  />
-                ) : (
-                  <div className="space-y-4">
-                    {bioHtml &&
-                      (bioIsRich ? (
-                        <BiographyBody content={bioHtml} emptyLabel="" />
-                      ) : (
-                        <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
-                          {bioHtml}
-                        </p>
-                      ))}
-                    {lifeHtml &&
-                      (bioIsRich ? (
-                        <BiographyBody content={lifeHtml} emptyLabel="" />
-                      ) : (
-                        <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
-                          {lifeHtml}
-                        </p>
-                      ))}
-                  </div>
-                ),
+            const chunks = splitBiographyForBook(
+              bioCombined || bioText,
+              bioStyle
+            );
+            const multiPage = chunks.length > 1;
+            const baseTitle = resolvedTitle("Biography", bioStyle);
+            chunks.forEach((chunk, chunkIdx) => {
+              const pageTitle =
+                chunkIdx === 0 ? baseTitle : `${baseTitle} (${chunkIdx + 1})`;
+              const useDesignedLeaf =
+                chunkIdx === 0 &&
+                !multiPage &&
+                hasCustomStyle(bioStyle);
+              result.push({
+                id: biographyBookPageId(chunkIdx),
+                title: pageTitle,
+                hideHeader: useDesignedLeaf
+                  ? shouldHideHeader(bioStyle)
+                  : false,
+                pageFrame: frameFor(bioStyle),
+                render: () =>
+                  useDesignedLeaf ? (
+                    <KalvettuSectionPageView
+                      heading="Biography"
+                      text={biographyPlainText(chunk) || bioText}
+                      style={bioStyle}
+                      lang="en"
+                      coverTopUrl={coverImageUrl}
+                      coverBottomUrl={coverBottomImageUrl}
+                      media={coverPhotos}
+                      showHeading={false}
+                    />
+                  ) : (
+                    <div className="kalvettu-biography-leaf min-h-0 overflow-hidden">
+                      <BiographyBody
+                        content={chunk}
+                        emptyLabel=""
+                      />
+                    </div>
+                  ),
+              });
             });
           }
           if (isSectionVisible(bookCfg, "biography")) {
@@ -3061,7 +3072,11 @@ function BookMemorial({
               current.id === "back-cover"
                 ? " book-scroll__page--cover"
                 : ""
-            }${current.id.startsWith("tribute-") ? " book-scroll__page--tribute" : ""}`}
+            }${current.id.startsWith("tribute-") ? " book-scroll__page--tribute" : ""}${
+              isBiographyBookPage(current.id)
+                ? " book-scroll__page--biography"
+                : ""
+            }`}
           >
             <div
               className={`book-scroll__sheet kalvettu-sheet relative overflow-hidden kalvettu-page-frame kalvettu-page-frame--${

@@ -974,6 +974,9 @@ export function pageNumberPositionForBookPage(
     const page = cfg.customPages?.find((item) => item.id === id);
     return pageNumberPositionFromStyle(page?.style);
   }
+  if (pageId === "bio" || /^bio-p\d+$/.test(pageId)) {
+    return pageNumberPositionFromStyle(cfg.sectionStyles?.biography);
+  }
   if (pageId.startsWith("extra-")) {
     const rest = pageId.slice("extra-".length);
     const keys = Object.keys(cfg.sectionExtraPages ?? {}).sort(

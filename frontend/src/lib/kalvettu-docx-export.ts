@@ -878,7 +878,10 @@ export function buildKalvettuDocxSections(
       continue;
     }
 
-    if (pageId === "bio") {
+    if (pageId === "bio" || /^bio-p\d+$/.test(pageId)) {
+      if (sections.some((section) => section.id === "bio" || /^bio-p\d+$/.test(section.id))) {
+        continue;
+      }
       const style = bookCfg.sectionStyles?.biography;
       const bioParts = [memorial.biography?.trim(), memorial.lifeHistory?.trim()].filter(
         Boolean
@@ -890,7 +893,7 @@ export function buildKalvettuDocxSections(
         bioExport.plain = stripHtml(bio) || undefined;
       }
       sections.push({
-        id: pageId,
+        id: "bio",
         title: sectionHeading("Biography", style),
         ...bioExport,
       });

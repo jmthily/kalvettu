@@ -667,6 +667,12 @@ html {
   overflow: hidden;
 }
 
+.book-scroll__page--biography .book-scroll__body,
+.book-scroll__sheet:has(.kalvettu-biography-leaf) .book-scroll__body {
+  overflow: hidden;
+  padding-bottom: 0.35rem;
+}
+
 .book-scroll__folio {
   flex-shrink: 0;
   margin: 0.5rem 0 0;

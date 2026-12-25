@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import DOMPurify from "dompurify";
 import {
   ORNATE_PARCHMENT_NEUTRAL,
@@ -665,6 +665,8 @@ export function KalvettuSectionEditor({
   largeWorkspace = false,
   preserveArtworkAspect = false,
   previewFolio,
+  canvasText,
+  previewContent,
 }: {
   title: string;
   pageHeading: string;
@@ -706,6 +708,10 @@ export function KalvettuSectionEditor({
   /** Profile page: keep portrait proportions in the canvas and preview. */
   preserveArtworkAspect?: boolean;
   previewFolio?: string;
+  /** Optional first-leaf text when the book paginates a long section. */
+  canvasText?: string;
+  /** Optional A5 preview body that matches the online book leaf. */
+  previewContent?: ReactNode;
 }) {
   const hasContent = Boolean(
     value.trim() ||
@@ -727,15 +733,16 @@ export function KalvettuSectionEditor({
 
   const editorHeading =
     style.headingText !== undefined ? style.headingText : pageHeading;
+  const canvasBody = canvasText ?? value;
   const editorCanvas = buildSectionCanvasForEditor({
     heading: editorHeading,
-    text: value,
+    text: canvasBody,
     style,
     lang,
   });
   const defaultCanvas = buildSectionDefaultCanvas({
     heading: pageHeading,
-    text: value,
+    text: canvasBody,
     style,
     lang,
   });
@@ -868,10 +875,11 @@ export function KalvettuSectionEditor({
             pageFrame={style.pageFrame ?? bookPageFrame ?? "classic"}
             previewFolio={previewFolio}
             previewContent={
-              sectionCanvasShouldRender(style) ? undefined : (
+              previewContent ??
+              (sectionCanvasShouldRender(style) ? undefined : (
                 <KalvettuSectionPageView
                   heading={editorHeading}
-                  text={value}
+                  text={canvasBody}
                   style={style}
                   lang={lang}
                   coverTopUrl={coverTopUrl}
@@ -881,7 +889,7 @@ export function KalvettuSectionEditor({
                   pageFrame={style.pageFrame ?? bookPageFrame ?? "classic"}
                   preserveArtworkAspect={preserveArtworkAspect}
                 />
-              )
+              ))
             }
             onChange={persistCanvas}
           />
