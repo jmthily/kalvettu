@@ -12,6 +12,7 @@ import {
   type ThothiramKey,
   type ThothiramSectionData,
 } from "@/lib/kalvettu-book-config";
+import { DEFAULT_SKANDA_SASHTI_KAVASAM } from "@/lib/skanda-sashti-kavasam-text";
 
 export type HymnDefaultPage = {
   text: string;
@@ -102,27 +103,10 @@ const SAKALAKALAVALLI = `வெண்தாமரைக் கன்றி ந�
 சரஸ்வதி தேவி தாள் பணிவோம்.`;
 
 /**
- * Skanda Sashti Kavasam (Devaraya Swamigal) — opening & well-known verses.
- * Full kavasam is long; families can paste the complete text across pages.
+ * Skanda Sashti Kavasam (Devaraya Swamigal) — full hymn.
+ * The book paginates this text onto A5 leaves automatically.
  */
-const SKANDA_SASHTI_P1 = `துயில் எழுந்தருளாயோ சண்முகா சூரபத்மன்
-சொல்லி அழித்தருள் தாரகனைக் கொன்றருளும்
-கயிலை மலை வாழும் கந்தா கடம்பா
-கருணைக்கடல் என்னும் கடலாழி வேலாயுதனே.
-
-அமரர் இடர் தீர அமரம் புரிந்த
-குமரேசன் வேலென்றே கூறினால்
-அவனருள் பெறுவது கண்டேன் அடியேன்.`;
-
-const SKANDA_SASHTI_P2 = `சாஷ்டாங்கமாக வணங்கித் துதிப்பேன்
-சண்முகனே உன் புகழ் சொல்லுவேன்
-காஷ்டம் எல்லாம் களைந்தருள்வாய்
-கந்தா உன் காவல் தா என்றழைப்பேன்.
-
-என் செவிகளில் உன் நாமம் ஒலிக்கட்டும்
-என் நாவில் உன் மந்திரம் நிற்கட்டும்
-என் நெஞ்சில் உன் திருவுருவம் விளங்கட்டும்
-ஸ்கந்தா சரணம் சரணம் சரணம்.`;
+const SKANDA_SASHTI_FULL = DEFAULT_SKANDA_SASHTI_KAVASAM;
 
 export const THOTHIRAM_HYMN_DEFAULTS: Record<ThothiramKey, HymnDefault> = {
   vinayagarThuthi: {
@@ -210,24 +194,12 @@ export const THOTHIRAM_HYMN_DEFAULTS: Record<ThothiramKey, HymnDefault> = {
   skanthaSashtiKavasam: {
     pages: [
       {
-        text: SKANDA_SASHTI_P1,
+        text: SKANDA_SASHTI_FULL,
         layoutMode: "parchment",
-        pageTemplateRef: ORNATE_PARCHMENT_NEUTRAL,
-        deityOverlayRef: "/kalvettu/deities/murugan-vel.svg",
-        deityOverlayPlacement: "aboveBanner",
+        pageTemplateRef: "/kalvettu/frames/skanda-sashti-ready.jpg",
         headingText: "ஸ்கந்த சஷ்டி கவசம்",
-        align: "center",
-        fontSize: 13,
-      },
-      {
-        text: SKANDA_SASHTI_P2,
-        layoutMode: "parchment",
-        pageTemplateRef: ORNATE_PARCHMENT_NEUTRAL,
-        deityOverlayRef: "/kalvettu/deities/murugan-vel.svg",
-        deityOverlayPlacement: "aboveBanner",
-        headingText: "ஸ்கந்த சஷ்டி கவசம்",
-        align: "center",
-        fontSize: 13,
+        align: "left",
+        fontSize: 12,
       },
     ],
   },

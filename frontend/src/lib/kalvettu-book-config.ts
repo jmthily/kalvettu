@@ -507,6 +507,11 @@ export interface SectionPageStyle {
   deityOverlayTopPct?: number;
   /** When `useCustom` is true, renders full draggable A5 canvas instead of simple flow layout. */
   customCanvas?: BookCoverDesign;
+  /**
+   * Skanda Sashti Kavasam: the hymn is stored as one flowing text and the book
+   * paginates it automatically.
+   */
+  kavasamFlow?: boolean;
   /** Page number placement for this leaf. Default bottom. */
   pageNumberPosition?: PageNumberPosition;
   /** When false, hide the page number on this leaf. Default true. */
@@ -1032,7 +1037,9 @@ function folioStyleForBookPage(
     };
   }
   if (pageId.startsWith("thothiram-")) {
-    const rest = pageId.slice("thothiram-".length);
+    const rest = pageId
+      .slice("thothiram-".length)
+      .replace(/-flow-\d+$/, "");
     const contAt = rest.indexOf("-cont-");
     if (contAt >= 0) {
       const key = rest.slice(0, contAt) as ThothiramKey;
@@ -1439,7 +1446,7 @@ export const THOTHIRAM_SECTIONS: {
     code: "4.7",
     title: "ஸ்கந்த சஷ்டி கவசம் (Skanda Sashti Kavasam)",
     tamilTitle: "ஸ்கந்த சஷ்டி கவசம்",
-    subtitle: "Devaraya Swamigal's protective hymn to Lord Murugan — default text included (2 pages).",
+    subtitle: "Devaraya Swamigal's protective hymn to Lord Murugan — the full kavasam paginates onto A5 leaves automatically.",
     defaultDeity: "/kalvettu/deities/murugan-vel.svg",
     placeholder: "துயில் எழுந்தருளாயோ சண்முகா…",
   },

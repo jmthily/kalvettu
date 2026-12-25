@@ -84,6 +84,11 @@ import {
   poolCategoriesForThothiramKey,
 } from "@/lib/hymn-library";
 import { KalvettuSectionEditor } from "@/components/KalvettuSectionDesigner";
+import { KavasamSectionEditor } from "@/components/KavasamSectionEditor";
+import {
+  collectKavasamImageRef,
+  collectKavasamText,
+} from "@/lib/book-kavasam";
 import { KalvettuProfileTemplateEditor } from "@/components/KalvettuProfileTemplate";
 import { KalvettuPageNumberControls } from "@/components/KalvettuPageNumberControls";
 
@@ -1714,6 +1719,60 @@ export default function MemorialKalvettuPage() {
                 data?.imagePosition ??
                 "top",
             };
+            if (sec.key === "skanthaSashtiKavasam") {
+              const kavasamImage =
+                resolveCoverImageSrc(collectKavasamImageRef(data), {
+                  media: allMedia,
+                }) ?? collectKavasamImageRef(data);
+              return (
+                <div key={sec.key} className="space-y-2">
+                  <KavasamSectionEditor
+                    data={data}
+                    visible={isVis(secId)}
+                    imageUrl={kavasamImage}
+                    media={allMedia}
+                    memorialId={id}
+                    memorialName={memorial?.fullName}
+                    defaultText={
+                      THOTHIRAM_HYMN_DEFAULTS[sec.key]?.pages[0]?.text ?? ""
+                    }
+                    onToggleVisible={(v) => setVis(secId, v)}
+                    onApplyDefault={() => {
+                      const built = buildThothiramSectionFromDefaults(sec.key);
+                      updateThothiram(sec.key, {
+                        ...built,
+                        formatting: {
+                          ...(built.formatting ?? {}),
+                          kavasamFlow: true,
+                        },
+                      });
+                    }}
+                    onChangeText={(text) => {
+                      updateThothiram(sec.key, {
+                        text,
+                        continuationPages: [],
+                        formatting: {
+                          ...(data?.formatting ?? {}),
+                          kavasamFlow: true,
+                          customCanvas: data?.formatting?.customCanvas
+                            ? {
+                                ...data.formatting.customCanvas,
+                                useCustom: false,
+                              }
+                            : data?.formatting?.customCanvas,
+                        },
+                      });
+                    }}
+                  />
+                  <SectionSaveBar
+                    onSave={handleSave}
+                    saving={saving}
+                    dirty={dirty}
+                    label={`Save ${sec.code}`}
+                  />
+                </div>
+              );
+            }
             return (
               <div key={sec.key} className="space-y-2">
                 <KalvettuSectionEditor

@@ -39,7 +39,14 @@ import {
   isBiographyBookPage,
 } from "@/lib/book-biography";
 import { useBiographyBookChunks } from "@/hooks/useBiographyBookChunks";
+import { useKavasamBookChunks } from "@/hooks/useKavasamBookChunks";
 import { useTributeBookMeasureTick } from "@/hooks/useTributeBookMeasureTick";
+import { KavasamBookLeaf } from "@/components/KavasamBookLeaf";
+import {
+  collectKavasamImageRef,
+  collectKavasamText,
+  kavasamBookPageId,
+} from "@/lib/book-kavasam";
 import { SiteHeader, SiteFooter } from "@/components/home/HomeChrome";
 import { SectionTitle } from "@/components/SectionTitle";
 import { BiographyBody } from "@/components/BiographyBody";
@@ -1251,6 +1258,19 @@ function BookMemorial({
     pageFrame: biographyStyle?.pageFrame ?? memorial.bookConfig?.pageFrame,
   });
   const tributeMeasureTick = useTributeBookMeasureTick();
+  const kavasamSection = mergeEmptyThothiramWithDefaults(
+    memorial.bookConfig?.thothiram ?? {},
+    {
+      panchapuranam: memorial.bookPanchapuranam ?? undefined,
+      sivapuranam: memorial.bookSivapuranam ?? undefined,
+    }
+  ).skanthaSashtiKavasam;
+  const kavasamText = collectKavasamText(kavasamSection);
+  const kavasamImageUrl =
+    resolveCoverImageSrc(collectKavasamImageRef(kavasamSection), {
+      media: coverPhotos,
+    }) ?? collectKavasamImageRef(kavasamSection);
+  const kavasamChunks = useKavasamBookChunks(kavasamText, kavasamImageUrl);
 
   const pages = useMemo<BookPage[]>(() => {
     const photoMode = memorial.bookPhotoMode ?? "all";
@@ -1929,6 +1949,30 @@ function BookMemorial({
                 sectionCanvasShouldRender(mergedStyle)
             );
 
+            if (hymnVisible && sec.key === "skanthaSashtiKavasam") {
+              const chunks =
+                kavasamChunks.length > 0 ? kavasamChunks : [kavasamText];
+              chunks.forEach((chunk, chunkIdx) => {
+                result.push({
+                  id: kavasamBookPageId(chunkIdx),
+                  title:
+                    chunkIdx === 0
+                      ? sec.tamilTitle
+                      : `${sec.tamilTitle} (${chunkIdx + 1})`,
+                  hideHeader: true,
+                  pageFrame: frameFor(mergedStyle),
+                  render: () => (
+                    <KavasamBookLeaf
+                      text={chunk}
+                      imageUrl={kavasamImageUrl}
+                    />
+                  ),
+                });
+              });
+              pushCustomPages(`after-thothiram.${sec.key}`);
+              continue;
+            }
+
             if (hymnVisible && hasHymnContent) {
               result.push({
                 id: `thothiram-${sec.key}`,
@@ -2327,6 +2371,9 @@ function BookMemorial({
     videos,
     biographyChunks,
     tributeMeasureTick,
+    kavasamChunks,
+    kavasamText,
+    kavasamImageUrl,
   ]);
 
   const [page, setPage] = useState(0);

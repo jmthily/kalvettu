@@ -26,6 +26,10 @@ import {
 } from "@/lib/kalvettu-book-config";
 import { mergeEmptyThothiramWithDefaults } from "@/lib/kalvettu-hymn-defaults";
 import {
+  collectKavasamText,
+  isKavasamBookPage,
+} from "@/lib/book-kavasam";
+import {
   orderBookTributes,
   splitTributeForBook,
 } from "@/lib/book-tributes";
@@ -828,6 +832,17 @@ export function buildKalvettuDocxSections(
         plain: lines.join("\n\n"),
         imageUrls:
           portraitUrl && isHttpUrl(portraitUrl) ? [portraitUrl] : undefined,
+      });
+      continue;
+    }
+
+    if (isKavasamBookPage(pageId)) {
+      if (pageId !== "thothiram-skanthaSashtiKavasam") continue;
+      const saved = thothiramCfg.skanthaSashtiKavasam;
+      sections.push({
+        id: pageId,
+        title: "ஸ்கந்த சஷ்டி கவசம்",
+        plain: collectKavasamText(saved),
       });
       continue;
     }

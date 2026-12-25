@@ -293,6 +293,10 @@ html {
     transform-origin: top center;
   }
 
+  .book-print-page__sheet:has(.kalvettu-kavasam-leaf) .book-print-page__fit {
+    height: 100%;
+  }
+
   .book-print-page--family {
     width: auto;
     height: auto;
