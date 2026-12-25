@@ -1264,6 +1264,8 @@ export default function MemorialKalvettuPage() {
               setFrontCover(next);
               markDirty();
             }}
+            pageFrame={pageFrame}
+            previewFolio="01"
           />
           <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
           </>
@@ -1450,6 +1452,7 @@ export default function MemorialKalvettuPage() {
                 memorial={memorial}
                 media={allMedia}
                 innerCover={innerCover}
+                pageFrame={pageFrame}
                 dates={{
                   birth: memorial.dateOfBirth
                     ? formatDate(memorial.dateOfBirth)
@@ -1493,6 +1496,8 @@ export default function MemorialKalvettuPage() {
                 rows={5}
                 startExpanded
                 hideChrome
+                preserveArtworkAspect
+                previewFolio="03"
                 onToggleVisible={(v) => setVis("innerCover", v)}
                 onChangeText={(v) => {
                   setInnerCover((p) => ({
@@ -2792,11 +2797,12 @@ export default function MemorialKalvettuPage() {
           onUploadImage={uploadKalvettuImage}
           visible={isVis("backCover")}
           onToggleVisible={(v) => setVis("backCover", v)}
-          onChange={(next) => {
-            setBackCover(next);
-            markDirty();
-          }}
-        />
+            onChange={(next) => {
+              setBackCover(next);
+              markDirty();
+            }}
+            pageFrame={pageFrame}
+          />
         <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </>
         )}

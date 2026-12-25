@@ -681,8 +681,34 @@ html {
   margin: 0 0 0.4rem;
 }
 
-.book-scroll__page:has(.kalvettu-profile-leaf) .book-scroll__body {
+.book-scroll__page:has(.kalvettu-profile-leaf) .book-scroll__body,
+.book-scroll__sheet:has(.kalvettu-profile-leaf) .book-scroll__body {
   overflow: hidden;
+}
+
+.book-scroll__sheet:has(.kalvettu-profile-leaf) {
+  padding: 0;
+}
+
+.book-scroll__sheet:has(.kalvettu-profile-leaf) .book-scroll__folio {
+  position: absolute;
+  left: 50%;
+  right: auto;
+  bottom: 0.32rem;
+  width: auto;
+  margin: 0;
+  padding: 0.05rem 0.45rem;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: rgb(255 252 247 / 0.92);
+  pointer-events: none;
+  z-index: 30;
+  color: rgb(120 53 15);
+}
+
+.book-scroll__sheet:has(.kalvettu-profile-leaf) .book-scroll__folio--top {
+  top: 0.32rem;
+  bottom: auto;
 }
 
 .kalvettu-profile-leaf {

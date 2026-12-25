@@ -121,6 +121,7 @@ export function KalvettuSectionPageView({
   showHeading = true,
   fitFrame = false,
   pageFrame = "classic",
+  preserveArtworkAspect = false,
 }: {
   heading: string;
   text: string;
@@ -135,6 +136,8 @@ export function KalvettuSectionPageView({
   fitFrame?: boolean;
   /** Ornamental A5 frame (book-wide default or per-section override). */
   pageFrame?: KalvettuPageFrameId;
+  /** Profile page: keep the portrait proportions on the A5 leaf. */
+  preserveArtworkAspect?: boolean;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
@@ -166,6 +169,7 @@ export function KalvettuSectionPageView({
           coverBottomUrl={coverBottomUrl}
           media={media}
           fillLeaf={!fitFrame}
+          preserveArtworkAspect={preserveArtworkAspect}
         />
       </div>
     );
@@ -643,6 +647,7 @@ export function KalvettuSectionEditor({
   coverTopUrl,
   coverBottomUrl,
   media,
+  bookPageFrame,
   defaultText,
   onApplyDefault,
   onToggleVisible,
@@ -657,6 +662,8 @@ export function KalvettuSectionEditor({
   editKey,
   workspacePath,
   largeWorkspace = false,
+  preserveArtworkAspect = false,
+  previewFolio,
 }: {
   title: string;
   pageHeading: string;
@@ -695,6 +702,9 @@ export function KalvettuSectionEditor({
   workspacePath?: string;
   /** Focused single-page layout: larger editor + A5 preview. */
   largeWorkspace?: boolean;
+  /** Profile page: keep portrait proportions in the canvas and preview. */
+  preserveArtworkAspect?: boolean;
+  previewFolio?: string;
 }) {
   const hasContent = Boolean(
     value.trim() ||
@@ -853,6 +863,9 @@ export function KalvettuSectionEditor({
             onUploadImage={onUploadImage}
             startExpanded
             lockOpen
+            preserveArtworkAspect={preserveArtworkAspect}
+            pageFrame={style.pageFrame ?? bookPageFrame ?? "classic"}
+            previewFolio={previewFolio}
             onChange={persistCanvas}
           />
         </div>

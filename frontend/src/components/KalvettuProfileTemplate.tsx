@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { MediaItem, Memorial } from "@/lib/types";
 import {
   LEFT_BIRTH_LABEL_OPTIONS,
@@ -7,9 +8,11 @@ import {
   normalizePageNumberPosition,
   resolvedProfileTemplate,
   type InnerCoverConfig,
+  type KalvettuPageFrameId,
   type ProfileLampStyle,
   type ProfilePageTemplate,
 } from "@/lib/kalvettu-book-config";
+import { KalvettuBookLeafPreview } from "@/components/KalvettuCoverDesigner";
 import {
   PORTRAIT_FLOWERS_SRC,
   PORTRAIT_INCENSE_HOLDER_SRC,
@@ -185,16 +188,19 @@ export function KalvettuProfileTemplateEditor({
   media,
   innerCover,
   dates,
+  pageFrame = "classic",
   onChange,
 }: {
   memorial: Memorial;
   media: MediaItem[];
   innerCover: InnerCoverConfig;
   dates?: { birth?: string; passing?: string };
+  pageFrame?: KalvettuPageFrameId;
   onChange: (next: InnerCoverConfig) => void;
 }) {
   const template = resolvedProfileTemplate(innerCover, dates);
   const photos = memorialPhotoOptions(media);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   function patchTemplate(patch: Partial<ProfilePageTemplate>) {
     onChange({
@@ -213,13 +219,40 @@ export function KalvettuProfileTemplateEditor({
 
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]">
-      <div className="mx-auto aspect-[148/210] w-full max-w-[22rem] overflow-hidden rounded-lg border border-stone-200 bg-cream-50 shadow-sm">
-        <KalvettuProfileTemplateView
-          memorial={memorial}
-          media={media}
-          innerCover={{ ...innerCover, profileTemplate: template }}
-          dates={dates}
-        />
+      <div className="space-y-2">
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setPreviewOpen(true)}
+            className="rounded-lg border border-maroon-300 bg-white px-2.5 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-50"
+          >
+            Preview
+          </button>
+        </div>
+        <div className="mx-auto aspect-[148/210] w-full max-w-[22rem] overflow-hidden rounded-lg border border-stone-200 bg-cream-50 shadow-sm">
+          <KalvettuProfileTemplateView
+            memorial={memorial}
+            media={media}
+            innerCover={{ ...innerCover, profileTemplate: template }}
+            dates={dates}
+          />
+        </div>
+        <KalvettuBookLeafPreview
+          open={previewOpen}
+          onClose={() => setPreviewOpen(false)}
+          pageFrame={pageFrame}
+          pageNumberPosition={template.pageNumberPosition}
+          folio="03"
+        >
+          <div className="kalvettu-profile-leaf-wrap h-full w-full">
+            <KalvettuProfileTemplateView
+              memorial={memorial}
+              media={media}
+              innerCover={{ ...innerCover, profileTemplate: template }}
+              dates={dates}
+            />
+          </div>
+        </KalvettuBookLeafPreview>
       </div>
       <div className="space-y-3 text-xs">
         <label className="flex flex-col gap-1">

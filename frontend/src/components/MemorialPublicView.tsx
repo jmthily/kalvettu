@@ -1605,6 +1605,7 @@ function BookMemorial({
                 coverBottomUrl={coverBottomImageUrl}
                 media={coverPhotos}
                 showHeading={false}
+                preserveArtworkAspect
               />
             ),
           }

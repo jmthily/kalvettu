@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   DEITY_ART_GALLERY,
   KALVETTU_FONT_OPTIONS,
@@ -11,6 +11,8 @@ import {
   type CoverElement,
   type DeityOverlayPlacement,
   type KalvettuFontKey,
+  type KalvettuPageFrameId,
+  type PageNumberPosition,
 } from "@/lib/kalvettu-book-config";
 import { NumberStepper } from "@/components/NumberStepper";
 import type { MediaItem } from "@/lib/types";
@@ -44,6 +46,22 @@ function fillCropAmount(imageAspect: number, frameAspect: number): number {
   return imageAspect > frameAspect
     ? 1 - frameAspect / imageAspect
     : 1 - imageAspect / frameAspect;
+}
+
+/** Fit the whole image inside the A5 leaf without stretching it. */
+function containedArtworkBox(
+  imageAspect: number,
+  frameAspect: number
+): { left: number; top: number; width: number; height: number } {
+  if (imageAspect <= 0 || frameAspect <= 0) {
+    return { left: 0, top: 0, width: 100, height: 100 };
+  }
+  if (imageAspect > frameAspect) {
+    const height = (frameAspect / imageAspect) * 100;
+    return { left: 0, top: (100 - height) / 2, width: 100, height };
+  }
+  const width = (imageAspect / frameAspect) * 100;
+  return { left: (100 - width) / 2, top: 0, width, height: 100 };
 }
 
 function kalvettuPhotoMedia(media: MediaItem[]): MediaItem[] {
@@ -93,6 +111,7 @@ export function KalvettuCoverCanvas({
   selectedId,
   interactive = false,
   fillLeaf = false,
+  preserveArtworkAspect = false,
   onSelect,
   onMoveElement,
 }: {
@@ -104,10 +123,13 @@ export function KalvettuCoverCanvas({
   interactive?: boolean;
   /** Book / print leaf: stretch to the A5 sheet instead of the editor card. */
   fillLeaf?: boolean;
+  /** Profile page: keep the portrait proportions instead of stretching to A5. */
+  preserveArtworkAspect?: boolean;
   onSelect?: (id: string | null) => void;
   onMoveElement?: (id: string, x: number, y: number) => void;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const artworkRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const [frameAspect, setFrameAspect] = useState(A5_ASPECT);
   const [pageImageAspect, setPageImageAspect] = useState<number | null>(null);
@@ -185,6 +207,12 @@ export function KalvettuCoverCanvas({
           pageImageAspect &&
           fillCropAmount(pageImageAspect, frameAspect) > 0.04))
   );
+  // Profile portraits keep their proportions. Other full-page artwork fills the leaf.
+  const keepArtworkAspect = Boolean(preserveArtworkAspect && showFullArtwork);
+  const artworkBox =
+    keepArtworkAspect && pageImageAspect
+      ? containedArtworkBox(pageImageAspect, frameAspect)
+      : null;
 
   return (
     <div
@@ -194,7 +222,11 @@ export function KalvettuCoverCanvas({
         if (!interactive || !dragRef.current || !stageRef.current || !onMoveElement) {
           return;
         }
-        const rect = stageRef.current.getBoundingClientRect();
+        const rect = (
+          artworkBox && artworkRef.current
+            ? artworkRef.current
+            : stageRef.current
+        ).getBoundingClientRect();
         if (!rect.width || !rect.height) return;
         const dxPct = ((e.clientX - dragRef.current.startClientX) / rect.width) * 100;
         const dyPct = ((e.clientY - dragRef.current.startClientY) / rect.height) * 100;
@@ -206,7 +238,9 @@ export function KalvettuCoverCanvas({
         dragRef.current = null;
       }}
       style={{
-        background: `linear-gradient(180deg, ${bgTop} 0%, ${bgBottom} 100%)`,
+        background: keepArtworkAspect
+          ? "#f6e8cc"
+          : `linear-gradient(180deg, ${bgTop} 0%, ${bgBottom} 100%)`,
         borderColor,
       }}
       className={
@@ -248,6 +282,20 @@ export function KalvettuCoverCanvas({
         />
       )}
 
+      <div
+        ref={artworkRef}
+        className={artworkBox ? "absolute" : "contents"}
+        style={
+          artworkBox
+            ? {
+                left: `${artworkBox.left}%`,
+                top: `${artworkBox.top}%`,
+                width: `${artworkBox.width}%`,
+                height: `${artworkBox.height}%`,
+              }
+            : undefined
+        }
+      >
       {design.elements.map((el) => {
         const isSelected = interactive && selectedId === el.id;
         const commonStyle: React.CSSProperties = {
@@ -309,7 +357,11 @@ export function KalvettuCoverCanvas({
                   src={src}
                   alt=""
                   draggable={false}
-                  className="h-full w-full object-fill"
+                  className={`h-full w-full ${
+                    keepArtworkAspect && !pageImageAspect
+                      ? "object-contain"
+                      : "object-fill"
+                  }`}
                 />
               </div>
             );
@@ -388,6 +440,76 @@ export function KalvettuCoverCanvas({
           </div>
         );
       })}
+      </div>
+    </div>
+  );
+}
+
+/** Online-book A5 leaf used by the designer Preview button. */
+export function KalvettuBookLeafPreview({
+  open,
+  onClose,
+  pageFrame = "classic",
+  pageNumberPosition = "bottom",
+  folio,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  pageFrame?: KalvettuPageFrameId;
+  pageNumberPosition?: PageNumberPosition;
+  folio?: string;
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+  const folioTop = normalizePageNumberPosition(pageNumberPosition) === "top";
+
+  return (
+    <div
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-stone-900/55 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Book page preview"
+      onClick={onClose}
+    >
+      <div
+        className="flex max-h-[92vh] w-full max-w-[34rem] flex-col items-center gap-3"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex w-full items-center justify-between gap-2 text-sm text-white">
+          <p>Online book preview</p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg border border-white/40 bg-white/10 px-2.5 py-1 text-xs font-medium hover:bg-white/20"
+          >
+            Close
+          </button>
+        </div>
+        <div
+          className={`book-scroll__sheet kalvettu-sheet relative overflow-hidden kalvettu-page-frame kalvettu-page-frame--${pageFrame}`}
+          style={{ height: "min(78vh, 42rem)", width: "auto" }}
+        >
+          {folio && folioTop && (
+            <p className="book-scroll__folio book-scroll__folio--top relative z-10">
+              {folio}
+            </p>
+          )}
+          <div className="book-scroll__body relative z-10 h-full">{children}</div>
+          {folio && !folioTop && (
+            <p className="book-scroll__folio relative z-10">{folio}</p>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -409,6 +531,9 @@ export function KalvettuCoverDesigner({
   onChange,
   startExpanded = false,
   lockOpen = false,
+  preserveArtworkAspect = false,
+  pageFrame = "classic",
+  previewFolio,
 }: {
   title: string;
   subtitle: string;
@@ -427,11 +552,16 @@ export function KalvettuCoverDesigner({
   startExpanded?: boolean;
   /** Keep the canvas open; hide the collapse toggle. */
   lockOpen?: boolean;
+  /** Profile page: keep portrait proportions in the canvas and preview. */
+  preserveArtworkAspect?: boolean;
+  pageFrame?: KalvettuPageFrameId;
+  previewFolio?: string;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(
     design.elements[0]?.id ?? null
   );
   const [expanded, setExpanded] = useState(Boolean(startExpanded || lockOpen));
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const photoMedia = kalvettuPhotoMedia(media);
   const parchmentFrame = PARCHMENT_FRAME_GALLERY.find(
@@ -636,9 +766,18 @@ export function KalvettuCoverDesigner({
         <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,260px)_1fr]">
           {/* Left: Live draggable A5 canvas */}
           <div className="space-y-2">
-            <p className="text-[11px] font-medium text-stone-500">
-              Live A5 Canvas — drag any image or text to reposition
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-medium text-stone-500">
+                Live A5 Canvas — drag any image or text to reposition
+              </p>
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(true)}
+                className="rounded-lg border border-maroon-300 bg-white px-2.5 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-50"
+              >
+                Preview
+              </button>
+            </div>
             <div className="mx-auto max-w-[260px]">
               <KalvettuCoverCanvas
                 design={design}
@@ -647,10 +786,29 @@ export function KalvettuCoverDesigner({
                 media={media}
                 selectedId={selectedId}
                 interactive
+                preserveArtworkAspect={preserveArtworkAspect}
                 onSelect={setSelectedId}
                 onMoveElement={(id, x, y) => updateElement(id, { x, y })}
               />
             </div>
+            <KalvettuBookLeafPreview
+              open={previewOpen}
+              onClose={() => setPreviewOpen(false)}
+              pageFrame={pageFrame}
+              pageNumberPosition={design.pageNumberPosition}
+              folio={previewFolio}
+            >
+              <div className="kalvettu-canvas-leaf h-full w-full">
+                <KalvettuCoverCanvas
+                  design={design}
+                  coverTopUrl={coverTopUrl}
+                  coverBottomUrl={coverBottomUrl}
+                  media={media}
+                  fillLeaf
+                  preserveArtworkAspect={preserveArtworkAspect}
+                />
+              </div>
+            </KalvettuBookLeafPreview>
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
