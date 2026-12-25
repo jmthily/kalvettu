@@ -483,15 +483,14 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
       kind: 'standalone',
       nameEn: 'Kalvettu book designer',
       nameTa: 'கல்வெட்டு புத்தக வடிவமைப்பாளர்',
-      descriptionEn: 'Full book designer for 1 year.',
-      descriptionTa: '1 ஆண்டு முழு புத்தக வடிவமைப்பு.',
+      descriptionEn: 'Full book designer. One-time.',
+      descriptionTa: 'முழு புத்தக வடிவமைப்பு. ஒருமுறை.',
       currency: 'USD',
       billingModels: ['ONE_TIME_SERVICE'],
       prices: {
         oneTime: {
           billingModel: 'ONE_TIME_SERVICE',
           priceMinor: 4999,
-          validityDays: 365,
         },
       },
       features: [

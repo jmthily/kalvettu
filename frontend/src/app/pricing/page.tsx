@@ -307,39 +307,45 @@ export default function PricingPage() {
             </div>
           </div>
 
-          <div className="mt-8 overflow-x-auto rounded-2xl border border-stone-200 bg-white">
-            <table className="min-w-full text-left text-sm">
-              <thead className="bg-cream-50 text-stone-600">
-                <tr>
-                  <th className="px-4 py-3 font-medium">{t.category}</th>
-                  <th className="px-4 py-3 font-medium">{t.purpose}</th>
-                  <th className="px-4 py-3 font-medium">{t.startingPrice}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-200 text-stone-800">
-                <tr>
-                  <td className="px-4 py-3 font-medium text-maroon-900">
-                    {t.packagesTitle}
-                  </td>
-                  <td className="px-4 py-3">{t.packagesPurpose}</td>
-                  <td className="px-4 py-3 tabular-nums">{t.packagesStart}</td>
-                </tr>
-                <tr>
-                  <td className="px-4 py-3 font-medium text-maroon-900">
-                    {t.standalonesTitle}
-                  </td>
-                  <td className="px-4 py-3">{t.standalonesPurpose}</td>
-                  <td className="px-4 py-3 tabular-nums">{t.standalonesStart}</td>
-                </tr>
-                <tr>
-                  <td className="px-4 py-3 font-medium text-maroon-900">
-                    {t.assistanceTitle}
-                  </td>
-                  <td className="px-4 py-3">{t.assistancePurpose}</td>
-                  <td className="px-4 py-3 tabular-nums">{t.assistanceStart}</td>
-                </tr>
-              </tbody>
-            </table>
+          <div className="mt-12">
+            <h2 className="font-serif text-2xl text-maroon-800">
+              {t.packagesTitle}
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm text-stone-600">
+              {t.packagesLead}
+            </p>
+          </div>
+
+          <div className="mt-6">
+            <PlanPackageCards
+              highlightLimit={4}
+              actions={{
+                free: (
+                  <Link
+                    href="/setup"
+                    className="block rounded-lg border border-maroon-300 bg-maroon-50 px-4 py-2.5 text-center text-sm font-medium text-maroon-900 hover:bg-maroon-100"
+                  >
+                    {t.ctaStart}
+                  </Link>
+                ),
+                family: (
+                  <Link
+                    href="/login"
+                    className="block rounded-lg bg-maroon-800/90 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-maroon-800"
+                  >
+                    {t.ctaSignIn}
+                  </Link>
+                ),
+                kalvettu: (
+                  <Link
+                    href="/login"
+                    className="block rounded-lg bg-maroon-700 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-maroon-800"
+                  >
+                    {t.ctaSignIn}
+                  </Link>
+                ),
+              }}
+            />
           </div>
 
           <div className="mt-10">
@@ -381,45 +387,39 @@ export default function PricingPage() {
             </div>
           </div>
 
-          <div className="mt-12">
-            <h2 className="font-serif text-2xl text-maroon-800">
-              {t.packagesTitle}
-            </h2>
-            <p className="mt-2 max-w-2xl text-sm text-stone-600">
-              {t.packagesLead}
-            </p>
-          </div>
-
-          <div className="mt-6">
-            <PlanPackageCards
-              highlightLimit={4}
-              actions={{
-                free: (
-                  <Link
-                    href="/setup"
-                    className="block rounded-lg border border-maroon-300 bg-maroon-50 px-4 py-2.5 text-center text-sm font-medium text-maroon-900 hover:bg-maroon-100"
-                  >
-                    {t.ctaStart}
-                  </Link>
-                ),
-                family: (
-                  <Link
-                    href="/login"
-                    className="block rounded-lg bg-maroon-800/90 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-maroon-800"
-                  >
-                    {t.ctaSignIn}
-                  </Link>
-                ),
-                kalvettu: (
-                  <Link
-                    href="/login"
-                    className="block rounded-lg bg-maroon-700 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-maroon-800"
-                  >
-                    {t.ctaSignIn}
-                  </Link>
-                ),
-              }}
-            />
+          <div className="mt-8 overflow-x-auto rounded-2xl border border-stone-200 bg-white">
+            <table className="min-w-full text-left text-sm">
+              <thead className="bg-cream-50 text-stone-600">
+                <tr>
+                  <th className="px-4 py-3 font-medium">{t.category}</th>
+                  <th className="px-4 py-3 font-medium">{t.purpose}</th>
+                  <th className="px-4 py-3 font-medium">{t.startingPrice}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-200 text-stone-800">
+                <tr>
+                  <td className="px-4 py-3 font-medium text-maroon-900">
+                    {t.packagesTitle}
+                  </td>
+                  <td className="px-4 py-3">{t.packagesPurpose}</td>
+                  <td className="px-4 py-3 tabular-nums">{t.packagesStart}</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-maroon-900">
+                    {t.standalonesTitle}
+                  </td>
+                  <td className="px-4 py-3">{t.standalonesPurpose}</td>
+                  <td className="px-4 py-3 tabular-nums">{t.standalonesStart}</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-medium text-maroon-900">
+                    {t.assistanceTitle}
+                  </td>
+                  <td className="px-4 py-3">{t.assistancePurpose}</td>
+                  <td className="px-4 py-3 tabular-nums">{t.assistanceStart}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
 
           {standalones.length > 0 && (

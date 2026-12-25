@@ -61,8 +61,8 @@ export const PACKAGE_SERVICE_COVERAGE: PackageServiceRow[] = [
     id: "bookDesigner",
     nameEn: "Kalvettu book designer",
     nameTa: "கல்வெட்டு புத்தக வடிவமைப்பாளர்",
-    free: "USD 49.99/year",
-    family: "USD 49.99/year",
+    free: "USD 49.99",
+    family: "USD 49.99",
     kalvettu: "Included",
   },
   {
@@ -112,9 +112,9 @@ const TA_CELLS: Record<string, string> = {
   "Paid add-on": "கூடுதல் கட்டணம்",
   "USD 9.99": "USD 9.99",
   "USD 4.99": "USD 4.99",
+  "USD 49.99": "USD 49.99",
   "USD 9.99/year": "USD 9.99/ஆண்டு",
   "USD 14.99/year": "USD 14.99/ஆண்டு",
-  "USD 49.99/year": "USD 49.99/ஆண்டு",
 };
 
 export function coverageCellLabel(value: string, lang: "en" | "ta"): string {

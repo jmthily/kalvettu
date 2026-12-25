@@ -25,7 +25,7 @@
 | Event email reminders | — | ✅ | ✅ | ✅ | 🟢 | — |
 | Audit history | — | ✅ | ✅ | ✅ | 🟢 | — |
 | Basic book preview | —† | —† | ✅ | ✅ | 🟡 | — |
-| Full Kalvettu book + PDF | — | — | ✅ | ✅ | 🟡 | S book designer 1 yr |
+| Full Kalvettu book + PDF | — | — | ✅ | ✅ | 🟡 | S book designer one-time |
 | Basic death notice | ✅ | ✅ | ✅ | ✅ | 🟢 | — |
 | Premium death notice | — | ✅ | ✅ | ✅ | 🟢 | S 90 days |
 | Print-ready PDF | — | — | ✅ | ✅ | 🟡 | S coming soon |

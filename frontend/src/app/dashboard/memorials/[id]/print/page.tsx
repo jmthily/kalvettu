@@ -877,7 +877,7 @@ export default function MemorialKalvettuPage() {
 
   if (memorial && !canDesigner) {
     return (
-      <div className="mx-auto max-w-3xl p-4 sm:p-6">
+      <div className="w-full max-w-none px-4 py-4 sm:px-6 sm:py-6">
         <Link
           href="/dashboard/memorials"
           className="text-sm text-maroon-700 underline"
@@ -896,11 +896,7 @@ export default function MemorialKalvettuPage() {
   }
 
   return (
-    <div
-      className={`mx-auto p-4 sm:p-6 ${
-        editFocus ? "max-w-6xl" : "max-w-3xl"
-      }`}
-    >
+    <div className="w-full max-w-none px-4 py-4 sm:px-6 sm:py-6">
       <Link
         href={editFocus ? workspacePath : "/dashboard/memorials"}
         className="text-sm text-maroon-700 underline"

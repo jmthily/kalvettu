@@ -55,7 +55,7 @@ Legacy is not sold. Existing annual memorials keep their stored billing interval
 | Event invitation & RSVP | 4.99 | One event |
 | Photo gallery 500 MB | 9.99 | 1 year |
 | Audio/video tribute storage 500 MB | 14.99 | 1 year |
-| Kalvettu book designer | 49.99 | 1 year |
+| Kalvettu book designer | 49.99 | One-time |
 | Additional 1 GB storage | 9.99 | 1 year |
 | Additional 5 GB storage | 29.99 | 1 year |
 | 31st-day remembrance invitation | 4.99 | One event |
