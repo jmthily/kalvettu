@@ -19,7 +19,8 @@ export interface BookTributePagePart {
 }
 
 const ONE_PAGE_WEIGHT = 900;
-const A5_PROBE_WIDTH = Math.round((148 / 25.4) * 96);
+export const TRIBUTE_A5_PROBE_WIDTH = Math.round((148 / 25.4) * 96);
+const A5_PROBE_WIDTH = TRIBUTE_A5_PROBE_WIDTH;
 const A5_PROBE_HEIGHT = Math.round((210 / 25.4) * 96);
 const PAGE_FIT_SLACK = 10;
 

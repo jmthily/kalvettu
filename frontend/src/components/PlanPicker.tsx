@@ -56,7 +56,7 @@ export function PlanPicker({
         onSelect={(id) => {
           onPlanChange(id);
           onBillingIntervalChange("one_time");
-          onPaymentMethodChange(id === "free" ? "free" : "bank_transfer");
+          onPaymentMethodChange(id === "free" ? "free" : "stripe");
         }}
       />
 

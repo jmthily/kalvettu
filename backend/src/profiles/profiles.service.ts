@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { DynamoDbService } from '../dynamodb/dynamodb.service';
 import { ProfileRecord, PrivacyLevel, ProfileType } from '../common/types';
 import { isoNow, newId, omitUndefined, slugify } from '../common/utils';
@@ -56,8 +60,10 @@ export class ProfilesService {
       privacyLevel,
       mediaVisibility: dto.mediaVisibility === 'public' ? 'public' : 'private',
       plan: dto.plan,
-      planStatus: dto.planStatus,
-      paymentMethod: dto.paymentMethod,
+      planStatus:
+        dto.plan && dto.plan !== 'free' ? 'pending_payment' : dto.planStatus,
+      paymentMethod:
+        dto.plan && dto.plan !== 'free' ? 'stripe' : dto.paymentMethod,
       billingInterval:
         dto.plan && dto.plan !== 'free'
           ? (dto.billingInterval ?? 'one_time')
@@ -105,6 +111,25 @@ export class ProfilesService {
     if (!existing) throw new NotFoundException('Profile not found');
 
     const patch = omitUndefined(dto as Record<string, unknown>);
+    const nextPlan = (patch.plan as string | undefined) ?? existing.plan;
+    const activatingPaidPlan =
+      typeof nextPlan === 'string' &&
+      nextPlan !== 'free' &&
+      patch.planStatus === 'active' &&
+      !(existing.plan === nextPlan && existing.planStatus === 'active');
+    if (activatingPaidPlan) {
+      throw new BadRequestException(
+        'Paid packages activate after Stripe confirms payment',
+      );
+    }
+    if (
+      typeof patch.plan === 'string' &&
+      patch.plan !== 'free' &&
+      patch.plan !== existing.plan
+    ) {
+      patch.planStatus = 'pending_payment';
+      patch.paymentMethod = 'stripe';
+    }
     // bookConfig is written by several admin pages (Edit Memorial, Print Kalvettu).
     // Merge key-by-key so one page's save never wipes another page's settings.
     if (patch.bookConfig && typeof patch.bookConfig === 'object') {

@@ -1002,9 +1002,18 @@ function splitSpeechChunks(text: string): string[] {
   return chunks;
 }
 
-function speakChunk(text: string, lang: string): Promise<void> {
+function speakChunk(
+  text: string,
+  lang: string,
+  shouldAbort: () => boolean
+): Promise<void> {
   return new Promise((resolve) => {
-    if (!text.trim() || typeof window === "undefined" || !window.speechSynthesis) {
+    if (
+      shouldAbort() ||
+      !text.trim() ||
+      typeof window === "undefined" ||
+      !window.speechSynthesis
+    ) {
       resolve();
       return;
     }
@@ -1015,7 +1024,7 @@ function speakChunk(text: string, lang: string): Promise<void> {
     if (voice) utterance.voice = voice;
     // Chrome bug: synthesis pauses forever after ~15s unless nudged.
     const keepAlive = window.setInterval(() => {
-      if (!window.speechSynthesis.speaking) return;
+      if (shouldAbort() || !window.speechSynthesis.speaking) return;
       window.speechSynthesis.pause();
       window.speechSynthesis.resume();
     }, 8000);
@@ -1029,33 +1038,60 @@ function speakChunk(text: string, lang: string): Promise<void> {
   });
 }
 
-async function speakText(text: string): Promise<void> {
-  if (!text.trim() || typeof window === "undefined" || !window.speechSynthesis) {
+async function speakText(
+  text: string,
+  shouldAbort: () => boolean
+): Promise<void> {
+  if (
+    shouldAbort() ||
+    !text.trim() ||
+    typeof window === "undefined" ||
+    !window.speechSynthesis
+  ) {
     return;
   }
   await ensureSpeechVoices();
+  if (shouldAbort()) return;
   const chunks = splitSpeechChunks(text);
   for (const chunk of chunks) {
+    if (shouldAbort()) return;
     const lang = detectSpeechLang(chunk);
-    await speakChunk(chunk, lang);
+    await speakChunk(chunk, lang, shouldAbort);
   }
 }
 
-function playMediaElement(el: HTMLMediaElement): Promise<void> {
+function playMediaElement(
+  el: HTMLMediaElement,
+  shouldAbort: () => boolean
+): Promise<void> {
   return new Promise((resolve) => {
-    const done = () => {
-      el.removeEventListener("ended", done);
-      el.removeEventListener("error", done);
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.clearInterval(onAbort);
+      el.removeEventListener("ended", finish);
+      el.removeEventListener("error", finish);
       resolve();
     };
-    el.addEventListener("ended", done);
-    el.addEventListener("error", done);
+    const onAbort = window.setInterval(() => {
+      if (!shouldAbort()) return;
+      el.pause();
+      finish();
+    }, 50);
+    if (shouldAbort()) {
+      el.pause();
+      finish();
+      return;
+    }
+    el.addEventListener("ended", finish);
+    el.addEventListener("error", finish);
     try {
       el.currentTime = 0;
     } catch {
       // ignore seek errors on some streams
     }
-    void el.play().catch(() => done());
+    void el.play().catch(() => finish());
   });
 }
 
@@ -2422,6 +2458,7 @@ function BookMemorial({
   function stopReading() {
     abortReadRef.current = true;
     window.speechSynthesis?.cancel();
+    window.setTimeout(() => window.speechSynthesis?.cancel(), 0);
     const root = articleRef.current ?? bookScrollRef.current;
     root?.querySelectorAll("audio, video").forEach((node) => {
       const media = node as HTMLMediaElement;
@@ -2450,12 +2487,13 @@ function BookMemorial({
     });
     await ensureSpeechVoices();
     const items = collectSpeakable(root);
+    const shouldAbort = () => abortReadRef.current;
     for (const item of items) {
-      if (abortReadRef.current) break;
+      if (shouldAbort()) break;
       if (item.kind === "text") {
-        await speakText(item.text);
+        await speakText(item.text, shouldAbort);
       } else {
-        await playMediaElement(item.el);
+        await playMediaElement(item.el, shouldAbort);
       }
     }
     setReading(false);

@@ -7,7 +7,7 @@
 
 | Gate | Rule |
 |------|------|
-| Production Stripe | **Off** until explicit approval |
+| Production Stripe | Checkout + webhook; live keys stay in App Runner env |
 | Automatic permanent media deletion | **Off** until retention policy approved |
 | Code implementation of this revised model | **Build 1 in progress / landed** — USD catalogue v2 + entitlement composer |
 
@@ -59,7 +59,7 @@ A **provisional** billing stack was started against the **previous AUD one-time*
 | Complimentary grants + grandfather | Yes | ♻️ Reusable pattern; rewrite snapshots |
 | Upgrade quotes | Yes | ⚠️ AUD deltas; rewrite for dual prices + catalogue versions |
 | `/pricing` + billing dashboard tab | Yes | ⚠️ AUD / one-time UI; needs Annual↔One-time + standalones |
-| Stripe Checkout / webhooks | No | Required in Build 3 |
+| Stripe Checkout / webhooks | Yes | Stripe-only payment path; webhook activates entitlements |
 | Annual subscriptions | No | Required |
 | Standalone product purchases | No | Required |
 | Multi-entitlement composition | No | Required (Free + gallery + book + event…) |

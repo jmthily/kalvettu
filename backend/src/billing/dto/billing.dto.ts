@@ -52,3 +52,26 @@ export class StandaloneCheckoutDto {
   @IsString({ each: true })
   productIds!: string[];
 }
+
+export class CreateCheckoutDto {
+  @IsIn(['package', 'standalone', 'upgrade'])
+  kind!: 'package' | 'standalone' | 'upgrade';
+
+  @IsOptional()
+  @IsIn(['free', 'family', 'kalvettu', 'legacy'])
+  planId?: 'free' | 'family' | 'kalvettu' | 'legacy';
+
+  @IsOptional()
+  @IsIn(['annual', 'one_time'])
+  billingInterval?: 'annual' | 'one_time';
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  productIds?: string[];
+
+  @IsOptional()
+  @IsString()
+  quoteId?: string;
+}

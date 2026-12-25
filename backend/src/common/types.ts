@@ -28,7 +28,11 @@ export type MemorialPlanStatus =
   | 'pending_payment'
   | 'past_due'
   | 'cancelled';
-export type MemorialPaymentMethod = 'free' | 'bank_transfer' | 'card_manual';
+export type MemorialPaymentMethod =
+  | 'free'
+  | 'stripe'
+  | 'bank_transfer'
+  | 'card_manual';
 export type MemorialBillingInterval = 'annual' | 'one_time';
 
 export interface ProfileRecord {
@@ -367,7 +371,9 @@ export interface HistoryRecord {
     | 'reorder'
     | 'import'
     | 'billing.complimentary_grant'
-    | 'billing.grandfather';
+    | 'billing.grandfather'
+    | 'billing.stripe_package'
+    | 'billing.stripe_standalone';
   entity: 'memorial' | 'person' | 'tribute' | 'care' | 'media' | 'billing';
   entityId?: string;
   summary: string;

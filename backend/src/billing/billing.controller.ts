@@ -1,9 +1,12 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { AdminAuthGuard } from '../auth/admin-auth.guard';
@@ -18,11 +21,13 @@ import { QuotesService } from './quotes/quotes.service';
 import { RecommendationsService } from './recommendations/recommendations.service';
 import {
   ComplimentaryGrantDto,
+  CreateCheckoutDto,
   CreateUpgradeQuoteDto,
   GrandfatherMigrationDto,
   PackageRecommendationDto,
   StandaloneCheckoutDto,
 } from './dto/billing.dto';
+import { StripeCheckoutService } from './stripe/stripe-checkout.service';
 import type { CatalogueProduct } from './catalogue/product-catalogue.v2';
 
 function publicProduct(p: CatalogueProduct) {
@@ -58,7 +63,31 @@ export class BillingController {
     private readonly grandfather: GrandfatherService,
     private readonly quotes: QuotesService,
     private readonly recommendations: RecommendationsService,
+    private readonly stripeCheckout: StripeCheckoutService,
   ) {}
+
+  /** Stripe sends payment confirmation here. No user auth — signature only. */
+  @Post('webhook')
+  stripeWebhook(
+    @Req() req: { rawBody?: Buffer },
+    @Headers('stripe-signature') signature?: string,
+  ) {
+    const rawBody = req.rawBody;
+    if (!rawBody) {
+      throw new BadRequestException('Stripe webhook requires the raw request body');
+    }
+    return this.stripeCheckout.handleWebhook(rawBody, signature);
+  }
+
+  @Post('memorials/:id/checkout')
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  createCheckout(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUserPayload,
+    @Body() body: CreateCheckoutDto,
+  ) {
+    return this.stripeCheckout.createCheckout(id, user, body);
+  }
 
   /** Public catalogue for pricing UI (no secrets). */
   @Get('catalogue')

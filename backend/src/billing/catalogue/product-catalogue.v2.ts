@@ -232,7 +232,7 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
   currency: 'USD',
   featureFlags: {
     legacyPlanEnabled: false,
-    stripeCheckoutEnabled: false,
+    stripeCheckoutEnabled: true,
     automaticMediaDeletionEnabled: false,
   },
   lifecycle: {

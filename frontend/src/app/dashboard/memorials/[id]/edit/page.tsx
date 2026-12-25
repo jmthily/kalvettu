@@ -466,8 +466,8 @@ export default function EditMemorialPage() {
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
           <p className="font-medium">Payment pending</p>
           <p className="mt-1">
-            Your <strong>{getPlan(memorial.plan).name}</strong> features are available now.
-            Complete bank transfer / card payment when ready on{" "}
+            Your <strong>{getPlan(memorial.plan).name}</strong> package is waiting
+            for Stripe payment. Complete checkout on{" "}
             <Link
               href={`/dashboard/memorials/${id}/billing`}
               className="font-medium underline"

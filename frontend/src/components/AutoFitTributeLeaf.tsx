@@ -11,6 +11,9 @@ import {
 
 export const TributeViewScaleContext = createContext(1);
 
+/** A5 probe width used when tributes are packed onto print leaves. */
+const TRIBUTE_A5_PROBE_WIDTH = Math.round((148 / 25.4) * 96);
+
 function applyFitScale(inner: HTMLElement, scale: number) {
   inner.style.zoom = "";
   inner.style.transformOrigin = "top left";
@@ -40,8 +43,9 @@ export function AutoFitTributeLeaf({
   const boxRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const lastScaleRef = useRef(1);
-  const baseFont = Math.max(4, Math.min(22, preferredFontSize ?? 14));
+  const baseFont = Math.max(4, preferredFontSize ?? 14);
   const [scale, setScale] = useState(1);
+  const [displayFont, setDisplayFont] = useState(baseFont);
 
   useLayoutEffect(() => {
     const box = boxRef.current;
@@ -54,12 +58,24 @@ export function AutoFitTributeLeaf({
       const availH = box.clientHeight;
       if (availW <= 0 || availH <= 0) return;
 
+      // Online leaves are larger than A5. Scale type with the sheet so the
+      // print layout stays readable and BOOK zoom grows the words too.
+      const sheet =
+        box.closest<HTMLElement>(
+          ".book-scroll__sheet, .book-print-page__sheet, .kalvettu-sheet"
+        ) ?? box;
+      const leafScale = Math.max(sheet.clientWidth, 1) / TRIBUTE_A5_PROBE_WIDTH;
+      const scaledFont = Math.max(4, baseFont * leafScale);
+
       // Measure at scale 1 so ratios stay stable across ResizeObserver passes.
       inner.style.transform = "none";
       inner.style.width = "100%";
       inner.style.zoom = "";
-      inner.style.fontSize = `${baseFont}px`;
-      inner.style.lineHeight = baseFont <= 11 ? "1.35" : "1.45";
+      inner.style.fontSize = `${scaledFont}px`;
+      inner.style.lineHeight = scaledFont <= 11 ? "1.35" : "1.45";
+      setDisplayFont((current) =>
+        Math.abs(current - scaledFont) < 0.05 ? current : scaledFont
+      );
 
       const natW = Math.max(inner.offsetWidth, 1);
       const natH = Math.max(inner.scrollHeight, inner.offsetHeight, 1);
@@ -67,9 +83,7 @@ export function AutoFitTributeLeaf({
       // Keep wrapping at the leaf size. Overflow should already have moved
       // onto the next tribute page; shrink only if a slice still does not fit.
       const fits = natW <= availW + 2 && natH <= availH + 2;
-      let next = fits
-        ? 1
-        : Math.min(availW / natW, availH / natH);
+      let next = fits ? 1 : Math.min(availW / natW, availH / natH);
       next = Math.min(2.05, Math.max(0.42, next));
       next = Math.round(next * userScale * 1000) / 1000;
 
@@ -109,8 +123,8 @@ export function AutoFitTributeLeaf({
       <div
         ref={contentRef}
         style={{
-          fontSize: `${baseFont}px`,
-          lineHeight: baseFont <= 11 ? 1.35 : 1.45,
+          fontSize: `${displayFont}px`,
+          lineHeight: displayFont <= 11 ? 1.35 : 1.45,
           transform: fitted ? `scale(${scale})` : undefined,
           transformOrigin: "top left",
           width: fitted ? `${100 / scale}%` : "100%",

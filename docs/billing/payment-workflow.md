@@ -1,6 +1,6 @@
 # Payment Workflow (Revised — Stripe)
 
-**Status:** Design only until Build 3. No production payments without explicit approval.
+**Status:** Stripe Checkout is the payment path. Bank transfer / PayID / manual card are not used.
 
 ## Principles
 
@@ -13,16 +13,20 @@
 ## Checkout (packages & standalones)
 
 ```
-Client → POST /billing/checkout
-  Auth: memorial owner or billing-authorised admin
-  Body: productId, memorialId?, eventId?, billingInterval? (annual|one_time), quantity?
+Client → POST /billing/memorials/:id/checkout
+  Auth: memorial owner
+  Body: kind (package|standalone|upgrade), planId?, billingInterval?, productIds?, quoteId?
 Backend:
   validate product active + entitlement not already included
   compute upgrade quote if upgrading
-  create Stripe Checkout Session (server price IDs)
+  create Stripe Checkout Session with server prices
   return session URL
 Client → Stripe hosted Checkout
-Stripe → webhook → Kalvettu
+Stripe → POST /billing/webhook → Kalvettu
+
+Production webhook URL: `https://4fpkpswfrk.ap-southeast-2.awsapprunner.com/api/billing/webhook`
+If the custom API domain is attached later: `https://api.tamilmarabu.com/api/billing/webhook`
+Local Stripe CLI: `stripe listen --forward-to localhost:3021/api/billing/webhook`
 ```
 
 ## Webhooks to handle

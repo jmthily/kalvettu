@@ -29,7 +29,9 @@ export default () => ({
   },
   billing: {
     legacyPlanEnabled: process.env.BILLING_LEGACY_PLAN_ENABLED ?? 'false',
-    stripeCheckoutEnabled: process.env.BILLING_STRIPE_CHECKOUT_ENABLED ?? 'false',
+    stripeCheckoutEnabled:
+      process.env.BILLING_STRIPE_CHECKOUT_ENABLED ??
+      (process.env.STRIPE_SECRET_KEY ? 'true' : 'false'),
   },
   s3: {
     // App Runner historically used S3_BUCKET; local .env uses S3_BUCKET_NAME.

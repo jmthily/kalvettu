@@ -11,6 +11,7 @@ import { GrandfatherService } from './migration/grandfather.service';
 import { QuotesService } from './quotes/quotes.service';
 import { PurchasesService } from './purchases/purchases.service';
 import { RecommendationsService } from './recommendations/recommendations.service';
+import { StripeCheckoutService } from './stripe/stripe-checkout.service';
 
 @Global()
 @Module({
@@ -29,6 +30,7 @@ import { RecommendationsService } from './recommendations/recommendations.servic
     GrandfatherService,
     QuotesService,
     RecommendationsService,
+    StripeCheckoutService,
   ],
   exports: [
     CatalogueService,
@@ -37,6 +39,7 @@ import { RecommendationsService } from './recommendations/recommendations.servic
     GrantsService,
     QuotesService,
     RecommendationsService,
+    StripeCheckoutService,
   ],
 })
 export class BillingModule {}

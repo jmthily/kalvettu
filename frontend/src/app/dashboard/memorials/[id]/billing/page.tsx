@@ -8,7 +8,6 @@ import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { PlanPicker } from "@/components/PlanPicker";
 import {
-  bankPaymentDetails,
   getPlan,
   isBillingInterval,
   isPlanId,
@@ -139,7 +138,12 @@ function daysRemaining(iso?: string): string {
 }
 
 function isPaymentMethod(value: unknown): value is PaymentMethod {
-  return value === "free" || value === "bank_transfer" || value === "card_manual";
+  return (
+    value === "free" ||
+    value === "stripe" ||
+    value === "bank_transfer" ||
+    value === "card_manual"
+  );
 }
 
 function standaloneIsPurchased(
@@ -177,7 +181,7 @@ export default function MemorialBillingPage() {
   const [billingInterval, setBillingInterval] =
     useState<BillingInterval>("one_time");
   const [paymentMethod, setPaymentMethod] =
-    useState<PaymentMethod>("bank_transfer");
+    useState<PaymentMethod>("stripe");
   const [planSaving, setPlanSaving] = useState(false);
   const [planMessage, setPlanMessage] = useState<string | null>(null);
 
@@ -202,7 +206,7 @@ export default function MemorialBillingPage() {
             ? m.paymentMethod
             : nextPlan === "free"
               ? "free"
-              : "bank_transfer"
+              : "stripe"
         );
       })
       .catch((err) =>
@@ -212,6 +216,20 @@ export default function MemorialBillingPage() {
 
   useEffect(() => {
     load();
+  }, [load]);
+
+  useEffect(() => {
+    const checkout = new URLSearchParams(window.location.search).get("checkout");
+    if (checkout === "success") {
+      setMessage(
+        "Payment received. Stripe is confirming the purchase — this page will refresh in a moment."
+      );
+      const timer = window.setTimeout(() => load(), 2500);
+      return () => window.clearTimeout(timer);
+    }
+    if (checkout === "cancel") {
+      setMessage("Stripe Checkout was cancelled. No payment was taken.");
+    }
   }, [load]);
 
   useEffect(() => {
@@ -263,7 +281,10 @@ export default function MemorialBillingPage() {
       ),
     [ent?.standaloneCoverage]
   );
-  const purchases = ent?.activeAddOns ?? ent?.activePurchases ?? [];
+  const purchases = useMemo(
+    () => ent?.activeAddOns ?? ent?.activePurchases ?? [],
+    [ent?.activeAddOns, ent?.activePurchases]
+  );
 
   const previewById = useMemo(() => {
     const next = new Map<
@@ -298,9 +319,18 @@ export default function MemorialBillingPage() {
   ]);
 
   useEffect(() => {
-    setSelectedStandaloneIds((prev) =>
-      prev.filter((productId) => previewById.get(productId)?.payable)
-    );
+    setSelectedStandaloneIds((prev) => {
+      const next = prev.filter(
+        (productId) => previewById.get(productId)?.payable
+      );
+      if (
+        next.length === prev.length &&
+        next.every((productId, index) => productId === prev[index])
+      ) {
+        return prev;
+      }
+      return next;
+    });
   }, [previewById]);
 
   useEffect(() => {
@@ -327,38 +357,57 @@ export default function MemorialBillingPage() {
     };
   }, [id, selectedStandaloneIds, ent?.activeAddOns]);
 
+  async function startCheckout(body: {
+    kind: "package" | "standalone" | "upgrade";
+    planId?: string;
+    billingInterval?: "annual" | "one_time";
+    productIds?: string[];
+    quoteId?: string;
+  }) {
+    const result = await api.billing.createCheckout(id, body);
+    if (result.activated) {
+      setPlanMessage("Package updated.");
+      load();
+      return;
+    }
+    if (!result.checkoutUrl) {
+      throw new Error("Stripe did not return a checkout page");
+    }
+    window.location.href = result.checkoutUrl;
+  }
+
   async function handleSavePlan() {
     setPlanSaving(true);
     setPlanMessage(null);
     setError(null);
     try {
-      const planStatus =
-        selectedPlan === "free"
-          ? "active"
-          : paymentMethod === "bank_transfer" || paymentMethod === "card_manual"
-            ? memorial?.plan === selectedPlan &&
-              memorial?.billingInterval === billingInterval &&
-              memorial?.planStatus === "active"
-              ? "active"
-              : "pending_payment"
-            : "active";
-      const updated = await api.memorials.update(id, {
-        plan: selectedPlan,
-        planStatus,
-        paymentMethod: selectedPlan === "free" ? "free" : paymentMethod,
-        billingInterval:
-          selectedPlan === "free" ? undefined : billingInterval,
+      if (selectedPlan === "free") {
+        const updated = await api.memorials.update(id, {
+          plan: "free",
+          planStatus: "active",
+          paymentMethod: "free",
+        });
+        setMemorial(updated);
+        setPlanMessage("Remembrance saved and active.");
+        load();
+        return;
+      }
+      if (
+        memorial?.plan === selectedPlan &&
+        memorial?.planStatus === "active"
+      ) {
+        setPlanMessage(
+          `${getPlan(selectedPlan).name} is already active on this memorial.`
+        );
+        return;
+      }
+      await startCheckout({
+        kind: "package",
+        planId: selectedPlan,
+        billingInterval,
       });
-      setMemorial(updated);
-      const price = planPriceLabel(selectedPlan, billingInterval);
-      setPlanMessage(
-        planStatus === "pending_payment"
-          ? `${getPlan(selectedPlan).name} (${price}) saved. Features unlocked — payment marked pending.`
-          : `${getPlan(selectedPlan).name} (${price}) saved and active.`
-      );
-      load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save plan");
+      setError(err instanceof Error ? err.message : "Could not start Stripe checkout");
     } finally {
       setPlanSaving(false);
     }
@@ -369,7 +418,7 @@ export default function MemorialBillingPage() {
     if (!isPlanId(packageId) || packageId === "legacy") return;
     setSelectedPlan(packageId);
     setBillingInterval("one_time");
-    setPaymentMethod(packageId === "free" ? "free" : "bank_transfer");
+    setPaymentMethod(packageId === "free" ? "free" : "stripe");
     document.getElementById("packages")?.scrollIntoView({
       behavior: "smooth",
       block: "start",
@@ -383,14 +432,13 @@ export default function MemorialBillingPage() {
     try {
       const quote = await api.billing.createUpgradeQuote(id, toPlan);
       setLastQuote(quote);
-      setMessage(
-        `Upgrade quote to ${getPlan(toPlan).name}: ${formatUsd(
-          Number(quote.amountMinor ?? 0)
-        )} due (valid 1 hour). Stripe Checkout is not live yet — save the plan below and pay by bank transfer for now.`
-      );
-      load();
+      const quoteId = String(quote.quoteId ?? "");
+      if (!quoteId) {
+        throw new Error("Upgrade quote did not return an id");
+      }
+      await startCheckout({ kind: "upgrade", quoteId, planId: toPlan });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create quote");
+      setError(err instanceof Error ? err.message : "Could not start upgrade checkout");
     } finally {
       setQuoteBusy(null);
     }
@@ -425,7 +473,6 @@ export default function MemorialBillingPage() {
         );
         return;
       }
-      const bank = bankPaymentDetails();
       const blockedNote =
         preview.blocked.length > 0
           ? ` ${preview.blocked.length} selected service${
@@ -437,8 +484,12 @@ export default function MemorialBillingPage() {
       setCheckoutNote(
         `Pay ${formatUsd(preview.payableTotalMinor)} for ${preview.payable
           .map((item) => item.nameEn)
-          .join(", ")}.${blockedNote} Bank / PayID: ${bank.bankName} · BSB ${bank.bsb} · Acc ${bank.account} · PayID ${bank.payId}. Stripe Checkout is not live yet.`
+          .join(", ")}.${blockedNote} Continue to Stripe Checkout.`
       );
+      await startCheckout({
+        kind: "standalone",
+        productIds: preview.payable.map((item) => item.productId),
+      });
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not prepare standalone payment"
@@ -483,9 +534,9 @@ export default function MemorialBillingPage() {
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
           <p className="font-medium">Payment pending</p>
           <p className="mt-1">
-            Your <strong>{getPlan(memorial.plan).name}</strong> features are
-            available now. Complete bank transfer / card payment using the
-            details below.
+            Your <strong>{getPlan(memorial.plan).name}</strong> package is
+            waiting for Stripe payment. Features unlock after Stripe confirms
+            the payment.
           </p>
         </div>
       )}
@@ -585,29 +636,15 @@ export default function MemorialBillingPage() {
                 currentId={savedPlanId}
               />
             </div>
-            {selectedPlan !== "free" && paymentMethod === "bank_transfer" && (
+            {selectedPlan !== "free" && (
               <div className="mt-4 rounded-lg border border-stone-200 bg-cream-50/80 p-3 text-xs text-stone-700">
-                {(() => {
-                  const bank = bankPaymentDetails();
-                  const price = planPriceLabel(selectedPlan, billingInterval);
-                  return (
-                    <>
-                      <p className="font-medium text-stone-800">
-                        Pay {price} — bank / PayID
-                      </p>
-                      <p className="mt-1">
-                        {bank.bankName} · BSB {bank.bsb} · Acc {bank.account} ·
-                        PayID {bank.payId}
-                      </p>
-                      <p className="mt-1">
-                        Reference: {bank.referencePrefix}-
-                        {(memorial?.fullName ?? "Memorial")
-                          .replace(/\s+/g, "")
-                          .slice(0, 18)}
-                      </p>
-                    </>
-                  );
-                })()}
+                <p className="font-medium text-stone-800">
+                  Pay {planPriceLabel(selectedPlan, billingInterval)} with Stripe
+                </p>
+                <p className="mt-1">
+                  Checkout opens on Stripe. Features unlock after Stripe
+                  confirms the payment.
+                </p>
               </div>
             )}
             {planUnsaved && (
@@ -625,7 +662,13 @@ export default function MemorialBillingPage() {
               onClick={() => void handleSavePlan()}
               className="mt-4 rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
             >
-              {planSaving ? "Saving plan…" : "Save plan"}
+              {planSaving
+                ? selectedPlan === "free"
+                  ? "Saving plan…"
+                  : "Opening Stripe…"
+                : selectedPlan === "free"
+                  ? "Save plan"
+                  : "Pay with Stripe"}
             </button>
           </section>
 
@@ -753,7 +796,7 @@ export default function MemorialBillingPage() {
                 onClick={() => void prepareStandalonePayment()}
                 className="rounded-lg bg-maroon-700 px-3 py-2 text-xs font-medium text-white hover:bg-maroon-800 disabled:opacity-50"
               >
-                {checkoutBusy ? "Checking…" : "Pay for selected services"}
+                {checkoutBusy ? "Opening Stripe…" : "Pay for selected services"}
               </button>
               <p className="text-xs text-stone-500">
                 {planUnsaved
@@ -838,7 +881,7 @@ export default function MemorialBillingPage() {
                   >
                     {quoteBusy === opt.toPlan
                       ? "Creating…"
-                      : "Get upgrade quote"}
+                      : "Pay upgrade with Stripe"}
                   </button>
                 </div>
               ))}
@@ -853,7 +896,7 @@ export default function MemorialBillingPage() {
           <section className="rounded-xl border border-dashed border-stone-300 bg-stone-50/80 p-4 text-sm text-stone-600">
             <h2 className="font-medium text-stone-800">Coming in later builds</h2>
             <ul className="mt-2 list-inside list-disc space-y-1">
-              <li>Stripe Checkout &amp; payment history / receipts</li>
+              <li>Payment history / receipts</li>
               <li>Hosting extensions &amp; storage add-ons</li>
               <li>Accurate S3 storage metering</li>
               <li>Memorial ZIP data export</li>

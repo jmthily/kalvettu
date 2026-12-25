@@ -49,8 +49,8 @@ export class CreateMemorialDto {
   @IsIn(['active', 'pending_payment', 'past_due', 'cancelled'])
   planStatus?: 'active' | 'pending_payment' | 'past_due' | 'cancelled';
 
-  @IsOptional() @IsIn(['free', 'bank_transfer', 'card_manual'])
-  paymentMethod?: 'free' | 'bank_transfer' | 'card_manual';
+  @IsOptional() @IsIn(['free', 'stripe', 'bank_transfer', 'card_manual'])
+  paymentMethod?: 'free' | 'stripe' | 'bank_transfer' | 'card_manual';
 
   @IsOptional() @IsIn(['annual', 'one_time'])
   billingInterval?: 'annual' | 'one_time';
@@ -183,8 +183,8 @@ export class UpdateMemorialDto {
   @IsIn(['active', 'pending_payment', 'past_due', 'cancelled'])
   planStatus?: 'active' | 'pending_payment' | 'past_due' | 'cancelled';
 
-  @IsOptional() @IsIn(['free', 'bank_transfer', 'card_manual'])
-  paymentMethod?: 'free' | 'bank_transfer' | 'card_manual';
+  @IsOptional() @IsIn(['free', 'stripe', 'bank_transfer', 'card_manual'])
+  paymentMethod?: 'free' | 'stripe' | 'bank_transfer' | 'card_manual';
 
   @IsOptional() @IsIn(['annual', 'one_time'])
   billingInterval?: 'annual' | 'one_time';

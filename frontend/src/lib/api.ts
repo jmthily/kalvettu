@@ -802,6 +802,26 @@ export const api = {
         { method: "POST", body: JSON.stringify(body) }
       ),
 
+    createCheckout: (
+      memorialId: string,
+      body: {
+        kind: "package" | "standalone" | "upgrade";
+        planId?: string;
+        billingInterval?: "annual" | "one_time";
+        productIds?: string[];
+        quoteId?: string;
+      }
+    ) =>
+      apiFetch<{
+        checkoutUrl?: string | null;
+        activated?: boolean;
+        purchaseRef?: string;
+        amountMinor?: number;
+      }>(`/billing/memorials/${memorialId}/checkout`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+
     prepareStandaloneCheckout: (
       memorialId: string,
       body: { productIds: string[] }

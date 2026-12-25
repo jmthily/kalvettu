@@ -47,13 +47,13 @@ Local ports (dev): frontend `:3020`, API `:3021`.
 - **Biography page:** full biography. Linked from the memorial home hero, the classic Biography section, and the memorial top menu on every public memorial page. Admin add/edit lives on `/dashboard/memorials/:id/biography`.
 - Signed-in admins with memorial permission add/edit biography with shared rich-text tools for font, size, colour, images, and Tamil typing. The same editor tools apply to tributes and other rich-text memorial edits. Store HTML with `s3:` image keys; resolve signed URLs on read and HTML-escape `&` in those attributes. Older `lifeHistory` text is shown as part of biography and is cleared into `biography` on the next save.
 - **Book:** paginated “book” experience (`?view=book`) with:
-  - Read aloud (speechSynthesis + play embedded audio/video in order)
+  - Read aloud (speechSynthesis + play embedded audio/video in order). Stop reading cancels the current speech and does not continue to the next line.
   - Turning a book page plays a short paper page-turn sound. The first and last leaves stay silent when there is no page to turn.
   - Print / Save as PDF (`window.print` + print CSS)
-  - Book − / % / + changes the online leaf size. 100% is the former 150% reading size, so the leaf matches that larger formatting and line wrapping. Print stays one A5 leaf per page.
+  - Book − / % / + changes the online leaf size. 100% is the former 150% reading size, so the leaf matches that larger formatting and line wrapping. Tribute type scales with that leaf so the A5 layout stays readable. Print stays one A5 leaf per page.
   - Biography flows onto following A5 leaves (`bio`, `bio-p2`, …) instead of scrolling inside one page. The life story can be edited on the Biography page or on each automatic leaf in the Kalvettu designer. Font size and X/Y from that canvas apply to every biography leaf. Each leaf is filled from the measured page box, so a smaller or larger font reflows the biography across pages. The designer lists every automatic biography leaf so each page can be opened and edited, and Preview can turn through every biography book page.
-  - Memories & Tributes paginate onto A5 leaves, including continuation pages and shared pages. Each tribute starts on its own leaf unless a shared page still fits. If a tribute overflows, the extra text continues onto the next leaf instead of shrinking onto one page. Shared tributes that overflow move to one tribute per page. When the Defaults body size leaves a leaf sparse, the body grows to fill that A5 page, and any overflow from the larger type continues onto the next leaf. Pasted inline font sizes follow the Defaults body size on these leaves. The designer lists every automatic tribute leaf with the same text, images, and recordings as the book. Every tribute leaf uses the same heading, body, column, and page formatting from Defaults, and the “Tribute from” heading is bold. Click a leaf to change that tribute’s displayed name and background. A smaller or larger default font or column count can reflow the tribute leaves.
-  - Hymn, memorial profile, and other designed leaves keep their words inside the A5 frame, above the page number.
+  - Memories & Tributes paginate onto A5 leaves, including continuation pages and shared pages. Each tribute starts on its own leaf unless a shared page still fits. If a tribute overflows, the extra text continues onto the next leaf instead of shrinking onto one page. Shared tributes that overflow move to one tribute per page. When the Defaults body size leaves a leaf sparse, the body grows to fill that A5 page, and any overflow from the larger type continues onto the next leaf. Online book leaves scale that type with the leaf width so BOOK 100% and 150% stay readable. Pasted inline font sizes follow the Defaults body size on these leaves. The designer lists every automatic tribute leaf with the same text, images, and recordings as the book. Every tribute leaf uses the same heading, body, column, and page formatting from Defaults, and the “Tribute from” heading is bold. Click a leaf to change that tribute’s displayed name and background. A smaller or larger default font or column count can reflow the tribute leaves.
+  - Hymn, memorial profile, and other designed leaves keep their words inside the A5 frame, above the page number. If canvas or parchment text would overlap the next block or spill past the frame, the book shrinks that text to fit.
 
 ### 3.2 Navigation
 
@@ -107,12 +107,12 @@ Edit Memorial saves profile fields and the public-page section order / expand-co
 ### 3.5 Billing
 
 - Public packages: Remembrance free, Family USD 49 / 10 years, Kalvettu USD 99 / 10 years.
-- Public `/pricing` and memorial Billing show the same package cards: bilingual names, taglines, one-time prices, hosting notes, and the first four highlights with checkmarks. Kalvettu is Recommended. Only one package is selected at a time; the saved package keeps a Current badge. Plan choice, payment method, bank details, and Save plan live on Billing. Edit Memorial does not include Plan & billing.
+- Public `/pricing` and memorial Billing show the same package cards: bilingual names, taglines, one-time prices, hosting notes, and the first four highlights with checkmarks. Kalvettu is Recommended. Only one package is selected at a time; the saved package keeps a Current badge. Plan choice and Stripe Checkout live on Billing. Edit Memorial does not include Plan & billing.
 - Public pricing is grouped as Memorial packages (from free / USD 49 / USD 99), Standalone services (from USD 4.99), and Personalised assistance (from USD 29.99). Assistance stays coming soon until staffed.
 - Public `/pricing` lists package coverage for basic death notice (included on every package), premium death notice, venue QR, event RSVP, photo gallery, audio/video tributes, book designer, print-ready PDF, memorial book QR, extra storage, and assisted services.
 - Remembrance includes a basic death notice. Premium death notice (newspaper name, photos, PDF) is USD 9.99 on Remembrance and included on Family and Kalvettu. Edit Memorial may save `bookSectionOrder` and Edit Memorial `bookConfig` keys without the Kalvettu designer. Designer `bookConfig` keys still need `kalvettuBook`.
 - Community standalone services include 31st-day and annual remembrance invitations at USD 4.99. Unbuilt extras and physical print/plaque stay coming soon; physical Kalvettu book printing is quotation-only until partners are live. Print-ready PDF and Memorial book QR stay coming soon for purchase; Kalvettu includes both.
-- Owners add Family from **Billing**. Stripe Checkout is not live; bank transfer / manual card mark the plan `pending_payment` and unlock features.
+- Owners add Family from **Billing**. Paid packages and add-ons are paid only with Stripe Checkout. Bank transfer, PayID, BSB, account numbers, and manual card payment are not shown. Features unlock after the Stripe webhook confirms payment.
 - Standalone services on Billing show whether the package currently chosen on Billing includes each add-on (included, not included, or already purchased). Checkout must skip any service already included in the saved memorial package or already purchased. Extra storage add-ons remain payable.
 - When selected standalones cost the same or more than a covering package, recommend that package. Family includes the premium death notice, so a USD 49.95 basket of death notice + venue QR + RSVP + gallery + AV tributes recommends Family at USD 49.
 
@@ -368,8 +368,9 @@ Hard rules:
 - Principle: basic remembrance free forever; premium services optional
 - Stripe confirms payment; Kalvettu entitlement **composer** grants features (multi-purchase; not a single plan field alone)
 - Backend asserts are authoritative; frontend gates are UX only
-- Do **not** enable production Stripe or automatic permanent media deletion without explicit approval
-- Catalogue **v2** public packages are Free, Family USD 49 / 10 years, and Kalvettu USD 99 / 10 years, plus standalones; Stripe remains off until approved
+- Do **not** enable automatic permanent media deletion without explicit approval
+- Catalogue **v2** public packages are Free, Family USD 49 / 10 years, and Kalvettu USD 99 / 10 years, plus standalones
+- Stripe Checkout is the only payment path. Production webhook URL: `https://4fpkpswfrk.ap-southeast-2.awsapprunner.com/api/billing/webhook`. If `api.tamilmarabu.com` is attached later, use `https://api.tamilmarabu.com/api/billing/webhook`. Local Stripe CLI forwards to `http://localhost:3021/api/billing/webhook`.
 - Preserve `bookConfig` merge when updating billing fields on profiles
 - Legacy is not a public package
 - No payment prompts on public memorial / tribute / condolence pages

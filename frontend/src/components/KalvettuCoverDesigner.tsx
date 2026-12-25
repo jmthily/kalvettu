@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   DEITY_ART_GALLERY,
   KALVETTU_FONT_OPTIONS,
@@ -153,6 +159,62 @@ export function KalvettuCoverCanvas({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  useLayoutEffect(() => {
+    if (interactive) return;
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    const fit = () => {
+      const nodes = [
+        ...stage.querySelectorAll<HTMLElement>(".kalvettu-canvas-text"),
+      ];
+      nodes.forEach((node) => {
+        const base = node.dataset.baseFont;
+        if (base) node.style.fontSize = `${base}px`;
+      });
+      const stageRect = stage.getBoundingClientRect();
+      if (stageRect.height <= 0) return;
+      const safeBottom = stageRect.bottom - stageRect.height * 0.08;
+      const overlapsX = (a: DOMRect, b: DOMRect) =>
+        a.left < b.right - 2 && a.right > b.left + 2;
+      const sorted = nodes
+        .slice()
+        .sort(
+          (a, b) =>
+            a.getBoundingClientRect().top - b.getBoundingClientRect().top
+        );
+      sorted.forEach((node) => {
+        const rect = node.getBoundingClientRect();
+        const nextBelow = sorted
+          .map((other) => other.getBoundingClientRect())
+          .filter(
+            (other) =>
+              other.top > rect.top + 8 && overlapsX(rect, other)
+          )
+          .sort((a, b) => a.top - b.top)[0];
+        const limit = Math.min(
+          nextBelow ? nextBelow.top - 4 : safeBottom,
+          safeBottom
+        );
+        let size = parseFloat(node.style.fontSize) || 12;
+        let guard = 0;
+        while (
+          node.getBoundingClientRect().bottom > limit &&
+          size > 4 &&
+          guard++ < 48
+        ) {
+          size = Math.max(4, Math.round((size - 0.25) * 100) / 100);
+          node.style.fontSize = `${size}px`;
+        }
+      });
+    };
+
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(stage);
+    return () => ro.disconnect();
+  }, [interactive, scale, design, fillLeaf]);
 
   const bgTop = design.bgColor ?? "#f7eedb";
   const bgBottom = design.bgGradientTo ?? bgTop;
@@ -398,6 +460,7 @@ export function KalvettuCoverCanvas({
         return (
           <div
             key={el.id}
+            data-base-font={String(scaledFont)}
             style={{
               ...commonStyle,
               fontFamily: resolveKalvettuFontFamily(el.font),

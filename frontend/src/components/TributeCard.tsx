@@ -141,13 +141,26 @@ export function TributeCard({
     return { transform: `translate(${x}px, ${y}px)` };
   }
 
+  const bookBodySize = fontSize && fontSize > 0 ? fontSize : 1;
   const fromStyle: CSSProperties = {
-    ...(fromFontSize ? { fontSize: `${fromFontSize}px` } : {}),
+    ...(fromFontSize
+      ? {
+          fontSize: bookMode
+            ? `${fromFontSize / bookBodySize}em`
+            : `${fromFontSize}px`,
+        }
+      : {}),
     textAlign: fromAlign,
     ...nudgeStyle(fromOffsetX, fromOffsetY),
   };
   const metaStyle: CSSProperties = {
-    ...(metaFontSize ? { fontSize: `${metaFontSize}px` } : {}),
+    ...(metaFontSize
+      ? {
+          fontSize: bookMode
+            ? `${metaFontSize / bookBodySize}em`
+            : `${metaFontSize}px`,
+        }
+      : {}),
     ...nudgeStyle(metaOffsetX, metaOffsetY),
   };
   const bodyNudge = nudgeStyle(bodyOffsetX, bodyOffsetY);
@@ -269,7 +282,9 @@ export function TributeCard({
               <div
                 className="min-w-0 flex-1"
                 style={{
-                  ...(fontSize ? { fontSize: `${fontSize}px` } : {}),
+                  ...(fontSize
+                    ? { fontSize: bookMode ? "1em" : `${fontSize}px` }
+                    : {}),
                   ...bodyNudge,
                   ...(columns > 1
                     ? {

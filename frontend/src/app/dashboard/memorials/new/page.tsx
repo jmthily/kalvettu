@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { FormInput, TextAreaInput } from "@/components/FormInput";
@@ -8,7 +8,6 @@ import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { PlanPicker } from "@/components/PlanPicker";
 import {
-  bankPaymentDetails,
   getPlan,
   planPriceLabel,
   type BillingInterval,
@@ -25,10 +24,9 @@ export default function NewMemorialPage() {
   const [billingInterval, setBillingInterval] =
     useState<BillingInterval>("one_time");
   const [paymentMethod, setPaymentMethod] =
-    useState<PaymentMethod>("bank_transfer");
+    useState<PaymentMethod>("stripe");
   const [draft, setDraft] = useState<Record<string, string>>({});
 
-  const bank = useMemo(() => bankPaymentDetails(), []);
   const selectedPlan = getPlan(plan);
   const priceLabel = planPriceLabel(selectedPlan, billingInterval);
 
@@ -57,13 +55,7 @@ export default function NewMemorialPage() {
     setLoading(true);
     setError(null);
     try {
-      const planStatus =
-        plan === "free" || paymentMethod === "free"
-          ? "active"
-          : paymentMethod === "bank_transfer"
-            ? "pending_payment"
-            : "pending_payment";
-
+      const paid = plan !== "free";
       const memorial = await api.memorials.create({
         fullName: draft.full_name,
         tamilName: draft.tamil_name || undefined,
@@ -74,12 +66,21 @@ export default function NewMemorialPage() {
         biography: draft.biography || undefined,
         privacyLevel: "public",
         plan,
-        planStatus,
-        paymentMethod: plan === "free" ? "free" : paymentMethod,
-        billingInterval: plan === "free" ? undefined : billingInterval,
+        planStatus: paid ? "pending_payment" : "active",
+        paymentMethod: paid ? "stripe" : "free",
+        billingInterval: paid ? billingInterval : undefined,
       });
 
-      if (planStatus === "pending_payment") {
+      if (paid) {
+        const checkout = await api.billing.createCheckout(memorial.memorialId, {
+          kind: "package",
+          planId: plan,
+          billingInterval,
+        });
+        if (checkout.checkoutUrl) {
+          window.location.href = checkout.checkoutUrl;
+          return;
+        }
         router.push(
           `/dashboard/memorials/${memorial.memorialId}/billing?payment=pending#packages`
         );
@@ -151,49 +152,16 @@ export default function NewMemorialPage() {
             />
           </div>
 
-          {plan !== "free" && paymentMethod === "bank_transfer" && (
+          {plan !== "free" && (
             <div className="rounded-xl border border-maroon-200 bg-maroon-50/40 p-4 text-sm text-stone-800">
               <p className="font-medium text-maroon-900">
-                Bank transfer details ({priceLabel}
-                {billingInterval === "annual" ? " / year" : " once"})
+                Pay {priceLabel} with Stripe
               </p>
-              <dl className="mt-2 grid gap-1 sm:grid-cols-2">
-                <div>
-                  <dt className="text-xs text-stone-500">Bank</dt>
-                  <dd>{bank.bankName}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-stone-500">BSB</dt>
-                  <dd>{bank.bsb}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-stone-500">Account</dt>
-                  <dd>{bank.account}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-stone-500">PayID</dt>
-                  <dd>{bank.payId}</dd>
-                </div>
-                <div className="sm:col-span-2">
-                  <dt className="text-xs text-stone-500">Reference</dt>
-                  <dd>
-                    {bank.referencePrefix}-{draft.full_name.replace(/\s+/g, "").slice(0, 18)}
-                  </dd>
-                </div>
-              </dl>
               <p className="mt-2 text-xs text-stone-600">
-                Features for <strong>{selectedPlan.name}</strong> (
-                {billingInterval === "annual" ? "annual" : "one-time"}) unlock as
-                soon as you create the memorial. Payment status stays
-                &quot;pending&quot; until we confirm the transfer.
+                After the memorial is created, Stripe Checkout opens.{" "}
+                <strong>{selectedPlan.name}</strong> features unlock after Stripe
+                confirms the payment.
               </p>
-            </div>
-          )}
-
-          {plan !== "free" && paymentMethod === "card_manual" && (
-            <div className="rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm text-stone-700">
-              After create, we&apos;ll treat payment as pending and email/invoice a card link.
-              Online Stripe checkout can be wired next without changing plan entitlements.
             </div>
           )}
 
@@ -218,7 +186,7 @@ export default function NewMemorialPage() {
                 ? "Creating…"
                 : plan === "free"
                   ? "Create Remembrance memorial"
-                  : `Create with ${selectedPlan.name} (${priceLabel})`}
+                  : `Create and pay with Stripe (${priceLabel})`}
             </button>
           </div>
         </div>

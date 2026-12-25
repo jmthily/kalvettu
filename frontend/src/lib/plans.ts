@@ -11,7 +11,7 @@ export type PlanStatus =
   | "past_due"
   | "cancelled";
 
-export type PaymentMethod = "free" | "bank_transfer" | "card_manual";
+export type PaymentMethod = "free" | "stripe" | "bank_transfer" | "card_manual";
 
 export type BillingInterval = "annual" | "one_time";
 
@@ -80,7 +80,7 @@ export const DEFAULT_PLAN_FOR_EXISTING: PlanId = "kalvettu";
 
 export const BILLING_FEATURE_FLAGS = {
   legacyPlanEnabled: false,
-  stripeCheckoutEnabled: false,
+  stripeCheckoutEnabled: true,
 };
 
 export const PLANS: Record<PlanId, PlanDefinition> = {
@@ -349,30 +349,12 @@ export function paymentMethodsForPlan(plan: PlanId): {
   }
   return [
     {
-      id: "bank_transfer",
-      label: "Bank transfer / PayID",
+      id: "stripe",
+      label: "Stripe",
       description:
-        "Pay by bank transfer. Reference the memorial name. Stripe Checkout comes in a later build.",
-    },
-    {
-      id: "card_manual",
-      label: "Card payment (manual)",
-      description:
-        "We will send a secure card payment link. Online Stripe Checkout is not live yet.",
+        "Pay securely with Stripe Checkout. Cards, Apple Pay, and Google Pay are available where Stripe supports them.",
     },
   ];
-}
-
-export function bankPaymentDetails() {
-  return {
-    bankName:
-      process.env.NEXT_PUBLIC_PAYMENT_BANK_NAME || "Tamil Marabu (update in env)",
-    bsb: process.env.NEXT_PUBLIC_PAYMENT_BSB || "000-000",
-    account: process.env.NEXT_PUBLIC_PAYMENT_ACCOUNT || "00000000",
-    payId: process.env.NEXT_PUBLIC_PAYMENT_PAYID || "payments@tamilmarabu.com",
-    referencePrefix:
-      process.env.NEXT_PUBLIC_PAYMENT_REFERENCE_PREFIX || "KALVETTU",
-  };
 }
 
 export function formatPriceMinor(priceMinor: number, currency = "USD"): string {

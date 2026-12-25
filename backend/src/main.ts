@@ -36,7 +36,16 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
   });
-  app.useBodyParser('json', { limit: JSON_BODY_LIMIT });
+  app.useBodyParser('json', {
+    limit: JSON_BODY_LIMIT,
+    verify: (
+      req: { rawBody?: Buffer },
+      _res: unknown,
+      buf: Buffer,
+    ) => {
+      req.rawBody = buf;
+    },
+  });
   app.useBodyParser('urlencoded', { extended: true, limit: JSON_BODY_LIMIT });
 
   app.enableCors({

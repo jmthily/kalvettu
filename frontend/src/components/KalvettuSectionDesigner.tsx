@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import DOMPurify from "dompurify";
 import {
   ORNATE_PARCHMENT_NEUTRAL,
@@ -139,6 +145,47 @@ function isParchmentLayout(style?: SectionPageStyle): boolean {
  * Exact A5 page renderer for any formatted or freeform-canvas Kalvettu section.
  * Used identically in both the Admin live preview and the Book View / Print.
  */
+function FitSectionText({
+  children,
+  fontSize,
+}: {
+  children: ReactNode;
+  fontSize: number;
+}) {
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const fit = () => {
+      const target =
+        (box.firstElementChild as HTMLElement | null) ?? box;
+      target.style.fontSize = `${fontSize}px`;
+      let size = fontSize;
+      let guard = 0;
+      while (
+        (box.scrollHeight > box.clientHeight + 1 ||
+          target.scrollHeight > box.clientHeight + 1) &&
+        size > 4 &&
+        guard++ < 48
+      ) {
+        size = Math.max(4, Math.round((size - 0.25) * 100) / 100);
+        target.style.fontSize = `${size}px`;
+      }
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [fontSize]);
+
+  return (
+    <div ref={boxRef} className="h-full min-h-0 overflow-hidden">
+      {children}
+    </div>
+  );
+}
+
 export function KalvettuSectionPageView({
   heading,
   text,
@@ -351,7 +398,7 @@ export function KalvettuSectionPageView({
               right: `${PARCHMENT_LAYOUT.content.sidePct}%`,
             }}
           >
-            {parchmentBody}
+            <FitSectionText fontSize={computedFont}>{parchmentBody}</FitSectionText>
           </div>
         )}
       </div>

@@ -51,7 +51,7 @@ export interface MemorialDto {
   portraitBackdrop?: 'maroon' | 'black';
   plan?: 'free' | 'family' | 'kalvettu' | 'legacy';
   planStatus?: 'active' | 'pending_payment' | 'past_due' | 'cancelled';
-  paymentMethod?: 'free' | 'bank_transfer' | 'card_manual';
+  paymentMethod?: 'free' | 'stripe' | 'bank_transfer' | 'card_manual';
   billingInterval?: 'annual' | 'one_time';
   planSelectedAt?: string;
   planActivatedAt?: string;

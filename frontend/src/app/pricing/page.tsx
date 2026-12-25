@@ -132,7 +132,7 @@ const copy = {
     retention:
       "After paid hosting ends: 30-day grace, then Remembrance basics remain. Premium content stays readable for a 12-month recovery window. Automatic permanent deletion is disabled until policy approval.",
     footnote:
-      "Prices are draft USD amounts. Stripe Checkout is not live yet — bank transfer / manual card remain available in the dashboard.",
+      "Prices are draft USD amounts. Paid packages and add-ons are paid with Stripe Checkout in the dashboard.",
   },
   ta: {
     eyebrow: "நினைவுகள் எப்போதும் இலவசம்",
@@ -189,7 +189,7 @@ const copy = {
     retention:
       "கட்டண காலம் முடிந்த பிறகு: 30 நாள் கருணை காலம்; நினைவுகள் அடிப்படை நீடிக்கும். தானியங்கி நிரந்தர நீக்கம் அனுமதி இல்லாமல் இயங்காது.",
     footnote:
-      "விலைகள் வரைவு USD. Stripe இன்னும் இயங்கவில்லை — டாஷ்போர்டில் வங்கி பரிமாற்றம் கிடைக்கும்.",
+      "விலைகள் வரைவு USD. கட்டணத் தொகுப்புகளும் கூடுதல் சேவைகளும் டாஷ்போர்டில் Stripe மூலம் செலுத்தப்படும்.",
   },
 };
 
