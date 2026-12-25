@@ -19,6 +19,7 @@ import {
 } from "@/components/AutoFitTributeLeaf";
 import { ViewSizeControls } from "@/components/ViewSizeControls";
 import {
+  BOOK_VIEW_SCALE_KEY,
   TRIBUTE_FONT_SCALE_KEY,
   tributeItemScaleKey,
   usePersistedScale,
@@ -2420,6 +2421,9 @@ function BookMemorial({
   const [tributeFontScale, setTributeFontScale] = usePersistedScale(
     tributePageScaleKey
   );
+  const [bookViewScale, setBookViewScale] = usePersistedScale(
+    BOOK_VIEW_SCALE_KEY
+  );
   const familyPage = pages.find((p) => p.id === "family");
   const printPages = (() => {
     if (familyOnlyPrint) return pages.filter((p) => p.id === "family");
@@ -2810,7 +2814,9 @@ function BookMemorial({
 
   return (
     <TributeViewScaleContext.Provider value={tributeFontScale}>
-    <section className="mx-auto max-w-3xl">
+    <section
+      className={`mx-auto w-full ${bookViewScale > 1 ? "max-w-none" : "max-w-3xl"}`}
+    >
       <div className="no-print mb-3 flex flex-col gap-3 text-sm text-stone-600 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <span className="min-w-0">
           Page {page + 1} of {pages.length}
@@ -2818,6 +2824,13 @@ function BookMemorial({
           <span className="break-words">{current?.title}</span>
         </span>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <ViewSizeControls
+            label="Book"
+            scale={bookViewScale}
+            min={1}
+            max={1.8}
+            onChange={setBookViewScale}
+          />
           {isTributePage && (
             <ViewSizeControls
               label="Text"
@@ -2991,7 +3004,10 @@ function BookMemorial({
 
       <div
         ref={bookScrollRef}
-        className="book-scroll book-stage no-print"
+        className={`book-scroll book-stage no-print${
+          bookViewScale > 1 ? " book-scroll--enlarged" : ""
+        }`}
+        style={{ ["--book-view-scale" as string]: String(bookViewScale) }}
         aria-label="Memorial book pages"
       >
         {current && (() => {

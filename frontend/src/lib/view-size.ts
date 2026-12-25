@@ -36,6 +36,8 @@ export function usePersistedScale(
 
 export const TRIBUTE_FONT_SCALE_KEY = "kalvettu:tribute-font-scale";
 
+export const BOOK_VIEW_SCALE_KEY = "kalvettu:book-view-scale";
+
 export function tributeItemScaleKey(tributeId: string): string {
   return `${TRIBUTE_FONT_SCALE_KEY}:${tributeId}`;
 }

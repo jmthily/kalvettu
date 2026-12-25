@@ -627,6 +627,7 @@ html {
 
 /* Book view: single-leaf physical A5 page stage — exact A5 (148×210) portrait proportions, 3D turn */
 .book-scroll {
+  --book-view-scale: 1;
   height: min(82vh, 46rem);
   overflow: hidden;
   border-radius: 1rem;
@@ -652,6 +653,21 @@ html {
   }
 }
 
+.book-scroll--enlarged {
+  height: min(
+    calc(82vh * var(--book-view-scale)),
+    calc(46rem * var(--book-view-scale))
+  );
+  overflow: auto;
+}
+
+.book-scroll--enlarged .book-scroll__page {
+  height: auto;
+  min-height: 100%;
+  min-width: min-content;
+  align-items: flex-start;
+}
+
 .book-scroll__sheet {
   position: relative;
   display: flex;
@@ -675,6 +691,11 @@ html {
   .book-scroll__sheet {
     padding: 1.25rem 1.5rem 0.9rem;
   }
+}
+
+.book-scroll--enlarged .book-scroll__sheet {
+  height: calc((min(82vh, 46rem) - 2.25rem) * var(--book-view-scale));
+  max-width: none;
 }
 
 .book-scroll__body {
