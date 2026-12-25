@@ -814,6 +814,40 @@ export function KalvettuCoverDesigner({
         </p>
       )}
 
+      {(expanded || lockOpen) && previewPages && previewPages.length > 1 && onCanvasPageChange ? (
+        <div className="mt-4 space-y-2 rounded-lg border border-maroon-100 bg-cream-50/70 p-3">
+          <p className="text-xs font-medium text-maroon-900">
+            Biography pages — {previewPages.length} automatic leaves. Click a page to edit it.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {previewPages.map((page, pageIdx) => {
+              const active = pageIdx === canvasPageIndex;
+              return (
+                <button
+                  key={`canvas-page-${pageIdx}`}
+                  type="button"
+                  onClick={() => onCanvasPageChange(pageIdx)}
+                  className={`rounded-md border bg-white p-1 text-left ${
+                    active
+                      ? "border-maroon-600 ring-2 ring-maroon-200"
+                      : "border-stone-200 hover:border-maroon-300"
+                  }`}
+                  aria-pressed={active}
+                  aria-label={`Edit biography page ${pageIdx + 1}`}
+                >
+                  <div className="pointer-events-none h-[118px] w-[83px] overflow-hidden rounded-sm bg-cream-50">
+                    {page}
+                  </div>
+                  <p className="mt-1 text-center text-[10px] font-medium text-stone-600">
+                    Page {pageIdx + 1}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
       {(expanded || lockOpen) && (
         <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,260px)_1fr]">
           {/* Left: Live draggable A5 canvas */}

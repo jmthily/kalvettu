@@ -1894,10 +1894,11 @@ export default function MemorialKalvettuPage() {
         <KalvettuSectionEditor
           title="5. Biography / Life Story"
           pageHeading="Biography"
-          subtitle="Life story — appears before Memories & Tributes. A long biography continues on the next book pages automatically. Use Previous page and Next page on the canvas to edit each leaf. Select a line to change bold, italic, or font."
+          subtitle="Life story — appears before Memories & Tributes. A long biography continues on the next book pages automatically. Every automatic leaf is listed below so you can open and edit it. Select a line to change bold, italic, or font."
           editKey="biography"
           workspacePath={workspacePath}
           largeWorkspace={editFocus === "biography"}
+          startExpanded
           placeholder="Write the biography…"
           value={biography}
           canvasText={biographyCanvasText || biography}
@@ -1970,7 +1971,7 @@ export default function MemorialKalvettuPage() {
           media={allMedia}
           onUploadImage={uploadKalvettuImage}
           rows={6}
-          readOnlyNote="Font size and X/Y on this canvas apply to every biography leaf. Use Previous page and Next page to edit the other biography leaves. Select a line in Selected Text to change bold, italic, or font."
+          readOnlyNote="Font size and X/Y on this canvas apply to every biography leaf. Click a biography page to edit that leaf. Select a line in Selected Text to change bold, italic, or font."
           onToggleVisible={(v) => setVis("biography", v)}
           onChangeText={updateBiographyDesignerChunk}
           onChangeStyle={(next) => setStyleOf("biography", next)}
