@@ -939,19 +939,19 @@ export function buildKalvettuDocxSections(
 
     if (pageId.startsWith("tribute-")) {
       const raw = pageId.replace(/^tribute-/, "");
-      const tributeId = raw.replace(/-p[12]$/, "");
+      const tributeId = raw.replace(/-p\d+$/, "");
       const t = bookTributes.find((x) => x.tributeId === tributeId);
       if (!t) continue;
       const style = resolveTributeBookStyle(bookCfg.tributesBook, t.tributeId);
       const from = style.fromName?.trim() || t.name?.trim() || "Tribute";
-      const partMatch = /-p([12])$/.exec(raw);
+      const partMatch = /-p(\d+)$/.exec(raw);
       if (partMatch) {
-        const part = Number(partMatch[1]) as 1 | 2;
+        const part = Number(partMatch[1]);
         const parts = splitTributeForBook(t, style);
         const slice = parts.find((p) => p.part === part);
         sections.push({
           id: pageId,
-          title: `Tribute from ${from}${part === 2 ? " (continued)" : ""}`,
+          title: `Tribute from ${from}${part > 1 ? " (continued)" : ""}`,
           html: slice?.content,
           imageUrls:
             part === 1 ? tributeImageUrls(t.message ?? "") : undefined,

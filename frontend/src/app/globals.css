@@ -1227,6 +1227,13 @@ html {
   min-height: 12rem;
 }
 
+/* Book / designer tribute leaves use Defaults body size, not pasted Word sizes. */
+.kalvettu-tribute-leaf .tribute-content,
+.kalvettu-tribute-leaf .tribute-content * {
+  font-size: inherit !important;
+  line-height: inherit !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kalvettu-sheet--turn-next,
   .kalvettu-sheet--turn-prev {

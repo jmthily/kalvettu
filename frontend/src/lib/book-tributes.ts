@@ -4,16 +4,24 @@ import {
   type TributeBookPageStyle,
   type TributesBookConfig,
 } from "@/lib/kalvettu-book-config";
-import { isHtmlContent, splitTributeAv, stripHtml } from "@/lib/tribute-html";
+import {
+  isHtmlContent,
+  sanitizeTributeHtml,
+  splitTributeAv,
+  stripHtml,
+} from "@/lib/tribute-html";
 
 export interface BookTributePagePart {
-  part: 1 | 2;
-  totalParts: 1 | 2;
+  part: number;
+  totalParts: number;
   /** Content slice for this A5 page. */
   content: string;
 }
 
 const ONE_PAGE_WEIGHT = 900;
+const A5_PROBE_WIDTH = Math.round((148 / 25.4) * 96);
+const A5_PROBE_HEIGHT = Math.round((210 / 25.4) * 96);
+const PAGE_FIT_SLACK = 10;
 
 /** Smaller fonts / more columns raise the one-page capacity. */
 function onePageWeightForStyle(style?: TributeBookPageStyle): number {
@@ -24,74 +32,329 @@ function onePageWeightForStyle(style?: TributeBookPageStyle): number {
   return Math.round(ONE_PAGE_WEIGHT * fontFactor * colFactor);
 }
 
-function splitBalancedUnits(units: string[]): [string, string] | null {
-  if (units.length < 2) return null;
-  const total = units.reduce((sum, u) => sum + u.length, 0);
-  const target = total / 2;
-  let acc = 0;
-  let bestIdx = 1;
-  let bestDiff = Infinity;
-  for (let i = 1; i < units.length; i++) {
-    acc += units[i - 1].length;
-    const diff = Math.abs(acc - target);
-    if (diff < bestDiff) {
-      bestDiff = diff;
-      bestIdx = i;
-    }
+function tributeWeight(raw: string): number {
+  if (!isHtmlContent(raw)) {
+    const lineBreaks = (raw.match(/\n/g) ?? []).length;
+    return raw.length + lineBreaks * 45;
   }
-  const first = units.slice(0, bestIdx).join("");
-  const second = units.slice(bestIdx).join("");
-  if (!first.trim() || !second.trim()) return null;
-  return [first.trim(), second.trim()];
+  const { textHtml, avHtml } = splitTributeAv(raw);
+  const plain = stripHtml(textHtml);
+  const imgCount = (textHtml.match(/<img\b/gi) ?? []).length;
+  const blockCount = (textHtml.match(/<\/(?:p|div|li|br)\b/gi) ?? []).length;
+  return plain.length + blockCount * 45 + imgCount * 320 + avHtml.length * 260;
 }
 
-function splitPlainTextInTwo(text: string): [string, string] | null {
-  // 1. Prefer paragraph boundaries
+function plainParagraphs(text: string): string[] {
   const paras = text.split(/(\n\s*\n)/).reduce<string[]>((out, chunk, i) => {
     if (i % 2 === 0) out.push(chunk);
     else if (out.length) out[out.length - 1] += chunk;
     return out;
   }, []);
-  const byPara = splitBalancedUnits(paras);
-  if (byPara) return byPara;
-
-  // 2. Fallback to line boundaries
-  const lines = text.split(/(?<=\n)/);
-  const byLine = splitBalancedUnits(lines);
-  if (byLine) return byLine;
-
-  // 3. Fallback to sentence boundaries
-  const sentences = text.split(/(?<=[.!?।])\s+/).map((s) => `${s} `);
-  const bySentence = splitBalancedUnits(sentences);
-  if (bySentence) return bySentence;
-
-  // 4. Last resort: word boundary near midpoint
-  const mid = Math.floor(text.length / 2);
-  const spaceAfter = text.indexOf(" ", mid);
-  const splitAt = spaceAfter !== -1 ? spaceAfter : mid;
-  const a = text.slice(0, splitAt).trim();
-  const b = text.slice(splitAt).trim();
-  return a && b ? [a, b] : null;
+  if (paras.length >= 2) return paras.filter((p) => p.trim());
+  const lines = text.split(/(?<=\n)/).filter((line) => line.trim());
+  if (lines.length >= 2) return lines;
+  const sentences = text
+    .split(/(?<=[.!?।])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (sentences.length >= 2) return sentences.map((s) => `${s} `);
+  return [text];
 }
 
-function splitHtmlTextInTwo(html: string): [string, string] | null {
-  // Split at closing block tags while preserving tags intact.
+function htmlBlocks(html: string): string[] {
   const blocks = html
     .split(/(?<=<\/(?:p|div|li|blockquote|h[1-6])>|<br\s*\/?>)/i)
     .filter((b) => b.trim().length > 0);
-  if (blocks.length >= 2) {
-    const balanced = splitBalancedUnits(blocks);
-    if (balanced) return balanced;
+  if (blocks.length >= 2) return blocks;
+  return plainParagraphs(stripHtml(html));
+}
+
+function escapeHtmlText(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function unitPlain(unit: string, html: boolean): string {
+  return (html ? stripHtml(unit) : unit).replace(/\s+/g, " ").trim();
+}
+
+function unitIsEmpty(unit: string, html: boolean): boolean {
+  if (/<(?:img|audio|video)\b/i.test(unit)) return false;
+  return unitPlain(unit, html).length === 0;
+}
+
+function wrapPlainSlice(text: string, html: boolean): string {
+  const trimmed = text.trim();
+  if (!trimmed) return "";
+  return html ? `<p>${escapeHtmlText(trimmed)}</p>` : trimmed;
+}
+
+function tributeUnits(raw: string): { html: boolean; units: string[] } {
+  if (!isHtmlContent(raw)) {
+    return {
+      html: false,
+      units: plainParagraphs(raw).filter((unit) => !unitIsEmpty(unit, false)),
+    };
   }
-  // If it's a single large block of HTML, fall back to splitting plain text cleanly.
-  const plain = stripHtml(html);
-  return splitPlainTextInTwo(plain);
+  const { textHtml, avHtml } = splitTributeAv(raw);
+  const units = htmlBlocks(textHtml).filter((unit) => !unitIsEmpty(unit, true));
+  const av = avHtml.join("");
+  if (av) units.push(av);
+  return { html: true, units: units.length ? units : [raw] };
+}
+
+function joinUnits(units: string[], html: boolean): string {
+  return units.join(html ? "" : "").trim();
+}
+
+let measureHost: HTMLDivElement | null = null;
+
+function getMeasureBody(): HTMLDivElement | null {
+  if (typeof document === "undefined") return null;
+  if (!measureHost) {
+    measureHost = document.createElement("div");
+    measureHost.setAttribute("aria-hidden", "true");
+    measureHost.style.cssText = [
+      "position:fixed",
+      "left:-12000px",
+      "top:0",
+      `width:${A5_PROBE_WIDTH}px`,
+      `height:${A5_PROBE_HEIGHT}px`,
+      "pointer-events:none",
+      "opacity:0",
+      "overflow:hidden",
+    ].join(";");
+    document.body.appendChild(measureHost);
+  }
+  measureHost.replaceChildren();
+  const body = document.createElement("div");
+  body.className = "kalvettu-tribute-leaf";
+  body.style.cssText = [
+    "box-sizing:border-box",
+    "width:100%",
+    "height:100%",
+    "padding:28px 32px 36px",
+    "overflow:hidden",
+  ].join(";");
+  measureHost.appendChild(body);
+  return body;
+}
+
+function renderProbeTribute(
+  body: HTMLDivElement,
+  tribute: Tribute,
+  style: TributeBookPageStyle | undefined,
+  content: string,
+  continuation: boolean,
+  reserveContinued = true
+) {
+  const fontSize = style?.fontSize ?? 13;
+  const fromFont = style?.fromFontSize ?? Math.max(5, Math.round(fontSize * 1.05));
+  const metaFont = style?.metaFontSize ?? Math.max(4, Math.round(fontSize * 0.85));
+  const columns = style?.columns ?? 1;
+  const fromName = style?.fromName?.trim() || tribute.name?.trim() || "Tribute";
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "display:flex;flex-direction:column;min-height:0;";
+  const heading = document.createElement("p");
+  heading.style.cssText = `margin:0 0 6px;font-weight:700;font-size:${fromFont}px;line-height:1.25;`;
+  heading.textContent = continuation
+    ? `Continued · ${fromName}`
+    : `Tribute from ${fromName}`;
+  wrap.appendChild(heading);
+  if (!continuation && style?.showMeta !== false) {
+    const meta = document.createElement("p");
+    meta.style.cssText = `margin:0 0 6px;font-size:${metaFont}px;line-height:1.3;`;
+    meta.textContent = [tribute.relationship, tribute.location]
+      .filter((bit) => Boolean(bit?.trim()))
+      .join(" · ");
+    if (meta.textContent) wrap.appendChild(meta);
+  }
+  const text = document.createElement("div");
+  text.style.cssText = [
+    `font-size:${fontSize}px`,
+    fontSize <= 11 ? "line-height:1.35" : "line-height:1.45",
+    columns > 1 ? `column-count:${columns}` : "",
+    columns > 1 ? "column-gap:0.85rem" : "",
+  ]
+    .filter(Boolean)
+    .join(";");
+  const inner = document.createElement("div");
+  inner.className = "tribute-content";
+  if (isHtmlContent(content)) {
+    inner.innerHTML = sanitizeTributeHtml(content);
+    inner.querySelectorAll("img").forEach((img) => {
+      img.style.maxWidth = "100%";
+      img.style.height = "auto";
+      if (!img.getAttribute("src") || img.naturalHeight === 0) {
+        img.style.minHeight = "140px";
+      }
+    });
+  } else {
+    inner.style.whiteSpace = "pre-wrap";
+    inner.textContent = content;
+  }
+  text.appendChild(inner);
+  wrap.appendChild(text);
+  if (reserveContinued) {
+    const continued = document.createElement("p");
+    continued.style.cssText =
+      "margin:8px 0 0;text-align:right;font-size:11px;font-style:italic;";
+    continued.textContent = "Continued on next page →";
+    wrap.appendChild(continued);
+  }
+  body.appendChild(wrap);
+}
+
+function probeFits(body: HTMLDivElement): boolean {
+  if (body.scrollHeight > body.clientHeight + PAGE_FIT_SLACK) return false;
+  const bodyRect = body.getBoundingClientRect();
+  const last = body.lastElementChild as HTMLElement | null;
+  if (
+    last &&
+    last.getBoundingClientRect().bottom > bodyRect.bottom + PAGE_FIT_SLACK
+  ) {
+    return false;
+  }
+  return ![...body.querySelectorAll<HTMLElement>(".tribute-content")].some(
+    (el) =>
+      el.scrollWidth > el.clientWidth + PAGE_FIT_SLACK ||
+      el.scrollHeight > el.clientHeight + PAGE_FIT_SLACK
+  );
+}
+
+function tributeSliceFits(
+  tribute: Tribute,
+  style: TributeBookPageStyle | undefined,
+  content: string,
+  continuation: boolean
+): boolean | null {
+  const body = getMeasureBody();
+  if (!body) return null;
+  body.replaceChildren();
+  renderProbeTribute(body, tribute, style, content, continuation);
+  return probeFits(body);
+}
+
+function sharedTributesFit(
+  tributes: Tribute[],
+  styleOf: (tribute: Tribute) => TributeBookPageStyle
+): boolean | null {
+  const body = getMeasureBody();
+  if (!body) return null;
+  body.replaceChildren();
+  tributes.forEach((tribute, index) => {
+    if (index > 0) {
+      const rule = document.createElement("div");
+      rule.style.cssText =
+        "border-top:1px solid rgba(214,211,209,0.8);margin:8px 0;";
+      body.appendChild(rule);
+    }
+    renderProbeTribute(
+      body,
+      tribute,
+      styleOf(tribute),
+      tribute.message ?? "",
+      false,
+      false
+    );
+  });
+  return probeFits(body);
+}
+
+function largestFittingPrefix(
+  unit: string,
+  html: boolean,
+  fitsContent: (content: string) => boolean
+): { head: string; tail: string } | null {
+  const words = unitPlain(unit, html).split(/\s+/).filter(Boolean);
+  if (words.length < 2) return null;
+  let lo = 1;
+  let hi = words.length - 1;
+  let best = 0;
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    const head = wrapPlainSlice(words.slice(0, mid).join(" "), html);
+    if (head && fitsContent(head)) {
+      best = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  if (best <= 0) return null;
+  const head = wrapPlainSlice(words.slice(0, best).join(" "), html);
+  const tail = wrapPlainSlice(words.slice(best).join(" "), html);
+  return head && tail ? { head, tail } : null;
+}
+
+function packUnitsIntoPages(
+  tribute: Tribute,
+  style: TributeBookPageStyle | undefined,
+  html: boolean,
+  units: string[]
+): string[] {
+  const threshold = onePageWeightForStyle(style);
+  const pages: string[] = [];
+  let current: string[] = [];
+
+  const fits = (nextUnits: string[], continuation: boolean) => {
+    const content = joinUnits(nextUnits, html);
+    if (!content) return true;
+    const measured = tributeSliceFits(tribute, style, content, continuation);
+    if (measured != null) return measured;
+    return tributeWeight(content) <= threshold;
+  };
+
+  const flush = () => {
+    if (!current.length) return;
+    const slice = joinUnits(current, html);
+    if (slice && !unitIsEmpty(slice, html)) pages.push(slice);
+    current = [];
+  };
+
+  const queue = units.filter((unit) => !unitIsEmpty(unit, html));
+  while (queue.length) {
+    const unit = queue.shift() ?? "";
+    if (unitIsEmpty(unit, html)) continue;
+    const continuation = pages.length > 0;
+    if (fits([...current, unit], continuation)) {
+      current.push(unit);
+      continue;
+    }
+    if (current.length) {
+      const filled = largestFittingPrefix(unit, html, (head) =>
+        fits([...current, head], continuation)
+      );
+      if (filled) {
+        current.push(filled.head);
+        flush();
+        queue.unshift(filled.tail);
+        continue;
+      }
+      flush();
+      queue.unshift(unit);
+      continue;
+    }
+    const filled = largestFittingPrefix(unit, html, (head) =>
+      fits([head], continuation)
+    );
+    if (filled) {
+      pages.push(filled.head);
+      queue.unshift(filled.tail);
+      continue;
+    }
+    current.push(unit);
+    flush();
+  }
+  flush();
+  return pages.length ? pages : [joinUnits(units, html)];
 }
 
 /**
- * Paginate a single tribute into 1 or 2 full A5 book pages so every tribute
- * always starts at the top of a fresh page and never spills halfway onto another.
- * `style.pageMode` can force one or two pages; font/columns change the auto threshold.
+ * Paginate a single tribute onto as many A5 pages as it needs.
+ * Overflow continues onto the next leaf instead of shrinking onto one page.
  */
 export function splitTributeForBook(
   tribute: Tribute,
@@ -103,59 +366,23 @@ export function splitTributeForBook(
   }
 
   const pageMode = style?.pageMode ?? "auto";
-  const threshold = onePageWeightForStyle(style);
+  const { html, units } = tributeUnits(raw);
+  let slices = packUnitsIntoPages(tribute, style, html, units);
 
-  if (pageMode === "one") {
-    return [{ part: 1, totalParts: 1, content: raw }];
+  if (pageMode === "two" && slices.length === 1 && units.length >= 2) {
+    const mid = Math.max(1, Math.floor(units.length / 2));
+    slices = [
+      joinUnits(units.slice(0, mid), html),
+      joinUnits(units.slice(mid), html),
+    ].filter((slice) => slice.trim());
   }
 
-  if (!isHtmlContent(raw)) {
-    const lineBreaks = (raw.match(/\n/g) ?? []).length;
-    const weight = raw.length + lineBreaks * 45;
-    if (pageMode !== "two" && weight <= threshold) {
-      return [{ part: 1, totalParts: 1, content: raw }];
-    }
-    const halves = splitPlainTextInTwo(raw);
-    if (!halves) return [{ part: 1, totalParts: 1, content: raw }];
-    return [
-      { part: 1, totalParts: 2, content: halves[0] },
-      { part: 2, totalParts: 2, content: halves[1] },
-    ];
-  }
-
-  const { textHtml, avHtml } = splitTributeAv(raw);
-  const plain = stripHtml(textHtml);
-  const imgCount = (textHtml.match(/<img\b/gi) ?? []).length;
-  const blockCount = (textHtml.match(/<\/(?:p|div|li|br)\b/gi) ?? []).length;
-  const weight =
-    plain.length + blockCount * 45 + imgCount * 320 + avHtml.length * 260;
-
-  if (pageMode !== "two" && weight <= threshold) {
-    return [{ part: 1, totalParts: 1, content: raw }];
-  }
-
-  const avSuffix = avHtml.join("");
-  // If text is modest and media pushes it over 1 page, put text on page 1 and media on page 2.
-  if (plain.length < 480 && avHtml.length > 0 && textHtml.trim()) {
-    return [
-      { part: 1, totalParts: 2, content: textHtml },
-      { part: 2, totalParts: 2, content: avSuffix },
-    ];
-  }
-
-  const halves = splitHtmlTextInTwo(textHtml);
-  if (!halves) {
-    return [{ part: 1, totalParts: 1, content: raw }];
-  }
-
-  return [
-    { part: 1, totalParts: 2, content: halves[0] },
-    {
-      part: 2,
-      totalParts: 2,
-      content: avSuffix ? `${halves[1]}${avSuffix}` : halves[1],
-    },
-  ];
+  const totalParts = slices.length;
+  return slices.map((content, index) => ({
+    part: index + 1,
+    totalParts,
+    content,
+  }));
 }
 
 /** Order approved tributes for the online / print Kalvettu book. */
@@ -237,21 +464,143 @@ export function groupTributesIntoLeaves(
   return leaves;
 }
 
-/** One A5 Memories & Tributes leaf after grouping and 1-or-2 page split. */
+/** One A5 Memories & Tributes leaf after grouping and overflow pagination. */
 export interface TributeBookLeaf {
   id: string;
   title: string;
   tributes: Tribute[];
-  part: 1 | 2;
-  totalParts: 1 | 2;
+  part: number;
+  totalParts: number;
   /** Sliced message for a single-tribute leaf. Shared leaves use each tribute's first part. */
   content?: string;
   shared: boolean;
+  /** Body size grown to fill the A5 leaf when the Defaults size leaves it sparse. */
+  fillFontSize?: number;
+}
+
+const TRIBUTE_FILL_MAX_FONT = 16;
+
+function styleWithBodyFont(
+  style: TributeBookPageStyle,
+  fontSize: number
+): TributeBookPageStyle {
+  const base = Math.max(4, style.fontSize ?? 13);
+  const ratio = fontSize / base;
+  return {
+    ...style,
+    fontSize,
+    fromFontSize:
+      style.fromFontSize != null
+        ? Math.round(style.fromFontSize * ratio * 2) / 2
+        : style.fromFontSize,
+    metaFontSize:
+      style.metaFontSize != null
+        ? Math.round(style.metaFontSize * ratio * 2) / 2
+        : style.metaFontSize,
+  };
+}
+
+function largestFittingFillFont(
+  baseFont: number,
+  fitsAt: (fontSize: number) => boolean | null
+): number {
+  const minFont = Math.max(4, baseFont);
+  const minFits = fitsAt(minFont);
+  if (minFits == null || minFits === false) return minFont;
+  let lo = minFont;
+  let hi = Math.max(minFont, TRIBUTE_FILL_MAX_FONT);
+  if (fitsAt(hi) === true) return hi;
+  for (let i = 0; i < 8; i++) {
+    const mid = Math.round(((lo + hi) / 2) * 4) / 4;
+    if (mid <= lo || mid >= hi) break;
+    if (fitsAt(mid) === false) hi = mid;
+    else lo = mid;
+  }
+  return lo;
+}
+
+/** Grow Defaults body size so a tribute leaf fills the A5 page without overflowing. */
+export function fitTributeBookStyleForLeaf(
+  tribute: Tribute,
+  style: TributeBookPageStyle,
+  content: string,
+  continuation: boolean
+): TributeBookPageStyle {
+  const base = style.fontSize ?? 13;
+  const fill = largestFittingFillFont(base, (fontSize) =>
+    tributeSliceFits(
+      tribute,
+      styleWithBodyFont(style, fontSize),
+      content,
+      continuation
+    )
+  );
+  return styleWithBodyFont(style, fill);
+}
+
+function fitSharedTributeFillFont(
+  tributes: Tribute[],
+  styleOf: (tribute: Tribute) => TributeBookPageStyle
+): number {
+  const base = Math.max(
+    4,
+    ...tributes.map((tribute) => styleOf(tribute).fontSize ?? 13)
+  );
+  return largestFittingFillFont(base, (fontSize) =>
+    sharedTributesFit(tributes, (tribute) =>
+      styleWithBodyFont(styleOf(tribute), fontSize)
+    )
+  );
+}
+
+export function tributeLeafRenderStyle(
+  leaf: TributeBookLeaf,
+  style: TributeBookPageStyle
+): TributeBookPageStyle {
+  if (leaf.fillFontSize == null) return style;
+  return styleWithBodyFont(style, leaf.fillFontSize);
+}
+
+function pushSingleTributeLeaves(
+  result: TributeBookLeaf[],
+  ordered: Tribute[],
+  tribute: Tribute,
+  cfg?: TributesBookConfig | null
+) {
+  const tStyle = resolveTributeBookStyle(cfg, tribute.tributeId);
+  const parts = splitTributeForBook(tribute, tStyle);
+  const tributeIndex = ordered.findIndex((x) => x.tributeId === tribute.tributeId);
+  const displayFrom = tStyle.fromName?.trim() || tribute.name?.trim() || "Tribute";
+  const baseTitle =
+    ordered.length === 1 ? displayFrom : `Tribute ${tributeIndex + 1}`;
+  parts.forEach((partSlice) => {
+    const fitted = fitTributeBookStyleForLeaf(
+      tribute,
+      tStyle,
+      partSlice.content,
+      partSlice.part > 1
+    );
+    result.push({
+      id:
+        partSlice.totalParts === 1
+          ? `tribute-${tribute.tributeId}`
+          : `tribute-${tribute.tributeId}-p${partSlice.part}`,
+      title:
+        partSlice.part > 1 ? `${baseTitle} (cont.)` : baseTitle,
+      tributes: [tribute],
+      part: partSlice.part,
+      totalParts: partSlice.totalParts,
+      content: partSlice.content,
+      shared: false,
+      fillFontSize: fitted.fontSize,
+    });
+  });
 }
 
 /**
- * Flatten book tributes into the same A5 leaves as online Kalvettu book view:
- * shared pages stay one leaf, and a long tribute can continue onto a second page.
+ * Flatten book tributes into the same A5 leaves as online Kalvettu book view.
+ * Shared pages stay together only when they fit; overflow continues onto later leaves,
+ * one tribute per page.
  */
 export function listTributeBookLeaves(
   ordered: Tribute[],
@@ -262,49 +611,47 @@ export function listTributeBookLeaves(
 
   grouped.forEach((leafTributes) => {
     if (leafTributes.length > 1) {
-      const names = leafTributes
-        .map((t) => {
-          const s = resolveTributeBookStyle(cfg, t.tributeId);
-          return s.fromName?.trim() || t.name?.trim() || "Tribute";
-        })
-        .slice(0, 3);
-      const title =
-        names.length <= 2
-          ? names.join(" · ")
-          : `${names[0]} · ${names[1]} +${names.length - 2}`;
-      result.push({
-        id: `tribute-shared-${leafTributes.map((t) => t.tributeId).join("+")}`,
-        title,
-        tributes: leafTributes,
-        part: 1,
-        totalParts: 1,
-        shared: true,
+      const fits = sharedTributesFit(leafTributes, (tribute) =>
+        resolveTributeBookStyle(cfg, tribute.tributeId)
+      );
+      const weightFits = leafTributes.every((tribute) => {
+        const style = resolveTributeBookStyle(cfg, tribute.tributeId);
+        return (
+          tributeWeight(tribute.message ?? "") <=
+          onePageWeightForStyle(style) / leafTributes.length
+        );
+      });
+      if (fits ?? weightFits) {
+        const names = leafTributes
+          .map((t) => {
+            const s = resolveTributeBookStyle(cfg, t.tributeId);
+            return s.fromName?.trim() || t.name?.trim() || "Tribute";
+          })
+          .slice(0, 3);
+        const title =
+          names.length <= 2
+            ? names.join(" · ")
+            : `${names[0]} · ${names[1]} +${names.length - 2}`;
+        result.push({
+          id: `tribute-shared-${leafTributes.map((t) => t.tributeId).join("+")}`,
+          title,
+          tributes: leafTributes,
+          part: 1,
+          totalParts: 1,
+          shared: true,
+          fillFontSize: fitSharedTributeFillFont(leafTributes, (tribute) =>
+            resolveTributeBookStyle(cfg, tribute.tributeId)
+          ),
+        });
+        return;
+      }
+      leafTributes.forEach((tribute) => {
+        pushSingleTributeLeaves(result, ordered, tribute, cfg);
       });
       return;
     }
 
-    const t = leafTributes[0];
-    const tStyle = resolveTributeBookStyle(cfg, t.tributeId);
-    const parts = splitTributeForBook(t, tStyle);
-    const tributeIndex = ordered.findIndex((x) => x.tributeId === t.tributeId);
-    const displayFrom = tStyle.fromName?.trim() || t.name?.trim() || "Tribute";
-    const baseTitle =
-      ordered.length === 1 ? displayFrom : `Tribute ${tributeIndex + 1}`;
-    parts.forEach((partSlice) => {
-      result.push({
-        id:
-          partSlice.totalParts === 1
-            ? `tribute-${t.tributeId}`
-            : `tribute-${t.tributeId}-p${partSlice.part}`,
-        title:
-          partSlice.part === 2 ? `${baseTitle} (cont.)` : baseTitle,
-        tributes: [t],
-        part: partSlice.part,
-        totalParts: partSlice.totalParts,
-        content: partSlice.content,
-        shared: false,
-      });
-    });
+    pushSingleTributeLeaves(result, ordered, leafTributes[0], cfg);
   });
 
   return result;

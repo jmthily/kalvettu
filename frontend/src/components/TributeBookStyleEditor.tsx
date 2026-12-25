@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { NumberStepper } from "@/components/NumberStepper";
 import { TributeBookLeafPreview } from "@/components/TributeBookLeafPreview";
+import { useTributeBookMeasureTick } from "@/hooks/useTributeBookMeasureTick";
 import { splitTributeForBook, type TributeBookLeaf } from "@/lib/book-tributes";
 import {
   applySharedTributeFormatting,
@@ -42,8 +43,8 @@ export function TributeBookStyleEditor({
   pageTributes?: Tribute[];
   /** Resolve saved style for partner tributes on a shared leaf. */
   styleForTribute?: (tributeId: string) => TributeBookPageStyle;
-  /** When set, open the matching continuation page of a 2-page tribute. */
-  previewPart?: 1 | 2;
+  /** When set, open the matching continuation page of a multi-page tribute. */
+  previewPart?: number;
   /**
    * Per-tribute editor: keep name and background editable, and use the
    * shared defaults for heading, body, columns, and page layout.
@@ -51,7 +52,7 @@ export function TributeBookStyleEditor({
   sharedFormatting?: boolean;
 }) {
   const [showPreview, setShowPreview] = useState(true);
-  const [previewPage, setPreviewPage] = useState<1 | 2>(1);
+  const [previewPage, setPreviewPage] = useState(1);
   const photos = media.filter((m) => m.mediaType === "photo");
 
   // If tribute arrives after first paint (defaults panel), keep preview on.
@@ -60,7 +61,7 @@ export function TributeBookStyleEditor({
   }, [tribute?.tributeId]);
 
   useEffect(() => {
-    if (previewPart === 1 || previewPart === 2) setPreviewPage(previewPart);
+    if (previewPart && previewPart >= 1) setPreviewPage(previewPart);
   }, [previewPart, tribute?.tributeId]);
 
   const mergedStyle: TributeBookPageStyle = useMemo(
@@ -78,10 +79,11 @@ export function TributeBookStyleEditor({
 
   const isSharedLeaf = leafTributes.length > 1;
 
+  const tributeMeasureTick = useTributeBookMeasureTick();
   const parts = useMemo(() => {
     if (!tribute || isSharedLeaf) return [];
     return splitTributeForBook(tribute, mergedStyle);
-  }, [tribute, mergedStyle, isSharedLeaf]);
+  }, [tribute, mergedStyle, isSharedLeaf, tributeMeasureTick]);
 
   const activePart = parts.find((p) => p.part === previewPage) ?? parts[0];
 
@@ -525,29 +527,21 @@ export function TributeBookStyleEditor({
           </div>
         </div>
         {!isSharedLeaf && parts.length > 1 && (
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setPreviewPage(1)}
-              className={`rounded border px-2.5 py-1 text-[11px] font-medium ${
-                previewPage === 1
-                  ? "border-maroon-600 bg-maroon-700 text-white"
-                  : "border-stone-300 bg-white text-stone-700"
-              }`}
-            >
-              Page 1
-            </button>
-            <button
-              type="button"
-              onClick={() => setPreviewPage(2)}
-              className={`rounded border px-2.5 py-1 text-[11px] font-medium ${
-                previewPage === 2
-                  ? "border-maroon-600 bg-maroon-700 text-white"
-                  : "border-stone-300 bg-white text-stone-700"
-              }`}
-            >
-              Page 2
-            </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {parts.map((partSlice) => (
+              <button
+                key={partSlice.part}
+                type="button"
+                onClick={() => setPreviewPage(partSlice.part)}
+                className={`rounded border px-2.5 py-1 text-[11px] font-medium ${
+                  previewPage === partSlice.part
+                    ? "border-maroon-600 bg-maroon-700 text-white"
+                    : "border-stone-300 bg-white text-stone-700"
+                }`}
+              >
+                Page {partSlice.part}
+              </button>
+            ))}
           </div>
         )}
         <p className="text-center text-[10px] leading-snug text-stone-600">
@@ -555,7 +549,7 @@ export function TributeBookStyleEditor({
             ? "Same leaf as Kalvettu book view (shared page)"
             : parts.length <= 1
               ? "Fits on 1 page with these settings"
-              : "Uses 2 pages — try a smaller font or more columns"}
+              : `Continues onto ${parts.length} pages so the tribute stays readable`}
         </p>
       </div>
     ) : null;

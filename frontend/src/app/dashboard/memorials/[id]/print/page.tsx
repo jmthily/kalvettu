@@ -12,6 +12,7 @@ import {
   joinBiographyBookChunks,
 } from "@/lib/book-biography";
 import { useBiographyBookChunks } from "@/hooks/useBiographyBookChunks";
+import { useTributeBookMeasureTick } from "@/hooks/useTributeBookMeasureTick";
 import {
   combinedBiographyHtml,
   isHtmlContent,
@@ -25,7 +26,6 @@ import { PlanUpgradeBanner } from "@/components/PlanUpgradeBanner";
 import { planHasFeature } from "@/lib/plans";
 import {
   connectTributePages,
-  groupTributesIntoLeaves,
   listTributeBookLeaves,
   orderBookTributes,
   sharedPagePartners,
@@ -185,7 +185,7 @@ export default function MemorialKalvettuPage() {
     null
   );
   const [tributeLeafIndex, setTributeLeafIndex] = useState(0);
-  const [tributePreviewPart, setTributePreviewPart] = useState<1 | 2>(1);
+  const [tributePreviewPart, setTributePreviewPart] = useState(1);
 
   // Book photos
   const [photoMode, setPhotoMode] = useState<PhotoMode>("all");
@@ -366,9 +366,10 @@ export default function MemorialKalvettuPage() {
     () => orderBookTributes(approved, tributeMode, selectedTributeIds),
     [approved, tributeMode, selectedTributeIds]
   );
+  const tributeMeasureTick = useTributeBookMeasureTick();
   const tributeBookLeaves = useMemo(
     () => listTributeBookLeaves(previewTributes, tributesBook),
-    [previewTributes, tributesBook]
+    [previewTributes, tributesBook, tributeMeasureTick]
   );
   const tributeLeafCount = tributeBookLeaves.length;
   const tributeLeafIndexSafe = Math.min(
@@ -2213,8 +2214,8 @@ export default function MemorialKalvettuPage() {
               Defaults for every tribute page
             </p>
             <p className="text-[11px] text-stone-500">
-              Applied to every tribute page. Headings are bold. Smaller fonts
-              and more columns help keep long messages on one page.
+              Applied to every tribute page. Headings are bold. If a tribute
+              overflows, the extra text continues onto the next page.
             </p>
             <TributeBookStyleEditor
               value={tributesBook.defaults ?? {}}
@@ -2436,12 +2437,9 @@ export default function MemorialKalvettuPage() {
                         onUploadImage={uploadKalvettuImage}
                         tribute={t}
                         pageTributes={
-                          groupTributesIntoLeaves(
-                            previewTributes,
-                            tributesBook.sharedPages
-                          ).find((leaf) =>
-                            leaf.some((x) => x.tributeId === t.tributeId)
-                          ) ?? [t]
+                          tributeBookLeaves.find((leaf) =>
+                            leaf.tributes.some((x) => x.tributeId === t.tributeId)
+                          )?.tributes ?? [t]
                         }
                         styleForTribute={(id) =>
                           resolveTributeBookStyle(tributesBook, id)

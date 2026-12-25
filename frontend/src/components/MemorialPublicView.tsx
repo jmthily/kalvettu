@@ -25,6 +25,7 @@ import {
   tributeItemScaleKey,
   usePersistedScale,
 } from "@/lib/view-size";
+import { playBookPageTurnSound } from "@/lib/book-page-turn-sound";
 import { MediaGallery } from "@/components/MediaGallery";
 import { MediaAccessGate } from "@/components/MediaAccessGate";
 import { memorialMediaIsPrivate } from "@/lib/media-access";
@@ -38,6 +39,7 @@ import {
   isBiographyBookPage,
 } from "@/lib/book-biography";
 import { useBiographyBookChunks } from "@/hooks/useBiographyBookChunks";
+import { useTributeBookMeasureTick } from "@/hooks/useTributeBookMeasureTick";
 import { SiteHeader, SiteFooter } from "@/components/home/HomeChrome";
 import { SectionTitle } from "@/components/SectionTitle";
 import { BiographyBody } from "@/components/BiographyBody";
@@ -64,9 +66,9 @@ import {
   type MemorialSectionKey,
 } from "@/lib/memorial-sections";
 import {
-  groupTributesIntoLeaves,
+  listTributeBookLeaves,
   orderBookTributes,
-  splitTributeForBook,
+  tributeLeafRenderStyle,
 } from "@/lib/book-tributes";
 import {
   THOTHIRAM_SECTIONS,
@@ -1212,6 +1214,7 @@ function BookMemorial({
     showHeading: biographyStyle?.showHeading !== false,
     pageFrame: biographyStyle?.pageFrame ?? memorial.bookConfig?.pageFrame,
   });
+  const tributeMeasureTick = useTributeBookMeasureTick();
 
   const pages = useMemo<BookPage[]>(() => {
     const photoMode = memorial.bookPhotoMode ?? "all";
@@ -1762,52 +1765,35 @@ function BookMemorial({
       ) {
         return;
       }
-      const leaves = groupTributesIntoLeaves(
+      const leaves = listTributeBookLeaves(
         bookTributes,
-        bookCfg.tributesBook?.sharedPages
+        bookCfg.tributesBook
       );
-      leaves.forEach((leafTributes) => {
-        if (leafTributes.length > 1) {
-          const leafId = leafTributes.map((t) => t.tributeId).join("+");
-          const firstStyle = resolveTributeBookStyle(
-            bookCfg.tributesBook,
-            leafTributes[0].tributeId
-          );
-          const bgUrl = firstStyle.backgroundImageRef
-            ? resolveCoverImageSrc(firstStyle.backgroundImageRef, {
-                media: coverPhotos,
-              })
-            : null;
-          const names = leafTributes
-            .map((t) => {
-              const s = resolveTributeBookStyle(
-                bookCfg.tributesBook,
-                t.tributeId
-              );
-              return s.fromName?.trim() || t.name?.trim() || "Tribute";
+      leaves.forEach((leaf) => {
+        const first = leaf.tributes[0];
+        if (!first) return;
+        const firstStyle = tributeLeafRenderStyle(
+          leaf,
+          resolveTributeBookStyle(bookCfg.tributesBook, first.tributeId)
+        );
+        const bgUrl = firstStyle.backgroundImageRef
+          ? resolveCoverImageSrc(firstStyle.backgroundImageRef, {
+              media: coverPhotos,
             })
-            .slice(0, 3);
-          const title =
-            names.length <= 2
-              ? names.join(" · ")
-              : `${names[0]} · ${names[1]} +${names.length - 2}`;
-          result.push({
-            id: `tribute-shared-${leafId}`,
-            title,
-            hideHeader: Boolean(firstStyle.backgroundImageRef),
-            render: () => (
+          : null;
+        result.push({
+          id: leaf.id,
+          title: leaf.title,
+          hideHeader: Boolean(firstStyle.backgroundImageRef),
+          render: () =>
+            leaf.shared ? (
               <AutoFitTributeLeaf preferredFontSize={firstStyle.fontSize}>
                 <div className="flex h-full flex-col gap-2">
-                  {leafTributes.map((t, i) => {
-                    const tStyle = resolveTributeBookStyle(
-                      bookCfg.tributesBook,
-                      t.tributeId
+                  {leaf.tributes.map((t, i) => {
+                    const tStyle = tributeLeafRenderStyle(
+                      leaf,
+                      resolveTributeBookStyle(bookCfg.tributesBook, t.tributeId)
                     );
-                    const forced: typeof tStyle = {
-                      ...tStyle,
-                      pageMode: "one",
-                    };
-                    const part = splitTributeForBook(t, forced)[0];
                     return (
                       <div
                         key={t.tributeId}
@@ -1821,66 +1807,30 @@ function BookMemorial({
                           tribute={t}
                           bookMode
                           fillLeaf={false}
-                          bookStyle={forced}
+                          bookStyle={tStyle}
                           backgroundUrl={i === 0 ? bgUrl : null}
                           bookPart={{ part: 1, totalParts: 1 }}
-                          contentOverride={part?.content}
                         />
                       </div>
                     );
                   })}
                 </div>
               </AutoFitTributeLeaf>
-            ),
-          });
-          return;
-        }
-
-        const t = leafTributes[0];
-        const tributeIndex = bookTributes.findIndex(
-          (x) => x.tributeId === t.tributeId
-        );
-        const tStyle = resolveTributeBookStyle(
-          bookCfg.tributesBook,
-          t.tributeId
-        );
-        const parts = splitTributeForBook(t, tStyle);
-        const displayFrom =
-          tStyle.fromName?.trim() || t.name?.trim() || "Tribute";
-        const baseTitle =
-          bookTributes.length === 1
-            ? displayFrom
-            : `Tribute ${tributeIndex + 1}`;
-        const bgUrl = tStyle.backgroundImageRef
-          ? resolveCoverImageSrc(tStyle.backgroundImageRef, {
-              media: coverPhotos,
-            })
-          : null;
-        parts.forEach((partSlice) => {
-          result.push({
-            id:
-              partSlice.totalParts === 1
-                ? `tribute-${t.tributeId}`
-                : `tribute-${t.tributeId}-p${partSlice.part}`,
-            title:
-              partSlice.part === 2 ? `${baseTitle} (cont.)` : baseTitle,
-            hideHeader: Boolean(tStyle.backgroundImageRef),
-            render: () => (
-              <AutoFitTributeLeaf preferredFontSize={tStyle.fontSize}>
+            ) : (
+              <AutoFitTributeLeaf preferredFontSize={firstStyle.fontSize}>
                 <TributeCard
-                  tribute={t}
+                  tribute={first}
                   bookMode
-                  bookStyle={tStyle}
+                  bookStyle={firstStyle}
                   backgroundUrl={bgUrl}
                   bookPart={{
-                    part: partSlice.part,
-                    totalParts: partSlice.totalParts,
+                    part: leaf.part,
+                    totalParts: leaf.totalParts,
                   }}
-                  contentOverride={partSlice.content}
+                  contentOverride={leaf.content}
                 />
               </AutoFitTributeLeaf>
             ),
-          });
         });
       });
       pushCustomPages("after-tributes");
@@ -2340,6 +2290,7 @@ function BookMemorial({
     tributes,
     videos,
     biographyChunks,
+    tributeMeasureTick,
   ]);
 
   const [page, setPage] = useState(0);
@@ -2441,6 +2392,7 @@ function BookMemorial({
   function goToBookPage(next: number) {
     const clamped = Math.max(0, Math.min(pages.length - 1, next));
     if (clamped === page) return;
+    playBookPageTurnSound();
     setTurnDir(clamped > page ? "next" : "prev");
     setPage(clamped);
     window.setTimeout(() => setTurnDir(null), 520);

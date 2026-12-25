@@ -61,12 +61,15 @@ export function AutoFitTributeLeaf({
       inner.style.fontSize = `${baseFont}px`;
       inner.style.lineHeight = baseFont <= 11 ? "1.35" : "1.45";
 
-      const natW = Math.max(inner.scrollWidth, inner.offsetWidth, 1);
+      const natW = Math.max(inner.offsetWidth, 1);
       const natH = Math.max(inner.scrollHeight, inner.offsetHeight, 1);
 
-      // Fill most of the leaf; allow grow for short tributes, shrink for long.
-      const fill = 0.94;
-      let next = Math.min((availW * fill) / natW, (availH * fill) / natH);
+      // Keep wrapping at the leaf size. Overflow should already have moved
+      // onto the next tribute page; shrink only if a slice still does not fit.
+      const fits = natW <= availW + 2 && natH <= availH + 2;
+      let next = fits
+        ? 1
+        : Math.min(availW / natW, availH / natH);
       next = Math.min(2.05, Math.max(0.42, next));
       next = Math.round(next * userScale * 1000) / 1000;
 

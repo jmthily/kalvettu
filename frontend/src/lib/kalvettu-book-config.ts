@@ -769,8 +769,8 @@ export interface TributeBookPageStyle {
   backgroundFit?: "cover" | "contain";
   /**
    * Pagination:
-   * - auto — split to 2 pages when long
-   * - one — keep on a single page (use smaller font / more columns)
+   * - auto — continue onto the next leaf when the tribute overflows
+   * - one — keep on a single page when it fits; overflow still continues
    * - two — always use two pages
    */
   pageMode?: "auto" | "one" | "two";

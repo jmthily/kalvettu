@@ -4,7 +4,9 @@ import { AutoFitTributeLeaf } from "@/components/AutoFitTributeLeaf";
 import { TributeCard } from "@/components/TributeCard";
 import { resolveCoverImageSrc } from "@/components/KalvettuCoverDesigner";
 import {
+  fitTributeBookStyleForLeaf,
   splitTributeForBook,
+  tributeLeafRenderStyle,
   type TributeBookLeaf,
 } from "@/lib/book-tributes";
 import {
@@ -40,16 +42,27 @@ export function TributeBookLeafPreview({
     styleForTribute?.(tributeId) ??
     resolveTributeBookStyle(tributesBook, tributeId);
 
-  const firstStyle = styleOf(first.tributeId);
+  const baseFirstStyle = styleOf(first.tributeId);
+  const firstStyle =
+    leaf.fillFontSize != null
+      ? tributeLeafRenderStyle(leaf, baseFirstStyle)
+      : leaf.shared
+        ? baseFirstStyle
+        : fitTributeBookStyleForLeaf(
+            first,
+            baseFirstStyle,
+            leaf.content ?? first.message ?? "",
+            leaf.part > 1
+          );
   const bgUrl = firstStyle.backgroundImageRef
-    ? resolveCoverImageSrc(firstStyle.backgroundImageRef, { media })
+    ? resolveCoverImageSrc(firstStyle.backgroundImageRef, { media: media })
     : null;
 
   const body = leaf.shared ? (
     <div className="flex flex-col gap-2">
       {leaf.tributes.map((t, i) => {
         const tStyle = {
-          ...styleOf(t.tributeId),
+          ...tributeLeafRenderStyle(leaf, styleOf(t.tributeId)),
           pageMode: "one" as const,
         };
         const part = splitTributeForBook(t, tStyle)[0];
@@ -75,7 +88,7 @@ export function TributeBookLeafPreview({
     <TributeCard
       tribute={first}
       bookMode
-      bookStyle={styleOf(first.tributeId)}
+      bookStyle={firstStyle}
       backgroundUrl={bgUrl}
       bookPart={{
         part: leaf.part,

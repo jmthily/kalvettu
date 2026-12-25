@@ -24,8 +24,8 @@ export function TributeCard({
   fillLeaf = true,
 }: {
   tribute: Tribute;
-  /** Present when rendered inside the A5 book view (1-page or 2-page tribute leaf). */
-  bookPart?: { part: 1 | 2; totalParts: 1 | 2 };
+  /** Present when rendered inside the A5 book view, including continuation leaves. */
+  bookPart?: { part: number; totalParts: number };
   /** Sliced message HTML/text for multi-page book rendering. */
   contentOverride?: string;
   /** Kalvettu book leaf styling (from Manage tributes). */
@@ -88,8 +88,10 @@ export function TributeCard({
     }
   }
 
-  const isContinuation = bookPart?.part === 2;
-  const hasNextPart = bookPart?.part === 1 && bookPart.totalParts === 2;
+  const isContinuation = (bookPart?.part ?? 1) > 1;
+  const hasNextPart = Boolean(
+    bookPart && bookPart.part < bookPart.totalParts
+  );
   const displayContent = contentOverride ?? tribute.message;
   const fromName =
     bookStyle?.fromName?.trim() || tribute.name?.trim() || "";
@@ -250,7 +252,7 @@ export function TributeCard({
                     {fromName ? `Continued · ${fromName}` : "Continued"}
                   </span>
                   <span className="shrink-0 text-[11px] text-stone-400">
-                    Page 2 of 2
+                    Page {bookPart?.part} of {bookPart?.totalParts}
                   </span>
                 </div>
               ) : metaLayout === "beside" ? (
