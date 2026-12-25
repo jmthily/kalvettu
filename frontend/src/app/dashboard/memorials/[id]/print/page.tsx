@@ -2191,7 +2191,7 @@ export default function MemorialKalvettuPage() {
                       minHeight: currentTributeLeaf.shared ? 320 : 280,
                     }}
                   >
-                    <div className="kalvettu-tribute-designer-leaf absolute inset-0 box-border overflow-auto p-2.5">
+                    <div className="kalvettu-tribute-designer-leaf absolute inset-0 box-border overflow-hidden p-2.5">
                       <TributeBookLeafPreview
                         leaf={currentTributeLeaf}
                         tributesBook={tributesBook}

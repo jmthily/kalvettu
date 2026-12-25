@@ -191,7 +191,7 @@ Use `TributeContent`:
 - Show labelled players: “Voice message” / “Video message”
 - Each tribute on the classic wall and Review Tributes has its own **Text − / % / +** size control. Book view keeps the toolbar control, stored per tribute leaf.
 
-Kalvettu designer Memories & Tributes lists every included tribute leaf, with tribute images shown on the A5 preview. Click a leaf to open that tribute’s layout.
+Kalvettu designer Memories & Tributes lists every included tribute leaf, with tribute images shown on the A5 preview. Each preview fits the leaf the same way as book view, including shared pages. Click a leaf to open that tribute’s layout.
 
 If Review Tributes shows no player:
 

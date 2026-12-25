@@ -21,6 +21,7 @@ export function TributeCard({
   bookStyle,
   backgroundUrl,
   bookMode = false,
+  fillLeaf = true,
 }: {
   tribute: Tribute;
   /** Present when rendered inside the A5 book view (1-page or 2-page tribute leaf). */
@@ -33,6 +34,8 @@ export function TributeCard({
   backgroundUrl?: string | null;
   /** Compact book leaf (no like/prayer chrome). */
   bookMode?: boolean;
+  /** When false, the card keeps its natural height so shared leaves can stack. */
+  fillLeaf?: boolean;
 }) {
   const [likes, setLikes] = useState(tribute.likesCount ?? 0);
   const [prayers, setPrayers] = useState(tribute.prayersCount ?? 0);
@@ -212,7 +215,9 @@ export function TributeCard({
       data-speak-block
       className={`relative min-w-0 ${
         bookMode
-          ? "h-full overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none"
+          ? fillLeaf
+            ? "h-full overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none"
+            : "h-auto overflow-visible rounded-none border-0 bg-transparent p-0 shadow-none"
           : "overflow-visible rounded-xl border border-stone-200 bg-cream-50 p-3 shadow-sm sm:p-4"
       }`}
     >
@@ -229,7 +234,13 @@ export function TributeCard({
           }}
         />
       )}
-      <div className={`relative z-[1] ${bookMode ? "flex h-full flex-col p-1" : ""}`}>
+      <div
+        className={`relative z-[1] ${
+          bookMode
+            ? `flex flex-col p-1 ${fillLeaf ? "h-full" : ""}`
+            : ""
+        }`}
+      >
         {(() => {
           const tributeBody = (
             <>

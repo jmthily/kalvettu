@@ -2,9 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { NumberStepper } from "@/components/NumberStepper";
-import { TributeCard } from "@/components/TributeCard";
-import { resolveCoverImageSrc } from "@/components/KalvettuCoverDesigner";
-import { splitTributeForBook } from "@/lib/book-tributes";
+import { TributeBookLeafPreview } from "@/components/TributeBookLeafPreview";
+import { splitTributeForBook, type TributeBookLeaf } from "@/lib/book-tributes";
 import type { TributeBookPageStyle } from "@/lib/kalvettu-book-config";
 import type { MediaItem, Tribute } from "@/lib/types";
 
@@ -74,6 +73,27 @@ export function TributeBookStyleEditor({
 
   const activePart = parts.find((p) => p.part === previewPage) ?? parts[0];
 
+  const previewLeaf: TributeBookLeaf | null = isSharedLeaf
+    ? {
+        id: "style-preview-shared",
+        title: "",
+        tributes: leafTributes,
+        part: 1,
+        totalParts: 1,
+        shared: true,
+      }
+    : tribute && activePart
+      ? {
+          id: "style-preview",
+          title: "",
+          tributes: [tribute],
+          part: activePart.part,
+          totalParts: activePart.totalParts,
+          content: activePart.content,
+          shared: false,
+        }
+      : null;
+
   function styleOnLeaf(t: Tribute): TributeBookPageStyle {
     if (tribute && t.tributeId === tribute.tributeId) return mergedStyle;
     return {
@@ -81,15 +101,6 @@ export function TributeBookStyleEditor({
       ...(styleForTribute?.(t.tributeId) ?? {}),
     };
   }
-
-  const leafBgUrl = useMemo(() => {
-    const first = leafTributes[0];
-    if (!first) return null;
-    const style = styleOnLeaf(first);
-    return style.backgroundImageRef
-      ? resolveCoverImageSrc(style.backgroundImageRef, { media })
-      : null;
-  }, [leafTributes, mergedStyle, baseStyle, styleForTribute, media, tribute]);
 
   function patch(partial: Partial<TributeBookPageStyle>) {
     onChange({ ...value, ...partial });
@@ -465,47 +476,15 @@ export function TributeBookStyleEditor({
             minHeight: isSharedLeaf ? 320 : 280,
           }}
         >
-          <div className="absolute inset-0 box-border overflow-auto p-2.5">
-            {isSharedLeaf ? (
-              <div className="flex h-full flex-col gap-2">
-                {leafTributes.map((t, i) => {
-                  const tStyle = {
-                    ...styleOnLeaf(t),
-                    pageMode: "one" as const,
-                  };
-                  const part = splitTributeForBook(t, tStyle)[0];
-                  return (
-                    <div
-                      key={t.tributeId}
-                      className={
-                        i > 0
-                          ? "border-t border-stone-300/70 pt-2"
-                          : undefined
-                      }
-                    >
-                      <TributeCard
-                        tribute={t}
-                        bookMode
-                        bookStyle={tStyle}
-                        backgroundUrl={i === 0 ? leafBgUrl : null}
-                        bookPart={{ part: 1, totalParts: 1 }}
-                        contentOverride={part?.content}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            ) : activePart && tribute ? (
-              <TributeCard
-                tribute={tribute}
-                bookMode
-                bookStyle={mergedStyle}
-                backgroundUrl={leafBgUrl}
-                bookPart={{
-                  part: activePart.part,
-                  totalParts: activePart.totalParts,
+          <div className="absolute inset-0 box-border overflow-hidden p-2.5">
+            {previewLeaf ? (
+              <TributeBookLeafPreview
+                leaf={previewLeaf}
+                media={media}
+                styleForTribute={(id) => {
+                  const match = leafTributes.find((t) => t.tributeId === id);
+                  return match ? styleOnLeaf(match) : mergedStyle;
                 }}
-                contentOverride={activePart.content}
               />
             ) : (
               <p className="text-center text-xs text-stone-400">

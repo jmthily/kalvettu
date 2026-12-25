@@ -114,10 +114,6 @@ html {
   overflow: hidden;
 }
 
-.kalvettu-tribute-designer-leaf.overflow-auto {
-  overflow: auto;
-}
-
 .kalvettu-tribute-designer-leaf .tribute-content img {
   max-width: 100%;
   height: auto;
