@@ -667,6 +667,7 @@ export function KalvettuSectionEditor({
   previewFolio,
   canvasText,
   previewContent,
+  previewPages,
 }: {
   title: string;
   pageHeading: string;
@@ -712,6 +713,8 @@ export function KalvettuSectionEditor({
   canvasText?: string;
   /** Optional A5 preview body that matches the online book leaf. */
   previewContent?: ReactNode;
+  /** Extra biography leaves shown in Preview. */
+  previewPages?: ReactNode[];
 }) {
   const hasContent = Boolean(
     value.trim() ||
@@ -753,6 +756,7 @@ export function KalvettuSectionEditor({
     if (!readOnlyText && bodyText !== value) {
       onChangeText(bodyText);
     }
+    const bodyEl = nextDesign.elements.find((el) => el.id === "sec-body");
     onChangeStyle({
       ...style,
       headingText: nextDesign.pageTitle ?? nextDesign.elements.find((el) => el.id === "sec-heading")?.text ?? style.headingText,
@@ -761,6 +765,12 @@ export function KalvettuSectionEditor({
       deityOverlayPlacement: nextDesign.deityPlacement,
       deityOverlayTopPct: nextDesign.deityTopPct,
       deityOverlayWidthPct: nextDesign.deityWidthPct,
+      fontSize: bodyEl?.fontSize ?? style.fontSize,
+      color: bodyEl?.color ?? style.color,
+      fontFamily: bodyEl?.font ?? style.fontFamily,
+      align: bodyEl?.align ?? style.align,
+      bold: bodyEl?.bold ?? style.bold,
+      italic: bodyEl?.italic ?? style.italic,
       customCanvas: { ...nextDesign, useCustom: true },
       pageNumberPosition: nextDesign.pageNumberPosition ?? "bottom",
     });
@@ -874,6 +884,7 @@ export function KalvettuSectionEditor({
             preserveArtworkAspect={preserveArtworkAspect}
             pageFrame={style.pageFrame ?? bookPageFrame ?? "classic"}
             previewFolio={previewFolio}
+            previewPages={previewPages}
             previewContent={
               previewContent ??
               (sectionCanvasShouldRender(style) ? undefined : (

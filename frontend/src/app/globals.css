@@ -263,6 +263,18 @@ html {
     height: 100%;
   }
 
+  .book-print-page:has(.kalvettu-biography-leaf--canvas) > img {
+    display: none;
+  }
+
+  .book-print-page__sheet:has(.kalvettu-biography-leaf--canvas) {
+    padding: 0;
+  }
+
+  .book-print-page__sheet:has(.kalvettu-biography-leaf--canvas) .book-print-page__fit {
+    height: 100%;
+  }
+
   .book-print-page__fit {
     flex: 1 1 auto;
     min-height: 0;
@@ -590,6 +602,11 @@ html {
   padding: 0;
 }
 
+.book-print-only.book-print-only--measure
+  .book-print-page__sheet:has(.kalvettu-biography-leaf--canvas) {
+  padding: 0;
+}
+
 .book-print-only.book-print-only--measure .book-print-page__fit {
   flex: 1 1 auto;
   min-height: 0;
@@ -671,6 +688,55 @@ html {
 .book-scroll__sheet:has(.kalvettu-biography-leaf) .book-scroll__body {
   overflow: hidden;
   padding-bottom: 0.35rem;
+}
+
+.book-scroll__sheet:has(.kalvettu-biography-leaf--canvas) {
+  padding: 0;
+}
+
+.book-scroll__sheet:has(.kalvettu-biography-leaf--canvas) > img {
+  display: none;
+}
+
+.book-scroll__sheet:has(.kalvettu-biography-leaf--canvas) .book-scroll__body {
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+.book-scroll__sheet:has(.kalvettu-biography-leaf--canvas) .book-scroll__folio {
+  position: absolute;
+  left: 50%;
+  right: auto;
+  bottom: 0.32rem;
+  width: auto;
+  margin: 0;
+  padding: 0.05rem 0.45rem;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: rgb(255 252 247 / 0.92);
+  pointer-events: none;
+  z-index: 30;
+  color: rgb(120 53 15);
+}
+
+.book-scroll__sheet:has(.kalvettu-biography-leaf--canvas) .book-scroll__folio--top {
+  top: 0.32rem;
+  bottom: auto;
+}
+
+.kalvettu-biography-leaf--canvas .tribute-content,
+.kalvettu-biography-leaf--canvas .tribute-content p,
+.kalvettu-biography-leaf--canvas p {
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+  font-family: inherit;
+  text-align: inherit;
+}
+
+.kalvettu-biography-leaf--canvas .space-y-4 > :not([hidden]) ~ :not([hidden]),
+.kalvettu-biography-leaf--canvas .tribute-content p + p {
+  margin-top: 0.35em;
 }
 
 .book-scroll__folio {
@@ -1059,6 +1125,18 @@ html {
   }
 
   .book-print-page__sheet:has(.kalvettu-canvas-leaf) .book-print-page__fit {
+    height: 100%;
+  }
+
+  .book-print-page:has(.kalvettu-biography-leaf--canvas) > img {
+    display: none;
+  }
+
+  .book-print-page__sheet:has(.kalvettu-biography-leaf--canvas) {
+    padding: 0;
+  }
+
+  .book-print-page__sheet:has(.kalvettu-biography-leaf--canvas) .book-print-page__fit {
     height: 100%;
   }
 }

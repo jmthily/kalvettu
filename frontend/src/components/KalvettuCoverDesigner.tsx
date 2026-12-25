@@ -430,6 +430,11 @@ export function KalvettuBookLeafPreview({
   pageFrame = "classic",
   pageNumberPosition = "bottom",
   folio,
+  pageLabel,
+  onPrev,
+  onNext,
+  canPrev,
+  canNext,
   children,
 }: {
   open: boolean;
@@ -437,19 +442,27 @@ export function KalvettuBookLeafPreview({
   pageFrame?: KalvettuPageFrameId;
   pageNumberPosition?: PageNumberPosition;
   folio?: string;
+  pageLabel?: string;
+  onPrev?: () => void;
+  onNext?: () => void;
+  canPrev?: boolean;
+  canNext?: boolean;
   children: ReactNode;
 }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
+      if (event.key === "ArrowLeft" && canPrev) onPrev?.();
+      if (event.key === "ArrowRight" && canNext) onNext?.();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, onClose, onPrev, onNext, canPrev, canNext]);
 
   if (!open) return null;
   const folioTop = normalizePageNumberPosition(pageNumberPosition) === "top";
+  const showPager = Boolean(onPrev && onNext);
 
   return (
     <div
@@ -464,7 +477,7 @@ export function KalvettuBookLeafPreview({
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex w-full items-center justify-between gap-2 text-sm text-white">
-          <p>Online book preview</p>
+          <p>{pageLabel ?? "Online book preview"}</p>
           <button
             type="button"
             onClick={onClose}
@@ -487,6 +500,26 @@ export function KalvettuBookLeafPreview({
             <p className="book-scroll__folio relative z-10">{folio}</p>
           )}
         </div>
+        {showPager && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onPrev}
+              disabled={!canPrev}
+              className="rounded-lg border border-white/40 bg-white/10 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/20 disabled:opacity-40"
+            >
+              Previous page
+            </button>
+            <button
+              type="button"
+              onClick={onNext}
+              disabled={!canNext}
+              className="rounded-lg border border-white/40 bg-white/10 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/20 disabled:opacity-40"
+            >
+              Next page
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -513,6 +546,7 @@ export function KalvettuCoverDesigner({
   pageFrame = "classic",
   previewFolio,
   previewContent,
+  previewPages,
 }: {
   title: string;
   subtitle: string;
@@ -537,12 +571,16 @@ export function KalvettuCoverDesigner({
   previewFolio?: string;
   /** Book leaf shown by Preview. Leftover guided pages pass the online-book renderer. */
   previewContent?: ReactNode;
+  /** Extra biography leaves. Preview can turn through every page. */
+  previewPages?: ReactNode[];
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(
     design.elements[0]?.id ?? null
   );
   const [expanded, setExpanded] = useState(Boolean(startExpanded || lockOpen));
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewIndex, setPreviewIndex] = useState(0);
+  const previewPageCount = previewPages?.length ?? 0;
   const [uploading, setUploading] = useState(false);
   const photoMedia = kalvettuPhotoMedia(media);
   const parchmentFrame = PARCHMENT_FRAME_GALLERY.find(
@@ -753,7 +791,10 @@ export function KalvettuCoverDesigner({
               </p>
               <button
                 type="button"
-                onClick={() => setPreviewOpen(true)}
+                onClick={() => {
+                  setPreviewIndex(0);
+                  setPreviewOpen(true);
+                }}
                 className="rounded-lg border border-maroon-300 bg-white px-2.5 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-50"
               >
                 Preview
@@ -778,19 +819,41 @@ export function KalvettuCoverDesigner({
               pageFrame={pageFrame}
               pageNumberPosition={design.pageNumberPosition}
               folio={previewFolio}
+              pageLabel={
+                previewPageCount > 1
+                  ? `Online book preview · Biography ${previewIndex + 1} of ${previewPageCount}`
+                  : undefined
+              }
+              onPrev={
+                previewPageCount > 1
+                  ? () => setPreviewIndex((i) => Math.max(0, i - 1))
+                  : undefined
+              }
+              onNext={
+                previewPageCount > 1
+                  ? () =>
+                      setPreviewIndex((i) =>
+                        Math.min(previewPageCount - 1, i + 1)
+                      )
+                  : undefined
+              }
+              canPrev={previewIndex > 0}
+              canNext={previewIndex < previewPageCount - 1}
             >
-              {previewContent ?? (
-                <div className="kalvettu-canvas-leaf h-full w-full">
-                  <KalvettuCoverCanvas
-                    design={design}
-                    coverTopUrl={coverTopUrl}
-                    coverBottomUrl={coverBottomUrl}
-                    media={media}
-                    fillLeaf
-                    preserveArtworkAspect={preserveArtworkAspect}
-                  />
-                </div>
-              )}
+              {previewPageCount > 0
+                ? previewPages?.[previewIndex]
+                : (previewContent ?? (
+                    <div className="kalvettu-canvas-leaf h-full w-full">
+                      <KalvettuCoverCanvas
+                        design={design}
+                        coverTopUrl={coverTopUrl}
+                        coverBottomUrl={coverBottomUrl}
+                        media={media}
+                        fillLeaf
+                        preserveArtworkAspect={preserveArtworkAspect}
+                      />
+                    </div>
+                  ))}
             </KalvettuBookLeafPreview>
             <div className="flex flex-wrap gap-1.5">
               <button

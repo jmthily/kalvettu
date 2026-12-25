@@ -6,23 +6,28 @@ import { isHtmlContent } from "@/lib/tribute-html";
 export function BiographyBody({
   content,
   emptyLabel = "Biography will appear here when the family adds it.",
+  className,
 }: {
   content?: string | null;
   emptyLabel?: string;
+  className?: string;
 }) {
   const value = content?.trim() ?? "";
+  const textClass =
+    className ??
+    "text-sm leading-relaxed text-stone-800 sm:text-base";
   if (!value) {
     return <p className="text-center text-sm text-stone-500">{emptyLabel}</p>;
   }
   if (!isHtmlContent(value)) {
     return (
-      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-800 sm:text-base">
+      <p className={`whitespace-pre-wrap break-words ${textClass}`}>
         {value}
       </p>
     );
   }
   return (
-    <div className="text-sm leading-relaxed text-stone-800 sm:text-base">
+    <div className={textClass}>
       <TributeContent content={value} />
     </div>
   );

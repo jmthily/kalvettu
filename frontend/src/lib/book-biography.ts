@@ -1,8 +1,98 @@
 import { isHtmlContent, stripHtml } from "@/lib/tribute-html";
-import type { SectionPageStyle } from "@/lib/kalvettu-book-config";
+import {
+  resolveKalvettuFontFamily,
+  type CoverElement,
+  type SectionPageStyle,
+} from "@/lib/kalvettu-book-config";
 
 const FIRST_PAGE_WEIGHT = 920;
 const NEXT_PAGE_WEIGHT = 920;
+const CANVAS_PAGE_WEIGHT = 740;
+
+export type BiographyTextBox = {
+  x: number;
+  y: number;
+  w: number;
+  fontSize: number;
+  color: string;
+  fontFamily: string;
+  bold: boolean;
+  italic: boolean;
+  align: "left" | "center" | "right";
+};
+
+export type BiographyLeafLayout = {
+  fromCanvas: boolean;
+  heading: BiographyTextBox | null;
+  body: BiographyTextBox;
+};
+
+function textBoxFromElement(
+  el: CoverElement | undefined,
+  fallback: BiographyTextBox
+): BiographyTextBox {
+  if (!el) return fallback;
+  return {
+    x: el.x ?? fallback.x,
+    y: el.y ?? fallback.y,
+    w: el.w ?? fallback.w,
+    fontSize: el.fontSize ?? fallback.fontSize,
+    color: el.color ?? fallback.color,
+    fontFamily: resolveKalvettuFontFamily(el.font ?? "serif"),
+    bold: Boolean(el.bold),
+    italic: Boolean(el.italic),
+    align: el.align ?? fallback.align,
+  };
+}
+
+const DEFAULT_HEADING_BOX: BiographyTextBox = {
+  x: 8,
+  y: 5,
+  w: 84,
+  fontSize: 16,
+  color: "#6b1d2f",
+  fontFamily: resolveKalvettuFontFamily("serif"),
+  bold: true,
+  italic: false,
+  align: "center",
+};
+
+const DEFAULT_BODY_BOX: BiographyTextBox = {
+  x: 8,
+  y: 14,
+  w: 84,
+  fontSize: 12.5,
+  color: "#44403c",
+  fontFamily: resolveKalvettuFontFamily("serif"),
+  bold: false,
+  italic: false,
+  align: "left",
+};
+
+/** Layout shared by every biography leaf once the designer canvas is saved. */
+export function biographyLeafLayout(
+  style?: SectionPageStyle | null
+): BiographyLeafLayout {
+  const canvas = style?.customCanvas;
+  const headingEl = canvas?.elements?.find((el) => el.id === "sec-heading");
+  const bodyEl = canvas?.elements?.find((el) => el.id === "sec-body");
+  if (!canvas?.elements?.length || !bodyEl) {
+    return {
+      fromCanvas: false,
+      heading: null,
+      body: DEFAULT_BODY_BOX,
+    };
+  }
+  return {
+    fromCanvas: true,
+    heading: headingEl
+      ? textBoxFromElement(headingEl, DEFAULT_HEADING_BOX)
+      : style?.showHeading === false
+        ? null
+        : DEFAULT_HEADING_BOX,
+    body: textBoxFromElement(bodyEl, DEFAULT_BODY_BOX),
+  };
+}
 
 export function isBiographyBookPage(pageId: string): boolean {
   return pageId === "bio" || /^bio-p\d+$/.test(pageId);
@@ -16,12 +106,28 @@ function pageWeights(style?: SectionPageStyle | null): {
   first: number;
   rest: number;
 } {
-  const font = style?.fontSize ?? 16;
-  const fontFactor = Math.max(0.55, Math.min(1.45, 16 / Math.max(4, font)));
-  return {
-    first: Math.round(FIRST_PAGE_WEIGHT * fontFactor),
-    rest: Math.round(NEXT_PAGE_WEIGHT * fontFactor),
-  };
+  const layout = biographyLeafLayout(style);
+  if (!layout.fromCanvas) {
+    const font = style?.fontSize ?? 16;
+    const fontFactor = Math.max(0.55, Math.min(1.45, 16 / Math.max(4, font)));
+    return {
+      first: Math.round(FIRST_PAGE_WEIGHT * fontFactor),
+      rest: Math.round(NEXT_PAGE_WEIGHT * fontFactor),
+    };
+  }
+  const fontSize = Math.max(4, layout.body.fontSize);
+  const fontRatio = 12 / fontSize;
+  const fontFactor =
+    fontSize <= 12
+      ? Math.max(0.55, Math.min(1.45, fontRatio))
+      : Math.max(0.32, Math.min(1, fontRatio ** 1.9));
+  const widthFactor = Math.max(0.4, Math.min(1.25, layout.body.w / 84));
+  const usableHeight = Math.max(35, 93 - layout.body.y);
+  const heightFactor = Math.max(0.32, Math.min(1.2, (usableHeight / 79) * 0.96));
+  const weight = Math.round(
+    CANVAS_PAGE_WEIGHT * fontFactor * widthFactor * heightFactor
+  );
+  return { first: weight, rest: weight };
 }
 
 function blockHasContent(html: string): boolean {
@@ -120,16 +226,32 @@ function packBlocks(blocks: string[], first: number, rest: number): string[] {
     capacity = rest;
   };
 
-  for (const block of blocks) {
-    const pieces = explodeOversizedBlock(block, capacity);
-    for (const piece of pieces) {
-      const pieceWeight = blockWeight(piece);
-      if (current.length > 0 && weight + pieceWeight > capacity) {
-        flush();
-      }
-      current.push(piece);
-      weight += pieceWeight;
+  const queue = [...blocks];
+
+  while (queue.length > 0) {
+    const piece = queue.shift() as string;
+    const exploded = explodeOversizedBlock(piece, capacity);
+    if (exploded.length > 1) {
+      queue.unshift(...exploded);
+      continue;
     }
+    const pieceWeight = blockWeight(piece);
+    if (current.length > 0 && weight + pieceWeight > capacity) {
+      const remaining = capacity - weight;
+      if (remaining >= 100 && pieceWeight > remaining) {
+        const split = explodeOversizedBlock(piece, remaining);
+        if (
+          split.length > 1 &&
+          blockWeight(split[0]) <= remaining
+        ) {
+          queue.unshift(...split);
+          continue;
+        }
+      }
+      flush();
+    }
+    current.push(piece);
+    weight += pieceWeight;
   }
   flush();
   return pages.length > 0 ? pages : [""];

@@ -6,7 +6,11 @@ import Image from "next/image";
 import { useParams, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { BiographyBody } from "@/components/BiographyBody";
-import { splitBiographyForBook } from "@/lib/book-biography";
+import { BiographyBookLeaf } from "@/components/BiographyBookLeaf";
+import {
+  biographyLeafLayout,
+  splitBiographyForBook,
+} from "@/lib/book-biography";
 import { combinedBiographyHtml } from "@/lib/tribute-html";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
@@ -806,6 +810,7 @@ export default function MemorialKalvettuPage() {
     biographyStyle.headingText !== undefined
       ? biographyStyle.headingText
       : "Biography";
+  const biographyLayout = biographyLeafLayout(biographyStyle);
 
   return (
     <div
@@ -1846,19 +1851,59 @@ export default function MemorialKalvettuPage() {
               ? biographyCanvasText || biography
               : undefined
           }
+          previewPages={
+            biographyBookChunks.length > 1
+              ? biographyBookChunks.map((chunk, chunkIdx) => {
+                  const pageTitle =
+                    chunkIdx === 0
+                      ? biographyHeading
+                      : `${biographyHeading} (${chunkIdx + 1})`;
+                  return biographyLayout.fromCanvas ? (
+                    <BiographyBookLeaf
+                      key={`bio-preview-${chunkIdx}`}
+                      heading={pageTitle}
+                      content={chunk}
+                      style={biographyStyle}
+                      showHeading={biographyStyle.showHeading !== false}
+                    />
+                  ) : (
+                    <div
+                      key={`bio-preview-${chunkIdx}`}
+                      className="kalvettu-biography-leaf min-h-0 overflow-hidden"
+                    >
+                      {pageTitle.trim() ? (
+                        <h2 className="mb-4 text-center font-serif text-xl text-maroon-800 sm:mb-5 sm:text-2xl">
+                          {pageTitle}
+                        </h2>
+                      ) : null}
+                      <BiographyBody content={chunk} emptyLabel="" />
+                    </div>
+                  );
+                })
+              : undefined
+          }
           previewContent={
-            biographyBookChunks.length > 1 ? (
-              <div className="kalvettu-biography-leaf min-h-0 overflow-hidden">
-                {biographyHeading.trim() ? (
-                  <h2 className="mb-4 text-center font-serif text-xl text-maroon-800 sm:mb-5 sm:text-2xl">
-                    {biographyHeading}
-                  </h2>
-                ) : null}
-                <BiographyBody
+            biographyBookChunks.length > 1 || biographyLayout.fromCanvas ? (
+              biographyLayout.fromCanvas ? (
+                <BiographyBookLeaf
+                  heading={biographyHeading}
                   content={biographyFirstChunk}
-                  emptyLabel=""
+                  style={biographyStyle}
+                  showHeading={biographyStyle.showHeading !== false}
                 />
-              </div>
+              ) : (
+                <div className="kalvettu-biography-leaf min-h-0 overflow-hidden">
+                  {biographyHeading.trim() ? (
+                    <h2 className="mb-4 text-center font-serif text-xl text-maroon-800 sm:mb-5 sm:text-2xl">
+                      {biographyHeading}
+                    </h2>
+                  ) : null}
+                  <BiographyBody
+                    content={biographyFirstChunk}
+                    emptyLabel=""
+                  />
+                </div>
+              )
             ) : undefined
           }
           style={styleOf("biography")}
@@ -1871,7 +1916,7 @@ export default function MemorialKalvettuPage() {
           onUploadImage={uploadKalvettuImage}
           rows={6}
           readOnlyText
-          readOnlyNote="Biography text is edited on the biography page. The canvas and Preview show the first book page; remaining text continues on the following A5 pages. Extra pages after that are optional designed leaves."
+          readOnlyNote="Biography text is edited on the biography page. Font size and X/Y on this page apply to every biography book page. Preview can turn through every biography leaf."
           onToggleVisible={(v) => setVis("biography", v)}
           onChangeText={() => {}}
           onChangeStyle={(next) => setStyleOf("biography", next)}

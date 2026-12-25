@@ -30,12 +30,14 @@ import {
 } from "@/lib/tribute-html";
 import {
   biographyBookPageId,
+  biographyLeafLayout,
   isBiographyBookPage,
   splitBiographyForBook,
 } from "@/lib/book-biography";
 import { SiteHeader, SiteFooter } from "@/components/home/HomeChrome";
 import { SectionTitle } from "@/components/SectionTitle";
 import { BiographyBody } from "@/components/BiographyBody";
+import { BiographyBookLeaf } from "@/components/BiographyBookLeaf";
 import { FormInput, TextAreaInput } from "@/components/FormInput";
 import { calendarYear, formatDate, formatLifeDates } from "@/lib/utils";
 import { formatGender } from "@/lib/gender";
@@ -2094,6 +2096,7 @@ function BookMemorial({
               bioStyle
             );
             const multiPage = chunks.length > 1;
+            const bioLayout = biographyLeafLayout(bioStyle);
             const baseTitle = resolvedTitle("Biography", bioStyle);
             chunks.forEach((chunk, chunkIdx) => {
               const pageTitle =
@@ -2101,13 +2104,17 @@ function BookMemorial({
               const useDesignedLeaf =
                 chunkIdx === 0 &&
                 !multiPage &&
-                hasCustomStyle(bioStyle);
+                hasCustomStyle(bioStyle) &&
+                !bioLayout.fromCanvas;
+              const useCanvasLayout = bioLayout.fromCanvas;
               result.push({
                 id: biographyBookPageId(chunkIdx),
                 title: pageTitle,
-                hideHeader: useDesignedLeaf
-                  ? shouldHideHeader(bioStyle)
-                  : false,
+                hideHeader: useCanvasLayout
+                  ? true
+                  : useDesignedLeaf
+                    ? shouldHideHeader(bioStyle)
+                    : false,
                 pageFrame: frameFor(bioStyle),
                 render: () =>
                   useDesignedLeaf ? (
@@ -2120,6 +2127,13 @@ function BookMemorial({
                       coverBottomUrl={coverBottomImageUrl}
                       media={coverPhotos}
                       showHeading={false}
+                    />
+                  ) : useCanvasLayout ? (
+                    <BiographyBookLeaf
+                      heading={pageTitle}
+                      content={chunk}
+                      style={bioStyle}
+                      showHeading={bioStyle?.showHeading !== false}
                     />
                   ) : (
                     <div className="kalvettu-biography-leaf min-h-0 overflow-hidden">
