@@ -1,5 +1,9 @@
 import type { Tribute } from "@/lib/types";
-import type { TributeBookPageStyle } from "@/lib/kalvettu-book-config";
+import {
+  resolveTributeBookStyle,
+  type TributeBookPageStyle,
+  type TributesBookConfig,
+} from "@/lib/kalvettu-book-config";
 import { isHtmlContent, splitTributeAv, stripHtml } from "@/lib/tribute-html";
 
 export interface BookTributePagePart {
@@ -231,6 +235,79 @@ export function groupTributesIntoLeaves(
     leaves.push(members.length ? members : [t]);
   }
   return leaves;
+}
+
+/** One A5 Memories & Tributes leaf after grouping and 1-or-2 page split. */
+export interface TributeBookLeaf {
+  id: string;
+  title: string;
+  tributes: Tribute[];
+  part: 1 | 2;
+  totalParts: 1 | 2;
+  /** Sliced message for a single-tribute leaf. Shared leaves use each tribute's first part. */
+  content?: string;
+  shared: boolean;
+}
+
+/**
+ * Flatten book tributes into the same A5 leaves as online Kalvettu book view:
+ * shared pages stay one leaf, and a long tribute can continue onto a second page.
+ */
+export function listTributeBookLeaves(
+  ordered: Tribute[],
+  cfg?: TributesBookConfig | null
+): TributeBookLeaf[] {
+  const grouped = groupTributesIntoLeaves(ordered, cfg?.sharedPages);
+  const result: TributeBookLeaf[] = [];
+
+  grouped.forEach((leafTributes) => {
+    if (leafTributes.length > 1) {
+      const names = leafTributes
+        .map((t) => {
+          const s = resolveTributeBookStyle(cfg, t.tributeId);
+          return s.fromName?.trim() || t.name?.trim() || "Tribute";
+        })
+        .slice(0, 3);
+      const title =
+        names.length <= 2
+          ? names.join(" · ")
+          : `${names[0]} · ${names[1]} +${names.length - 2}`;
+      result.push({
+        id: `tribute-shared-${leafTributes.map((t) => t.tributeId).join("+")}`,
+        title,
+        tributes: leafTributes,
+        part: 1,
+        totalParts: 1,
+        shared: true,
+      });
+      return;
+    }
+
+    const t = leafTributes[0];
+    const tStyle = resolveTributeBookStyle(cfg, t.tributeId);
+    const parts = splitTributeForBook(t, tStyle);
+    const tributeIndex = ordered.findIndex((x) => x.tributeId === t.tributeId);
+    const displayFrom = tStyle.fromName?.trim() || t.name?.trim() || "Tribute";
+    const baseTitle =
+      ordered.length === 1 ? displayFrom : `Tribute ${tributeIndex + 1}`;
+    parts.forEach((partSlice) => {
+      result.push({
+        id:
+          partSlice.totalParts === 1
+            ? `tribute-${t.tributeId}`
+            : `tribute-${t.tributeId}-p${partSlice.part}`,
+        title:
+          partSlice.part === 2 ? `${baseTitle} (cont.)` : baseTitle,
+        tributes: [t],
+        part: partSlice.part,
+        totalParts: partSlice.totalParts,
+        content: partSlice.content,
+        shared: false,
+      });
+    });
+  });
+
+  return result;
 }
 
 /** Find which shared-page partners a tribute has (excluding itself). */

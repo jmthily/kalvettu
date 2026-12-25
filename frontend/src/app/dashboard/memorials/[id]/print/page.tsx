@@ -26,6 +26,7 @@ import { planHasFeature } from "@/lib/plans";
 import {
   connectTributePages,
   groupTributesIntoLeaves,
+  listTributeBookLeaves,
   orderBookTributes,
   sharedPagePartners,
 } from "@/lib/book-tributes";
@@ -64,6 +65,7 @@ import {
   type TributesBookConfig,
 } from "@/lib/kalvettu-book-config";
 import { TributeBookStyleEditor } from "@/components/TributeBookStyleEditor";
+import { TributeBookLeafPreview } from "@/components/TributeBookLeafPreview";
 import {
   THOTHIRAM_HYMN_DEFAULTS,
   buildThothiramSectionFromDefaults,
@@ -182,6 +184,8 @@ export default function MemorialKalvettuPage() {
   const [openTributeStyleId, setOpenTributeStyleId] = useState<string | null>(
     null
   );
+  const [tributeLeafIndex, setTributeLeafIndex] = useState(0);
+  const [tributePreviewPart, setTributePreviewPart] = useState<1 | 2>(1);
 
   // Book photos
   const [photoMode, setPhotoMode] = useState<PhotoMode>("all");
@@ -205,7 +209,7 @@ export default function MemorialKalvettuPage() {
       setOpenThothiramGroup(true);
     }
   }, [editFocus]);
-  const [openTributes, setOpenTributes] = useState(false);
+  const [openTributes, setOpenTributes] = useState(true);
   const [openPhotos, setOpenPhotos] = useState(false);
   const [openCustomPages, setOpenCustomPages] = useState(false);
 
@@ -362,6 +366,34 @@ export default function MemorialKalvettuPage() {
     () => orderBookTributes(approved, tributeMode, selectedTributeIds),
     [approved, tributeMode, selectedTributeIds]
   );
+  const tributeBookLeaves = useMemo(
+    () => listTributeBookLeaves(previewTributes, tributesBook),
+    [previewTributes, tributesBook]
+  );
+  const tributeLeafCount = tributeBookLeaves.length;
+  const tributeLeafIndexSafe = Math.min(
+    tributeLeafIndex,
+    Math.max(0, tributeLeafCount - 1)
+  );
+  const currentTributeLeaf = tributeBookLeaves[tributeLeafIndexSafe];
+
+  useEffect(() => {
+    if (tributeLeafIndex !== tributeLeafIndexSafe) {
+      setTributeLeafIndex(tributeLeafIndexSafe);
+    }
+  }, [tributeLeafIndex, tributeLeafIndexSafe]);
+
+  function openTributeDesignerLeaf(pageIdx: number) {
+    const leaf = tributeBookLeaves[pageIdx];
+    if (!leaf) return;
+    const tributeId = leaf.tributes[0]?.tributeId;
+    setTributeLeafIndex(pageIdx);
+    setTributePreviewPart(leaf.part);
+    setOpenTributes(true);
+    if (tributeId) {
+      setOpenTributeStyleId(tributeId);
+    }
+  }
 
   function markDirty() {
     setDirty(true);
@@ -2011,12 +2043,14 @@ export default function MemorialKalvettuPage() {
                 </h2>
               </div>
               <p className="mt-0.5 text-xs text-stone-500">
-                Each tribute starts on its own leaf. Use{" "}
+                Each tribute starts on its own leaf. A long tribute can
+                continue onto the next page. Use{" "}
                 <span className="font-medium text-stone-700">
                   Same page as…
                 </span>{" "}
-                to stack 2+ short tributes together. Layout controls set
-                background, “from” name, fonts, and columns.
+                to stack 2+ short tributes together. Every automatic leaf is
+                listed below, including images. Click a page to open its
+                layout.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -2065,6 +2099,114 @@ export default function MemorialKalvettuPage() {
               Selected only ({previewTributes.length})
             </label>
           </div>
+
+          {tributeBookLeaves.length > 0 ? (
+            <div className="space-y-2 rounded-lg border border-maroon-100 bg-cream-50/70 p-3">
+              <p className="text-xs font-medium text-maroon-900">
+                Tribute pages — {tributeBookLeaves.length} automatic{" "}
+                {tributeBookLeaves.length === 1 ? "leaf" : "leaves"}. Click a
+                page to view it. Images on a tribute appear on that leaf.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {tributeBookLeaves.map((leaf, pageIdx) => {
+                  const active = pageIdx === tributeLeafIndexSafe;
+                  return (
+                    <button
+                      key={leaf.id}
+                      type="button"
+                      onClick={() => openTributeDesignerLeaf(pageIdx)}
+                      className={`rounded-md border bg-white p-1 text-left ${
+                        active
+                          ? "border-maroon-600 ring-2 ring-maroon-200"
+                          : "border-stone-200 hover:border-maroon-300"
+                      }`}
+                      aria-pressed={active}
+                      aria-label={`View tribute page ${pageIdx + 1}`}
+                    >
+                      <div className="relative h-[148px] w-[104px] overflow-hidden rounded-sm bg-gradient-to-b from-[#fffdf8] to-[#faf5ea]">
+                        <div
+                          className="pointer-events-none absolute left-0 top-0 origin-top-left"
+                          style={{
+                            width: 240,
+                            height: 340,
+                            transform: "scale(0.4333)",
+                          }}
+                        >
+                          <div className="kalvettu-tribute-designer-leaf h-full w-full p-2">
+                            <TributeBookLeafPreview
+                              leaf={leaf}
+                              tributesBook={tributesBook}
+                              media={allMedia}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                      <p className="mt-1 max-w-[104px] truncate text-center text-[10px] font-medium text-stone-600">
+                        Page {pageIdx + 1}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+              {currentTributeLeaf ? (
+                <div className="flex flex-col items-center gap-2 rounded-lg border border-maroon-200 bg-maroon-50/40 p-3">
+                  {tributeBookLeaves.length > 1 ? (
+                    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        disabled={tributeLeafIndexSafe <= 0}
+                        onClick={() =>
+                          openTributeDesignerLeaf(tributeLeafIndexSafe - 1)
+                        }
+                        className="rounded border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 disabled:opacity-40"
+                      >
+                        Previous page
+                      </button>
+                      <p className="text-[11px] font-medium text-maroon-900">
+                        Page {tributeLeafIndexSafe + 1} of{" "}
+                        {tributeBookLeaves.length}
+                        {currentTributeLeaf.title
+                          ? ` · ${currentTributeLeaf.title}`
+                          : ""}
+                      </p>
+                      <button
+                        type="button"
+                        disabled={
+                          tributeLeafIndexSafe >= tributeBookLeaves.length - 1
+                        }
+                        onClick={() =>
+                          openTributeDesignerLeaf(tributeLeafIndexSafe + 1)
+                        }
+                        className="rounded border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 disabled:opacity-40"
+                      >
+                        Next page
+                      </button>
+                    </div>
+                  ) : null}
+                  <div
+                    className="relative w-full overflow-hidden rounded-lg border border-stone-300 bg-gradient-to-b from-[#fffdf8] to-[#faf5ea] shadow-md"
+                    style={{
+                      maxWidth: currentTributeLeaf.shared ? 280 : 240,
+                      aspectRatio: "148 / 210",
+                      minHeight: currentTributeLeaf.shared ? 320 : 280,
+                    }}
+                  >
+                    <div className="kalvettu-tribute-designer-leaf absolute inset-0 box-border overflow-auto p-2.5">
+                      <TributeBookLeafPreview
+                        leaf={currentTributeLeaf}
+                        tributesBook={tributesBook}
+                        media={allMedia}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <p className="text-sm text-stone-500">
+              No tributes included in the book.
+            </p>
+          )}
 
           <div className="space-y-1.5 rounded-lg border border-maroon-200/60 bg-maroon-50/30 p-2.5">
             <p className="text-xs font-medium text-maroon-900">
@@ -2191,6 +2333,7 @@ export default function MemorialKalvettuPage() {
               );
               return (
                 <li
+                  id={`tribute-designer-${t.tributeId}`}
                   key={t.tributeId}
                   className={`rounded-lg border px-3 py-2 ${
                     included
@@ -2302,6 +2445,11 @@ export default function MemorialKalvettuPage() {
                         }
                         styleForTribute={(id) =>
                           resolveTributeBookStyle(tributesBook, id)
+                        }
+                        previewPart={
+                          openTributeStyleId === t.tributeId
+                            ? tributePreviewPart
+                            : 1
                         }
                         onChange={(next) => {
                           setTributesBook((prev) => ({

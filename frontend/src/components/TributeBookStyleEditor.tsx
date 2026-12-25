@@ -20,6 +20,7 @@ export function TributeBookStyleEditor({
   baseStyle,
   pageTributes,
   styleForTribute,
+  previewPart,
 }: {
   value: TributeBookPageStyle;
   onChange: (next: TributeBookPageStyle) => void;
@@ -38,6 +39,8 @@ export function TributeBookStyleEditor({
   pageTributes?: Tribute[];
   /** Resolve saved style for partner tributes on a shared leaf. */
   styleForTribute?: (tributeId: string) => TributeBookPageStyle;
+  /** When set, open the matching continuation page of a 2-page tribute. */
+  previewPart?: 1 | 2;
 }) {
   const [showPreview, setShowPreview] = useState(true);
   const [previewPage, setPreviewPage] = useState<1 | 2>(1);
@@ -47,6 +50,10 @@ export function TributeBookStyleEditor({
   useEffect(() => {
     if (tribute) setShowPreview(true);
   }, [tribute?.tributeId]);
+
+  useEffect(() => {
+    if (previewPart === 1 || previewPart === 2) setPreviewPage(previewPart);
+  }, [previewPart, tribute?.tributeId]);
 
   const mergedStyle: TributeBookPageStyle = useMemo(
     () => ({ ...(baseStyle ?? {}), ...value }),

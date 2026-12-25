@@ -109,6 +109,20 @@ html {
   cursor: zoom-in;
 }
 
+.kalvettu-tribute-designer-leaf {
+  height: 100%;
+  overflow: hidden;
+}
+
+.kalvettu-tribute-designer-leaf.overflow-auto {
+  overflow: auto;
+}
+
+.kalvettu-tribute-designer-leaf .tribute-content img {
+  max-width: 100%;
+  height: auto;
+}
+
 .tribute-content a {
   color: #7f1d1d;
   text-decoration: underline;
