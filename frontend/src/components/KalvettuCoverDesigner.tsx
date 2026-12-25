@@ -40,14 +40,6 @@ function dominantPageImage(design: BookCoverDesign): CoverElement | null {
   return image;
 }
 
-/** Share of the image Fill box would crop away on this frame. */
-function fillCropAmount(imageAspect: number, frameAspect: number): number {
-  if (imageAspect <= 0 || frameAspect <= 0) return 0;
-  return imageAspect > frameAspect
-    ? 1 - frameAspect / imageAspect
-    : 1 - imageAspect / frameAspect;
-}
-
 /** Fit the whole image inside the A5 leaf without stretching it. */
 function containedArtworkBox(
   imageAspect: number,
@@ -190,23 +182,9 @@ export function KalvettuCoverCanvas({
     };
   }, [pageImageSrc]);
 
-  const pageImageInset = Boolean(
-    pageImage &&
-      ((pageImage.x ?? 0) > 0.5 ||
-        (pageImage.y ?? 0) > 0.5 ||
-        (pageImage.w ?? 0) < 99.5 ||
-        (pageImage.h ?? 0) < 99.5)
-  );
-  // A near-full parchment or photo should fill the A5 leaf. Fill box on a
-  // page-sized design also crops edge art, so fit the whole image when needed.
-  const showFullArtwork = Boolean(
-    pageImage &&
-      pageImageSrc &&
-      (pageImageInset ||
-        (pageImage.fit === "cover" &&
-          pageImageAspect &&
-          fillCropAmount(pageImageAspect, frameAspect) > 0.04))
-  );
+  // A near-full parchment or photo should fill the A5 leaf so contain
+  // letterboxing does not leave the same cream margin on every hymn page.
+  const showFullArtwork = Boolean(pageImage && pageImageSrc);
   // Profile portraits keep their proportions. Other full-page artwork fills the leaf.
   const keepArtworkAspect = Boolean(preserveArtworkAspect && showFullArtwork);
   const artworkBox =
