@@ -534,6 +534,7 @@ export function KalvettuCoverDesigner({
   preserveArtworkAspect = false,
   pageFrame = "classic",
   previewFolio,
+  previewContent,
 }: {
   title: string;
   subtitle: string;
@@ -556,6 +557,8 @@ export function KalvettuCoverDesigner({
   preserveArtworkAspect?: boolean;
   pageFrame?: KalvettuPageFrameId;
   previewFolio?: string;
+  /** Book leaf shown by Preview. Leftover guided pages pass the online-book renderer. */
+  previewContent?: ReactNode;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(
     design.elements[0]?.id ?? null
@@ -798,16 +801,18 @@ export function KalvettuCoverDesigner({
               pageNumberPosition={design.pageNumberPosition}
               folio={previewFolio}
             >
-              <div className="kalvettu-canvas-leaf h-full w-full">
-                <KalvettuCoverCanvas
-                  design={design}
-                  coverTopUrl={coverTopUrl}
-                  coverBottomUrl={coverBottomUrl}
-                  media={media}
-                  fillLeaf
-                  preserveArtworkAspect={preserveArtworkAspect}
-                />
-              </div>
+              {previewContent ?? (
+                <div className="kalvettu-canvas-leaf h-full w-full">
+                  <KalvettuCoverCanvas
+                    design={design}
+                    coverTopUrl={coverTopUrl}
+                    coverBottomUrl={coverBottomUrl}
+                    media={media}
+                    fillLeaf
+                    preserveArtworkAspect={preserveArtworkAspect}
+                  />
+                </div>
+              )}
             </KalvettuBookLeafPreview>
             <div className="flex flex-wrap gap-1.5">
               <button

@@ -9,6 +9,7 @@ import {
   buildSectionCanvasForEditor,
   buildSectionDefaultCanvas,
   resolveKalvettuFontFamily,
+  sectionHtmlPlain,
   type DeityOverlayPlacement,
   type KalvettuPageFrameId,
   type SectionLayoutMode,
@@ -377,7 +378,7 @@ export function KalvettuSectionPageView({
 
   const hasTextContent =
     layoutMode !== "image" &&
-    Boolean(text.trim() || style?.richHtml?.trim());
+    Boolean(text.trim() || sectionHtmlPlain(style?.richHtml));
   // Full-frame image mode, or near-full height with no text.
   const fullPageImageOnly =
     Boolean(imgSrc) &&
@@ -866,6 +867,22 @@ export function KalvettuSectionEditor({
             preserveArtworkAspect={preserveArtworkAspect}
             pageFrame={style.pageFrame ?? bookPageFrame ?? "classic"}
             previewFolio={previewFolio}
+            previewContent={
+              sectionCanvasShouldRender(style) ? undefined : (
+                <KalvettuSectionPageView
+                  heading={editorHeading}
+                  text={value}
+                  style={style}
+                  lang={lang}
+                  coverTopUrl={coverTopUrl}
+                  coverBottomUrl={coverBottomUrl}
+                  media={media}
+                  showHeading={false}
+                  pageFrame={style.pageFrame ?? bookPageFrame ?? "classic"}
+                  preserveArtworkAspect={preserveArtworkAspect}
+                />
+              )
+            }
             onChange={persistCanvas}
           />
         </div>

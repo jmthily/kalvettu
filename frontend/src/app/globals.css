@@ -248,7 +248,7 @@ html {
   }
 
   .book-print-page__sheet:has(.kalvettu-full-page-image) {
-    padding: 3.5mm 4mm 4mm;
+    padding: 0;
   }
 
   .book-print-page:has(.kalvettu-canvas-leaf) > img {
@@ -576,7 +576,7 @@ html {
 
 .book-print-only.book-print-only--measure
   .book-print-page__sheet:has(.kalvettu-full-page-image) {
-  padding: 3.5mm 4mm 4mm;
+  padding: 0;
 }
 
 .book-print-only.book-print-only--measure
@@ -974,9 +974,13 @@ html {
   margin-bottom: 0.15rem;
 }
 
-/* Full-page images should fill the leaf inside the ornamental frame */
+/* Full-page images fill the A5 leaf, same as canvas pages. */
 .book-scroll__sheet:has(.kalvettu-full-page-image) {
-  padding: 0.4rem 0.45rem 0.35rem;
+  padding: 0;
+}
+
+.book-scroll__sheet:has(.kalvettu-full-page-image) > img {
+  display: none;
 }
 
 .book-scroll__sheet:has(.kalvettu-full-page-image) .book-scroll__body {
@@ -1037,7 +1041,7 @@ html {
 
 @media print {
   .book-print-page__sheet:has(.kalvettu-full-page-image) {
-    padding: 3.5mm 4mm 4mm;
+    padding: 0;
   }
 
   .book-print-page:has(.kalvettu-canvas-leaf) > img {

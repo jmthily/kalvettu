@@ -511,7 +511,7 @@ export function pageNumberPositionFromStyle(
   );
 }
 
-function sectionHtmlPlain(html?: string): string {
+export function sectionHtmlPlain(html?: string): string {
   return (html ?? "")
     .replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;/gi, " ")
