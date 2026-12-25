@@ -625,7 +625,7 @@ html {
   transform-origin: top center;
 }
 
-/* Book view: single-leaf physical A5 page stage — exact A5 (148×210) portrait proportions, 3D turn */
+/* Book view: single-leaf A5-proportion stage. Online 100% uses the larger reading size; print stays physical A5. */
 .book-scroll {
   --book-view-scale: 1;
   height: min(82vh, 46rem);

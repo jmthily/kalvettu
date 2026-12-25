@@ -19,6 +19,7 @@ import {
 } from "@/components/AutoFitTributeLeaf";
 import { ViewSizeControls } from "@/components/ViewSizeControls";
 import {
+  BOOK_VIEW_BASE_SCALE,
   BOOK_VIEW_SCALE_KEY,
   TRIBUTE_FONT_SCALE_KEY,
   tributeItemScaleKey,
@@ -2424,6 +2425,7 @@ function BookMemorial({
   const [bookViewScale, setBookViewScale] = usePersistedScale(
     BOOK_VIEW_SCALE_KEY
   );
+  const bookLeafScale = bookViewScale * BOOK_VIEW_BASE_SCALE;
   const familyPage = pages.find((p) => p.id === "family");
   const printPages = (() => {
     if (familyOnlyPrint) return pages.filter((p) => p.id === "family");
@@ -2815,7 +2817,7 @@ function BookMemorial({
   return (
     <TributeViewScaleContext.Provider value={tributeFontScale}>
     <section
-      className={`mx-auto w-full ${bookViewScale > 1 ? "max-w-none" : "max-w-3xl"}`}
+      className={`mx-auto w-full ${bookLeafScale > 1 ? "max-w-none" : "max-w-3xl"}`}
     >
       <div className="no-print mb-3 flex flex-col gap-3 text-sm text-stone-600 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <span className="min-w-0">
@@ -3005,9 +3007,9 @@ function BookMemorial({
       <div
         ref={bookScrollRef}
         className={`book-scroll book-stage no-print${
-          bookViewScale > 1 ? " book-scroll--enlarged" : ""
+          bookLeafScale > 1 ? " book-scroll--enlarged" : ""
         }`}
-        style={{ ["--book-view-scale" as string]: String(bookViewScale) }}
+        style={{ ["--book-view-scale" as string]: String(bookLeafScale) }}
         aria-label="Memorial book pages"
       >
         {current && (() => {
