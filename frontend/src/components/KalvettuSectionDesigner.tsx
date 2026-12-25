@@ -773,6 +773,7 @@ export function KalvettuSectionEditor({
       italic: bodyEl?.italic ?? style.italic,
       customCanvas: { ...nextDesign, useCustom: true },
       pageNumberPosition: nextDesign.pageNumberPosition ?? "bottom",
+      showPageNumber: nextDesign.showPageNumber !== false,
     });
   }
 

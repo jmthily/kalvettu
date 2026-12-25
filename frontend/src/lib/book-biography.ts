@@ -147,6 +147,22 @@ function blockWeight(html: string): number {
   return plain.length + breaks * 36 + imgs * 280 + media * 220 + 12;
 }
 
+export function splitBiographyBlocks(content: string): string[] {
+  const raw = content?.trim() ?? "";
+  if (!raw) return [];
+  if (!isHtmlContent(raw)) {
+    return raw
+      .split(/\n{2,}/)
+      .map((para) => para.trim())
+      .filter(Boolean);
+  }
+  return splitHtmlBlocks(raw);
+}
+
+export function wrapBiographyBlock(block: string, inner: string): string {
+  return wrapLike(block, inner);
+}
+
 function splitHtmlBlocks(html: string): string[] {
   const blocks = html
     .split(
@@ -268,15 +284,5 @@ export function splitBiographyForBook(
   const raw = content?.trim() ?? "";
   if (!raw) return [""];
   const { first, rest } = pageWeights(style);
-  if (!isHtmlContent(raw)) {
-    return packBlocks(
-      raw
-        .split(/\n{2,}/)
-        .map((para) => para.trim())
-        .filter(Boolean),
-      first,
-      rest
-    );
-  }
-  return packBlocks(splitHtmlBlocks(raw), first, rest);
+  return packBlocks(splitBiographyBlocks(raw), first, rest);
 }

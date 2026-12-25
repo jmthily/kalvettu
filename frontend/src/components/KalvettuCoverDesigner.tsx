@@ -23,7 +23,11 @@ import {
   PORTRAIT_LAMP_SRC,
   PORTRAIT_SHORT_LAMP_SRC,
 } from "@/lib/portrait-cover";
-import { normalizePageNumberPosition } from "@/lib/kalvettu-book-config";
+import {
+  normalizePageNumberPosition,
+  normalizeShowPageNumber,
+} from "@/lib/kalvettu-book-config";
+import { KalvettuPageNumberControls } from "@/components/KalvettuPageNumberControls";
 
 const LAMP_IMAGE_SRC = PORTRAIT_LAMP_SRC;
 const A5_ASPECT = 148 / 210;
@@ -429,6 +433,7 @@ export function KalvettuBookLeafPreview({
   onClose,
   pageFrame = "classic",
   pageNumberPosition = "bottom",
+  showPageNumber = true,
   folio,
   pageLabel,
   onPrev,
@@ -441,6 +446,7 @@ export function KalvettuBookLeafPreview({
   onClose: () => void;
   pageFrame?: KalvettuPageFrameId;
   pageNumberPosition?: PageNumberPosition;
+  showPageNumber?: boolean;
   folio?: string;
   pageLabel?: string;
   onPrev?: () => void;
@@ -462,6 +468,7 @@ export function KalvettuBookLeafPreview({
 
   if (!open) return null;
   const folioTop = normalizePageNumberPosition(pageNumberPosition) === "top";
+  const folioVisible = Boolean(folio) && normalizeShowPageNumber(showPageNumber);
   const showPager = Boolean(onPrev && onNext);
 
   return (
@@ -490,13 +497,13 @@ export function KalvettuBookLeafPreview({
           className={`book-scroll__sheet kalvettu-sheet relative overflow-hidden kalvettu-page-frame kalvettu-page-frame--${pageFrame}`}
           style={{ height: "min(78vh, 42rem)", width: "auto" }}
         >
-          {folio && folioTop && (
+          {folioVisible && folioTop && (
             <p className="book-scroll__folio book-scroll__folio--top relative z-10">
               {folio}
             </p>
           )}
           <div className="book-scroll__body relative z-10 h-full">{children}</div>
-          {folio && !folioTop && (
+          {folioVisible && !folioTop && (
             <p className="book-scroll__folio relative z-10">{folio}</p>
           )}
         </div>
@@ -544,7 +551,7 @@ export function KalvettuCoverDesigner({
   lockOpen = false,
   preserveArtworkAspect = false,
   pageFrame = "classic",
-  previewFolio,
+  previewFolio = "00",
   previewContent,
   previewPages,
 }: {
@@ -818,6 +825,7 @@ export function KalvettuCoverDesigner({
               onClose={() => setPreviewOpen(false)}
               pageFrame={pageFrame}
               pageNumberPosition={design.pageNumberPosition}
+              showPageNumber={design.showPageNumber}
               folio={previewFolio}
               pageLabel={
                 previewPageCount > 1
@@ -897,42 +905,18 @@ export function KalvettuCoverDesigner({
               )}
             </div>
 
-            <div className="space-y-2 rounded-lg border border-stone-200 bg-white p-2.5 text-xs">
-              <span className="font-medium text-stone-700">Page number</span>
-              <div className="flex flex-wrap gap-1.5">
-                {(
-                  [
-                    ["bottom", "Bottom"],
-                    ["top", "Top"],
-                  ] as const
-                ).map(([value, label]) => {
-                  const active =
-                    normalizePageNumberPosition(design.pageNumberPosition) ===
-                    value;
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() =>
-                        onChange({
-                          ...design,
-                          useCustom: true,
-                          pageNumberPosition: value,
-                        })
-                      }
-                      className={`rounded-lg px-2.5 py-1 text-xs ${
-                        active
-                          ? "bg-maroon-700 text-white"
-                          : "border border-stone-300 text-stone-700"
-                      }`}
-                    >
-                      {label}
-                      {value === "bottom" ? " (default)" : ""}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <KalvettuPageNumberControls
+              showPageNumber={design.showPageNumber}
+              pageNumberPosition={design.pageNumberPosition}
+              onChange={({ showPageNumber, pageNumberPosition }) =>
+                onChange({
+                  ...design,
+                  useCustom: true,
+                  showPageNumber,
+                  pageNumberPosition,
+                })
+              }
+            />
 
             <div className="space-y-2 rounded-lg border border-amber-200/80 bg-amber-50/40 p-2.5 text-xs">
               <label className="flex flex-col gap-1">

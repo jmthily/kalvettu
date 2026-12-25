@@ -32,8 +32,8 @@ import {
   biographyBookPageId,
   biographyLeafLayout,
   isBiographyBookPage,
-  splitBiographyForBook,
 } from "@/lib/book-biography";
+import { useBiographyBookChunks } from "@/hooks/useBiographyBookChunks";
 import { SiteHeader, SiteFooter } from "@/components/home/HomeChrome";
 import { SectionTitle } from "@/components/SectionTitle";
 import { BiographyBody } from "@/components/BiographyBody";
@@ -70,6 +70,7 @@ import {
   isSectionVisible,
   normalizeKalvettuChapterOrder,
   pageNumberPositionForBookPage,
+  showPageNumberForBookPage,
   resolveKalvettuFontFamily,
   resolvePageFrame,
   resolveTributeBookStyle,
@@ -1281,6 +1282,26 @@ function BookMemorial({
   onMediaGranted: (items: MediaItem[]) => void;
   onCareCreated: (entry: CareGesture) => void;
 }) {
+  const biographyCombined = combinedBiographyHtml(
+    memorial.biography?.trim() ?? "",
+    memorial.lifeHistory?.trim() ?? ""
+  ).trim();
+  const biographyStyle = memorial.bookConfig?.sectionStyles?.biography;
+  const biographyHeading =
+    biographyStyle?.headingText !== undefined
+      ? biographyStyle.headingText
+      : "Biography";
+  const biographyChunks = useBiographyBookChunks({
+    content:
+      biographyCombined ||
+      biographyPlainText(memorial.biography) ||
+      biographyPlainText(memorial.lifeHistory),
+    style: biographyStyle,
+    heading: biographyHeading,
+    showHeading: biographyStyle?.showHeading !== false,
+    pageFrame: biographyStyle?.pageFrame ?? memorial.bookConfig?.pageFrame,
+  });
+
   const pages = useMemo<BookPage[]>(() => {
     const photoMode = memorial.bookPhotoMode ?? "all";
     const selectedPhotoIds = memorial.bookSelectedPhotoIds ?? [];
@@ -2091,10 +2112,10 @@ function BookMemorial({
               bioStyle?.imageRef ||
               sectionCanvasShouldRender(bioStyle))
           ) {
-            const chunks = splitBiographyForBook(
-              bioCombined || bioText,
-              bioStyle
-            );
+            const chunks =
+              biographyChunks.length > 0
+                ? biographyChunks
+                : [bioCombined || bioText];
             const multiPage = chunks.length > 1;
             const bioLayout = biographyLeafLayout(bioStyle);
             const baseTitle = resolvedTitle("Biography", bioStyle);
@@ -2406,6 +2427,7 @@ function BookMemorial({
     slug,
     tributes,
     videos,
+    biographyChunks,
   ]);
 
   const [page, setPage] = useState(0);
@@ -3119,10 +3141,11 @@ function BookMemorial({
                   style={{ opacity: pageBg?.imageOpacity ?? 0.25 }}
                 />
               )}
-              {pageNumberPositionForBookPage(
-                current.id,
-                memorial.bookConfig
-              ) === "top" && (
+              {showPageNumberForBookPage(current.id, memorial.bookConfig) &&
+                pageNumberPositionForBookPage(
+                  current.id,
+                  memorial.bookConfig
+                ) === "top" && (
                 <p className="book-scroll__folio book-scroll__folio--top relative z-10">
                   {String(page + 1).padStart(2, "0")}
                 </p>
@@ -3139,10 +3162,11 @@ function BookMemorial({
                   )}
                 {current.render()}
               </div>
-              {pageNumberPositionForBookPage(
-                current.id,
-                memorial.bookConfig
-              ) !== "top" && (
+              {showPageNumberForBookPage(current.id, memorial.bookConfig) &&
+                pageNumberPositionForBookPage(
+                  current.id,
+                  memorial.bookConfig
+                ) !== "top" && (
                 <p className="book-scroll__folio relative z-10">
                   {String(page + 1).padStart(2, "0")}
                 </p>
@@ -3240,8 +3264,9 @@ function BookMemorial({
                 p.pageFrame ?? memorial.bookConfig?.pageFrame ?? "classic"
               }`}
             >
-              {pageNumberPositionForBookPage(p.id, memorial.bookConfig) ===
-                "top" && (
+              {showPageNumberForBookPage(p.id, memorial.bookConfig) &&
+                pageNumberPositionForBookPage(p.id, memorial.bookConfig) ===
+                  "top" && (
                 <p className="book-print-page__folio book-print-page__folio--top">
                   {String(pageNumber).padStart(2, "0")}
                 </p>
@@ -3259,8 +3284,9 @@ function BookMemorial({
                 )}
                 {p.render()}
               </div>
-              {pageNumberPositionForBookPage(p.id, memorial.bookConfig) !==
-                "top" && (
+              {showPageNumberForBookPage(p.id, memorial.bookConfig) &&
+                pageNumberPositionForBookPage(p.id, memorial.bookConfig) !==
+                  "top" && (
                 <p className="book-print-page__folio">
                   {String(pageNumber).padStart(2, "0")}
                 </p>

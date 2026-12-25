@@ -5,7 +5,6 @@ import type { MediaItem, Memorial } from "@/lib/types";
 import {
   LEFT_BIRTH_LABEL_OPTIONS,
   RIGHT_PASSING_LABEL_OPTIONS,
-  normalizePageNumberPosition,
   resolvedProfileTemplate,
   type InnerCoverConfig,
   type KalvettuPageFrameId,
@@ -13,6 +12,7 @@ import {
   type ProfilePageTemplate,
 } from "@/lib/kalvettu-book-config";
 import { KalvettuBookLeafPreview } from "@/components/KalvettuCoverDesigner";
+import { KalvettuPageNumberControls } from "@/components/KalvettuPageNumberControls";
 import {
   PORTRAIT_FLOWERS_SRC,
   PORTRAIT_INCENSE_HOLDER_SRC,
@@ -209,6 +209,7 @@ export function KalvettuProfileTemplateEditor({
       profileTemplate: { ...template, ...patch },
       pageNumberPosition:
         patch.pageNumberPosition ?? template.pageNumberPosition,
+      showPageNumber: patch.showPageNumber ?? template.showPageNumber,
       leftLabel: patch.leftLabel ?? innerCover.leftLabel,
       leftDate: patch.leftDate ?? innerCover.leftDate,
       rightLabel: patch.rightLabel ?? innerCover.rightLabel,
@@ -242,6 +243,7 @@ export function KalvettuProfileTemplateEditor({
           onClose={() => setPreviewOpen(false)}
           pageFrame={pageFrame}
           pageNumberPosition={template.pageNumberPosition}
+          showPageNumber={template.showPageNumber}
           folio="03"
         >
           <div className="kalvettu-profile-leaf-wrap h-full w-full">
@@ -446,34 +448,13 @@ export function KalvettuProfileTemplateEditor({
           />
         </label>
 
-        <div>
-          <span className="font-medium text-stone-700">Page number</span>
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            {(
-              [
-                ["bottom", "Bottom (default)"],
-                ["top", "Top"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() =>
-                  patchTemplate({
-                    pageNumberPosition: normalizePageNumberPosition(value),
-                  })
-                }
-                className={`rounded-lg px-2.5 py-1 ${
-                  template.pageNumberPosition === value
-                    ? "bg-maroon-700 text-white"
-                    : "border border-stone-300 text-stone-700"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <KalvettuPageNumberControls
+          showPageNumber={template.showPageNumber}
+          pageNumberPosition={template.pageNumberPosition}
+          onChange={({ showPageNumber, pageNumberPosition }) =>
+            patchTemplate({ showPageNumber, pageNumberPosition })
+          }
+        />
       </div>
     </div>
   );

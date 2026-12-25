@@ -128,11 +128,18 @@ export function normalizePageNumberPosition(
   return raw === "top" ? "top" : "bottom";
 }
 
+/** Page numbers stay on unless a page or section explicitly hides them. */
+export function normalizeShowPageNumber(raw?: boolean | null): boolean {
+  return raw !== false;
+}
+
 export interface BookCoverDesign {
   /** When false, renders the standard automatic Kalvettu layout. */
   useCustom: boolean;
   /** Page number placement. Default bottom. */
   pageNumberPosition?: PageNumberPosition;
+  /** When false, hide the page number on this leaf. Default true. */
+  showPageNumber?: boolean;
   /** Editable page title / heading label (e.g. replaces default "கீதாசாரம்" on back cover). */
   pageTitle?: string;
   bgColor?: string;
@@ -182,6 +189,7 @@ export interface ProfilePageTemplate {
   rightDate?: string;
   venba?: string;
   pageNumberPosition?: PageNumberPosition;
+  showPageNumber?: boolean;
 }
 
 export interface InnerCoverConfig {
@@ -197,6 +205,7 @@ export interface InnerCoverConfig {
   layoutSource?: ProfilePageLayoutSource;
   profileTemplate?: ProfilePageTemplate;
   pageNumberPosition?: PageNumberPosition;
+  showPageNumber?: boolean;
   shape?: "circle" | "oval" | "square" | "rectangle";
   photoSize?: "sm" | "md" | "lg";
   /** Fine-grained portrait size percentage (50–130%, default 100). */
@@ -498,6 +507,8 @@ export interface SectionPageStyle {
   customCanvas?: BookCoverDesign;
   /** Page number placement for this leaf. Default bottom. */
   pageNumberPosition?: PageNumberPosition;
+  /** When false, hide the page number on this leaf. Default true. */
+  showPageNumber?: boolean;
 }
 
 export function pageNumberPositionFromStyle(
@@ -508,6 +519,17 @@ export function pageNumberPositionFromStyle(
     canvas?.pageNumberPosition ??
       style?.customCanvas?.pageNumberPosition ??
       style?.pageNumberPosition
+  );
+}
+
+export function showPageNumberFromStyle(
+  style?: SectionPageStyle | null,
+  canvas?: BookCoverDesign | null
+): boolean {
+  return normalizeShowPageNumber(
+    canvas?.showPageNumber ??
+      style?.customCanvas?.showPageNumber ??
+      style?.showPageNumber
   );
 }
 
@@ -898,6 +920,7 @@ export function resolvedProfileTemplate(
     | "rightDate"
     | "venba"
     | "pageNumberPosition"
+    | "showPageNumber"
   >
 > {
   const t = inner?.profileTemplate ?? {};
@@ -924,29 +947,47 @@ export function resolvedProfileTemplate(
     pageNumberPosition: normalizePageNumberPosition(
       t.pageNumberPosition ?? inner?.pageNumberPosition
     ),
+    showPageNumber: normalizeShowPageNumber(
+      t.showPageNumber ?? inner?.showPageNumber
+    ),
   };
 }
 
-export function pageNumberPositionForBookPage(
+function folioStyleForBookPage(
   pageId: string,
-  cfg?: KalvettuBookConfig | null
-): PageNumberPosition {
-  if (!cfg) return "bottom";
+  cfg: KalvettuBookConfig
+): { pageNumberPosition?: PageNumberPosition; showPageNumber?: boolean } {
   if (pageId === "cover") {
-    return normalizePageNumberPosition(cfg.frontCover?.pageNumberPosition);
+    return {
+      pageNumberPosition: cfg.frontCover?.pageNumberPosition,
+      showPageNumber: cfg.frontCover?.showPageNumber,
+    };
   }
   if (pageId === "back-cover") {
-    return normalizePageNumberPosition(cfg.backCover?.pageNumberPosition);
+    return {
+      pageNumberPosition: cfg.backCover?.pageNumberPosition,
+      showPageNumber: cfg.backCover?.showPageNumber,
+    };
   }
   if (pageId === "memorial-cover") {
     const inner = cfg.innerCover;
     if (inner?.layoutSource === "template") {
-      return resolvedProfileTemplate(inner).pageNumberPosition;
+      const template = resolvedProfileTemplate(inner);
+      return {
+        pageNumberPosition: template.pageNumberPosition,
+        showPageNumber: template.showPageNumber,
+      };
     }
-    return pageNumberPositionFromStyle(
-      inner?.formatting,
-      inner?.formatting?.customCanvas
-    );
+    return {
+      pageNumberPosition:
+        inner?.formatting?.customCanvas?.pageNumberPosition ??
+        inner?.formatting?.pageNumberPosition ??
+        inner?.pageNumberPosition,
+      showPageNumber:
+        inner?.formatting?.customCanvas?.showPageNumber ??
+        inner?.formatting?.showPageNumber ??
+        inner?.showPageNumber,
+    };
   }
   if (pageId.startsWith("thothiram-")) {
     const rest = pageId.slice("thothiram-".length);
@@ -957,25 +998,48 @@ export function pageNumberPositionForBookPage(
       const cont = cfg.thothiram?.[key]?.continuationPages?.find(
         (item) => item.id === contId
       );
-      return pageNumberPositionFromStyle(cont?.formatting);
+      return {
+        pageNumberPosition: pageNumberPositionFromStyle(cont?.formatting),
+        showPageNumber: showPageNumberFromStyle(cont?.formatting),
+      };
     }
     const key = rest as ThothiramKey;
     const saved = cfg.thothiram?.[key];
     const sectionStyle = cfg.sectionStyles?.[`thothiram.${key}`];
-    return pageNumberPositionFromStyle({
+    const merged: SectionPageStyle = {
       ...(saved?.formatting ?? {}),
       ...(sectionStyle ?? {}),
       customCanvas:
         sectionStyle?.customCanvas ?? saved?.formatting?.customCanvas,
-    });
+    };
+    return {
+      pageNumberPosition: pageNumberPositionFromStyle(merged),
+      showPageNumber: showPageNumberFromStyle(merged),
+    };
   }
   if (pageId.startsWith("custom-")) {
     const id = pageId.slice("custom-".length);
     const page = cfg.customPages?.find((item) => item.id === id);
-    return pageNumberPositionFromStyle(page?.style);
+    return {
+      pageNumberPosition: pageNumberPositionFromStyle(page?.style),
+      showPageNumber: showPageNumberFromStyle(page?.style),
+    };
   }
   if (pageId === "bio" || /^bio-p\d+$/.test(pageId)) {
-    return pageNumberPositionFromStyle(cfg.sectionStyles?.biography);
+    return {
+      pageNumberPosition: pageNumberPositionFromStyle(
+        cfg.sectionStyles?.biography
+      ),
+      showPageNumber: showPageNumberFromStyle(cfg.sectionStyles?.biography),
+    };
+  }
+  if (pageId.startsWith("tribute-")) {
+    return {
+      pageNumberPosition: pageNumberPositionFromStyle(
+        cfg.sectionStyles?.tributes
+      ),
+      showPageNumber: showPageNumberFromStyle(cfg.sectionStyles?.tributes),
+    };
   }
   if (pageId.startsWith("extra-")) {
     const rest = pageId.slice("extra-".length);
@@ -989,14 +1053,44 @@ export function pageNumberPositionForBookPage(
       const cont = cfg.sectionExtraPages?.[sectionKey]?.find(
         (item) => item.id === contId
       );
-      if (cont) return pageNumberPositionFromStyle(cont.formatting);
+      if (cont) {
+        return {
+          pageNumberPosition: pageNumberPositionFromStyle(cont.formatting),
+          showPageNumber: showPageNumberFromStyle(cont.formatting),
+        };
+      }
     }
   }
   const sectionId = BOOK_PAGE_SECTION[pageId];
   if (sectionId) {
-    return pageNumberPositionFromStyle(cfg.sectionStyles?.[sectionId]);
+    return {
+      pageNumberPosition: pageNumberPositionFromStyle(
+        cfg.sectionStyles?.[sectionId]
+      ),
+      showPageNumber: showPageNumberFromStyle(cfg.sectionStyles?.[sectionId]),
+    };
   }
-  return "bottom";
+  return {};
+}
+
+export function pageNumberPositionForBookPage(
+  pageId: string,
+  cfg?: KalvettuBookConfig | null
+): PageNumberPosition {
+  if (!cfg) return "bottom";
+  return normalizePageNumberPosition(
+    folioStyleForBookPage(pageId, cfg).pageNumberPosition
+  );
+}
+
+export function showPageNumberForBookPage(
+  pageId: string,
+  cfg?: KalvettuBookConfig | null
+): boolean {
+  if (!cfg) return true;
+  return normalizeShowPageNumber(
+    folioStyleForBookPage(pageId, cfg).showPageNumber
+  );
 }
 
 export function isSectionVisible(
@@ -1150,6 +1244,7 @@ export function buildSectionDefaultCanvas(opts: {
     deityTopPct: style?.deityOverlayTopPct,
     deityWidthPct: style?.deityOverlayWidthPct,
     pageNumberPosition: style?.pageNumberPosition ?? "bottom",
+    showPageNumber: style?.showPageNumber !== false,
     elements,
   };
 }
@@ -1176,12 +1271,15 @@ export function buildSectionCanvasForEditor(opts: {
       deityWidthPct: canvas.deityWidthPct ?? opts.style?.deityOverlayWidthPct,
       pageNumberPosition:
         canvas.pageNumberPosition ?? opts.style?.pageNumberPosition ?? "bottom",
+      showPageNumber:
+        canvas.showPageNumber ?? opts.style?.showPageNumber ?? true,
     };
   }
   const fallback = buildSectionDefaultCanvas(opts);
   return {
     ...fallback,
     pageNumberPosition: opts.style?.pageNumberPosition ?? "bottom",
+    showPageNumber: opts.style?.showPageNumber !== false,
   };
 }
 

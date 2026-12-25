@@ -7,10 +7,8 @@ import { useParams, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { BiographyBody } from "@/components/BiographyBody";
 import { BiographyBookLeaf } from "@/components/BiographyBookLeaf";
-import {
-  biographyLeafLayout,
-  splitBiographyForBook,
-} from "@/lib/book-biography";
+import { biographyLeafLayout } from "@/lib/book-biography";
+import { useBiographyBookChunks } from "@/hooks/useBiographyBookChunks";
 import { combinedBiographyHtml } from "@/lib/tribute-html";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
@@ -76,6 +74,7 @@ import {
 } from "@/lib/hymn-library";
 import { KalvettuSectionEditor } from "@/components/KalvettuSectionDesigner";
 import { KalvettuProfileTemplateEditor } from "@/components/KalvettuProfileTemplate";
+import { KalvettuPageNumberControls } from "@/components/KalvettuPageNumberControls";
 
 type TributeMode = "all" | "selected";
 type PhotoMode = "all" | "selected";
@@ -265,6 +264,7 @@ export default function MemorialKalvettuPage() {
           layoutSource: cfg.innerCover?.layoutSource,
           profileTemplate: cfg.innerCover?.profileTemplate,
           pageNumberPosition: cfg.innerCover?.pageNumberPosition,
+          showPageNumber: cfg.innerCover?.showPageNumber,
           shape:
             cfg.innerCover?.shape ??
             (m.portraitShape === "square"
@@ -574,6 +574,25 @@ export default function MemorialKalvettuPage() {
     }
   }
 
+  const biographyStyle = styleOf("biography");
+  const biographyHeading =
+    biographyStyle.headingText !== undefined
+      ? biographyStyle.headingText
+      : "Biography";
+  const biographyBookChunks = useBiographyBookChunks({
+    content: biographyHtml || biography,
+    style: biographyStyle,
+    heading: biographyHeading,
+    showHeading: biographyStyle.showHeading !== false,
+    pageFrame: biographyStyle.pageFrame ?? pageFrame,
+  });
+  const biographyFirstChunk = biographyBookChunks[0] ?? "";
+  const biographyCanvasText = biographyFirstChunk
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const biographyLayout = biographyLeafLayout(biographyStyle);
+
   if (!memorial && !error) {
     return <p className="p-6 text-stone-500">Loading…</p>;
   }
@@ -795,22 +814,6 @@ export default function MemorialKalvettuPage() {
       </div>
     );
   }
-
-  const biographyStyle = styleOf("biography");
-  const biographyBookChunks = splitBiographyForBook(
-    biographyHtml || biography,
-    biographyStyle
-  );
-  const biographyFirstChunk = biographyBookChunks[0] ?? "";
-  const biographyCanvasText = biographyFirstChunk
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  const biographyHeading =
-    biographyStyle.headingText !== undefined
-      ? biographyStyle.headingText
-      : "Biography";
-  const biographyLayout = biographyLeafLayout(biographyStyle);
 
   return (
     <div
@@ -1558,6 +1561,10 @@ export default function MemorialKalvettuPage() {
                         nextStyle.pageNumberPosition ??
                         nextStyle.customCanvas?.pageNumberPosition ??
                         "bottom",
+                      showPageNumber:
+                        nextStyle.showPageNumber ??
+                        nextStyle.customCanvas?.showPageNumber ??
+                        true,
                     };
                   });
                   markDirty();
@@ -2030,6 +2037,17 @@ export default function MemorialKalvettuPage() {
                 markDirty();
               }}
             />
+            <KalvettuPageNumberControls
+              showPageNumber={styleOf("tributes").showPageNumber}
+              pageNumberPosition={styleOf("tributes").pageNumberPosition}
+              onChange={({ showPageNumber, pageNumberPosition }) =>
+                setStyleOf("tributes", {
+                  ...styleOf("tributes"),
+                  showPageNumber,
+                  pageNumberPosition,
+                })
+              }
+            />
           </div>
 
           {tributeMode === "selected" && (
@@ -2327,6 +2345,17 @@ export default function MemorialKalvettuPage() {
 
           {(openPhotos || editFocus === "photos") && (
           <div className="space-y-3 border-t border-stone-100 pt-3">
+            <KalvettuPageNumberControls
+              showPageNumber={styleOf("photos").showPageNumber}
+              pageNumberPosition={styleOf("photos").pageNumberPosition}
+              onChange={({ showPageNumber, pageNumberPosition }) =>
+                setStyleOf("photos", {
+                  ...styleOf("photos"),
+                  showPageNumber,
+                  pageNumberPosition,
+                })
+              }
+            />
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <input
@@ -2632,6 +2661,19 @@ export default function MemorialKalvettuPage() {
             >
               Edit Family Tree →
             </Link>
+          </div>
+          <div className="w-full">
+            <KalvettuPageNumberControls
+              showPageNumber={styleOf("family").showPageNumber}
+              pageNumberPosition={styleOf("family").pageNumberPosition}
+              onChange={({ showPageNumber, pageNumberPosition }) =>
+                setStyleOf("family", {
+                  ...styleOf("family"),
+                  showPageNumber,
+                  pageNumberPosition,
+                })
+              }
+            />
           </div>
           <div className="w-full">
             <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
