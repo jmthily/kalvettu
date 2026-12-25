@@ -28,6 +28,8 @@ import {
   normalizeShowPageNumber,
 } from "@/lib/kalvettu-book-config";
 import { KalvettuPageNumberControls } from "@/components/KalvettuPageNumberControls";
+import { CanvasRichTextField } from "@/components/CanvasRichTextField";
+import { sanitizeTributeHtml } from "@/lib/tribute-html";
 
 const LAMP_IMAGE_SRC = PORTRAIT_LAMP_SRC;
 const A5_ASPECT = 148 / 210;
@@ -387,9 +389,12 @@ export function KalvettuCoverCanvas({
           );
         }
 
-        if (!interactive && !el.text?.trim()) return null;
+        if (!interactive && !el.text?.trim() && !el.html?.trim()) return null;
 
         const scaledFont = Math.max(3, (el.fontSize ?? 13) * scale);
+        const html = el.html?.trim()
+          ? sanitizeTributeHtml(el.html)
+          : "";
         return (
           <div
             key={el.id}
@@ -410,7 +415,7 @@ export function KalvettuCoverCanvas({
               onSelect?.(el.id);
             }}
             onPointerDown={handlePointerDown}
-            className={`whitespace-pre-wrap break-words px-0.5 ${interactive ? "cursor-grab active:cursor-grabbing" : ""} ${
+            className={`kalvettu-canvas-text whitespace-pre-wrap break-words px-0.5 ${interactive ? "cursor-grab active:cursor-grabbing" : ""} ${
               isSelected
                 ? "rounded bg-white/40 ring-2 ring-maroon-600"
                 : interactive
@@ -418,7 +423,11 @@ export function KalvettuCoverCanvas({
                   : ""
             }`}
           >
-            {el.text || (interactive && isSelected ? "Type text in inspector…" : "")}
+            {html ? (
+              <div dangerouslySetInnerHTML={{ __html: html }} />
+            ) : (
+              el.text || (interactive && isSelected ? "Type text in inspector…" : "")
+            )}
           </div>
         );
       })}
@@ -554,6 +563,10 @@ export function KalvettuCoverDesigner({
   previewFolio = "00",
   previewContent,
   previewPages,
+  canvasPageIndex = 0,
+  canvasPageCount = 0,
+  canvasPageLabel,
+  onCanvasPageChange,
 }: {
   title: string;
   subtitle: string;
@@ -580,6 +593,11 @@ export function KalvettuCoverDesigner({
   previewContent?: ReactNode;
   /** Extra biography leaves. Preview can turn through every page. */
   previewPages?: ReactNode[];
+  /** Designer pager for automatically split biography leaves. */
+  canvasPageIndex?: number;
+  canvasPageCount?: number;
+  canvasPageLabel?: string;
+  onCanvasPageChange?: (index: number) => void;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(
     design.elements[0]?.id ?? null
@@ -588,6 +606,10 @@ export function KalvettuCoverDesigner({
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(0);
   const previewPageCount = previewPages?.length ?? 0;
+  const previewPageIndex =
+    previewPageCount > 0
+      ? Math.min(previewIndex, previewPageCount - 1)
+      : 0;
   const [uploading, setUploading] = useState(false);
   const photoMedia = kalvettuPhotoMedia(media);
   const parchmentFrame = PARCHMENT_FRAME_GALLERY.find(
@@ -596,6 +618,10 @@ export function KalvettuCoverDesigner({
   const showDeityControls = Boolean(
     design.parchmentRef && parchmentFrame?.neutral !== false
   );
+
+  useEffect(() => {
+    if (previewIndex !== previewPageIndex) setPreviewIndex(previewPageIndex);
+  }, [previewIndex, previewPageIndex]);
 
   async function handleFileUpload(
     e: React.ChangeEvent<HTMLInputElement>,
@@ -820,6 +846,38 @@ export function KalvettuCoverDesigner({
                 onMoveElement={(id, x, y) => updateElement(id, { x, y })}
               />
             </div>
+            {canvasPageCount > 1 && onCanvasPageChange ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] font-medium text-stone-600">
+                  {canvasPageLabel ??
+                    `Biography page ${canvasPageIndex + 1} of ${canvasPageCount}`}
+                </p>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={canvasPageIndex <= 0}
+                    onClick={() =>
+                      onCanvasPageChange(Math.max(0, canvasPageIndex - 1))
+                    }
+                    className="rounded border border-stone-300 bg-white px-2 py-0.5 text-[11px] text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+                  >
+                    Previous page
+                  </button>
+                  <button
+                    type="button"
+                    disabled={canvasPageIndex >= canvasPageCount - 1}
+                    onClick={() =>
+                      onCanvasPageChange(
+                        Math.min(canvasPageCount - 1, canvasPageIndex + 1)
+                      )
+                    }
+                    className="rounded border border-stone-300 bg-white px-2 py-0.5 text-[11px] text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+                  >
+                    Next page
+                  </button>
+                </div>
+              </div>
+            ) : null}
             <KalvettuBookLeafPreview
               open={previewOpen}
               onClose={() => setPreviewOpen(false)}
@@ -829,7 +887,7 @@ export function KalvettuCoverDesigner({
               folio={previewFolio}
               pageLabel={
                 previewPageCount > 1
-                  ? `Online book preview · Biography ${previewIndex + 1} of ${previewPageCount}`
+                  ? `Online book preview · Biography ${previewPageIndex + 1} of ${previewPageCount}`
                   : undefined
               }
               onPrev={
@@ -845,11 +903,11 @@ export function KalvettuCoverDesigner({
                       )
                   : undefined
               }
-              canPrev={previewIndex > 0}
-              canNext={previewIndex < previewPageCount - 1}
+              canPrev={previewPageIndex > 0}
+              canNext={previewPageIndex < previewPageCount - 1}
             >
               {previewPageCount > 0
-                ? previewPages?.[previewIndex]
+                ? previewPages?.[previewPageIndex]
                 : (previewContent ?? (
                     <div className="kalvettu-canvas-leaf h-full w-full">
                       <KalvettuCoverCanvas
@@ -1293,38 +1351,19 @@ export function KalvettuCoverDesigner({
 
                 {selected.kind === "text" ? (
                   <>
-                    <textarea
-                      rows={3}
-                      value={selected.text ?? ""}
-                      onChange={(e) =>
-                        updateElement(selected.id, { text: e.target.value })
+                    <CanvasRichTextField
+                      html={selected.html}
+                      text={selected.text}
+                      wholeBold={Boolean(selected.bold)}
+                      wholeItalic={Boolean(selected.italic)}
+                      wholeFont={selected.font ?? "serif"}
+                      onChange={({ html, text }) =>
+                        updateElement(selected.id, { html, text })
                       }
-                      className="w-full rounded border border-stone-300 px-2 py-1.5 text-xs text-stone-800"
+                      onWholeFormat={(patch) =>
+                        updateElement(selected.id, patch)
+                      }
                     />
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[11px] text-stone-500">Font</span>
-                      <select
-                        value={selected.font ?? "serif"}
-                        onChange={(e) =>
-                          updateElement(selected.id, {
-                            font: e.target.value as KalvettuFontKey,
-                          })
-                        }
-                        className="rounded border border-stone-300 bg-white px-2 py-1 text-xs"
-                      >
-                        {(["Default", "Tamil", "English"] as const).map((grp) => (
-                          <optgroup key={grp} label={`${grp} fonts`}>
-                            {KALVETTU_FONT_OPTIONS.filter(
-                              (f) => f.group === grp
-                            ).map((f) => (
-                              <option key={f.value} value={f.value}>
-                                {f.label}
-                              </option>
-                            ))}
-                          </optgroup>
-                        ))}
-                      </select>
-                    </label>
                     <div className="grid grid-cols-2 gap-2">
                       <NumberStepper
                         label="Font size"
@@ -1350,32 +1389,6 @@ export function KalvettuCoverDesigner({
                       </label>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateElement(selected.id, { bold: !selected.bold })
-                        }
-                        className={`rounded border px-2 py-0.5 font-bold ${
-                          selected.bold
-                            ? "border-maroon-600 bg-maroon-50 text-maroon-900"
-                            : "border-stone-300 text-stone-600"
-                        }`}
-                      >
-                        B
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateElement(selected.id, { italic: !selected.italic })
-                        }
-                        className={`rounded border px-2 py-0.5 italic ${
-                          selected.italic
-                            ? "border-maroon-600 bg-maroon-50 text-maroon-900"
-                            : "border-stone-300 text-stone-600"
-                        }`}
-                      >
-                        I
-                      </button>
                       {(["left", "center", "right"] as const).map((a) => (
                         <button
                           key={a}
@@ -1453,7 +1466,8 @@ export function KalvettuCoverDesigner({
                                 .length === 1 &&
                               design.elements.every(
                                 (el) =>
-                                  el.kind === "image" || !el.text?.trim()
+                                  el.kind === "image" ||
+                                  (!el.text?.trim() && !el.html?.trim())
                               );
                             updateElement(selected.id, {
                               x: 0,

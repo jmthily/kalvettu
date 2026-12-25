@@ -7,9 +7,18 @@ import { useParams, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { BiographyBody } from "@/components/BiographyBody";
 import { BiographyBookLeaf } from "@/components/BiographyBookLeaf";
-import { biographyLeafLayout } from "@/lib/book-biography";
+import {
+  biographyLeafLayout,
+  joinBiographyBookChunks,
+} from "@/lib/book-biography";
 import { useBiographyBookChunks } from "@/hooks/useBiographyBookChunks";
-import { combinedBiographyHtml } from "@/lib/tribute-html";
+import {
+  combinedBiographyHtml,
+  isHtmlContent,
+  normalizeTributeHtmlForStorage,
+  stripHtml,
+  toEditorHtml,
+} from "@/lib/tribute-html";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { PlanUpgradeBanner } from "@/components/PlanUpgradeBanner";
@@ -128,6 +137,7 @@ export default function MemorialKalvettuPage() {
   const [samarpanam, setSamarpanam] = useState("");
   const [biography, setBiography] = useState("");
   const [biographyHtml, setBiographyHtml] = useState("");
+  const [biographyDesignerPage, setBiographyDesignerPage] = useState(0);
   const [mudivurai, setMudivurai] = useState("");
   const [frontCover, setFrontCover] = useState<BookCoverDesign | null>(null);
   const [pageBackground, setPageBackground] = useState<BookPageBackgroundConfig>({});
@@ -536,7 +546,7 @@ export default function MemorialKalvettuPage() {
       const panchapuranamText = thothiram.panchapuranam?.text ?? "";
       const sivapuranamText = thothiram.thiruvasagamSivapuranam?.text ?? "";
 
-      const payload = {
+      const payload: Record<string, unknown> = {
         bookSamarpanam: samarpanam,
         bookPanchapuranam: panchapuranamText,
         bookSivapuranam: sivapuranamText,
@@ -548,6 +558,14 @@ export default function MemorialKalvettuPage() {
         bookPhotoMode: photoMode,
         bookSelectedPhotoIds: selectedPhotoIds,
       };
+      const savedBiography = combinedBiographyHtml(
+        latest?.biography ?? memorial?.biography,
+        latest?.lifeHistory ?? memorial?.lifeHistory
+      );
+      if (biographyHtml !== savedBiography) {
+        payload.biography = normalizeTributeHtmlForStorage(biographyHtml);
+        payload.lifeHistory = "";
+      }
       const updated = await api.memorials.update(id, payload);
       setMemorial(updated);
 
@@ -586,12 +604,41 @@ export default function MemorialKalvettuPage() {
     showHeading: biographyStyle.showHeading !== false,
     pageFrame: biographyStyle.pageFrame ?? pageFrame,
   });
-  const biographyFirstChunk = biographyBookChunks[0] ?? "";
-  const biographyCanvasText = biographyFirstChunk
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const biographyPageCount = Math.max(1, biographyBookChunks.length);
+  const biographyPageIndex = Math.min(
+    biographyDesignerPage,
+    biographyPageCount - 1
+  );
+  const biographyCurrentChunk =
+    biographyBookChunks[biographyPageIndex] ?? biographyBookChunks[0] ?? "";
+  const biographyCanvasHtml = isHtmlContent(biographyCurrentChunk)
+    ? biographyCurrentChunk
+    : "";
+  const biographyCanvasText = biographyCanvasHtml
+    ? stripHtml(biographyCanvasHtml)
+    : biographyCurrentChunk;
+  const biographyCanvasHeading =
+    biographyPageIndex <= 0
+      ? biographyHeading
+      : `${biographyHeading} (${biographyPageIndex + 1})`;
   const biographyLayout = biographyLeafLayout(biographyStyle);
+
+  function updateBiographyDesignerChunk(next: string) {
+    const html =
+      isHtmlContent(biographyHtml || biography) ||
+      isHtmlContent(next) ||
+      biographyBookChunks.some((chunk) => isHtmlContent(chunk));
+    const source =
+      biographyBookChunks.length > 0 ? biographyBookChunks : [""];
+    const chunks = html
+      ? source.map((chunk) => toEditorHtml(chunk) || chunk)
+      : [...source];
+    chunks[biographyPageIndex] = html ? toEditorHtml(next) || next : next;
+    const joined = joinBiographyBookChunks(chunks, html);
+    setBiographyHtml(joined);
+    setBiography(stripHtml(joined) || joined);
+    markDirty();
+  }
 
   if (!memorial && !error) {
     return <p className="p-6 text-stone-500">Loading…</p>;
@@ -1847,17 +1894,18 @@ export default function MemorialKalvettuPage() {
         <KalvettuSectionEditor
           title="5. Biography / Life Story"
           pageHeading="Biography"
-          subtitle="Life story — appears before Memories & Tributes. A long biography continues on the next book pages automatically. Text is edited on the biography page."
+          subtitle="Life story — appears before Memories & Tributes. A long biography continues on the next book pages automatically. Use Previous page and Next page on the canvas to edit each leaf. Select a line to change bold, italic, or font."
           editKey="biography"
           workspacePath={workspacePath}
           largeWorkspace={editFocus === "biography"}
           placeholder="Write the biography…"
           value={biography}
-          canvasText={
-            biographyBookChunks.length > 1
-              ? biographyCanvasText || biography
-              : undefined
-          }
+          canvasText={biographyCanvasText || biography}
+          canvasHtml={biographyCanvasHtml}
+          canvasHeading={biographyCanvasHeading}
+          canvasPageIndex={biographyPageIndex}
+          canvasPageCount={biographyBookChunks.length}
+          onCanvasPageChange={setBiographyDesignerPage}
           previewPages={
             biographyBookChunks.length > 1
               ? biographyBookChunks.map((chunk, chunkIdx) => {
@@ -1893,20 +1941,20 @@ export default function MemorialKalvettuPage() {
             biographyBookChunks.length > 1 || biographyLayout.fromCanvas ? (
               biographyLayout.fromCanvas ? (
                 <BiographyBookLeaf
-                  heading={biographyHeading}
-                  content={biographyFirstChunk}
+                  heading={biographyCanvasHeading}
+                  content={biographyCurrentChunk}
                   style={biographyStyle}
                   showHeading={biographyStyle.showHeading !== false}
                 />
               ) : (
                 <div className="kalvettu-biography-leaf min-h-0 overflow-hidden">
-                  {biographyHeading.trim() ? (
+                  {biographyCanvasHeading.trim() ? (
                     <h2 className="mb-4 text-center font-serif text-xl text-maroon-800 sm:mb-5 sm:text-2xl">
-                      {biographyHeading}
+                      {biographyCanvasHeading}
                     </h2>
                   ) : null}
                   <BiographyBody
-                    content={biographyFirstChunk}
+                    content={biographyCurrentChunk}
                     emptyLabel=""
                   />
                 </div>
@@ -1922,10 +1970,9 @@ export default function MemorialKalvettuPage() {
           media={allMedia}
           onUploadImage={uploadKalvettuImage}
           rows={6}
-          readOnlyText
-          readOnlyNote="Biography text is edited on the biography page. Font size and X/Y on this page apply to every biography book page. Preview can turn through every biography leaf."
+          readOnlyNote="Font size and X/Y on this canvas apply to every biography leaf. Use Previous page and Next page to edit the other biography leaves. Select a line in Selected Text to change bold, italic, or font."
           onToggleVisible={(v) => setVis("biography", v)}
-          onChangeText={() => {}}
+          onChangeText={updateBiographyDesignerChunk}
           onChangeStyle={(next) => setStyleOf("biography", next)}
           onClear={() => {
             setStyleOf("biography", {});

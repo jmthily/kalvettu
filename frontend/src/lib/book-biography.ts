@@ -98,6 +98,13 @@ export function isBiographyBookPage(pageId: string): boolean {
   return pageId === "bio" || /^bio-p\d+$/.test(pageId);
 }
 
+export function joinBiographyBookChunks(
+  chunks: string[],
+  html: boolean
+): string {
+  return html ? chunks.join("") : chunks.join("\n\n");
+}
+
 export function biographyBookPageId(index: number): string {
   return index <= 0 ? "bio" : `bio-p${index + 1}`;
 }

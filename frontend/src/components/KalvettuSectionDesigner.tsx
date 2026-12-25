@@ -23,6 +23,34 @@ import {
 } from "@/components/KalvettuCoverDesigner";
 import type { MediaItem } from "@/lib/types";
 
+function overlayCanvasLeaf(
+  design: ReturnType<typeof buildSectionCanvasForEditor>,
+  body: {
+    text: string;
+    html?: string;
+    heading?: string;
+    overlayBody: boolean;
+  }
+) {
+  if (!body.overlayBody && body.heading === undefined) return design;
+  return {
+    ...design,
+    elements: design.elements.map((el) => {
+      if (el.id === "sec-heading" && body.heading !== undefined) {
+        return { ...el, text: body.heading };
+      }
+      if (el.id === "sec-body" && body.overlayBody) {
+        return {
+          ...el,
+          text: body.text,
+          html: body.html?.trim() ? body.html : undefined,
+        };
+      }
+      return el;
+    }),
+  };
+}
+
 function sanitizeSectionHtml(html: string): string {
   if (!html) return "";
   if (typeof window === "undefined") return html;
@@ -666,6 +694,11 @@ export function KalvettuSectionEditor({
   preserveArtworkAspect = false,
   previewFolio,
   canvasText,
+  canvasHtml,
+  canvasHeading,
+  canvasPageIndex = 0,
+  canvasPageCount = 0,
+  onCanvasPageChange,
   previewContent,
   previewPages,
 }: {
@@ -711,6 +744,12 @@ export function KalvettuSectionEditor({
   previewFolio?: string;
   /** Optional first-leaf text when the book paginates a long section. */
   canvasText?: string;
+  /** Optional formatted HTML for the current canvas leaf. */
+  canvasHtml?: string;
+  canvasHeading?: string;
+  canvasPageIndex?: number;
+  canvasPageCount?: number;
+  onCanvasPageChange?: (index: number) => void;
   /** Optional A5 preview body that matches the online book leaf. */
   previewContent?: ReactNode;
   /** Extra biography leaves shown in Preview. */
@@ -737,41 +776,80 @@ export function KalvettuSectionEditor({
   const editorHeading =
     style.headingText !== undefined ? style.headingText : pageHeading;
   const canvasBody = canvasText ?? value;
-  const editorCanvas = buildSectionCanvasForEditor({
+  const builtCanvas = buildSectionCanvasForEditor({
     heading: editorHeading,
     text: canvasBody,
     style,
     lang,
   });
-  const defaultCanvas = buildSectionDefaultCanvas({
-    heading: pageHeading,
+  const editorCanvas = overlayCanvasLeaf(builtCanvas, {
     text: canvasBody,
-    style,
-    lang,
+    html: canvasHtml,
+    heading: canvasHeading ?? editorHeading,
+    overlayBody: canvasText !== undefined || canvasHtml !== undefined,
   });
+  const defaultCanvas = overlayCanvasLeaf(
+    buildSectionDefaultCanvas({
+      heading: pageHeading,
+      text: canvasBody,
+      style,
+      lang,
+    }),
+    {
+      text: canvasBody,
+      html: canvasHtml,
+      heading: canvasHeading ?? pageHeading,
+      overlayBody: canvasText !== undefined || canvasHtml !== undefined,
+    }
+  );
 
   function persistCanvas(nextDesign: typeof editorCanvas) {
-    const bodyText =
-      nextDesign.elements.find((el) => el.id === "sec-body")?.text ?? value;
-    if (!readOnlyText && bodyText !== value) {
-      onChangeText(bodyText);
+    const keepHeading =
+      canvasPageIndex > 0
+        ? style.headingText !== undefined
+          ? style.headingText
+          : pageHeading
+        : undefined;
+    const persistedDesign =
+      keepHeading !== undefined
+        ? {
+            ...nextDesign,
+            pageTitle: keepHeading,
+            elements: nextDesign.elements.map((el) =>
+              el.id === "sec-heading" ? { ...el, text: keepHeading } : el
+            ),
+          }
+        : nextDesign;
+    const bodyEl = persistedDesign.elements.find((el) => el.id === "sec-body");
+    const bodyHtml = bodyEl?.html?.trim() ?? "";
+    const bodyText = bodyEl?.text ?? value;
+    const nextValue = bodyHtml || bodyText;
+    const currentValue = (canvasHtml ?? "").trim() || canvasBody;
+    if (!readOnlyText && nextValue !== currentValue) {
+      onChangeText(nextValue);
     }
-    const bodyEl = nextDesign.elements.find((el) => el.id === "sec-body");
     onChangeStyle({
       ...style,
-      headingText: nextDesign.pageTitle ?? nextDesign.elements.find((el) => el.id === "sec-heading")?.text ?? style.headingText,
+      headingText:
+        persistedDesign.pageTitle ??
+        persistedDesign.elements.find((el) => el.id === "sec-heading")?.text ??
+        style.headingText,
       pageTemplateRef: nextDesign.parchmentRef,
       deityOverlayRef: nextDesign.deityRef,
       deityOverlayPlacement: nextDesign.deityPlacement,
       deityOverlayTopPct: nextDesign.deityTopPct,
       deityOverlayWidthPct: nextDesign.deityWidthPct,
       fontSize: bodyEl?.fontSize ?? style.fontSize,
+      richHtml:
+        canvasText !== undefined || canvasHtml !== undefined
+          ? style.richHtml
+          : bodyHtml || style.richHtml,
       color: bodyEl?.color ?? style.color,
       fontFamily: bodyEl?.font ?? style.fontFamily,
       align: bodyEl?.align ?? style.align,
       bold: bodyEl?.bold ?? style.bold,
       italic: bodyEl?.italic ?? style.italic,
-      customCanvas: { ...nextDesign, useCustom: true },
+      customCanvas: { ...persistedDesign, useCustom: true },
       pageNumberPosition: nextDesign.pageNumberPosition ?? "bottom",
       showPageNumber: nextDesign.showPageNumber !== false,
     });
@@ -886,6 +964,14 @@ export function KalvettuSectionEditor({
             pageFrame={style.pageFrame ?? bookPageFrame ?? "classic"}
             previewFolio={previewFolio}
             previewPages={previewPages}
+            canvasPageIndex={canvasPageIndex}
+            canvasPageCount={canvasPageCount}
+            canvasPageLabel={
+              canvasPageCount > 1
+                ? `${canvasHeading ?? pageHeading} · page ${canvasPageIndex + 1} of ${canvasPageCount}`
+                : undefined
+            }
+            onCanvasPageChange={onCanvasPageChange}
             previewContent={
               previewContent ??
               (sectionCanvasShouldRender(style) ? undefined : (

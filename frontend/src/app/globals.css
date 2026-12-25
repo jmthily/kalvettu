@@ -726,12 +726,21 @@ html {
 
 .kalvettu-biography-leaf--canvas .tribute-content,
 .kalvettu-biography-leaf--canvas .tribute-content p,
-.kalvettu-biography-leaf--canvas p {
+.kalvettu-biography-leaf--canvas p,
+.kalvettu-canvas-text p {
   font-size: inherit;
   line-height: inherit;
   color: inherit;
   font-family: inherit;
   text-align: inherit;
+}
+
+.kalvettu-canvas-text p {
+  margin: 0 0 0.35em;
+}
+
+.kalvettu-canvas-text p:last-child {
+  margin-bottom: 0;
 }
 
 .kalvettu-biography-leaf--canvas .space-y-4 > :not([hidden]) ~ :not([hidden]),

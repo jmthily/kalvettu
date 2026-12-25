@@ -106,6 +106,8 @@ export interface CoverElement {
   h?: number;
   // Text properties
   text?: string;
+  /** Optional inline formatting for selected lines or words. */
+  html?: string;
   fontSize?: number; // px at 360px base canvas width
   color?: string;
   bold?: boolean;
