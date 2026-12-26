@@ -632,7 +632,9 @@ html {
 /* Book view: single-leaf A5-proportion stage. Online 100% uses the larger reading size; print stays physical A5. */
 .book-scroll {
   --book-view-scale: 1;
-  height: min(82vh, 46rem);
+  --book-zoom: 1;
+  height: auto;
+  max-width: 100%;
   overflow: hidden;
   border-radius: 1rem;
   border: 1px solid rgb(214 211 209);
@@ -644,11 +646,12 @@ html {
 
 .book-scroll__page {
   box-sizing: border-box;
-  height: 100%;
+  height: auto;
+  min-height: 0;
   padding: 0.75rem;
   display: flex;
   justify-content: center;
-  align-items: stretch;
+  align-items: center;
 }
 
 @media (min-width: 640px) {
@@ -657,19 +660,13 @@ html {
   }
 }
 
-.book-scroll--enlarged {
-  height: min(
-    calc(82vh * var(--book-view-scale)),
-    calc(46rem * var(--book-view-scale))
-  );
+.book-scroll--scroll {
   overflow: auto;
 }
 
-.book-scroll--enlarged .book-scroll__page {
-  height: auto;
-  min-height: 100%;
+.book-scroll--scroll .book-scroll__page {
   min-width: min-content;
-  align-items: flex-start;
+  justify-content: flex-start;
 }
 
 .book-scroll__sheet {
@@ -677,9 +674,10 @@ html {
   display: flex;
   flex-direction: column;
   aspect-ratio: 148 / 210;
-  height: 100%;
-  width: auto;
+  width: min(100%, calc((100dvh - 10rem) * 148 / 210));
+  height: auto;
   max-width: 100%;
+  max-height: calc(100dvh - 10rem);
   border-radius: 0.25rem 0.75rem 0.75rem 0.25rem;
   border: 1px solid rgb(214 211 209);
   background: linear-gradient(105deg, rgb(255 255 255) 0%, rgb(255 252 247) 55%, rgb(250 247 240) 100%);
@@ -697,8 +695,7 @@ html {
   }
 }
 
-.book-scroll--enlarged .book-scroll__sheet {
-  height: calc((min(82vh, 46rem) - 2.25rem) * var(--book-view-scale));
+.book-scroll--scroll .book-scroll__sheet {
   max-width: none;
 }
 

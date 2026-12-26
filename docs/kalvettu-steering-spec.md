@@ -50,7 +50,7 @@ Local ports (dev): frontend `:3020`, API `:3021`.
   - Read aloud (speechSynthesis + play embedded audio/video in order). Stop reading cancels the current speech and does not continue to the next line.
   - Turning a book page plays a short paper page-turn sound. The first and last leaves stay silent when there is no page to turn.
   - Print / Save as PDF (`window.print` + print CSS)
-  - Book − / % / + changes the online leaf size. 100% is the former 150% reading size, so the leaf matches that larger formatting and line wrapping. Tribute type scales with that leaf so the A5 layout stays readable. Print stays one A5 leaf per page.
+  - Book − / % / + changes the online leaf size. 100% is the former 150% reading size, fitted to the current screen so phone, tablet, and desktop show the whole leaf. Tribute type scales with that leaf so the A5 layout stays readable. Print stays one A5 leaf per page.
   - Biography flows onto following A5 leaves (`bio`, `bio-p2`, …) instead of scrolling inside one page. The life story can be edited on the Biography page or on each automatic leaf in the Kalvettu designer. Font size and X/Y from that canvas apply to every biography leaf. Each leaf is filled from the measured page box, so a smaller or larger font reflows the biography across pages. The designer lists every automatic biography leaf so each page can be opened and edited, and Preview can turn through every biography book page.
   - Memories & Tributes paginate onto A5 leaves, including continuation pages and shared pages. Each tribute starts on its own leaf unless a shared page still fits. If a tribute overflows, the extra text continues onto the next leaf instead of shrinking onto one page. Shared tributes that overflow move to one tribute per page. When the Defaults body size leaves a leaf sparse, the body grows to fill that A5 page, and any overflow from the larger type continues onto the next leaf. Online book leaves scale that type with the leaf width so BOOK 100% and 150% stay readable. Pasted inline font sizes follow the Defaults body size on these leaves. The designer lists every automatic tribute leaf with the same text, images, and recordings as the book. Every tribute leaf uses the same heading, body, column, and page formatting from Defaults, and the “Tribute from” heading is bold. Click a leaf to change that tribute’s displayed name and background. A smaller or larger default font or column count can reflow the tribute leaves.
   - Hymn, memorial profile, and other designed leaves keep their words inside the A5 frame, above the page number. If canvas or parchment text would overlap the next block or spill past the frame, the book shrinks that text to fit.
@@ -298,6 +298,7 @@ Must work on small iPhone screens:
 - Memorial hamburger nav with all section links
 - Contribute / record / attach buttons full-width where needed
 - Book view: Previous/Next stack vertically on mobile (`flex-col` → `sm:flex-row`)
+- Book view: at 100% the A5 leaf fits the phone, tablet, and desktop screen, so the page can be read without horizontal scrolling. Zoom above 100% may scroll if the enlarged leaf is wider than the screen.
 - Audio/video players `w-full`
 - Avoid horizontal overflow; use wrap / stack for toolbars
 
