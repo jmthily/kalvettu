@@ -1,22 +1,36 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   KAVASAM_DEFAULT_IMAGE_SIZE,
+  defaultKavasamFlowStyle,
+  kavasamHtmlToText,
+  plainTextToKavasamHtml,
   splitKavasamFallback,
+  type KavasamFlowStyle,
 } from "@/lib/book-kavasam";
-import { displayedBiographyLeafSize } from "@/lib/measure-biography-pages";
 import {
+  displayedKavasamLeafSize,
   loadKavasamImageSize,
   measureKavasamBookChunks,
 } from "@/lib/measure-kavasam-pages";
 
 export function useKavasamBookChunks(
-  text: string,
-  imageUrl?: string | null
+  html: string,
+  imageUrl?: string | null,
+  style: KavasamFlowStyle = defaultKavasamFlowStyle(html)
 ): string[] {
-  const fallback = useMemo(() => splitKavasamFallback(text), [text]);
+  const fallback = useMemo(
+    () =>
+      splitKavasamFallback(kavasamHtmlToText(html)).map((chunk) =>
+        plainTextToKavasamHtml(chunk)
+      ),
+    [html]
+  );
   const [measured, setMeasured] = useState<string[] | null>(null);
+  const styleRef = useRef(style);
+  styleRef.current = style;
+  const styleKey = `${style.fontSize}|${style.bold}|${style.italic}|${style.align}|${style.color}|${style.xPct}|${style.yPct}|${style.widthPct}|${style.heightPct}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -25,13 +39,13 @@ export function useKavasamBookChunks(
       ...KAVASAM_DEFAULT_IMAGE_SIZE,
     };
     const sizeKey = () => {
-      const size = displayedBiographyLeafSize();
-      return `${Math.round(size.width)}x${Math.round(size.height)}:${imageSize.width}x${imageSize.height}`;
+      const size = displayedKavasamLeafSize();
+      return `${Math.round(size.width)}x${Math.round(size.height)}:${imageSize.width}x${imageSize.height}:${styleKey}`;
     };
     const run = () => {
       try {
         lastSize = sizeKey();
-        const next = measureKavasamBookChunks(text, imageSize);
+        const next = measureKavasamBookChunks(html, imageSize, styleRef.current);
         if (!cancelled && next) setMeasured(next);
       } catch {
         if (!cancelled) setMeasured(null);
@@ -60,7 +74,7 @@ export function useKavasamBookChunks(
       window.removeEventListener("resize", remeasureIfSizeChanged);
       observer.disconnect();
     };
-  }, [text, imageUrl]);
+  }, [html, imageUrl, styleKey]);
 
   return measured ?? fallback;
 }

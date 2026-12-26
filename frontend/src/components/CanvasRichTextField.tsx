@@ -28,6 +28,8 @@ export function CanvasRichTextField({
   wholeFont = "serif",
   onChange,
   onWholeFormat,
+  allowSelectionSize = false,
+  editorClassName = "",
 }: {
   html?: string;
   text?: string;
@@ -35,6 +37,8 @@ export function CanvasRichTextField({
   wholeBold?: boolean;
   wholeItalic?: boolean;
   wholeFont?: KalvettuFontKey;
+  allowSelectionSize?: boolean;
+  editorClassName?: string;
   onChange: (next: { html: string; text: string }) => void;
   onWholeFormat?: (patch: {
     bold?: boolean;
@@ -108,6 +112,28 @@ export function CanvasRichTextField({
     emitFromEditor();
   }
 
+  function applySelectionSize(size: string) {
+    if (disabled) return;
+    editorRef.current?.focus();
+    const range = selectedRange();
+    if (!range) return;
+    const span = document.createElement("span");
+    span.style.fontSize = size;
+    try {
+      span.appendChild(range.extractContents());
+      range.insertNode(span);
+      const next = document.createRange();
+      next.selectNodeContents(span);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(next);
+      saveSelection();
+      emitFromEditor();
+    } catch {
+      emitFromEditor();
+    }
+  }
+
   function applyFont(fontKey: KalvettuFontKey) {
     if (disabled) return;
     editorRef.current?.focus();
@@ -136,7 +162,9 @@ export function CanvasRichTextField({
   return (
     <div className="space-y-1.5">
       <p className="text-[11px] text-stone-500">
-        Select a line or words, then use Bold, Italic, or Font.
+        {allowSelectionSize
+          ? "Select a line or words, then use Bold, Italic, Size, or Font."
+          : "Select a line or words, then use Bold, Italic, or Font."}
       </p>
       <div
         ref={editorRef}
@@ -150,7 +178,7 @@ export function CanvasRichTextField({
         onBlur={saveSelection}
         className={`kalvettu-canvas-text min-h-[5.5rem] w-full rounded border border-stone-300 px-2 py-1.5 text-xs text-stone-800 outline-none focus:border-maroon-400 ${
           disabled ? "bg-stone-50 text-stone-500" : "bg-white"
-        }`}
+        } ${editorClassName}`}
       />
       <div className="flex flex-wrap items-center gap-1.5">
         <button
@@ -179,6 +207,26 @@ export function CanvasRichTextField({
         >
           I
         </button>
+        {allowSelectionSize
+          ? (
+              [
+                ["Small", "0.85em"],
+                ["Normal", "1em"],
+                ["Large", "1.35em"],
+              ] as const
+            ).map(([label, size]) => (
+              <button
+                key={label}
+                type="button"
+                disabled={disabled}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => applySelectionSize(size)}
+                className="rounded border border-stone-300 px-2 py-0.5 text-stone-600"
+              >
+                {label}
+              </button>
+            ))
+          : null}
         <select
           disabled={disabled}
           value={wholeFont}

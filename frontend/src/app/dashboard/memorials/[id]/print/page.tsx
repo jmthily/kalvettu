@@ -86,6 +86,7 @@ import {
 import { KalvettuSectionEditor } from "@/components/KalvettuSectionDesigner";
 import { KavasamSectionEditor } from "@/components/KavasamSectionEditor";
 import {
+  collectKavasamHtml,
   collectKavasamImageRef,
   collectKavasamText,
 } from "@/lib/book-kavasam";
@@ -1744,16 +1745,58 @@ export default function MemorialKalvettuPage() {
                         formatting: {
                           ...(built.formatting ?? {}),
                           kavasamFlow: true,
+                          richHtml: undefined,
+                          kavasamBoxXPct: undefined,
+                          kavasamBoxYPct: undefined,
+                          kavasamBoxWidthPct: undefined,
+                          kavasamBoxHeightPct: undefined,
                         },
                       });
                     }}
-                    onChangeText={(text) => {
+                    onChangeText={(text, html) => {
                       updateThothiram(sec.key, {
                         text,
                         continuationPages: [],
                         formatting: {
                           ...(data?.formatting ?? {}),
                           kavasamFlow: true,
+                          richHtml: html || undefined,
+                          customCanvas: data?.formatting?.customCanvas
+                            ? {
+                                ...data.formatting.customCanvas,
+                                useCustom: false,
+                              }
+                            : data?.formatting?.customCanvas,
+                        },
+                      });
+                    }}
+                    onChangeStyle={(patch) => {
+                      const flowText = collectKavasamText(data);
+                      const flowHtml = collectKavasamHtml(data);
+                      updateThothiram(sec.key, {
+                        text: flowText,
+                        continuationPages: [],
+                        formatting: {
+                          ...(data?.formatting ?? {}),
+                          kavasamFlow: true,
+                          richHtml: data?.formatting?.richHtml?.trim()
+                            ? data.formatting.richHtml
+                            : flowHtml,
+                          fontSize: patch.fontSize ?? data?.formatting?.fontSize,
+                          color: patch.color ?? data?.formatting?.color,
+                          bold: patch.bold ?? data?.formatting?.bold,
+                          italic: patch.italic ?? data?.formatting?.italic,
+                          align: patch.align ?? data?.formatting?.align,
+                          kavasamBoxXPct:
+                            patch.xPct ?? data?.formatting?.kavasamBoxXPct,
+                          kavasamBoxYPct:
+                            patch.yPct ?? data?.formatting?.kavasamBoxYPct,
+                          kavasamBoxWidthPct:
+                            patch.widthPct ??
+                            data?.formatting?.kavasamBoxWidthPct,
+                          kavasamBoxHeightPct:
+                            patch.heightPct ??
+                            data?.formatting?.kavasamBoxHeightPct,
                           customCanvas: data?.formatting?.customCanvas
                             ? {
                                 ...data.formatting.customCanvas,

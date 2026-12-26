@@ -24,7 +24,21 @@ export const KAVASAM_LEAF_LAYOUT = {
   fontSize: 12,
   color: "#6b1d2f",
   emailImageBottomPct: 1.15,
+  lineHeight: 1.45,
 } as const;
+
+export type KavasamFlowStyle = {
+  fontSize: number;
+  color: string;
+  bold: boolean;
+  italic: boolean;
+  align: "left" | "center" | "right";
+  xPct: number;
+  yPct: number;
+  widthPct: number;
+  heightPct: number;
+  html: string;
+};
 
 export type KavasamPaintedRect = {
   left: number;
@@ -54,16 +68,66 @@ export function kavasamPaintedRect(
   };
 }
 
-export function kavasamTextBox(painted: KavasamPaintedRect) {
+export function defaultKavasamFlowStyle(
+  html = ""
+): KavasamFlowStyle {
   return {
-    top: painted.top + painted.height * (KAVASAM_LEAF_LAYOUT.topPct / 100),
-    left: painted.left + painted.width * (KAVASAM_LEAF_LAYOUT.sidePct / 100),
-    width: painted.width * (1 - (KAVASAM_LEAF_LAYOUT.sidePct / 100) * 2),
-    height:
-      painted.height *
-      (1 -
-        KAVASAM_LEAF_LAYOUT.topPct / 100 -
-        KAVASAM_LEAF_LAYOUT.bottomPct / 100),
+    fontSize: KAVASAM_LEAF_LAYOUT.fontSize,
+    color: KAVASAM_LEAF_LAYOUT.color,
+    bold: false,
+    italic: false,
+    align: "left",
+    xPct: KAVASAM_LEAF_LAYOUT.sidePct,
+    yPct: KAVASAM_LEAF_LAYOUT.topPct,
+    widthPct: 100 - KAVASAM_LEAF_LAYOUT.sidePct * 2,
+    heightPct:
+      100 - KAVASAM_LEAF_LAYOUT.topPct - KAVASAM_LEAF_LAYOUT.bottomPct,
+    html,
+  };
+}
+
+function clampPct(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(max, Math.max(min, value));
+}
+
+export function collectKavasamStyle(
+  data?: ThothiramSectionData | null
+): KavasamFlowStyle {
+  const defaults = defaultKavasamFlowStyle(collectKavasamHtml(data));
+  const fmt = data?.formatting;
+  const widthPct = clampPct(fmt?.kavasamBoxWidthPct ?? defaults.widthPct, 20, 90);
+  const heightPct = clampPct(
+    fmt?.kavasamBoxHeightPct ?? defaults.heightPct,
+    20,
+    80
+  );
+  const xPct = clampPct(fmt?.kavasamBoxXPct ?? defaults.xPct, 4, 96 - widthPct);
+  const yPct = clampPct(fmt?.kavasamBoxYPct ?? defaults.yPct, 12, 90 - heightPct);
+  return {
+    ...defaults,
+    fontSize: clampPct(fmt?.fontSize ?? defaults.fontSize, 8, 28),
+    color: fmt?.color?.trim() || defaults.color,
+    bold: Boolean(fmt?.bold),
+    italic: Boolean(fmt?.italic),
+    align:
+      fmt?.align === "center" || fmt?.align === "right" ? fmt.align : "left",
+    xPct,
+    yPct,
+    widthPct,
+    heightPct,
+  };
+}
+
+export function kavasamTextBox(
+  painted: KavasamPaintedRect,
+  style: Pick<KavasamFlowStyle, "xPct" | "yPct" | "widthPct" | "heightPct"> = defaultKavasamFlowStyle()
+) {
+  return {
+    top: painted.top + painted.height * (style.yPct / 100),
+    left: painted.left + painted.width * (style.xPct / 100),
+    width: painted.width * (style.widthPct / 100),
+    height: painted.height * (style.heightPct / 100),
   };
 }
 
@@ -149,6 +213,46 @@ export function collectKavasamText(
   if (data?.formatting?.kavasamFlow && field) return field;
   if (canvas.length >= field.length && canvas) return canvas;
   return field || DEFAULT_SKANDA_SASHTI_KAVASAM;
+}
+
+function escapeKavasamHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+export function plainTextToKavasamHtml(text: string): string {
+  const raw = text.replace(/\r\n/g, "\n").trim();
+  if (!raw) return "";
+  return raw
+    .split(/\n{2,}/)
+    .map(
+      (block) =>
+        `<p>${escapeKavasamHtml(block).replace(/\n/g, "<br>")}</p>`
+    )
+    .join("");
+}
+
+export function kavasamHtmlToText(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|h3|h4|li)>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+export function collectKavasamHtml(
+  data?: ThothiramSectionData | null
+): string {
+  const rich = data?.formatting?.richHtml?.trim();
+  if (data?.formatting?.kavasamFlow && rich) return rich;
+  return plainTextToKavasamHtml(collectKavasamText(data));
 }
 
 export function collectKavasamImageRef(

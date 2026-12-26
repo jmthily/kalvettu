@@ -4,11 +4,17 @@ import { useMemo, useState } from "react";
 import { KalvettuBookLeafPreview } from "@/components/KalvettuCoverDesigner";
 import { KavasamBookLeaf } from "@/components/KavasamBookLeaf";
 import { HymnLibraryControls } from "@/components/HymnLibraryControls";
+import { CanvasRichTextField } from "@/components/CanvasRichTextField";
+import { NumberStepper } from "@/components/NumberStepper";
 import { useKavasamBookChunks } from "@/hooks/useKavasamBookChunks";
 import {
+  collectKavasamHtml,
   collectKavasamImageRef,
+  collectKavasamStyle,
   collectKavasamText,
+  kavasamHtmlToText,
   KAVASAM_HEADING,
+  type KavasamFlowStyle,
 } from "@/lib/book-kavasam";
 import { resolveCoverImageSrc } from "@/components/KalvettuCoverDesigner";
 import type { MediaItem } from "@/lib/types";
@@ -28,6 +34,7 @@ export function KavasamSectionEditor({
   defaultText,
   onToggleVisible,
   onChangeText,
+  onChangeStyle,
   onApplyDefault,
 }: {
   data?: ThothiramSectionData;
@@ -38,16 +45,35 @@ export function KavasamSectionEditor({
   memorialName?: string;
   defaultText: string;
   onToggleVisible: (visible: boolean) => void;
-  onChangeText: (text: string) => void;
+  onChangeText: (text: string, html: string) => void;
+  onChangeStyle: (patch: Partial<KavasamFlowStyle>) => void;
   onApplyDefault: () => void;
 }) {
-  const source = collectKavasamText(data);
+  const sourceHtml = collectKavasamHtml(data);
+  const sourceText = collectKavasamText(data);
+  const flowKey = [
+    data?.formatting?.fontSize ?? "",
+    data?.formatting?.color ?? "",
+    data?.formatting?.bold ?? "",
+    data?.formatting?.italic ?? "",
+    data?.formatting?.align ?? "",
+    data?.formatting?.kavasamBoxXPct ?? "",
+    data?.formatting?.kavasamBoxYPct ?? "",
+    data?.formatting?.kavasamBoxWidthPct ?? "",
+    data?.formatting?.kavasamBoxHeightPct ?? "",
+    sourceHtml,
+  ].join("|");
+  const flow = useMemo(
+    () => collectKavasamStyle(data),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [flowKey]
+  );
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const resolvedImage =
     imageUrl ||
     resolveCoverImageSrc(collectKavasamImageRef(data), { media }) ||
     collectKavasamImageRef(data);
-  const chunks = useKavasamBookChunks(source, resolvedImage);
+  const chunks = useKavasamBookChunks(sourceHtml, resolvedImage, flow);
 
   const previewPages = useMemo(
     () =>
@@ -56,9 +82,10 @@ export function KavasamSectionEditor({
           key={`kavasam-preview-${index}`}
           text={chunk}
           imageUrl={resolvedImage}
+          style={flow}
         />
       )),
-    [chunks, resolvedImage]
+    [chunks, resolvedImage, flow]
   );
 
   return (
@@ -69,9 +96,9 @@ export function KavasamSectionEditor({
             4.7 {KAVASAM_HEADING} (Skanda Sashti Kavasam)
           </h3>
           <p className="mt-1 text-sm text-stone-600">
-            Paste or edit the full kavasam here. The book fills each A5 leaf and
-            continues onto the next page automatically. Preview matches the
-            online book.
+            Paste or edit the full kavasam here. Select words to make them bold,
+            italic, or a different size. Font size and the text box position
+            reflow the A5 pages automatically. Preview matches the online book.
           </p>
         </div>
         <label className="flex items-center gap-2 text-xs text-stone-700">
@@ -101,25 +128,79 @@ export function KavasamSectionEditor({
         </button>
       </div>
 
-      <textarea
-        value={source}
-        onChange={(e) => onChangeText(e.target.value)}
-        rows={12}
-        className="mt-3 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm leading-relaxed text-stone-800"
-        lang="ta"
-        placeholder={defaultText.slice(0, 80)}
-      />
+      <div className="mt-3">
+        <CanvasRichTextField
+          html={sourceHtml}
+          text={sourceText}
+          wholeBold={flow.bold}
+          wholeItalic={flow.italic}
+          allowSelectionSize
+          editorClassName="min-h-[16rem] max-h-[28rem] overflow-y-auto whitespace-pre-wrap"
+          onChange={({ html }) =>
+            onChangeText(kavasamHtmlToText(html) || defaultText, html)
+          }
+          onWholeFormat={(patch) => onChangeStyle(patch)}
+        />
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <NumberStepper
+          label="Font size"
+          suffix="px"
+          value={flow.fontSize}
+          min={8}
+          max={28}
+          step={0.5}
+          onChange={(fontSize) => onChangeStyle({ fontSize })}
+        />
+        <NumberStepper
+          label="X"
+          suffix="%"
+          value={flow.xPct}
+          min={4}
+          max={70}
+          step={0.5}
+          onChange={(xPct) => onChangeStyle({ xPct })}
+        />
+        <NumberStepper
+          label="Y"
+          suffix="%"
+          value={flow.yPct}
+          min={12}
+          max={60}
+          step={0.5}
+          onChange={(yPct) => onChangeStyle({ yPct })}
+        />
+        <NumberStepper
+          label="Width"
+          suffix="%"
+          value={flow.widthPct}
+          min={20}
+          max={90}
+          step={0.5}
+          onChange={(widthPct) => onChangeStyle({ widthPct })}
+        />
+        <NumberStepper
+          label="Height"
+          suffix="%"
+          value={flow.heightPct}
+          min={20}
+          max={80}
+          step={0.5}
+          onChange={(heightPct) => onChangeStyle({ heightPct })}
+        />
+      </div>
 
       <div className="mt-3">
         <HymnLibraryControls
           category={categoryForThothiramKey("skanthaSashtiKavasam")}
           categories={poolCategoriesForThothiramKey("skanthaSashtiKavasam")}
           allowMultiple={false}
-          currentText={source}
+          currentText={sourceText}
           currentTitle={KAVASAM_HEADING}
           memorialId={memorialId}
           memorialName={memorialName}
-          onApplyText={onChangeText}
+          onApplyText={(text) => onChangeText(text, "")}
         />
       </div>
 

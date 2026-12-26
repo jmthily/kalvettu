@@ -512,6 +512,14 @@ export interface SectionPageStyle {
    * paginates it automatically.
    */
   kavasamFlow?: boolean;
+  /** Kavasam text-box left edge, as % of the painted parchment. */
+  kavasamBoxXPct?: number;
+  /** Kavasam text-box top edge, as % of the painted parchment. */
+  kavasamBoxYPct?: number;
+  /** Kavasam text-box width, as % of the painted parchment. */
+  kavasamBoxWidthPct?: number;
+  /** Kavasam text-box height, as % of the painted parchment. */
+  kavasamBoxHeightPct?: number;
   /** Page number placement for this leaf. Default bottom. */
   pageNumberPosition?: PageNumberPosition;
   /** When false, hide the page number on this leaf. Default true. */

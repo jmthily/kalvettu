@@ -5,17 +5,23 @@ import {
   KAVASAM_CONTACT_EMAIL,
   KAVASAM_DEFAULT_IMAGE_SIZE,
   KAVASAM_LEAF_LAYOUT,
+  defaultKavasamFlowStyle,
   kavasamEmailBox,
   kavasamPaintedRect,
   kavasamTextBox,
+  plainTextToKavasamHtml,
+  type KavasamFlowStyle,
 } from "@/lib/book-kavasam";
+import { isHtmlContent, sanitizeTributeHtml } from "@/lib/tribute-html";
 
 export function KavasamBookLeaf({
   text,
   imageUrl,
+  style,
 }: {
   text: string;
   imageUrl?: string | null;
+  style?: KavasamFlowStyle;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [leaf, setLeaf] = useState({ width: 0, height: 0 });
@@ -23,6 +29,7 @@ export function KavasamBookLeaf({
     width: number;
     height: number;
   }>(KAVASAM_DEFAULT_IMAGE_SIZE);
+  const flow = style ?? defaultKavasamFlowStyle();
 
   useEffect(() => {
     const el = stageRef.current;
@@ -44,11 +51,14 @@ export function KavasamBookLeaf({
     imageSize.width,
     imageSize.height
   );
-  const textBox = kavasamTextBox(painted);
+  const textBox = kavasamTextBox(painted, flow);
   const scale = Math.max(leaf.width, 1) / 360;
-  const fontSize = Math.max(8, KAVASAM_LEAF_LAYOUT.fontSize * scale);
+  const fontSize = Math.max(8, flow.fontSize * scale);
   const emailSize = Math.max(8, 9 * scale);
   const emailBox = kavasamEmailBox(leaf.height || 510, painted, emailSize);
+  const html = sanitizeTributeHtml(
+    isHtmlContent(text) ? text : plainTextToKavasamHtml(text)
+  );
 
   return (
     <div
@@ -74,7 +84,7 @@ export function KavasamBookLeaf({
         />
       ) : null}
       <div
-        className="absolute overflow-hidden whitespace-pre-wrap break-words"
+        className="kalvettu-kavasam-text absolute overflow-hidden break-words"
         style={{
           top: `${textBox.top}px`,
           left: `${textBox.left}px`,
@@ -82,14 +92,15 @@ export function KavasamBookLeaf({
           height: `${textBox.height}px`,
           fontFamily: "serif",
           fontSize: `${fontSize}px`,
-          lineHeight: 1.35,
-          color: KAVASAM_LEAF_LAYOUT.color,
-          textAlign: "left",
+          lineHeight: KAVASAM_LEAF_LAYOUT.lineHeight,
+          color: flow.color,
+          fontWeight: flow.bold ? 700 : 400,
+          fontStyle: flow.italic ? "italic" : "normal",
+          textAlign: flow.align,
         }}
         lang="ta"
-      >
-        {text}
-      </div>
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
       <p
         className="absolute left-0 right-0 text-center"
         style={{

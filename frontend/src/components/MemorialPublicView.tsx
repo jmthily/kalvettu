@@ -44,8 +44,9 @@ import { useBookLeafFit } from "@/hooks/useBookLeafFit";
 import { useTributeBookMeasureTick } from "@/hooks/useTributeBookMeasureTick";
 import { KavasamBookLeaf } from "@/components/KavasamBookLeaf";
 import {
+  collectKavasamHtml,
   collectKavasamImageRef,
-  collectKavasamText,
+  collectKavasamStyle,
   kavasamBookPageId,
 } from "@/lib/book-kavasam";
 import { SiteHeader, SiteFooter } from "@/components/home/HomeChrome";
@@ -1266,12 +1267,35 @@ function BookMemorial({
       sivapuranam: memorial.bookSivapuranam ?? undefined,
     }
   ).skanthaSashtiKavasam;
-  const kavasamText = collectKavasamText(kavasamSection);
+  const kavasamHtml = collectKavasamHtml(kavasamSection);
+  const kavasamStyleKey = [
+    kavasamSection?.formatting?.fontSize ?? "",
+    kavasamSection?.formatting?.color ?? "",
+    kavasamSection?.formatting?.bold ?? "",
+    kavasamSection?.formatting?.italic ?? "",
+    kavasamSection?.formatting?.align ?? "",
+    kavasamSection?.formatting?.kavasamBoxXPct ?? "",
+    kavasamSection?.formatting?.kavasamBoxYPct ?? "",
+    kavasamSection?.formatting?.kavasamBoxWidthPct ?? "",
+    kavasamSection?.formatting?.kavasamBoxHeightPct ?? "",
+    kavasamHtml,
+  ].join("|");
+  const kavasamStyle = useMemo(
+    () => collectKavasamStyle(kavasamSection),
+    // Style fields are listed in kavasamStyleKey so a new section object
+    // does not rebuild the book pages on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [kavasamStyleKey]
+  );
   const kavasamImageUrl =
     resolveCoverImageSrc(collectKavasamImageRef(kavasamSection), {
       media: coverPhotos,
     }) ?? collectKavasamImageRef(kavasamSection);
-  const kavasamChunks = useKavasamBookChunks(kavasamText, kavasamImageUrl);
+  const kavasamChunks = useKavasamBookChunks(
+    kavasamHtml,
+    kavasamImageUrl,
+    kavasamStyle
+  );
 
   const pages = useMemo<BookPage[]>(() => {
     const photoMode = memorial.bookPhotoMode ?? "all";
@@ -1952,7 +1976,7 @@ function BookMemorial({
 
             if (hymnVisible && sec.key === "skanthaSashtiKavasam") {
               const chunks =
-                kavasamChunks.length > 0 ? kavasamChunks : [kavasamText];
+                kavasamChunks.length > 0 ? kavasamChunks : [kavasamHtml];
               chunks.forEach((chunk, chunkIdx) => {
                 result.push({
                   id: kavasamBookPageId(chunkIdx),
@@ -1966,6 +1990,7 @@ function BookMemorial({
                     <KavasamBookLeaf
                       text={chunk}
                       imageUrl={kavasamImageUrl}
+                      style={kavasamStyle}
                     />
                   ),
                 });
@@ -2373,7 +2398,8 @@ function BookMemorial({
     biographyChunks,
     tributeMeasureTick,
     kavasamChunks,
-    kavasamText,
+    kavasamHtml,
+    kavasamStyle,
     kavasamImageUrl,
   ]);
 

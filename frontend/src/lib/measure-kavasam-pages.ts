@@ -1,17 +1,38 @@
 import {
   KAVASAM_DEFAULT_IMAGE_SIZE,
   KAVASAM_LEAF_LAYOUT,
+  defaultKavasamFlowStyle,
+  kavasamHtmlToText,
   kavasamPaintedRect,
   kavasamTextBox,
+  plainTextToKavasamHtml,
   splitKavasamFallback,
+  type KavasamFlowStyle,
 } from "@/lib/book-kavasam";
 import { displayedBiographyLeafSize } from "@/lib/measure-biography-pages";
+import { sanitizeTributeHtml } from "@/lib/tribute-html";
+
+export function displayedKavasamLeafSize(): { width: number; height: number } {
+  if (typeof document === "undefined") {
+    return displayedBiographyLeafSize();
+  }
+  const leaf = document.querySelector<HTMLElement>(
+    ".book-scroll__page .kalvettu-kavasam-leaf"
+  );
+  if (leaf && leaf.clientWidth >= 40 && leaf.clientHeight >= 40) {
+    return { width: leaf.clientWidth, height: leaf.clientHeight };
+  }
+  return displayedBiographyLeafSize();
+}
 
 function leafFits(body: HTMLElement): boolean {
   if (body.scrollHeight > body.clientHeight + 1) return false;
   const last = body.lastElementChild as HTMLElement | null;
-  if (!last) return true;
-  return last.getBoundingClientRect().bottom <= body.getBoundingClientRect().bottom + 1;
+  if (!last) return body.scrollHeight <= body.clientHeight + 1;
+  return (
+    last.getBoundingClientRect().bottom <=
+    body.getBoundingClientRect().bottom + 1
+  );
 }
 
 export function loadKavasamImageSize(
@@ -34,27 +55,56 @@ export function loadKavasamImageSize(
   });
 }
 
+function kavasamBlocks(html: string): string[] {
+  const clean = sanitizeTributeHtml(html).trim();
+  if (!clean) return [""];
+  const doc = new DOMParser().parseFromString(clean, "text/html");
+  const blocks = [...doc.body.childNodes]
+    .map((node) => {
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        return (node as HTMLElement).outerHTML;
+      }
+      const text = node.textContent?.trim() ?? "";
+      return text ? `<p>${text}</p>` : "";
+    })
+    .filter(Boolean);
+  return blocks.length > 0 ? blocks : [clean];
+}
+
+function splitOverflowBlock(block: string): string[] {
+  const doc = new DOMParser().parseFromString(block, "text/html");
+  const root = doc.body.firstElementChild;
+  const html = root?.innerHTML ?? block;
+  const lines = html
+    .split(/<br\s*\/?>/i)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length <= 1) return [block];
+  const tag = root?.tagName.toLowerCase() || "p";
+  return lines.map((line) => `<${tag}>${line}</${tag}>`);
+}
+
 /**
- * Pack kavasam lines onto A5 parchment leaves by measuring the same text box
+ * Pack kavasam HTML onto A5 parchment leaves by measuring the same text box
  * the book and designer preview use.
  */
 export function measureKavasamBookChunks(
-  text: string,
-  imageSize: { width: number; height: number } = KAVASAM_DEFAULT_IMAGE_SIZE
+  html: string,
+  imageSize: { width: number; height: number } = KAVASAM_DEFAULT_IMAGE_SIZE,
+  style: KavasamFlowStyle = defaultKavasamFlowStyle(html)
 ): string[] | null {
   if (typeof document === "undefined") return null;
-  const raw = text.replace(/\r\n/g, "\n").trim();
-  if (!raw) return [""];
+  const rawHtml = html.trim() || plainTextToKavasamHtml(kavasamHtmlToText(html));
+  if (!rawHtml) return [""];
 
-  const lines = raw.split("\n");
-  const leafSize = displayedBiographyLeafSize();
+  const leafSize = displayedKavasamLeafSize();
   const painted = kavasamPaintedRect(
     leafSize.width,
     leafSize.height,
     imageSize.width,
     imageSize.height
   );
-  const textBox = kavasamTextBox(painted);
+  const textBox = kavasamTextBox(painted, style);
   const scale = leafSize.width / 360;
 
   const host = document.createElement("div");
@@ -71,6 +121,7 @@ export function measureKavasamBookChunks(
   document.body.appendChild(host);
 
   const body = document.createElement("div");
+  body.className = "kalvettu-kavasam-text";
   body.style.cssText = [
     "position:absolute",
     `top:${textBox.top}px`,
@@ -78,16 +129,18 @@ export function measureKavasamBookChunks(
     `width:${textBox.width}px`,
     `height:${textBox.height}px`,
     "overflow:hidden",
-    `font-size:${Math.max(8, KAVASAM_LEAF_LAYOUT.fontSize * scale)}px`,
-    "line-height:1.35",
-    "white-space:pre-wrap",
-    "word-break:break-word",
+    `font-size:${Math.max(8, style.fontSize * scale)}px`,
+    `line-height:${KAVASAM_LEAF_LAYOUT.lineHeight}`,
     "font-family:serif",
+    `font-weight:${style.bold ? 700 : 400}`,
+    `font-style:${style.italic ? "italic" : "normal"}`,
+    `text-align:${style.align}`,
+    `color:${style.color}`,
   ].join(";");
   host.appendChild(body);
 
   const fits = (chunk: string) => {
-    body.textContent = chunk;
+    body.innerHTML = chunk;
     return leafFits(body);
   };
 
@@ -95,29 +148,45 @@ export function measureKavasamBookChunks(
     const pages: string[] = [];
     let current: string[] = [];
     const flush = () => {
-      const chunk = current.join("\n").trim();
-      if (chunk) pages.push(chunk);
+      const chunk = current.join("");
+      if (chunk.trim()) pages.push(chunk);
       current = [];
     };
 
-    for (const line of lines) {
-      const trial = [...current, line];
-      if (fits(trial.join("\n"))) {
+    const queue = kavasamBlocks(rawHtml);
+    const placeLines = (lines: string[]) => {
+      for (const line of lines) {
+        const lineTrial = [...current, line];
+        if (fits(lineTrial.join(""))) {
+          current = lineTrial;
+          continue;
+        }
+        if (current.length > 0) flush();
+        if (fits(line)) current = [line];
+        else pages.push(line);
+      }
+    };
+    for (const block of queue) {
+      const trial = [...current, block];
+      if (fits(trial.join(""))) {
         current = trial;
         continue;
       }
-      if (current.length > 0) flush();
-      if (fits(line)) {
-        current = [line];
+      const lines = splitOverflowBlock(block);
+      if (lines.length > 1) {
+        placeLines(lines);
         continue;
       }
-      // A single long line still has to start a page; keep it intact.
-      pages.push(line.trim());
+      if (current.length > 0) flush();
+      if (fits(block)) current = [block];
+      else pages.push(block);
     }
     flush();
     return pages.length > 0 ? pages : [""];
   } catch {
-    return splitKavasamFallback(raw);
+    return splitKavasamFallback(kavasamHtmlToText(rawHtml)).map((chunk) =>
+      plainTextToKavasamHtml(chunk)
+    );
   } finally {
     host.remove();
   }
