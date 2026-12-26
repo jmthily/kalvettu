@@ -96,9 +96,10 @@ export function KavasamSectionEditor({
             4.7 {KAVASAM_HEADING} (Skanda Sashti Kavasam)
           </h3>
           <p className="mt-1 text-sm text-stone-600">
-            Paste or edit the full kavasam here. Select words to make them bold,
-            italic, or a different size. Font size and the text box position
-            reflow the A5 pages automatically. Preview matches the online book.
+            Paste or edit the full kavasam here. Select a heading or line to
+            make it bold, italic, a different size, or left, centre, or right
+            aligned. Font size and the text box position reflow the A5 pages
+            automatically. Preview matches the online book.
           </p>
         </div>
         <label className="flex items-center gap-2 text-xs text-stone-700">
@@ -135,6 +136,8 @@ export function KavasamSectionEditor({
           wholeBold={flow.bold}
           wholeItalic={flow.italic}
           allowSelectionSize
+          allowSelectionAlign
+          selectionFormatOnly
           editorClassName="min-h-[16rem] max-h-[28rem] overflow-y-auto whitespace-pre-wrap"
           onChange={({ html }) =>
             onChangeText(kavasamHtmlToText(html) || defaultText, html)

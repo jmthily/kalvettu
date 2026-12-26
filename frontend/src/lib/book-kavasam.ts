@@ -110,8 +110,9 @@ export function collectKavasamStyle(
     color: fmt?.color?.trim() || defaults.color,
     bold: Boolean(fmt?.bold),
     italic: Boolean(fmt?.italic),
-    align:
-      fmt?.align === "center" || fmt?.align === "right" ? fmt.align : "left",
+    // Flowing kavasam uses per-line alignment. Page-level centre from older
+    // canvas saves would keep every verse centred and hide heading alignment.
+    align: "left",
     xPct,
     yPct,
     widthPct,

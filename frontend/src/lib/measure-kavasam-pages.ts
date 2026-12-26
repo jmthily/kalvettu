@@ -81,7 +81,15 @@ function splitOverflowBlock(block: string): string[] {
     .filter(Boolean);
   if (lines.length <= 1) return [block];
   const tag = root?.tagName.toLowerCase() || "p";
-  return lines.map((line) => `<${tag}>${line}</${tag}>`);
+  const attrs = root
+    ? [...root.attributes]
+        .map(
+          (attr) =>
+            ` ${attr.name}="${attr.value.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"`
+        )
+        .join("")
+    : "";
+  return lines.map((line) => `<${tag}${attrs}>${line}</${tag}>`);
 }
 
 /**
