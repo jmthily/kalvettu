@@ -49,6 +49,7 @@ Local ports (dev): frontend `:3020`, API `:3021`.
 - **Book:** paginated “book” experience (`?view=book`) with:
   - Read aloud (speechSynthesis + play embedded audio/video in order). Stop reading cancels the current speech and does not continue to the next line.
   - Turning a book page plays a short paper page-turn sound. The first and last leaves stay silent when there is no page to turn.
+  - If automatic biography, tribute, or kavasam pagination changes the page count, the book stays on the leaf the reader is viewing. After 4.6 சகலகலாவல்லி மாலை the next leaves continue through 4.7 ஸ்கந்த சஷ்டி கவசம்.
   - Print / Save as PDF (`window.print` + print CSS)
   - Book − / % / + changes the online leaf size. 100% is the former 150% reading size, fitted to the current screen so phone, tablet, and desktop show the whole leaf. Tribute type scales with that leaf so the A5 layout stays readable. Print stays one A5 leaf per page.
   - Biography flows onto following A5 leaves (`bio`, `bio-p2`, …) instead of scrolling inside one page. The life story can be edited on the Biography page or on each automatic leaf in the Kalvettu designer. Font size and X/Y from that canvas apply to every biography leaf. Each leaf is filled from the measured page box, so a smaller or larger font reflows the biography across pages. The designer lists every automatic biography leaf so each page can be opened and edited, and Preview can turn through every biography book page.

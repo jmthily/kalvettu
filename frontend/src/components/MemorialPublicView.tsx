@@ -2418,9 +2418,28 @@ function BookMemorial({
   const bookScrollRef = useRef<HTMLDivElement>(null);
   const printRootRef = useRef<HTMLDivElement>(null);
   const abortReadRef = useRef(false);
+  const pagesRef = useRef(pages);
+  pagesRef.current = pages;
+  const pageIdRef = useRef<string | undefined>(pages[page]?.id);
 
   useEffect(() => {
-    setPage(0);
+    const id = pagesRef.current[page]?.id;
+    if (id) pageIdRef.current = id;
+  }, [page]);
+
+  useEffect(() => {
+    const keepId = pageIdRef.current;
+    const nextPages = pagesRef.current;
+    if (keepId) {
+      const idx = nextPages.findIndex((item) => item.id === keepId);
+      if (idx >= 0) {
+        setPage(idx);
+      } else {
+        setPage((prev) => Math.max(0, Math.min(nextPages.length - 1, prev)));
+      }
+    } else {
+      setPage(0);
+    }
     const scroller = bookScrollRef.current;
     if (scroller) scroller.scrollTop = 0;
   }, [pages.length]);
