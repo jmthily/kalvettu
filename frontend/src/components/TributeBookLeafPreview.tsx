@@ -88,6 +88,8 @@ export function TributeBookLeafPreview({
     <TributeCard
       tribute={first}
       bookMode
+      imageOnly={Boolean(leaf.imageOnly)}
+      fitMedia={Boolean(leaf.fitMedia)}
       bookStyle={firstStyle}
       backgroundUrl={bgUrl}
       bookPart={{
@@ -100,7 +102,11 @@ export function TributeBookLeafPreview({
 
   return (
     <div className="h-full min-h-0 w-full">
-      <AutoFitTributeLeaf preferredFontSize={firstStyle.fontSize}>
+      <AutoFitTributeLeaf
+        preferredFontSize={firstStyle.fontSize}
+        imageOnly={Boolean(leaf.imageOnly)}
+        fitMedia={Boolean(leaf.fitMedia)}
+      >
         {body}
       </AutoFitTributeLeaf>
     </div>

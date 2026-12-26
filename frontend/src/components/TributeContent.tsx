@@ -24,11 +24,17 @@ export function TributeContent({
   content,
   onDeleteMedia,
   deleteLabel = "Delete",
+  fillImages = false,
+  fitMedia = false,
 }: {
   content: string;
   /** When set, show a delete control on each voice/video clip (0-based AV index). */
   onDeleteMedia?: (avIndex: number) => void;
   deleteLabel?: string;
+  /** Book photo leaves: let the image fill the remaining page. */
+  fillImages?: boolean;
+  /** Book photo + recording leaves: keep both on the same page. */
+  fitMedia?: boolean;
 }) {
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
 
@@ -112,15 +118,30 @@ export function TributeContent({
       : "";
 
   return (
-    <div className="space-y-4">
+    <div
+      className={
+        fillImages || fitMedia
+          ? "flex h-full min-h-0 flex-1 flex-col gap-3"
+          : "space-y-4"
+      }
+    >
       {htmlToShow ? (
         <div
           ref={(node) => decorateImages(node)}
           onClick={handleBodyClick}
           onKeyDown={handleBodyKeyDown}
+          className={
+            fillImages || fitMedia ? "flex min-h-0 flex-1 flex-col" : undefined
+          }
         >
           <div
-            className="tribute-content leading-relaxed text-stone-700"
+            className={`tribute-content leading-relaxed text-stone-700 ${
+              fillImages
+                ? "tribute-content--fill flex min-h-0 flex-1 flex-col"
+                : fitMedia
+                  ? "tribute-content--media flex min-h-0 flex-1 flex-col"
+                  : ""
+            }`}
             dangerouslySetInnerHTML={{
               __html: sanitizeTributeHtml(htmlToShow),
             }}
@@ -131,7 +152,9 @@ export function TributeContent({
       {mediaItems.map((item, avIndex) => (
         <div
           key={item.id}
-          className="overflow-hidden rounded-xl border border-stone-200 bg-white p-3 shadow-sm"
+          className={`overflow-hidden rounded-xl border border-stone-200 bg-white p-3 shadow-sm ${
+            fitMedia ? "shrink-0" : ""
+          }`}
         >
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-medium uppercase tracking-wide text-stone-500">

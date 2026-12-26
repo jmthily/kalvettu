@@ -30,6 +30,8 @@ function applyFitScale(inner: HTMLElement, scale: number) {
 export function AutoFitTributeLeaf({
   children,
   preferredFontSize,
+  imageOnly = false,
+  fitMedia = false,
 }: {
   children: ReactNode;
   /**
@@ -38,6 +40,10 @@ export function AutoFitTributeLeaf({
    * “fills the preview” look instead of looking tiny on a large page.
    */
   preferredFontSize?: number;
+  /** Photo-only tribute: stretch the image to the leaf. */
+  imageOnly?: boolean;
+  /** Photo and recording share the leaf. */
+  fitMedia?: boolean;
 }) {
   const userScale = useContext(TributeViewScaleContext);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -117,8 +123,8 @@ export function AutoFitTributeLeaf({
     <div
       ref={boxRef}
       className={`kalvettu-tribute-leaf flex h-full w-full flex-col justify-start ${
-        userScale > 1 ? "overflow-auto" : "overflow-hidden"
-      }`}
+        imageOnly ? "kalvettu-tribute-leaf--photos" : ""
+      } ${userScale > 1 ? "overflow-auto" : "overflow-hidden"}`}
     >
       <div
         ref={contentRef}
@@ -129,7 +135,9 @@ export function AutoFitTributeLeaf({
           transformOrigin: "top left",
           width: fitted ? `${100 / scale}%` : "100%",
         }}
-        className="w-full"
+        className={`w-full ${
+          imageOnly || fitMedia ? "flex h-full min-h-0 flex-col" : ""
+        }`}
       >
         {children}
       </div>

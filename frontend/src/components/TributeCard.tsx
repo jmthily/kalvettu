@@ -22,6 +22,8 @@ export function TributeCard({
   backgroundUrl,
   bookMode = false,
   fillLeaf = true,
+  imageOnly = false,
+  fitMedia = false,
 }: {
   tribute: Tribute;
   /** Present when rendered inside the A5 book view, including continuation leaves. */
@@ -36,6 +38,10 @@ export function TributeCard({
   bookMode?: boolean;
   /** When false, the card keeps its natural height so shared leaves can stack. */
   fillLeaf?: boolean;
+  /** Photo-only book leaf: the image fills the remaining A5 space. */
+  imageOnly?: boolean;
+  /** Book leaf with a photo and a recording. */
+  fitMedia?: boolean;
 }) {
   const [likes, setLikes] = useState(tribute.likesCount ?? 0);
   const [prayers, setPrayers] = useState(tribute.prayersCount ?? 0);
@@ -279,7 +285,9 @@ export function TributeCard({
                 </div>
               )}
               <div
-                className="min-w-0 flex-1"
+                className={`min-w-0 flex-1 ${
+                  imageOnly || fitMedia ? "flex min-h-0 flex-col" : ""
+                }`}
                 style={{
                   ...(fontSize
                     ? { fontSize: bookMode ? "1em" : `${fontSize}px` }
@@ -287,7 +295,11 @@ export function TributeCard({
                   ...bodyNudge,
                 }}
               >
-                <TributeContent content={displayContent} />
+                <TributeContent
+                  content={displayContent}
+                  fillImages={imageOnly}
+                  fitMedia={fitMedia}
+                />
               </div>
             </>
           );

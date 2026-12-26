@@ -64,8 +64,48 @@ function htmlBlocks(html: string): string[] {
   const blocks = html
     .split(/(?<=<\/(?:p|div|li|blockquote|h[1-6])>|<br\s*\/?>)/i)
     .filter((b) => b.trim().length > 0);
-  if (blocks.length >= 2) return blocks;
+  if (blocks.length >= 2) return blocks.flatMap(splitHtmlMediaUnits);
+  // Keep photos. stripHtml() drops <img>, which hid image-only and image+voice tributes.
+  if (/<(?:img|audio|video)\b/i.test(html)) return splitHtmlMediaUnits(html);
   return plainParagraphs(stripHtml(html));
+}
+
+/** Pull each photo out as its own unit so a bare <img> is not lost. */
+function splitHtmlMediaUnits(html: string): string[] {
+  const parts = html
+    .split(/(<img\b[^>]*>)/gi)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.length ? parts : [html];
+}
+
+function tributeImageTags(html: string): string[] {
+  return html.match(/<img\b[^>]*>/gi) ?? [];
+}
+
+/** Photos with no written words and no recording — each photo gets its own leaf. */
+export function imageOnlyTributeImages(raw: string): string[] | null {
+  if (!isHtmlContent(raw)) return null;
+  const { textHtml, avHtml } = splitTributeAv(raw);
+  if (avHtml.length) return null;
+  if (stripHtml(textHtml).length) return null;
+  const images = tributeImageTags(textHtml);
+  return images.length ? images : null;
+}
+
+/**
+ * Photos plus a recording and no written words.
+ * The first leaf keeps the first photo with the recording; extra photos follow.
+ */
+export function imageAndRecordingTribute(raw: string): string[] | null {
+  if (!isHtmlContent(raw)) return null;
+  const { textHtml, avHtml } = splitTributeAv(raw);
+  if (!avHtml.length) return null;
+  if (stripHtml(textHtml).length) return null;
+  const images = tributeImageTags(textHtml);
+  if (!images.length) return null;
+  const av = avHtml.join("");
+  return images.map((img, index) => (index === 0 ? `${img}${av}` : img));
 }
 
 function escapeHtmlText(value: string): string {
@@ -178,9 +218,13 @@ function renderProbeTribute(
   inner.className = "tribute-content";
   if (isHtmlContent(content)) {
     inner.innerHTML = sanitizeTributeHtml(content);
+    const hasAv = /<(?:audio|video)\b/i.test(content);
     inner.querySelectorAll("img").forEach((img) => {
+      img.style.width = hasAv ? "auto" : "100%";
       img.style.maxWidth = "100%";
       img.style.height = "auto";
+      img.style.maxHeight = hasAv ? "280px" : "58%";
+      img.style.objectFit = "contain";
       if (!img.getAttribute("src") || img.naturalHeight === 0) {
         img.style.minHeight = "140px";
       }
@@ -359,6 +403,24 @@ export function splitTributeForBook(
     return [{ part: 1, totalParts: 1, content: raw }];
   }
 
+  const imageOnly = imageOnlyTributeImages(raw);
+  if (imageOnly) {
+    return imageOnly.map((content, index) => ({
+      part: index + 1,
+      totalParts: imageOnly.length,
+      content,
+    }));
+  }
+
+  const imageAndVoice = imageAndRecordingTribute(raw);
+  if (imageAndVoice) {
+    return imageAndVoice.map((content, index) => ({
+      part: index + 1,
+      totalParts: imageAndVoice.length,
+      content,
+    }));
+  }
+
   const { html, units } = tributeUnits(raw);
   const slices = packUnitsIntoPages(tribute, style, html, units);
   const totalParts = slices.length;
@@ -460,6 +522,10 @@ export interface TributeBookLeaf {
   shared: boolean;
   /** Body size grown to fill the A5 leaf when the Defaults size leaves it sparse. */
   fillFontSize?: number;
+  /** Photo-only leaf: the image fills the A5 page. */
+  imageOnly?: boolean;
+  /** Photo and recording share this leaf. */
+  fitMedia?: boolean;
 }
 
 const TRIBUTE_FILL_MAX_FONT = 16;
@@ -565,10 +631,7 @@ function pushSingleTributeLeaves(
       partSlice.part > 1
     );
     result.push({
-      id:
-        partSlice.totalParts === 1
-          ? `tribute-${tribute.tributeId}`
-          : `tribute-${tribute.tributeId}-p${partSlice.part}`,
+      id: `tribute-${tribute.tributeId}-p${partSlice.part}`,
       title:
         partSlice.part > 1 ? `${baseTitle} (cont.)` : baseTitle,
       tributes: [tribute],
@@ -577,6 +640,8 @@ function pushSingleTributeLeaves(
       content: partSlice.content,
       shared: false,
       fillFontSize: fitted.fontSize,
+      imageOnly: Boolean(imageOnlyTributeImages(partSlice.content)),
+      fitMedia: Boolean(imageAndRecordingTribute(partSlice.content)),
     });
   });
 }

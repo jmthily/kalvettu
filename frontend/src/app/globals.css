@@ -1245,6 +1245,37 @@ html {
   line-height: inherit !important;
 }
 
+/* Book tribute photos use the leaf width, not the editor's 30% thumbnail. */
+.kalvettu-tribute-leaf .tribute-content img {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  max-height: 58%;
+  object-fit: contain;
+}
+
+/* Keep a tribute photo and its voice/video player on the same leaf. */
+.kalvettu-tribute-leaf .tribute-content--media img {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+/* Photo-only tribute leaves fill the A5 page. */
+.kalvettu-tribute-leaf .tribute-content--fill img,
+.tribute-content--fill img {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  margin: 0;
+  object-fit: contain;
+  border-radius: 0.35rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kalvettu-sheet--turn-next,
   .kalvettu-sheet--turn-prev {

@@ -1209,6 +1209,19 @@ function AutoFitScaleBox({ children }: { children: ReactNode }) {
   );
 }
 
+/** Single-page tribute ids used to omit -p1; keep the reader on that first leaf. */
+function tributePageIdAlias(keepId: string, nextId: string): boolean {
+  const unsuffixed = /^tribute-(?!shared-)(.+)$/.exec(keepId);
+  if (unsuffixed && !/-p\d+$/.test(keepId)) {
+    return nextId === `tribute-${unsuffixed[1]}-p1`;
+  }
+  const firstPart = /^tribute-(?!shared-)(.+)-p1$/.exec(keepId);
+  if (firstPart) {
+    return nextId === `tribute-${firstPart[1]}`;
+  }
+  return false;
+}
+
 function BookMemorial({
   memorial,
   family,
@@ -1898,10 +1911,16 @@ function BookMemorial({
                 </div>
               </AutoFitTributeLeaf>
             ) : (
-              <AutoFitTributeLeaf preferredFontSize={firstStyle.fontSize}>
+              <AutoFitTributeLeaf
+                preferredFontSize={firstStyle.fontSize}
+                imageOnly={Boolean(leaf.imageOnly)}
+                fitMedia={Boolean(leaf.fitMedia)}
+              >
                 <TributeCard
                   tribute={first}
                   bookMode
+                  imageOnly={Boolean(leaf.imageOnly)}
+                  fitMedia={Boolean(leaf.fitMedia)}
                   bookStyle={firstStyle}
                   backgroundUrl={bgUrl}
                   bookPart={{
@@ -2432,8 +2451,12 @@ function BookMemorial({
     const nextPages = pagesRef.current;
     if (keepId) {
       const idx = nextPages.findIndex((item) => item.id === keepId);
-      if (idx >= 0) {
-        setPage(idx);
+      const aliasIdx =
+        idx >= 0
+          ? idx
+          : nextPages.findIndex((item) => tributePageIdAlias(keepId, item.id));
+      if (aliasIdx >= 0) {
+        setPage(aliasIdx);
       } else {
         setPage((prev) => Math.max(0, Math.min(nextPages.length - 1, prev)));
       }
