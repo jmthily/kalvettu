@@ -11,7 +11,7 @@ import {
 } from "@/lib/kalvettu-book-config";
 import type { MediaItem, Tribute } from "@/lib/types";
 
-/** Compact controls + live A5 preview for tribute leaves in Print Kalvettu. */
+/** Name, background, and live A5 preview. Type and pages fill automatically. */
 export function TributeBookStyleEditor({
   value,
   onChange,
@@ -24,7 +24,6 @@ export function TributeBookStyleEditor({
   pageTributes,
   styleForTribute,
   previewPart,
-  sharedFormatting = false,
 }: {
   value: TributeBookPageStyle;
   onChange: (next: TributeBookPageStyle) => void;
@@ -45,11 +44,6 @@ export function TributeBookStyleEditor({
   styleForTribute?: (tributeId: string) => TributeBookPageStyle;
   /** When set, open the matching continuation page of a multi-page tribute. */
   previewPart?: number;
-  /**
-   * Per-tribute editor: keep name and background editable, and use the
-   * shared defaults for heading, body, columns, and page layout.
-   */
-  sharedFormatting?: boolean;
 }) {
   const [showPreview, setShowPreview] = useState(true);
   const [previewPage, setPreviewPage] = useState(1);
@@ -65,11 +59,8 @@ export function TributeBookStyleEditor({
   }, [previewPart, tribute?.tributeId]);
 
   const mergedStyle: TributeBookPageStyle = useMemo(
-    () =>
-      sharedFormatting
-        ? applySharedTributeFormatting(baseStyle, value)
-        : { ...(baseStyle ?? {}), ...value },
-    [baseStyle, value, sharedFormatting]
+    () => applySharedTributeFormatting(baseStyle, value),
+    [baseStyle, value]
   );
 
   const leafTributes = useMemo(() => {
@@ -110,16 +101,10 @@ export function TributeBookStyleEditor({
 
   function styleOnLeaf(t: Tribute): TributeBookPageStyle {
     if (tribute && t.tributeId === tribute.tributeId) return mergedStyle;
-    if (sharedFormatting) {
-      return applySharedTributeFormatting(
-        baseStyle,
-        styleForTribute?.(t.tributeId)
-      );
-    }
-    return {
-      ...(baseStyle ?? {}),
-      ...(styleForTribute?.(t.tributeId) ?? {}),
-    };
+    return applySharedTributeFormatting(
+      baseStyle,
+      styleForTribute?.(t.tributeId)
+    );
   }
 
   function patch(partial: Partial<TributeBookPageStyle>) {
@@ -144,271 +129,11 @@ export function TributeBookStyleEditor({
             className="mt-0.5 w-full rounded border border-stone-300 px-2 py-1.5 text-xs"
           />
         </label>
-        {sharedFormatting ? (
-          <p className="text-[10px] leading-snug text-stone-500">
-            Heading, body text, columns, and pages follow Defaults for every
-            tribute page. The heading is bold.
-          </p>
-        ) : (
-          <>
-        <div className="grid gap-2 sm:grid-cols-3">
-          <label className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-stone-500">From layout</span>
-            <select
-              value={value.fromLayout ?? mergedStyle.fromLayout ?? "inline"}
-              onChange={(e) =>
-                patch({
-                  fromLayout: e.target.value as
-                    | "inline"
-                    | "stack"
-                    | "nameOnly",
-                })
-              }
-              className="h-7 rounded border border-stone-300 bg-white px-1.5 text-xs"
-            >
-              <option value="inline">One line</option>
-              <option value="stack">Split: label + name</option>
-              <option value="nameOnly">Name only</option>
-            </select>
-          </label>
-          <NumberStepper
-            label="From font"
-            suffix="px"
-            value={
-              value.fromFontSize ??
-              mergedStyle.fromFontSize ??
-              Math.max(
-                5,
-                Math.round(
-                  (value.fontSize ?? mergedStyle.fontSize ?? 13) * 1.05 * 2
-                ) / 2
-              )
-            }
-            min={5}
-            max={20}
-            step={0.5}
-            onChange={(fromFontSize) => patch({ fromFontSize })}
-          />
-          <label className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-stone-500">Align</span>
-            <select
-              value={value.fromAlign ?? mergedStyle.fromAlign ?? "left"}
-              onChange={(e) =>
-                patch({
-                  fromAlign: e.target.value as "left" | "center" | "right",
-                })
-              }
-              className="h-7 rounded border border-stone-300 bg-white px-1.5 text-xs"
-            >
-              <option value="left">Left</option>
-              <option value="center">Center</option>
-              <option value="right">Right</option>
-            </select>
-          </label>
-        </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <NumberStepper
-            label="From X"
-            suffix="px"
-            value={value.fromOffsetX ?? mergedStyle.fromOffsetX ?? 0}
-            min={-80}
-            max={80}
-            step={1}
-            onChange={(fromOffsetX) => patch({ fromOffsetX })}
-          />
-          <NumberStepper
-            label="From Y"
-            suffix="px"
-            value={value.fromOffsetY ?? mergedStyle.fromOffsetY ?? 0}
-            min={-80}
-            max={120}
-            step={1}
-            onChange={(fromOffsetY) => patch({ fromOffsetY })}
-          />
-        </div>
-        <p className="text-[10px] text-stone-400">
-          X: − left / + right · Y: − up / + down
+        <p className="text-[10px] leading-snug text-stone-500">
+          Type fills the A5 leaf automatically. Long tributes continue onto
+          the next page. The heading stays bold.
         </p>
-          </>
-        )}
       </div>
-
-      {!sharedFormatting && (
-        <>
-      <div className="space-y-1.5 rounded border border-stone-100 bg-stone-50/80 p-2">
-        <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-stone-700">
-          <input
-            type="checkbox"
-            checked={value.showMeta !== false}
-            onChange={(e) => patch({ showMeta: e.target.checked })}
-            className="accent-maroon-700"
-          />
-          Show relationship, location &amp; date
-        </label>
-        {(value.showMeta !== false) && (
-          <>
-            <div className="flex flex-wrap gap-x-3 gap-y-1 pl-0.5">
-              <label className="inline-flex items-center gap-1 text-[10px] text-stone-600">
-                <input
-                  type="checkbox"
-                  checked={value.showRelationship !== false}
-                  onChange={(e) =>
-                    patch({ showRelationship: e.target.checked })
-                  }
-                  className="accent-maroon-700"
-                />
-                Relationship
-              </label>
-              <label className="inline-flex items-center gap-1 text-[10px] text-stone-600">
-                <input
-                  type="checkbox"
-                  checked={value.showLocation !== false}
-                  onChange={(e) => patch({ showLocation: e.target.checked })}
-                  className="accent-maroon-700"
-                />
-                Location
-              </label>
-              <label className="inline-flex items-center gap-1 text-[10px] text-stone-600">
-                <input
-                  type="checkbox"
-                  checked={value.showDate !== false}
-                  onChange={(e) => patch({ showDate: e.target.checked })}
-                  className="accent-maroon-700"
-                />
-                Date
-              </label>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <label className="flex flex-col gap-0.5">
-                <span className="text-[10px] text-stone-500">Meta layout</span>
-                <select
-                  value={value.metaLayout ?? mergedStyle.metaLayout ?? "inline"}
-                  onChange={(e) =>
-                    patch({
-                      metaLayout: e.target.value as
-                        | "inline"
-                        | "stack"
-                        | "beside",
-                    })
-                  }
-                  className="h-7 rounded border border-stone-300 bg-white px-1.5 text-xs"
-                >
-                  <option value="inline">One line (compact)</option>
-                  <option value="beside">Beside the name</option>
-                  <option value="stack">Stacked rows</option>
-                </select>
-              </label>
-              <NumberStepper
-                label="Meta font"
-                suffix="px"
-                value={
-                  value.metaFontSize ??
-                  mergedStyle.metaFontSize ??
-                  Math.max(
-                    4,
-                    Math.round(
-                      (value.fontSize ?? mergedStyle.fontSize ?? 13) * 0.85 * 2
-                    ) / 2
-                  )
-                }
-                min={4}
-                max={14}
-                step={0.5}
-                onChange={(metaFontSize) => patch({ metaFontSize })}
-              />
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <NumberStepper
-                label="Labels X"
-                suffix="px"
-                value={value.metaOffsetX ?? mergedStyle.metaOffsetX ?? 0}
-                min={-80}
-                max={80}
-                step={1}
-                onChange={(metaOffsetX) => patch({ metaOffsetX })}
-              />
-              <NumberStepper
-                label="Labels Y"
-                suffix="px"
-                value={value.metaOffsetY ?? mergedStyle.metaOffsetY ?? 0}
-                min={-80}
-                max={120}
-                step={1}
-                onChange={(metaOffsetY) => patch({ metaOffsetY })}
-              />
-            </div>
-          </>
-        )}
-      </div>
-
-      <div className="space-y-1.5 rounded border border-stone-100 bg-stone-50/80 p-2">
-        <p className="text-[11px] font-medium text-stone-700">
-          Tribute message position
-        </p>
-        <div className="grid gap-2 sm:grid-cols-3">
-          <NumberStepper
-            label="Body font"
-            suffix="px"
-            value={value.fontSize ?? mergedStyle.fontSize ?? 13}
-            min={4}
-            max={18}
-            step={0.5}
-            onChange={(fontSize) => patch({ fontSize })}
-          />
-          <NumberStepper
-            label="Body X"
-            suffix="px"
-            value={value.bodyOffsetX ?? mergedStyle.bodyOffsetX ?? 0}
-            min={-80}
-            max={80}
-            step={1}
-            onChange={(bodyOffsetX) => patch({ bodyOffsetX })}
-          />
-          <NumberStepper
-            label="Body Y"
-            suffix="px"
-            value={value.bodyOffsetY ?? mergedStyle.bodyOffsetY ?? 0}
-            min={-40}
-            max={160}
-            step={1}
-            onChange={(bodyOffsetY) => patch({ bodyOffsetY })}
-          />
-        </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-stone-500">Columns</span>
-            <select
-              value={value.columns ?? mergedStyle.columns ?? 1}
-              onChange={(e) =>
-                patch({ columns: Number(e.target.value) as 1 | 2 | 3 })
-              }
-              className="h-7 rounded border border-stone-300 bg-white px-1.5 text-xs"
-            >
-              <option value={1}>1 column</option>
-              <option value={2}>2 columns</option>
-              <option value={3}>3 columns</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-0.5">
-            <span className="text-[10px] text-stone-500">Pages</span>
-            <select
-              value={value.pageMode ?? mergedStyle.pageMode ?? "auto"}
-              onChange={(e) => {
-                const pageMode = e.target.value as "auto" | "one" | "two";
-                patch({ pageMode });
-                setPreviewPage(1);
-              }}
-              className="h-7 rounded border border-stone-300 bg-white px-1.5 text-xs"
-            >
-              <option value="auto">Auto (1 or 2)</option>
-              <option value="one">Force 1 page</option>
-              <option value="two">Force 2 pages</option>
-            </select>
-          </label>
-        </div>
-      </div>
-        </>
-      )}
 
       <div className="space-y-1.5 border-t border-stone-100 pt-2">
         <p className="text-[10px] font-medium text-stone-600">
@@ -548,7 +273,7 @@ export function TributeBookStyleEditor({
           {isSharedLeaf
             ? "Same leaf as Kalvettu book view (shared page)"
             : parts.length <= 1
-              ? "Fits on 1 page with these settings"
+              ? "Fits on 1 page"
               : `Continues onto ${parts.length} pages so the tribute stays readable`}
         </p>
       </div>
@@ -558,7 +283,7 @@ export function TributeBookStyleEditor({
     <div className="space-y-3 rounded-lg border border-stone-200 bg-white p-2.5 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[11px] font-medium text-maroon-900">
-          Layout {tribute ? "& view page" : ""}
+          Name and background {tribute ? "& view page" : ""}
         </p>
         {tribute ? (
           <button
@@ -570,7 +295,7 @@ export function TributeBookStyleEditor({
           </button>
         ) : (
           <p className="text-[10px] text-stone-500">
-            Open a tribute’s Page layout to see a live A5 preview
+            Open a tribute to change its name and background
           </p>
         )}
       </div>

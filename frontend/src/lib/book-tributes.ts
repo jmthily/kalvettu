@@ -24,13 +24,11 @@ const A5_PROBE_WIDTH = TRIBUTE_A5_PROBE_WIDTH;
 const A5_PROBE_HEIGHT = Math.round((210 / 25.4) * 96);
 const PAGE_FIT_SLACK = 10;
 
-/** Smaller fonts / more columns raise the one-page capacity. */
+/** Smaller starting fonts raise the one-page capacity. Columns are ignored. */
 function onePageWeightForStyle(style?: TributeBookPageStyle): number {
   const font = style?.fontSize ?? 13;
-  const cols = style?.columns ?? 1;
   const fontFactor = Math.max(0.55, Math.min(1.45, 13 / Math.max(4, font)));
-  const colFactor = cols >= 3 ? 1.55 : cols === 2 ? 1.28 : 1;
-  return Math.round(ONE_PAGE_WEIGHT * fontFactor * colFactor);
+  return Math.round(ONE_PAGE_WEIGHT * fontFactor);
 }
 
 function tributeWeight(raw: string): number {
@@ -154,7 +152,6 @@ function renderProbeTribute(
   const fontSize = style?.fontSize ?? 13;
   const fromFont = style?.fromFontSize ?? Math.max(5, Math.round(fontSize * 1.05));
   const metaFont = style?.metaFontSize ?? Math.max(4, Math.round(fontSize * 0.85));
-  const columns = style?.columns ?? 1;
   const fromName = style?.fromName?.trim() || tribute.name?.trim() || "Tribute";
   const wrap = document.createElement("div");
   wrap.style.cssText = "display:flex;flex-direction:column;min-height:0;";
@@ -176,11 +173,7 @@ function renderProbeTribute(
   text.style.cssText = [
     `font-size:${fontSize}px`,
     fontSize <= 11 ? "line-height:1.35" : "line-height:1.45",
-    columns > 1 ? `column-count:${columns}` : "",
-    columns > 1 ? "column-gap:0.85rem" : "",
-  ]
-    .filter(Boolean)
-    .join(";");
+  ].join(";");
   const inner = document.createElement("div");
   inner.className = "tribute-content";
   if (isHtmlContent(content)) {
@@ -366,18 +359,8 @@ export function splitTributeForBook(
     return [{ part: 1, totalParts: 1, content: raw }];
   }
 
-  const pageMode = style?.pageMode ?? "auto";
   const { html, units } = tributeUnits(raw);
-  let slices = packUnitsIntoPages(tribute, style, html, units);
-
-  if (pageMode === "two" && slices.length === 1 && units.length >= 2) {
-    const mid = Math.max(1, Math.floor(units.length / 2));
-    slices = [
-      joinUnits(units.slice(0, mid), html),
-      joinUnits(units.slice(mid), html),
-    ].filter((slice) => slice.trim());
-  }
-
+  const slices = packUnitsIntoPages(tribute, style, html, units);
   const totalParts = slices.length;
   return slices.map((content, index) => ({
     part: index + 1,

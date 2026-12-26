@@ -2142,14 +2142,14 @@ export default function MemorialKalvettuPage() {
                 </h2>
               </div>
               <p className="mt-0.5 text-xs text-stone-500">
-                Each tribute starts on its own leaf. A long tribute can
-                continue onto the next page. Use{" "}
+                Each tribute starts on its own leaf. Type fills the A5 page
+                automatically, and leftover text continues onto the next leaf.
+                Use{" "}
                 <span className="font-medium text-stone-700">
                   Same page as…
                 </span>{" "}
-                to stack 2+ short tributes together. Every automatic leaf is
-                listed below, including images. Click a page to open its
-                layout.
+                to stack 2+ short tributes together. Click a leaf to change
+                the displayed name and background.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -2309,11 +2309,11 @@ export default function MemorialKalvettuPage() {
 
           <div className="space-y-1.5 rounded-lg border border-maroon-200/60 bg-maroon-50/30 p-2.5">
             <p className="text-xs font-medium text-maroon-900">
-              Defaults for every tribute page
+              Name and background for tribute pages
             </p>
             <p className="text-[11px] text-stone-500">
-              Applied to every tribute page. Headings are bold. If a tribute
-              overflows, the extra text continues onto the next page.
+              Type fills each A5 leaf automatically. Headings stay bold. If a
+              tribute overflows, the extra text continues onto the next page.
             </p>
             <TributeBookStyleEditor
               value={tributesBook.defaults ?? {}}
@@ -2463,10 +2463,6 @@ export default function MemorialKalvettuPage() {
                       </p>
                       <p className="text-xs text-stone-400">
                         {formatDate(t.createdAt)}
-                        {perStyle.fontSize ? ` · ${perStyle.fontSize}px` : ""}
-                        {perStyle.columns && perStyle.columns > 1
-                          ? ` · ${perStyle.columns} cols`
-                          : ""}
                         {perStyle.backgroundImageRef ? " · bg image" : ""}
                         {partners.length
                           ? ` · shared page (+${partners.length})`
@@ -2522,7 +2518,7 @@ export default function MemorialKalvettuPage() {
                       }
                       className="rounded border border-maroon-400 bg-maroon-700 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-maroon-800"
                     >
-                      {styleOpen ? "Hide layout & view" : "Layout & view page"}
+                      {styleOpen ? "Hide name & background" : "Name & background"}
                     </button>
                   </div>
                   {styleOpen && (
@@ -2547,7 +2543,6 @@ export default function MemorialKalvettuPage() {
                             ? tributePreviewPart
                             : 1
                         }
-                        sharedFormatting
                         onChange={(next) => {
                           setTributesBook((prev) => ({
                             ...prev,

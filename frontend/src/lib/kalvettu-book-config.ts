@@ -767,13 +767,16 @@ export interface TributeBookPageStyle {
   metaOffsetX?: number;
   /** Nudge relationship / location / date up/down (px; positive = down). */
   metaOffsetY?: number;
-  /** Body font size in px at A5 canvas (about 4–18). Smaller fits more on one page. */
+  /**
+   * Starting body size (px) at A5. Book leaves grow or shrink this to fill
+   * the page and continue leftover text onto the next leaf.
+   */
   fontSize?: number;
   /** Nudge the tribute message left/right (px). */
   bodyOffsetX?: number;
   /** Nudge the tribute message up/down (px; positive = down). */
   bodyOffsetY?: number;
-  /** Text columns on the A5 leaf. */
+  /** Kept for older saved books; tribute leaves no longer use columns. */
   columns?: 1 | 2 | 3;
   /** Background picture for this tribute page (`media:<id>` or static path). */
   backgroundImageRef?: string;
@@ -781,10 +784,7 @@ export interface TributeBookPageStyle {
   backgroundOpacity?: number;
   backgroundFit?: "cover" | "contain";
   /**
-   * Pagination:
-   * - auto — continue onto the next leaf when the tribute overflows
-   * - one — keep on a single page when it fits; overflow still continues
-   * - two — always use two pages
+   * Pagination is always automatic. Older saved `one` / `two` values are ignored.
    */
   pageMode?: "auto" | "one" | "two";
 }
@@ -801,43 +801,28 @@ export interface TributesBookConfig {
   sharedPages?: string[][];
 }
 
-/** Text layout shared by every tribute leaf. Name and background can still differ. */
-const TRIBUTE_SHARED_FORMAT_KEYS = [
-  "fromLayout",
-  "fromFontSize",
-  "fromAlign",
-  "fromOffsetX",
-  "fromOffsetY",
-  "showMeta",
-  "showRelationship",
-  "showLocation",
-  "showDate",
-  "metaLayout",
-  "metaFontSize",
-  "metaOffsetX",
-  "metaOffsetY",
-  "fontSize",
-  "bodyOffsetX",
-  "bodyOffsetY",
-  "columns",
-  "pageMode",
-] as const satisfies readonly (keyof TributeBookPageStyle)[];
-
+/**
+ * Tribute leaves keep only the displayed name and background.
+ * Older saved type, offset, column, and page-mode values are ignored so
+ * each leaf can fill and paginate automatically.
+ */
 export function applySharedTributeFormatting(
   defaults: TributeBookPageStyle | undefined,
   override: TributeBookPageStyle | undefined
 ): TributeBookPageStyle {
-  const merged: TributeBookPageStyle = {
-    ...(defaults ?? {}),
-    ...(override ?? {}),
-  };
-  for (const key of TRIBUTE_SHARED_FORMAT_KEYS) {
-    if (defaults && defaults[key] !== undefined) {
-      merged[key] = defaults[key] as never;
-    } else {
-      delete merged[key];
-    }
+  const merged: TributeBookPageStyle = {};
+  const fromName = override?.fromName ?? defaults?.fromName;
+  if (fromName !== undefined) merged.fromName = fromName;
+  const backgroundImageRef =
+    override?.backgroundImageRef ?? defaults?.backgroundImageRef;
+  if (backgroundImageRef) merged.backgroundImageRef = backgroundImageRef;
+  const backgroundOpacity =
+    override?.backgroundOpacity ?? defaults?.backgroundOpacity;
+  if (backgroundOpacity !== undefined) {
+    merged.backgroundOpacity = backgroundOpacity;
   }
+  const backgroundFit = override?.backgroundFit ?? defaults?.backgroundFit;
+  if (backgroundFit) merged.backgroundFit = backgroundFit;
   return merged;
 }
 
@@ -925,7 +910,7 @@ export interface KalvettuBookConfig {
   portraitBottomFlowers?: boolean;
   /** Fine-grained portrait size percentage (50–130%, default 100) on the public memorial page. */
   portraitScalePct?: number;
-  /** Tribute leaf layout for Print Kalvettu / online book (bg, from, font, columns). */
+  /** Tribute leaf layout for Print Kalvettu / online book (name, background). */
   tributesBook?: TributesBookConfig;
   frontCover?: BookCoverDesign;
   backCover?: BookCoverDesign;

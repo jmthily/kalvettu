@@ -102,7 +102,6 @@ export function TributeCard({
   const showLocation = bookStyle?.showLocation !== false;
   const showDate = bookStyle?.showDate !== false;
   const metaLayout = bookStyle?.metaLayout ?? "inline";
-  const columns = bookStyle?.columns ?? 1;
   const fontSize = bookStyle?.fontSize;
   const fromFontSize =
     bookStyle?.fromFontSize ??
@@ -286,13 +285,6 @@ export function TributeCard({
                     ? { fontSize: bookMode ? "1em" : `${fontSize}px` }
                     : {}),
                   ...bodyNudge,
-                  ...(columns > 1
-                    ? {
-                        columnCount: columns,
-                        columnGap: "0.85rem",
-                        columnRule: "1px solid rgba(214, 197, 160, 0.55)",
-                      }
-                    : {}),
                 }}
               >
                 <TributeContent content={displayContent} />
