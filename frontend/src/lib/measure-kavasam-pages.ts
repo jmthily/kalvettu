@@ -21,24 +21,73 @@ function usableLeafSize(
   return null;
 }
 
+let kavasamMeasureHost: HTMLDivElement | null = null;
+
+/**
+ * Biography canvas leaves drop the sheet padding, so their body is wider than
+ * a kavasam leaf. Measuring that body changes the hymn page count as soon as
+ * the reader turns onto a tribute.
+ */
+function measureStandardKavasamLeafSize(): {
+  width: number;
+  height: number;
+} | null {
+  const sheet = document.querySelector<HTMLElement>(
+    ".book-scroll__page .book-scroll__sheet"
+  );
+  if (!sheet || sheet.clientWidth < 40 || sheet.clientHeight < 40) {
+    return null;
+  }
+  if (!kavasamMeasureHost) {
+    kavasamMeasureHost = document.createElement("div");
+    kavasamMeasureHost.setAttribute("aria-hidden", "true");
+    kavasamMeasureHost.setAttribute("data-kavasam-measure-host", "true");
+    kavasamMeasureHost.style.cssText = [
+      "position:fixed",
+      "left:-12000px",
+      "top:0",
+      "pointer-events:none",
+      "opacity:0",
+    ].join(";");
+    const page = document.createElement("article");
+    page.className = "book-scroll__page";
+    const probe = document.createElement("div");
+    probe.className =
+      "book-scroll__sheet kalvettu-sheet relative overflow-hidden kalvettu-page-frame kalvettu-page-frame--classic";
+    const body = document.createElement("div");
+    body.className = "book-scroll__body relative z-10";
+    const leaf = document.createElement("div");
+    leaf.className =
+      "kalvettu-kavasam-leaf relative h-full w-full overflow-hidden";
+    const folio = document.createElement("p");
+    folio.className = "book-scroll__folio relative z-10";
+    folio.textContent = "00";
+    body.appendChild(leaf);
+    probe.appendChild(body);
+    probe.appendChild(folio);
+    page.appendChild(probe);
+    kavasamMeasureHost.appendChild(page);
+    document.body.appendChild(kavasamMeasureHost);
+  }
+  const probe = kavasamMeasureHost.querySelector<HTMLElement>(
+    ".book-scroll__sheet"
+  );
+  const leaf = kavasamMeasureHost.querySelector<HTMLElement>(
+    ".kalvettu-kavasam-leaf"
+  );
+  if (!probe || !leaf) return null;
+  probe.style.width = `${sheet.clientWidth}px`;
+  probe.style.height = `${sheet.clientHeight}px`;
+  return usableLeafSize(leaf);
+}
+
 export function displayedKavasamLeafSize(): { width: number; height: number } {
   if (typeof document === "undefined") {
     return displayedBiographyLeafSize();
   }
-  // Prefer the painted kavasam leaf, then the A5 body it fills. The outer
-  // sheet is taller than that body, so measuring the sheet before 4.7 is
-  // on screen changes the page count as soon as the hymn appears.
+  // Prefer the designer preview, then the painted kavasam leaf, then a
+  // standard book body. Do not measure whichever leaf is currently open.
   return (
-    usableLeafSize(
-      document.querySelector<HTMLElement>(
-        ".book-scroll__page .kalvettu-kavasam-leaf"
-      )
-    ) ??
-    usableLeafSize(
-      document.querySelector<HTMLElement>(
-        ".book-scroll__page .book-scroll__body"
-      )
-    ) ??
     usableLeafSize(
       document.querySelector<HTMLElement>(
         '[aria-label="Book page preview"] .kalvettu-kavasam-leaf'
@@ -49,6 +98,12 @@ export function displayedKavasamLeafSize(): { width: number; height: number } {
         '[aria-label="Book page preview"] .book-scroll__body'
       )
     ) ??
+    usableLeafSize(
+      document.querySelector<HTMLElement>(
+        ".book-scroll__page .kalvettu-kavasam-leaf"
+      )
+    ) ??
+    measureStandardKavasamLeafSize() ??
     displayedBiographyLeafSize()
   );
 }

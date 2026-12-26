@@ -2440,11 +2440,12 @@ function BookMemorial({
   const pagesRef = useRef(pages);
   pagesRef.current = pages;
   const pageIdRef = useRef<string | undefined>(pages[page]?.id);
+  const pageIdsKey = pages.map((item) => item.id).join("\n");
 
-  useEffect(() => {
-    const id = pagesRef.current[page]?.id;
+  const rememberBookPage = (idx: number) => {
+    const id = pagesRef.current[idx]?.id;
     if (id) pageIdRef.current = id;
-  }, [page]);
+  };
 
   useEffect(() => {
     const keepId = pageIdRef.current;
@@ -2456,16 +2457,25 @@ function BookMemorial({
           ? idx
           : nextPages.findIndex((item) => tributePageIdAlias(keepId, item.id));
       if (aliasIdx >= 0) {
+        const keptId = nextPages[aliasIdx]?.id;
+        if (keptId) pageIdRef.current = keptId;
         setPage(aliasIdx);
       } else {
-        setPage((prev) => Math.max(0, Math.min(nextPages.length - 1, prev)));
+        setPage((prev) => {
+          const clamped = Math.max(0, Math.min(nextPages.length - 1, prev));
+          const fallbackId = nextPages[clamped]?.id;
+          if (fallbackId) pageIdRef.current = fallbackId;
+          return clamped;
+        });
       }
     } else {
+      const firstId = nextPages[0]?.id;
+      if (firstId) pageIdRef.current = firstId;
       setPage(0);
     }
     const scroller = bookScrollRef.current;
     if (scroller) scroller.scrollTop = 0;
-  }, [pages.length]);
+  }, [pageIdsKey]);
 
   // Keep print selection in sync with available book pages.
   // Default: include Cover (with photo) once — skip Portrait when Cover is present
@@ -2499,10 +2509,14 @@ function BookMemorial({
           .filter((e) => e.isIntersecting)
           .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
         if (!visible) return;
-        const idx = Number(
-          (visible.target as HTMLElement).dataset.bookPage ?? "0"
-        );
-        if (!Number.isNaN(idx)) setPage(idx);
+        const leafId = (visible.target as HTMLElement).dataset.bookPageId;
+        const idx = leafId
+          ? pagesRef.current.findIndex((item) => item.id === leafId)
+          : Number((visible.target as HTMLElement).dataset.bookPage ?? "0");
+        if (!Number.isNaN(idx) && idx >= 0) {
+          rememberBookPage(idx);
+          setPage(idx);
+        }
       },
       { root: scroller, threshold: [0.45, 0.6, 0.75] }
     );
@@ -2547,6 +2561,7 @@ function BookMemorial({
     if (clamped === page) return;
     playBookPageTurnSound();
     setTurnDir(clamped > page ? "next" : "prev");
+    rememberBookPage(clamped);
     setPage(clamped);
     window.setTimeout(() => setTurnDir(null), 520);
   }
@@ -3139,6 +3154,7 @@ function BookMemorial({
           <article
             key={current.id}
             data-book-page={page}
+            data-book-page-id={current.id}
             ref={articleRef}
             className={`book-scroll__page${
               current.id === "cover" ||
