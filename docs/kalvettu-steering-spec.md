@@ -4,7 +4,8 @@ Steering document for product behaviour, technical constraints, and agent guidan
 Use this when implementing or reviewing memorial, tribute, media, book-view, and deploy work.
 
 **Stack:** Next.js 15 (`frontend/`) → NestJS API (`backend/`) → DynamoDB + S3 + SES  
-**Hosts:** Vercel (frontend) · AWS App Runner (API) · custom domains under tamilmarabu.com
+**Hosts:** Vercel (frontend) · AWS App Runner (API) · custom domains under tamilmarabu.com  
+`https://tamilmarabu.com` is the Tamil Marabu hub. `https://kalvettu.tamilmarabu.com` is the Kalvettu product.
 
 ---
 

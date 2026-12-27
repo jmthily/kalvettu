@@ -27,7 +27,7 @@ const features = [
     title: "Kalvettu",
     desc: "Create digital memorials, biographies, family trees, tributes, photos, and videos to preserve family legacy.",
     icon: "🕯️",
-    href: "/login",
+    href: "https://kalvettu.tamilmarabu.com",
   },
   {
     title: "Community",
