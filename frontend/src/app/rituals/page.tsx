@@ -44,7 +44,7 @@ export default function RitualsIndexPage() {
           {RITUAL_OCCASIONS.map((r) => (
             <li key={r.slug}>
               <Link
-                href={`/tamilmarabu/rituals/${r.slug}`}
+                href={`/rituals/${r.slug}`}
                 className="block rounded-xl border border-stone-200 bg-white px-5 py-4 transition hover:border-maroon-300 hover:bg-maroon-50/40"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">

@@ -25,7 +25,7 @@ export default async function RitualDetailPage({
       <SiteHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-12">
         <Link
-          href="/tamilmarabu/rituals"
+          href="/rituals"
           className="text-sm text-maroon-700 underline"
         >
           ← All rituals

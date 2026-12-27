@@ -6,7 +6,7 @@ const features = [
     title: "Rituals",
     desc: "Occasion guides in Tamil & English — Sri Lankan Tamil and Indian Tamil notes where practices differ.",
     icon: "🪔",
-    href: "/tamilmarabu/rituals",
+    href: "/rituals",
   },
   {
     title: "Festivals",
@@ -78,7 +78,7 @@ export default function TamilMarabuHome() {
           role="status"
         >
           <strong>Now open:</strong>{" "}
-          <Link href="/tamilmarabu/rituals" className="underline">
+          <Link href="/rituals" className="underline">
             Ritual occasion guides
           </Link>{" "}
           (Sri Lankan Tamil & Indian Tamil notes). Festivals, recipes, and more

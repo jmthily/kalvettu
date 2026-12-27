@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const HUB_HOSTS = new Set(["tamilmarabu.com", "www.tamilmarabu.com"]);
+const KALVETTU_HOSTS = new Set(["kalvettu.tamilmarabu.com"]);
 
 function requestHost(request: NextRequest) {
   return (
@@ -15,14 +15,22 @@ function requestHost(request: NextRequest) {
     .toLowerCase();
 }
 
-export function middleware(request: NextRequest) {
-  if (!HUB_HOSTS.has(requestHost(request))) {
-    return NextResponse.next();
-  }
+function isHubOnlyPath(pathname: string) {
+  return (
+    pathname === "/tamilmarabu" ||
+    pathname.startsWith("/tamilmarabu/") ||
+    pathname === "/rituals" ||
+    pathname.startsWith("/rituals/")
+  );
+}
 
-  if (request.nextUrl.pathname === "/") {
+export function middleware(request: NextRequest) {
+  if (
+    KALVETTU_HOSTS.has(requestHost(request)) &&
+    isHubOnlyPath(request.nextUrl.pathname)
+  ) {
     const url = request.nextUrl.clone();
-    url.pathname = "/tamilmarabu";
+    url.pathname = "/__hub-page-removed";
     return NextResponse.rewrite(url);
   }
 
@@ -30,5 +38,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/"],
+  matcher: ["/tamilmarabu", "/tamilmarabu/:path*", "/rituals", "/rituals/:path*"],
 };

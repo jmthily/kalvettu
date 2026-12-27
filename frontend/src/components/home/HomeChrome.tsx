@@ -6,10 +6,10 @@ import { AuthHomeLink, AuthSignLink } from "@/components/AuthNav";
 import { SHOW_EVENTS_ON_PUBLIC_MEMORIAL } from "@/lib/memorial-sections";
 
 const homeNavLinks = [
-  { href: "/tamilmarabu/#mission", label: "Mission" },
-  { href: "/tamilmarabu/rituals", label: "Rituals" },
-  { href: "/tamilmarabu/#explore", label: "Heritage" },
-  { href: "/tamilmarabu/#roadmap", label: "Roadmap" },
+  { href: "https://tamilmarabu.com/#mission", label: "Mission" },
+  { href: "https://tamilmarabu.com/rituals", label: "Rituals" },
+  { href: "https://tamilmarabu.com/#explore", label: "Heritage" },
+  { href: "https://tamilmarabu.com/#roadmap", label: "Roadmap" },
 ];
 
 type SiteHeaderProps = {
@@ -223,7 +223,10 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/login" className="text-cream-200 hover:text-white">
+                <Link
+                  href="https://kalvettu.tamilmarabu.com/login"
+                  className="text-cream-200 hover:text-white"
+                >
                   Kalvettu — Sign in
                 </Link>
               </li>
@@ -235,12 +238,18 @@ export function SiteFooter() {
             </p>
             <ul className="mt-3 space-y-2 text-sm">
               <li>
-                <Link href="/login" className="text-cream-200 hover:text-white">
+                <Link
+                  href="https://kalvettu.tamilmarabu.com/login"
+                  className="text-cream-200 hover:text-white"
+                >
                   Admin login
                 </Link>
               </li>
               <li>
-                <Link href="/setup" className="text-cream-200 hover:text-white">
+                <Link
+                  href="https://kalvettu.tamilmarabu.com/setup"
+                  className="text-cream-200 hover:text-white"
+                >
                   Create account
                 </Link>
               </li>

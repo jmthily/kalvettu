@@ -5,7 +5,7 @@ Use this when implementing or reviewing memorial, tribute, media, book-view, and
 
 **Stack:** Next.js 15 (`frontend/`) → NestJS API (`backend/`) → DynamoDB + S3 + SES  
 **Hosts:** Vercel (frontend) · AWS App Runner (API) · custom domains under tamilmarabu.com  
-`https://tamilmarabu.com` is the Tamil Marabu hub. `https://kalvettu.tamilmarabu.com` is the Kalvettu product.
+`https://tamilmarabu.com` is the Tamil Marabu hub, including `/rituals`. `https://kalvettu.tamilmarabu.com` is the Kalvettu product. There is no `/tamilmarabu` page.
 
 ---
 
