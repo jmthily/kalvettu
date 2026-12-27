@@ -2439,17 +2439,48 @@ function BookMemorial({
   const abortReadRef = useRef(false);
   const pagesRef = useRef(pages);
   pagesRef.current = pages;
-  const pageIdRef = useRef<string | undefined>(pages[page]?.id);
+  const bookLeafStorageKey = `kalvettu:book-leaf:${slug || memorial.memorialId}`;
+  const pageIdRef = useRef<string | undefined>(undefined);
+  if (pageIdRef.current == null) {
+    pageIdRef.current = pages[page]?.id;
+    if (typeof window !== "undefined") {
+      try {
+        pageIdRef.current =
+          sessionStorage.getItem(bookLeafStorageKey) || pageIdRef.current;
+      } catch {
+        /* ignore storage errors */
+      }
+    }
+  }
   const pageIdsKey = pages.map((item) => item.id).join("\n");
+  const pageIdsKeyRef = useRef(pageIdsKey);
 
   const rememberBookPage = (idx: number) => {
     const id = pagesRef.current[idx]?.id;
-    if (id) pageIdRef.current = id;
+    if (!id) return;
+    pageIdRef.current = id;
+    try {
+      sessionStorage.setItem(bookLeafStorageKey, id);
+    } catch {
+      /* ignore storage errors */
+    }
   };
+
+  useEffect(() => {
+    const idsChanged = pageIdsKeyRef.current !== pageIdsKey;
+    pageIdsKeyRef.current = pageIdsKey;
+    if (idsChanged) return;
+    const currentId = pagesRef.current[page]?.id;
+    if (pageIdRef.current && currentId && currentId !== pageIdRef.current) {
+      return;
+    }
+    rememberBookPage(page);
+  }, [page, pageIdsKey]);
 
   useEffect(() => {
     const keepId = pageIdRef.current;
     const nextPages = pagesRef.current;
+    if (nextPages.length === 0) return;
     if (keepId) {
       const idx = nextPages.findIndex((item) => item.id === keepId);
       const aliasIdx =
@@ -2458,13 +2489,27 @@ function BookMemorial({
           : nextPages.findIndex((item) => tributePageIdAlias(keepId, item.id));
       if (aliasIdx >= 0) {
         const keptId = nextPages[aliasIdx]?.id;
-        if (keptId) pageIdRef.current = keptId;
+        if (keptId) {
+          pageIdRef.current = keptId;
+          try {
+            sessionStorage.setItem(bookLeafStorageKey, keptId);
+          } catch {
+            /* ignore storage errors */
+          }
+        }
         setPage(aliasIdx);
       } else {
         setPage((prev) => {
           const clamped = Math.max(0, Math.min(nextPages.length - 1, prev));
           const fallbackId = nextPages[clamped]?.id;
-          if (fallbackId) pageIdRef.current = fallbackId;
+          if (fallbackId) {
+            pageIdRef.current = fallbackId;
+            try {
+              sessionStorage.setItem(bookLeafStorageKey, fallbackId);
+            } catch {
+              /* ignore storage errors */
+            }
+          }
           return clamped;
         });
       }
@@ -2475,7 +2520,7 @@ function BookMemorial({
     }
     const scroller = bookScrollRef.current;
     if (scroller) scroller.scrollTop = 0;
-  }, [pageIdsKey]);
+  }, [pageIdsKey, bookLeafStorageKey]);
 
   // Keep print selection in sync with available book pages.
   // Default: include Cover (with photo) once — skip Portrait when Cover is present
@@ -2522,7 +2567,7 @@ function BookMemorial({
     );
     panels.forEach((panel) => observer.observe(panel));
     return () => observer.disconnect();
-  }, [pages]);
+  }, [pages, page]);
 
   useEffect(() => {
     return () => {
