@@ -1,19 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-
-const KALVETTU_HOSTS = new Set(["kalvettu.tamilmarabu.com"]);
-
-function requestHost(request: NextRequest) {
-  return (
-    request.headers.get("x-forwarded-host") ||
-    request.headers.get("host") ||
-    ""
-  )
-    .split(",")[0]
-    .trim()
-    .split(":")[0]
-    .toLowerCase();
-}
+import { isKalvettuHost, requestHost } from "@/lib/site-host";
 
 function isHubOnlyPath(pathname: string) {
   return (
@@ -26,7 +13,7 @@ function isHubOnlyPath(pathname: string) {
 
 export function middleware(request: NextRequest) {
   if (
-    KALVETTU_HOSTS.has(requestHost(request)) &&
+    isKalvettuHost(requestHost(request.headers)) &&
     isHubOnlyPath(request.nextUrl.pathname)
   ) {
     const url = request.nextUrl.clone();
