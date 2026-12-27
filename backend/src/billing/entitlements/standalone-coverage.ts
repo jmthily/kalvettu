@@ -24,7 +24,7 @@ function standalonePrice(product: CatalogueProduct): number {
   return product.prices.oneTime?.priceMinor ?? 0;
 }
 
-/** Extra storage, tree add-ons, assisted, and quoted physical work stay payable. */
+/** Extra storage, tree add-ons, assisted, and quoted physical work are never treated as already included. */
 export function isAlwaysPayableStandalone(product: CatalogueProduct): boolean {
   if (product.kind !== 'standalone') return false;
   if (product.quoteOnly || product.comingSoon) return false;

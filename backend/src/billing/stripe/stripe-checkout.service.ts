@@ -140,27 +140,9 @@ export class StripeCheckoutService {
         ),
       );
     } else {
-      const ent = await this.entitlements.getEffectiveEntitlements(profile);
-      const preview = this.entitlements.previewStandaloneCheckout(
-        ent,
-        productIds,
+      throw new BadRequestException(
+        'Standalone services are coming soon and cannot be purchased yet',
       );
-      if (preview.payable.length === 0) {
-        throw new BadRequestException(
-          'Those services are already included in this memorial package',
-        );
-      }
-      productIds = preview.payable.map((item) => item.productId);
-      for (const item of preview.payable) {
-        const product = this.catalogue.getProduct(item.productId);
-        if (!product || product.comingSoon || product.quoteOnly) {
-          throw new BadRequestException(
-            `Service not available: ${item.productId}`,
-          );
-        }
-        amountMinor += item.priceMinor;
-        lineItems.push(this.lineItem(item.nameEn, item.priceMinor, 'one_time'));
-      }
     }
 
     const metadata: Record<string, string> = {
@@ -178,20 +160,16 @@ export class StripeCheckoutService {
     if (user.sub) metadata.actorSub = user.sub;
 
     const session = await stripe.checkout.sessions.create({
-      mode: interval === 'annual' && input.kind !== 'standalone' ? 'subscription' : 'payment',
+      mode: interval === 'annual' ? 'subscription' : 'payment',
       customer_email: user.email,
       line_items: lineItems,
       success_url: `${this.appPublicUrl()}/dashboard/memorials/${memorialId}/billing?checkout=success`,
       cancel_url: `${this.appPublicUrl()}/dashboard/memorials/${memorialId}/billing?checkout=cancel`,
       metadata,
       payment_intent_data:
-        interval === 'annual' && input.kind !== 'standalone'
-          ? undefined
-          : { metadata },
+        interval === 'annual' ? undefined : { metadata },
       subscription_data:
-        interval === 'annual' && input.kind !== 'standalone'
-          ? { metadata }
-          : undefined,
+        interval === 'annual' ? { metadata } : undefined,
     });
 
     if (!session.url) {

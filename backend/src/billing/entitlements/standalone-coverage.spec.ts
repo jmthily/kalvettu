@@ -173,10 +173,9 @@ describe('standalone coverage', () => {
     expect(preview.blocked.map((item) => item.productId)).toEqual([
       'standalone_venue_qr',
       'standalone_death_notice',
-    ]);
-    expect(preview.payable.map((item) => item.productId)).toEqual([
       'standalone_storage_1gb',
     ]);
-    expect(preview.payableTotalMinor).toBe(999);
+    expect(preview.payable).toEqual([]);
+    expect(preview.payableTotalMinor).toBe(0);
   });
 });

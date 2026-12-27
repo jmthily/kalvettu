@@ -385,7 +385,8 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
         },
       },
       features: ['deathNotice'],
-      active: true,
+      active: false,
+      comingSoon: true,
       displayOrder: 20,
     },
     {
@@ -405,7 +406,8 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
         },
       },
       features: ['venueSignIn', 'events'],
-      active: true,
+      active: false,
+      comingSoon: true,
       displayOrder: 21,
     },
     {
@@ -425,7 +427,8 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
         },
       },
       features: ['events'],
-      active: true,
+      active: false,
+      comingSoon: true,
       displayOrder: 22,
     },
     {
@@ -451,7 +454,8 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
         mediaBatchLimit: 10,
       },
       features: ['photoGallery'],
-      active: true,
+      active: false,
+      comingSoon: true,
       displayOrder: 23,
     },
     {
@@ -475,7 +479,8 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
         tributeImages: 3,
       },
       features: ['tributeAudioVideo'],
-      active: true,
+      active: false,
+      comingSoon: true,
       displayOrder: 24,
     },
     {
@@ -499,7 +504,8 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
         'pageBackground',
         'inlineSectionImages',
       ],
-      active: true,
+      active: false,
+      comingSoon: true,
       displayOrder: 25,
     },
     {
@@ -542,7 +548,8 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
       },
       limitDelta: { storageBytes: 1 * GB },
       features: [],
-      active: true,
+      active: false,
+      comingSoon: true,
       displayOrder: 27,
     },
     {
@@ -563,7 +570,8 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
       },
       limitDelta: { storageBytes: 5 * GB },
       features: [],
-      active: true,
+      active: false,
+      comingSoon: true,
       displayOrder: 28,
     },
     {
@@ -583,7 +591,8 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
         },
       },
       features: ['day31Invitation'],
-      active: true,
+      active: false,
+      comingSoon: true,
       displayOrder: 29,
     },
     {
@@ -603,7 +612,8 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
         },
       },
       features: ['anniversaryInvitation'],
-      active: true,
+      active: false,
+      comingSoon: true,
       displayOrder: 30,
     },
     {
@@ -767,7 +777,8 @@ export const PRODUCT_CATALOGUE_V2: ProductCatalogueV2 = {
       },
       limitDelta: { familyTreeMembers: 250 },
       features: [],
-      active: true,
+      active: false,
+      comingSoon: true,
       displayOrder: 38,
     },
     {

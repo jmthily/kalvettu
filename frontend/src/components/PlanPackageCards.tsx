@@ -24,12 +24,7 @@ export function PlanPackageCards({
   onSelect,
   actions,
 }: PlanPackageCardsProps) {
-  const extraIds = [selectedId, currentId].filter(
-    (id): id is PlanId => Boolean(id) && !PUBLIC_PLAN_ORDER.includes(id as PlanId)
-  );
-  const visiblePlans = extraIds.length
-    ? [...PUBLIC_PLAN_ORDER, ...extraIds.filter((id, i) => extraIds.indexOf(id) === i)]
-    : PUBLIC_PLAN_ORDER;
+  const visiblePlans = PUBLIC_PLAN_ORDER;
 
   return (
     <div

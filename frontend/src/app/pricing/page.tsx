@@ -3,10 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Navbar, SiteFooter } from "@/components/Navbar";
-import {
-  PackageUpgradeRecommendation,
-  type PackageRecommendationPayload,
-} from "@/components/PackageUpgradeRecommendation";
 import { PlanPackageCards } from "@/components/PlanPackageCards";
 import { api } from "@/lib/api";
 import {
@@ -81,7 +77,7 @@ const copy = {
     eyebrow: "Remembrance is free forever",
     title: "Kalvettu pricing",
     subtitle:
-      "Memorial packages for long-term preservation, standalone services for what the family needs, and personalised assistance when you want professional help.",
+      "Memorial packages for long-term preservation. Standalone services and personalised assistance are coming soon.",
     ctaStart: "Start free",
     ctaSignIn: "Sign in",
     hosting: "Hosting",
@@ -107,38 +103,38 @@ const copy = {
       "Long-term preservation of memories. Starting from Free, USD 49, USD 99.",
     coverageTitle: "What each package includes",
     coverageLead:
-      "Standalone services stay available when a package does not already include them. Print-ready PDF, memorial book QR, extra storage, and assisted services remain paid add-ons. Unbuilt extras stay coming soon.",
+      "Packages include the services marked Included. Standalone services, extra storage, and personalised assistance are coming soon.",
     service: "Service",
     freePlan: "Free",
     familyPlan: "Family ($49/10 yrs)",
     kalvettuPlan: "Kalvettu ($99/10 yrs)",
     standalonesTitle: "Standalone services",
-    standalonesPurpose: "Purchase only what the family needs",
-    standalonesStart: "USD 4.99",
+    standalonesPurpose: "Individual services for what the family needs",
+    standalonesStart: "Coming soon",
     standalonesLead:
-      "Purchase only what the family needs. Starting from USD 4.99.",
+      "Individual services for what the family needs. Coming soon.",
     standalonesSub:
-      "Select individual services without upgrading your whole package. After you sign in, services already included in that memorial package cannot be purchased again. If a package covers your selection for less, we will recommend it.",
+      "These services are not available to order. Payment is only for Free, Family USD 49, or Kalvettu USD 99.",
     assistanceTitle: "Personalised assistance",
     assistancePurpose:
       "Professional help creating memorials, books and videos",
-    assistanceStart: "USD 29.99",
+    assistanceStart: "Coming soon",
     assistanceLead:
-      "Professional help creating memorials, books and videos. Starting from USD 29.99.",
+      "Professional help creating memorials, books and videos. Coming soon.",
     assistanceSub:
-      "Ask our team to create the memorial, book, or video with you. These services are being prepared and are not available to order yet.",
+      "Ask our team to create the memorial, book, or video with you. These services are not available to order.",
     fromPrice: "from",
     quotation: "Quotation",
     retention:
       "After paid hosting ends: 30-day grace, then Remembrance basics remain. Premium content stays readable for a 12-month recovery window. Automatic permanent deletion is disabled until policy approval.",
     footnote:
-      "Prices are draft USD amounts. Paid packages and add-ons are paid with Stripe Checkout in the dashboard.",
+      "Payment is only for the three memorial packages, through Stripe Checkout in the dashboard. Standalone services and personalised assistance cannot be purchased.",
   },
   ta: {
     eyebrow: "நினைவுகள் எப்போதும் இலவசம்",
     title: "கல்வெட்டு விலைகள்",
     subtitle:
-      "நீண்டகால பாதுகாப்புக்கான நினைவு தொகுப்புகள், குடும்பத்திற்கு தேவையான தனி சேவைகள், தொழில்முறை உதவி தேவைப்படும்போது தனிப்பயன் உதவி.",
+      "நீண்டகால பாதுகாப்புக்கான நினைவு தொகுப்புகள். தனி சேவைகளும் தனிப்பயன் உதவியும் விரைவில்.",
     ctaStart: "இலவசமாக தொடங்கு",
     ctaSignIn: "உள்நுழை",
     hosting: "ஹோஸ்டிங்",
@@ -164,46 +160,40 @@ const copy = {
       "நினைவுகளை நீண்டகாலம் பாதுகாத்தல். தொடக்க விலை: இலவசம், USD 49, USD 99.",
     coverageTitle: "ஒவ்வொரு தொகுப்பிலும் உள்ளவை",
     coverageLead:
-      "தொகுப்பில் இல்லாத தனி சேவைகளை தனியாக வாங்கலாம். அச்சுக்குத் தயாரான PDF, நினைவு புத்தக QR, கூடுதல் சேமிப்பு, உதவி சேவைகள் கூடுதல் கட்டணம். தயாராகாத சேவைகள் விரைவில்.",
+      "உள்ளடக்கம் எனக் குறிக்கப்பட்ட சேவைகள் தொகுப்பில் உள்ளன. தனி சேவைகள், கூடுதல் சேமிப்பு, தனிப்பயன் உதவி விரைவில்.",
     service: "சேவை",
     freePlan: "இலவசம்",
     familyPlan: "குடும்பம் ($49/10 ஆண்டு)",
     kalvettuPlan: "கல்வெட்டு ($99/10 ஆண்டு)",
     standalonesTitle: "தனி சேவைகள்",
-    standalonesPurpose: "குடும்பத்திற்கு தேவையானதை மட்டும் வாங்குதல்",
-    standalonesStart: "USD 4.99",
+    standalonesPurpose: "குடும்பத்திற்கு தேவையான தனி சேவைகள்",
+    standalonesStart: "விரைவில்",
     standalonesLead:
-      "குடும்பத்திற்கு தேவையானதை மட்டும் வாங்குதல். தொடக்க விலை USD 4.99.",
+      "குடும்பத்திற்கு தேவையான தனி சேவைகள். விரைவில்.",
     standalonesSub:
-      "முழு தொகுப்பை மேம்படுத்தாமல் தனி சேவைகளை தேர்வு செய்யலாம். உள்நுழைந்த பிறகு, அந்த நினைவின் தொகுப்பில் ஏற்கனவே உள்ள சேவைக்கு மீண்டும் கட்டணம் இல்லை. தொகுப்பு குறைந்த விலையில் அனைத்தையும் தந்தால் பரிந்துரைப்போம்.",
+      "இந்த சேவைகளை இப்போது ஆர்டர் செய்ய முடியாது. கட்டணம் இலவசம், குடும்பம் USD 49, அல்லது கல்வெட்டு USD 99 தொகுப்புகளுக்கு மட்டும்.",
     assistanceTitle: "தனிப்பயன் உதவி",
     assistancePurpose:
       "நினைவுகள், புத்தகங்கள் மற்றும் காணொளிகளை உருவாக்க தொழில்முறை உதவி",
-    assistanceStart: "USD 29.99",
+    assistanceStart: "விரைவில்",
     assistanceLead:
-      "நினைவுகள், புத்தகங்கள் மற்றும் காணொளிகளை உருவாக்க தொழில்முறை உதவி. தொடக்க விலை USD 29.99.",
+      "நினைவுகள், புத்தகங்கள் மற்றும் காணொளிகளை உருவாக்க தொழில்முறை உதவி. விரைவில்.",
     assistanceSub:
-      "நினைவு, புத்தகம் அல்லது காணொளியை எங்களுடன் உருவாக்க எங்கள் குழுவை கேளுங்கள். இந்த சேவைகள் தயாராகின்றன; இப்போது ஆர்டர் செய்ய முடியாது.",
+      "நினைவு, புத்தகம் அல்லது காணொளியை எங்களுடன் உருவாக்க எங்கள் குழுவை கேளுங்கள். இந்த சேவைகளை இப்போது ஆர்டர் செய்ய முடியாது.",
     fromPrice: "முதல்",
     quotation: "விலைப்புள்ளி",
     retention:
       "கட்டண காலம் முடிந்த பிறகு: 30 நாள் கருணை காலம்; நினைவுகள் அடிப்படை நீடிக்கும். தானியங்கி நிரந்தர நீக்கம் அனுமதி இல்லாமல் இயங்காது.",
     footnote:
-      "விலைகள் வரைவு USD. கட்டணத் தொகுப்புகளும் கூடுதல் சேவைகளும் டாஷ்போர்டில் Stripe மூலம் செலுத்தப்படும்.",
+      "கட்டணம் மூன்று நினைவு தொகுப்புகளுக்கு மட்டும், டாஷ்போர்டில் Stripe மூலம். தனி சேவைகளையும் தனிப்பயன் உதவியையும் வாங்க முடியாது.",
   },
 };
 
 export default function PricingPage() {
   const [lang, setLang] = useState<Lang>("en");
-  const interval = "one_time" as const;
   const [standalones, setStandalones] = useState<StandaloneProduct[]>([]);
   const [assistance, setAssistance] =
     useState<StandaloneProduct[]>(FALLBACK_ASSISTANCE);
-  const [selectedStandaloneIds, setSelectedStandaloneIds] = useState<string[]>(
-    []
-  );
-  const [recommendation, setRecommendation] =
-    useState<PackageRecommendationPayload | null>(null);
 
   useEffect(() => {
     api.billing
@@ -225,37 +215,6 @@ export default function PricingPage() {
   }, []);
 
   const t = copy[lang];
-
-  useEffect(() => {
-    if (selectedStandaloneIds.length === 0) {
-      setRecommendation(null);
-      return;
-    }
-    let cancelled = false;
-    api.billing
-      .recommendPackage({
-        productIds: selectedStandaloneIds,
-        billingInterval: interval,
-      })
-      .then((result) => {
-        if (!cancelled) setRecommendation(result);
-      })
-      .catch(() => {
-        if (!cancelled) setRecommendation(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedStandaloneIds, interval]);
-
-  function toggleStandalone(productId: string, enabled: boolean) {
-    if (!enabled) return;
-    setSelectedStandaloneIds((prev) =>
-      prev.includes(productId)
-        ? prev.filter((id) => id !== productId)
-        : [...prev, productId]
-    );
-  }
 
   return (
     <>
@@ -434,58 +393,26 @@ export default function PricingPage() {
                 {t.standalonesSub}
               </p>
               <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {standalones.map((s) => {
-                  const selectable = Boolean(s.active) && !s.comingSoon;
-                  const checked = selectedStandaloneIds.includes(s.productId);
-                  return (
-                    <li key={s.productId}>
-                      <label
-                        className={`flex h-full cursor-pointer flex-col rounded-xl border px-4 py-3 ${
-                          checked
-                            ? "border-maroon-500 bg-maroon-50/70 ring-1 ring-maroon-500/20"
-                            : "border-stone-200 bg-white"
-                        } ${selectable ? "" : "cursor-not-allowed opacity-70"}`}
-                      >
-                        <span className="flex items-start gap-2">
-                          <input
-                            type="checkbox"
-                            className="mt-1"
-                            checked={checked}
-                            disabled={!selectable}
-                            onChange={() =>
-                              toggleStandalone(s.productId, selectable)
-                            }
-                          />
-                          <span className="font-medium text-maroon-900">
-                            {lang === "ta" ? s.nameTa : s.nameEn}
-                            {s.comingSoon ? (
-                              <span className="ml-2 text-xs font-normal text-stone-500">
-                                ({t.comingSoon})
-                              </span>
-                            ) : null}
-                          </span>
-                        </span>
-                        <span className="mt-1 pl-6 text-xs text-stone-500">
-                          {lang === "ta" ? s.descriptionTa : s.descriptionEn}
-                        </span>
-                        <span className="mt-2 pl-6 text-sm text-stone-800">
-                          {formatStandalonePrice(
-                            s,
-                            lang,
-                            t.fromPrice,
-                            t.quotation
-                          )}
-                        </span>
-                      </label>
-                    </li>
-                  );
-                })}
+                {standalones.map((s) => (
+                  <li
+                    key={s.productId}
+                    className="rounded-xl border border-stone-200 bg-white px-4 py-3"
+                  >
+                    <p className="font-medium text-maroon-900">
+                      {lang === "ta" ? s.nameTa : s.nameEn}
+                      <span className="ml-2 text-xs font-normal text-stone-500">
+                        ({t.comingSoon})
+                      </span>
+                    </p>
+                    <p className="mt-1 text-xs text-stone-500">
+                      {lang === "ta" ? s.descriptionTa : s.descriptionEn}
+                    </p>
+                    <p className="mt-2 text-sm text-stone-500">
+                      {formatStandalonePrice(s, lang, t.fromPrice, t.quotation)}
+                    </p>
+                  </li>
+                ))}
               </ul>
-              <PackageUpgradeRecommendation
-                result={recommendation}
-                lang={lang}
-                chooseHref="/login"
-              />
             </div>
           )}
 

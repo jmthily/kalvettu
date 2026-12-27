@@ -93,14 +93,14 @@ Memorial still has convenience fields: `plan`, `planStatus`, `paymentMethod`, `e
 | Care gestures | ✅ | — |
 | Basic family tree (≤10) | ✅ | Larger / nested paid |
 | Data export (personal) | ✅ | — |
-| Photo gallery | ❌ | Family+ or standalone gallery |
-| Audio / video tributes | ❌ | Family+ or standalone AV storage |
-| Events / RSVP / WhatsApp | ❌ | Family+ or per-event standalone |
-| Venue QR | ❌ | Included Family+; else per-event standalone |
-| Kalvettu book designer | ❌ | Kalvettu+ or standalone book designer |
+| Photo gallery | ❌ | Family+; standalone gallery coming soon |
+| Audio / video tributes | ❌ | Family+; standalone AV storage coming soon |
+| Events / RSVP / WhatsApp | ❌ | Family+; per-event standalone coming soon |
+| Venue QR | ❌ | Included Family+; per-event standalone coming soon |
+| Kalvettu book designer | ❌ | Kalvettu+; standalone book designer coming soon |
 | Print-ready PDF / memorial book QR | ❌ | Included on Kalvettu; paid add-ons coming soon |
 | Basic death notice | ✅ | Every package |
-| Premium death notice | ❌ | Family+ or standalone |
+| Premium death notice | ❌ | Family+; standalone coming soon |
 | Funeral livestream / videos | ❌ | Kalvettu+ |
 | Multi-admin | ❌ | Family+ |
 | Multiple memorials / shared storage | ❌ | Legacy (flagged) |
@@ -195,7 +195,7 @@ See [operational-cost-model.md](./operational-cost-model.md). Free forever + lon
 | Free family tree | 20 | **10** |
 | Family price | A$49 one-time / 10 yr | **USD 49 one-time / 10 yr** |
 | Kalvettu price | A$99 / 15 yr | **USD 99 one-time / 10 yr** |
-| Public packages | Free + Family + Kalvettu + Legacy | **Free, USD 49, USD 99, plus add-ons** |
+| Public packages | Free + Family + Kalvettu + Legacy | **Free, USD 49, USD 99. Standalones coming soon** |
 | Billing models | One-time fixed only | **Annual + one-time + standalones + …** |
 | Entitlements | Single plan snapshot | **Compose many active purchases** |
 | Media gallery | Soft UI gate | **Paid; Free excluded** |

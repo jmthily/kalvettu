@@ -111,13 +111,13 @@ Edit Memorial saves profile fields and the public-page section order / expand-co
 
 - Public packages: Remembrance free, Family USD 49 / 10 years, Kalvettu USD 99 / 10 years.
 - Public `/pricing` and memorial Billing show the same package cards: bilingual names, taglines, one-time prices, hosting notes, and the first four highlights with checkmarks. Kalvettu is Recommended. Only one package is selected at a time; the saved package keeps a Current badge. Plan choice and Stripe Checkout live on Billing. Edit Memorial does not include Plan & billing.
-- Public pricing is grouped as Memorial packages (from free / USD 49 / USD 99), Standalone services (from USD 4.99), and Personalised assistance (from USD 29.99). Assistance stays coming soon until staffed.
-- Public `/pricing` shows Memorial packages first, then What each package includes and the category table, then Standalone services, then Personalised assistance. Coverage includes basic death notice (included on every package), premium death notice, venue QR, event RSVP, photo gallery, audio/video tributes, book designer, print-ready PDF, memorial book QR, extra storage, and assisted services. Kalvettu book designer is a one-time USD 49.99 add-on.
-- Remembrance includes a basic death notice. Premium death notice (newspaper name, photos, PDF) is USD 9.99 on Remembrance and included on Family and Kalvettu. Edit Memorial may save `bookSectionOrder` and Edit Memorial `bookConfig` keys without the Kalvettu designer. Designer `bookConfig` keys still need `kalvettuBook`.
-- Community standalone services include 31st-day and annual remembrance invitations at USD 4.99. Unbuilt extras and physical print/plaque stay coming soon; physical Kalvettu book printing is quotation-only until partners are live. Print-ready PDF and Memorial book QR stay coming soon for purchase; Kalvettu includes both.
-- Owners add Family from **Billing**. Paid packages and add-ons are paid only with Stripe Checkout. Bank transfer, PayID, BSB, account numbers, and manual card payment are not shown. Features unlock after the Stripe webhook confirms payment.
-- Standalone services on Billing show whether the package currently chosen on Billing includes each add-on (included, not included, or already purchased). Checkout must skip any service already included in the saved memorial package or already purchased. Extra storage add-ons remain payable.
-- When selected standalones cost the same or more than a covering package, recommend that package. Family includes the premium death notice, so a USD 49.95 basket of death notice + venue QR + RSVP + gallery + AV tributes recommends Family at USD 49.
+- Public pricing is grouped as Memorial packages (Free / USD 49 / USD 99), Standalone services, and Personalised assistance. Every standalone service and every personalised assistance service is coming soon and cannot be purchased. Pricing and Billing accept payment only for the three packages.
+- Public `/pricing` shows Memorial packages first, then What each package includes and the category table, then Standalone services, then Personalised assistance. Coverage includes basic death notice (included on every package), premium death notice, venue QR, event RSVP, photo gallery, audio/video tributes, book designer, print-ready PDF, memorial book QR, extra storage, and assisted services.
+- Remembrance includes a basic death notice. Premium death notice (newspaper name, photos, PDF) is included on Family and Kalvettu. The standalone premium death notice is coming soon. Edit Memorial may save `bookSectionOrder` and Edit Memorial `bookConfig` keys without the Kalvettu designer. Designer `bookConfig` keys still need `kalvettuBook`.
+- Community standalone services, extra storage, print/plaque, and personalised assistance stay coming soon. Kalvettu still includes print-ready PDF and memorial book QR.
+- Owners add Family from **Billing**. Paid packages are paid only with Stripe Checkout. Bank transfer, PayID, BSB, account numbers, and manual card payment are not shown. Features unlock after the Stripe webhook confirms payment.
+- Standalone services on Billing show whether the selected package includes each service. They have no payment control. Checkout rejects every standalone and assistance product.
+- Package cards on public pricing and Billing show only Remembrance free, Family USD 49, and Kalvettu USD 99.
 
 ---
 
@@ -364,7 +364,7 @@ Same as voice; MIME `video/webm` or `video/mp4` must attach without photo error.
 
 ## 12. Billing & entitlements
 
-**Source of truth:** [`docs/billing/README.md`](./billing/README.md) (public offer: Free, Family USD 49 / 10 years, Kalvettu USD 99 / 10 years, plus add-ons).  
+**Source of truth:** [`docs/billing/README.md`](./billing/README.md) (public offer: Free, Family USD 49 / 10 years, Kalvettu USD 99 / 10 years. Standalone services and personalised assistance are coming soon).  
 Prior AUD one-time catalogue/UI in the repo is **provisional scaffolding** — rewrite only after the billing plan is approved.
 
 Hard rules:
@@ -373,7 +373,7 @@ Hard rules:
 - Stripe confirms payment; Kalvettu entitlement **composer** grants features (multi-purchase; not a single plan field alone)
 - Backend asserts are authoritative; frontend gates are UX only
 - Do **not** enable automatic permanent media deletion without explicit approval
-- Catalogue **v2** public packages are Free, Family USD 49 / 10 years, and Kalvettu USD 99 / 10 years, plus standalones
+- Catalogue **v2** public packages are Free, Family USD 49 / 10 years, and Kalvettu USD 99 / 10 years. Standalone services and personalised assistance are coming soon
 - Stripe Checkout is the only payment path. Production webhook URL: `https://4fpkpswfrk.ap-southeast-2.awsapprunner.com/api/billing/webhook`. If `api.tamilmarabu.com` is attached later, use `https://api.tamilmarabu.com/api/billing/webhook`. Local Stripe CLI forwards to `http://localhost:3021/api/billing/webhook`.
 - Preserve `bookConfig` merge when updating billing fields on profiles
 - Legacy is not a public package

@@ -11,14 +11,14 @@ All amounts below are **proposed launch prices** until product approval.
 | Category | Purpose | Starting price |
 |----------|---------|----------------|
 | Memorial packages | Long-term preservation of memories | Free, $49, $99 |
-| Standalone services | Purchase only what the family needs | $4.99 |
-| Personalised assistance | Professional help creating memorials, books and videos | $29.99 |
+| Standalone services | Individual services for what the family needs | Coming soon |
+| Personalised assistance | Professional help creating memorials, books and videos | Coming soon |
 
-Personalised assistance is listed on the pricing page and stays coming soon until the service is staffed.
+Standalone services and personalised assistance are listed on the pricing page and stay coming soon. They cannot be purchased.
 
 ## Packages
 
-Public sale is **three packages plus add-ons**:
+Public sale is **three packages**:
 
 | Package | Price (USD) | Hosting |
 |---------|------------:|---------|
@@ -45,22 +45,24 @@ Legacy is not sold. Existing annual memorials keep their stored billing interval
 
 `FREE_FOREVER` · `ANNUAL_SUBSCRIPTION` · `ONE_TIME_FIXED_TERM` · `ONE_TIME_SERVICE` · `PER_EVENT` · `STORAGE_ADDON` · `HOSTING_EXTENSION` · `PHYSICAL_PRODUCT` · `COMPLIMENTARY`
 
-## Standalone services (proposed)
+## Standalone services (coming soon)
+
+Every standalone service and personalised assistance item is coming soon and cannot be purchased. Draft prices stay in the catalogue for later.
 
 | Service | USD | Validity |
 |---------|----:|----------|
 | Basic death notice | Included | Every package |
-| Premium death notice | 9.99 | One announcement, 90 days |
-| Venue QR attendance | 9.99 | One event |
-| Event invitation & RSVP | 4.99 | One event |
-| Photo gallery 500 MB | 9.99 | 1 year |
-| Audio/video tribute storage 500 MB | 14.99 | 1 year |
-| Kalvettu book designer | 49.99 | One-time |
-| Additional 1 GB storage | 9.99 | 1 year |
-| Additional 5 GB storage | 29.99 | 1 year |
-| 31st-day remembrance invitation | 4.99 | One event |
-| Annual remembrance invitation | 4.99 | One event |
-| Additional 250 family tree members | 9.99 | 10 years |
+| Premium death notice | 9.99 | One announcement, 90 days, coming soon |
+| Venue QR attendance | 9.99 | One event, coming soon |
+| Event invitation & RSVP | 4.99 | One event, coming soon |
+| Photo gallery 500 MB | 9.99 | 1 year, coming soon |
+| Audio/video tribute storage 500 MB | 14.99 | 1 year, coming soon |
+| Kalvettu book designer | 49.99 | One-time, coming soon |
+| Additional 1 GB storage | 9.99 | 1 year, coming soon |
+| Additional 5 GB storage | 29.99 | 1 year, coming soon |
+| 31st-day remembrance invitation | 4.99 | One event, coming soon |
+| Annual remembrance invitation | 4.99 | One event, coming soon |
+| Additional 250 family tree members | 9.99 | 10 years, coming soon |
 | Voice-enabled death notice upgrade | 4.99 | 90 days, coming soon |
 | Bilingual death notice – Tamil and English | 4.99 | 90 days, coming soon |
 | Memorial QR code with downloadable poster | 9.99 | One-time, coming soon |
@@ -75,12 +77,8 @@ Legacy is not sold. Existing annual memorials keep their stored billing interval
 
 31st-day remembrance invitations, annual remembrance invitations, and traditional Tamil Kalvettu printing are listed because they match the community this product serves.
 
-Enable only when implemented and operational.  
-If an active package already includes the feature, **do not charge** for the standalone.
-
-When a customer selects several standalone services, recommend a package if it **covers every selected service** and costs **the same or less** than the standalone total. Prefer the lowest-priced covering package and billing interval. Do not recommend a package that misses a selected feature. Show the standalone total beside the package price, extras, and savings.
-
-Example: Premium death notice + Venue QR + Event RSVP + Photo gallery + Audio/video tributes totals USD 49.95. Family at USD 49 covers that selection and is the better-value recommendation.
+Keep every standalone inactive until it is ready to sell.  
+If a package already includes the feature, the coverage table shows Included.
 
 ## Upgrades
 

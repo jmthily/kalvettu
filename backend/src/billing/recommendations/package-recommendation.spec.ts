@@ -15,34 +15,31 @@ const USER_EXAMPLE_IDS = [
 ];
 
 describe('recommendPackageForStandalones', () => {
-  it('does not recommend a package for a single cheap standalone', () => {
+  it('ignores coming-soon standalones and does not recommend a package', () => {
     const result = recommendPackageForStandalones(catalogue, [
       'standalone_event_rsvp',
     ]);
-    expect(result.standaloneTotalMinor).toBe(499);
+    expect(result.ignoredProductIds).toEqual(['standalone_event_rsvp']);
+    expect(result.standaloneTotalMinor).toBe(0);
     expect(result.recommendation).toBeNull();
   });
 
-  it('does not recommend Family when the 10-year package costs more than the selection', () => {
+  it('ignores a coming-soon basket that would otherwise cost less than Family', () => {
     const result = recommendPackageForStandalones(catalogue, [
       'standalone_venue_qr',
       'standalone_event_rsvp',
       'standalone_gallery_500mb',
       'standalone_av_storage_500mb',
     ]);
-    expect(result.standaloneTotalMinor).toBe(3996);
+    expect(result.standaloneTotalMinor).toBe(0);
     expect(result.recommendation).toBeNull();
   });
 
-  it('recommends Family when the example basket costs more than USD 49', () => {
+  it('does not recommend Family from the coming-soon example basket', () => {
     const result = recommendPackageForStandalones(catalogue, USER_EXAMPLE_IDS);
-    expect(result.standaloneTotalMinor).toBe(4995);
-    expect(result.recommendation?.packageId).toBe('family');
-    expect(result.recommendation?.priceMinor).toBe(4900);
-    expect(result.recommendation?.savingsMinor).toBe(95);
-    expect(result.recommendation?.extras.familyTreeMembers).toBe(250);
-    expect(result.recommendation?.extras.extraAdmins).toBe(3);
-    expect(result.recommendation?.hostingYears).toBe(10);
+    expect(result.ignoredProductIds).toEqual(USER_EXAMPLE_IDS);
+    expect(result.standaloneTotalMinor).toBe(0);
+    expect(result.recommendation).toBeNull();
   });
 
   it('lets Family cover a 31st-day invitation because events are included', () => {
@@ -61,7 +58,7 @@ describe('recommendPackageForStandalones', () => {
     expect(packageCoversStandalone(family, death)).toBe(true);
   });
 
-  it('recommends Kalvettu one-time when covering standalones cost more than USD 99', () => {
+  it('does not recommend Kalvettu from coming-soon standalones', () => {
     const result = recommendPackageForStandalones(catalogue, [
       'standalone_book_designer',
       'standalone_storage_1gb',
@@ -71,21 +68,19 @@ describe('recommendPackageForStandalones', () => {
       'standalone_gallery_500mb',
       'standalone_av_storage_500mb',
     ]);
-    expect(result.standaloneTotalMinor).toBe(10993);
-    expect(result.recommendation?.packageId).toBe('kalvettu');
-    expect(result.recommendation?.billingInterval).toBe('one_time');
-    expect(result.recommendation?.priceMinor).toBe(9900);
-  });
-
-  it('does not recommend Kalvettu annual for a book designer that costs less alone', () => {
-    const result = recommendPackageForStandalones(catalogue, [
-      'standalone_book_designer',
-    ]);
-    expect(result.standaloneTotalMinor).toBe(4999);
+    expect(result.standaloneTotalMinor).toBe(0);
     expect(result.recommendation).toBeNull();
   });
 
-  it('does not recommend Family for 5 GB extra storage it cannot cover', () => {
+  it('does not recommend a package for a coming-soon book designer', () => {
+    const result = recommendPackageForStandalones(catalogue, [
+      'standalone_book_designer',
+    ]);
+    expect(result.standaloneTotalMinor).toBe(0);
+    expect(result.recommendation).toBeNull();
+  });
+
+  it('does not recommend Family for coming-soon extra storage', () => {
     const result = recommendPackageForStandalones(catalogue, [
       'standalone_storage_5gb',
       'standalone_gallery_500mb',
@@ -93,7 +88,7 @@ describe('recommendPackageForStandalones', () => {
     expect(result.recommendation).toBeNull();
   });
 
-  it('skips standalones the memorial already owns', () => {
+  it('ignores coming-soon standalones even when the memorial already owns the features', () => {
     const result = recommendPackageForStandalones(
       catalogue,
       ['standalone_gallery_500mb', 'standalone_book_designer'],
@@ -109,8 +104,11 @@ describe('recommendPackageForStandalones', () => {
         ownedLimits: { storageBytes: 1024 * 1024 * 1024, galleryPhotos: 200 },
       },
     );
-    expect(result.alreadyCoveredProductIds).toContain('standalone_gallery_500mb');
-    expect(result.standaloneTotalMinor).toBe(4999);
+    expect(result.ignoredProductIds).toEqual([
+      'standalone_gallery_500mb',
+      'standalone_book_designer',
+    ]);
+    expect(result.standaloneTotalMinor).toBe(0);
     expect(result.recommendation).toBeNull();
   });
 });

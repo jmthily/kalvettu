@@ -168,22 +168,15 @@ export function previewStandaloneForPackage(options: {
   quoteOnly?: boolean;
 }): StandaloneCoveragePreview {
   const features = standaloneFeaturesFor(options.productId, options.features);
-  const alwaysPayable = isAlwaysPayableStandalone(features);
+  const extraStorage = isAlwaysPayableStandalone(features);
   const includedInSelectedPackage =
-    !alwaysPayable &&
+    !extraStorage &&
     featuresSatisfyStandalone(features, options.selectedPackageFeatures);
-  const alreadyPurchased = Boolean(options.alreadyPurchased) && !alwaysPayable;
-  const comingSoon = Boolean(options.comingSoon);
-  const payable =
-    options.active &&
-    !comingSoon &&
-    !includedInSelectedPackage &&
-    !alreadyPurchased;
-
+  const alreadyPurchased = Boolean(options.alreadyPurchased) && !extraStorage;
   return {
     includedInSelectedPackage,
     alreadyPurchased,
-    payable: options.quoteOnly ? false : payable,
+    payable: false,
   };
 }
 
