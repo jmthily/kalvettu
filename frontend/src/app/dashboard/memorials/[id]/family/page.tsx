@@ -35,6 +35,7 @@ import { FamilyTransferPanel } from "@/components/dashboard/family/FamilyTransfe
 import { FamilyTreePanel } from "@/components/dashboard/family/FamilyTreePanel";
 import { FamilyPersonForm } from "@/components/dashboard/family/FamilyPersonForm";
 import { FamilyGroupedLists } from "@/components/dashboard/family/FamilyGroupedLists";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
 function sortInGroup(members: FamilyMember[]): FamilyMember[] {
   return [...members].sort((a, b) => {
@@ -410,7 +411,7 @@ export default function MemorialFamilyPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
+    <DashboardShell>
       <Link
         href="/dashboard/memorials"
         className="text-sm text-maroon-700 underline"
@@ -562,6 +563,6 @@ export default function MemorialFamilyPage() {
           </Link>
         </p>
       )}
-    </div>
+    </DashboardShell>
   );
 }

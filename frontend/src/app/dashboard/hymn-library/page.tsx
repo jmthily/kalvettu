@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
 import type { HymnLibraryItem } from "@/lib/hymn-library";
 import { HYMN_LIBRARY_CATEGORY_OPTIONS } from "@/lib/hymn-library";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
 /** Curator inbox for shared Thevaram / thothirappadalkal proposals. */
 export default function HymnLibraryReviewPage() {
@@ -77,7 +78,7 @@ export default function HymnLibraryReviewPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl p-4 sm:p-6">
+    <DashboardShell>
       <Link
         href="/dashboard/memorials"
         className="text-sm text-maroon-700 underline"
@@ -199,6 +200,6 @@ export default function HymnLibraryReviewPage() {
           </ul>
         )}
       </section>
-    </div>
+    </DashboardShell>
   );
 }

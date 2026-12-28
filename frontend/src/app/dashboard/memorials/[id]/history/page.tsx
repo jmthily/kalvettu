@@ -8,6 +8,7 @@ import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { PlanFeatureGate } from "@/components/PlanFeatureGate";
 import type { HistoryEntry, Memorial } from "@/lib/types";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
 const ACTION_LABEL: Record<HistoryEntry["action"], string> = {
   create: "Created",
@@ -38,7 +39,7 @@ export default function MemorialHistoryPage() {
   }, [id]);
 
   return (
-    <div className="mx-auto max-w-3xl p-4 sm:p-6 lg:p-8">
+    <DashboardShell>
       <Link
         href="/dashboard/memorials"
         className="text-sm text-maroon-700 underline"
@@ -99,6 +100,6 @@ export default function MemorialHistoryPage() {
         ))}
       </ol>
       </PlanFeatureGate>
-    </div>
+    </DashboardShell>
   );
 }

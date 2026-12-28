@@ -23,6 +23,7 @@ import {
 import { EventForm } from "@/components/dashboard/events/EventForm";
 import { EventList } from "@/components/dashboard/events/EventList";
 import { EventQrModal } from "@/components/dashboard/events/EventQrModal";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
 function splitNames(input: string): string[] {
   return input
@@ -419,7 +420,7 @@ export default function MemorialEventsPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
+    <DashboardShell>
       <div className="mb-6">
         <Link href="/dashboard/memorials" className="text-sm text-maroon-700 underline">
           ← Back to memorials
@@ -508,6 +509,6 @@ export default function MemorialEventsPage() {
         />
       )}
       </PlanFeatureGate>
-    </div>
+    </DashboardShell>
   );
 }

@@ -5,26 +5,20 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
-import { uploadBiographyImage } from "@/lib/biography-upload";
-import { BiographyBody } from "@/components/BiographyBody";
-import { RichTextEditor } from "@/components/RichTextEditor";
+import { BiographyEditorPanel } from "@/components/BiographyEditorPanel";
 import { SiteFooter, SiteHeader } from "@/components/home/HomeChrome";
-import {
-  combinedBiographyHtml,
-  MAX_BIOGRAPHY_IMAGES,
-} from "@/lib/tribute-html";
+import { useBiographyEditor } from "@/hooks/useBiographyEditor";
+import { combinedBiographyHtml } from "@/lib/tribute-html";
 import { formatLifeDates } from "@/lib/utils";
 import type { Memorial } from "@/lib/types";
 
 export default function BiographyPage() {
   const { slug } = useParams<{ slug: string }>();
   const [memorial, setMemorial] = useState<Memorial | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [canEdit, setCanEdit] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [biographyHtml, setBiographyHtml] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const editor = useBiographyEditor(memorial, setMemorial);
+  const { setBiographyHtml } = editor;
 
   useEffect(() => {
     api.memorials
@@ -40,37 +34,10 @@ export default function BiographyPage() {
           setCanEdit(false);
         }
       })
-      .catch(() => setError("Biography not found."));
-  }, [slug]);
+      .catch(() => setLoadError("Biography not found."));
+  }, [slug, setBiographyHtml]);
 
-  const biography = combinedBiographyHtml(
-    memorial?.biography,
-    memorial?.lifeHistory
-  );
-  const hasBiography = Boolean(biography.trim());
-
-  async function handleSave() {
-    if (!memorial) return;
-    setSaving(true);
-    setError(null);
-    setSaveMessage(null);
-    try {
-      const updated = await api.memorials.update(memorial.memorialId, {
-        biography: biographyHtml,
-        lifeHistory: "",
-      });
-      setMemorial(updated);
-      setBiographyHtml(
-        combinedBiographyHtml(updated.biography, updated.lifeHistory)
-      );
-      setEditing(false);
-      setSaveMessage("Biography saved.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save biography");
-    } finally {
-      setSaving(false);
-    }
-  }
+  const error = editor.error ?? loadError;
 
   return (
     <div className="flex min-h-screen flex-col bg-cream-50">
@@ -80,7 +47,7 @@ export default function BiographyPage() {
         <SiteHeader />
       )}
 
-      <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+      <div className="w-full flex-1 px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href={`/memorial/${slug}`}
@@ -88,7 +55,7 @@ export default function BiographyPage() {
           >
             ← Back to memorial
           </Link>
-          {canEdit && !editing && (
+          {canEdit && !editor.editing && (
             <div className="flex flex-wrap gap-2">
               <Link
                 href={`/dashboard/memorials/${memorial?.memorialId}/biography`}
@@ -98,22 +65,18 @@ export default function BiographyPage() {
               </Link>
               <button
                 type="button"
-                onClick={() => {
-                  setEditing(true);
-                  setSaveMessage(null);
-                  setError(null);
-                }}
+                onClick={editor.startEdit}
                 className="rounded-lg bg-maroon-700 px-4 py-2 text-sm font-medium text-white hover:bg-maroon-800"
               >
-                {hasBiography ? "Edit biography" : "+ Add biography"}
+                {editor.hasBiography ? "Edit biography" : "+ Add biography"}
               </button>
             </div>
           )}
         </div>
 
         {error && <p className="mt-6 text-sm text-red-600">{error}</p>}
-        {saveMessage && (
-          <p className="mt-4 text-sm text-emerald-800">{saveMessage}</p>
+        {editor.saveMessage && (
+          <p className="mt-4 text-sm text-emerald-800">{editor.saveMessage}</p>
         )}
 
         {!memorial && !error ? (
@@ -146,68 +109,19 @@ export default function BiographyPage() {
               </p>
             </div>
 
-            {editing ? (
-              <form
-                className="mt-6 space-y-6"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void handleSave();
-                }}
-              >
-                <p className="text-sm text-stone-600">
-                  Write the biography the same way as a tribute: select text to
-                  change font, size, or colour, upload images, and type in Tamil.
-                  These formatting tools are shared with tribute and other
-                  memorial edits.
-                </p>
-                <RichTextEditor
-                  key={`bio-${memorial.updatedAt}-${editing}`}
-                  memorialId={memorial.memorialId}
-                  label="Biography"
-                  placeholder="Write the biography. Use fonts, colour, images, and Tamil typing."
-                  initialHtml={biographyHtml}
-                  onChange={setBiographyHtml}
-                  allowAv={false}
-                  maxImages={MAX_BIOGRAPHY_IMAGES}
-                  uploadImage={(file) =>
-                    uploadBiographyImage(memorial.memorialId, file)
-                  }
-                />
-                <div className="flex flex-col-reverse gap-2 sm:flex-row">
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="w-full rounded-lg bg-maroon-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-maroon-800 disabled:opacity-50 sm:w-auto sm:py-2"
-                  >
-                    {saving
-                      ? "Saving…"
-                      : hasBiography
-                        ? "Save changes"
-                        : "Add biography"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setBiographyHtml(
-                        combinedBiographyHtml(
-                          memorial.biography,
-                          memorial.lifeHistory
-                        )
-                      );
-                      setEditing(false);
-                      setError(null);
-                    }}
-                    className="w-full rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-sm text-stone-700 hover:bg-stone-50 sm:w-auto sm:py-2"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="mt-6">
-                <BiographyBody content={biography} />
-              </div>
-            )}
+            <BiographyEditorPanel
+              memorialId={memorial.memorialId}
+              editorKey={`bio-${memorial.updatedAt}-${editor.editing}`}
+              biography={editor.biography}
+              biographyHtml={editor.biographyHtml}
+              setBiographyHtml={editor.setBiographyHtml}
+              editing={editor.editing}
+              saving={editor.saving}
+              hasBiography={editor.hasBiography}
+              helpText="Write the biography the same way as a tribute: select text to change font, size, or colour, upload images, and type in Tamil. These formatting tools are shared with tribute and other memorial edits."
+              onSave={() => void editor.handleSave()}
+              onCancel={editor.cancelEdit}
+            />
 
             <div className="mt-8 flex flex-wrap justify-center gap-3 border-t border-stone-100 pt-5">
               <Link

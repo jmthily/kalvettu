@@ -14,6 +14,7 @@ import {
   type PaymentMethod,
   type PlanId,
 } from "@/lib/plans";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
 export default function NewMemorialPage() {
   const router = useRouter();
@@ -94,7 +95,7 @@ export default function NewMemorialPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl p-4 sm:p-6">
+    <DashboardShell>
       <MemorialAdminTabs active="edit" placeholder />
       <SectionTitle
         title="Create a Memorial"
@@ -108,7 +109,7 @@ export default function NewMemorialPage() {
       {step === "details" ? (
         <form
           onSubmit={(e) => void handleDetails(e)}
-          className="mx-auto max-w-lg space-y-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6"
+          className="space-y-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:p-6"
         >
           <FormInput label="Full name" name="full_name" required />
           <FormInput label="Tamil name" name="tamil_name" />
@@ -191,6 +192,6 @@ export default function NewMemorialPage() {
           </div>
         </div>
       )}
-    </div>
+    </DashboardShell>
   );
 }

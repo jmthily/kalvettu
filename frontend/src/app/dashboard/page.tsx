@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { clearAuth } from "@/lib/auth";
 import { SectionTitle } from "@/components/SectionTitle";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -14,7 +15,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
+    <DashboardShell>
       <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
         <SectionTitle
           title="Dashboard"
@@ -44,6 +45,6 @@ export default function DashboardPage() {
           <p className="mt-2 text-sm text-stone-600">Start a new Kalvettu page</p>
         </Link>
       </div>
-    </div>
+    </DashboardShell>
   );
 }

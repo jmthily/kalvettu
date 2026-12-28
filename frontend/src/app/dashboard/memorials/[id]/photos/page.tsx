@@ -13,6 +13,7 @@ import { MediaAccessAdmin } from "@/components/MediaAccessAdmin";
 import { fileExtension, sha256Hex } from "@/lib/file-hash";
 import { isBookCoverPhoto } from "@/lib/book-cover";
 import type { MediaItem, Memorial } from "@/lib/types";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
 type UploadKind = "photo" | "video" | "audio";
 
@@ -190,7 +191,7 @@ export default function MemorialPhotosPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
+    <DashboardShell>
       <div className="mb-6">
         <Link href="/dashboard/memorials" className="text-sm text-maroon-700 underline">
           ← Back to memorials
@@ -318,7 +319,7 @@ export default function MemorialPhotosPage() {
         )}
       </section>
       </PlanFeatureGate>
-    </div>
+    </DashboardShell>
   );
 }
 

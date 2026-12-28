@@ -13,6 +13,7 @@ import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { mergeTributeHtml, splitTributeAv } from "@/lib/tribute-html";
 import { getPlan, planHasFeature } from "@/lib/plans";
 import type { Memorial, Tribute } from "@/lib/types";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
 function sortTributes(tributes: Tribute[]): Tribute[] {
   return [...tributes].sort((a, b) => {
@@ -255,7 +256,7 @@ export default function MemorialTributesPage() {
   const pending = sortTributes(tributes.filter((t) => !t.approved));
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
+    <DashboardShell>
       <div className="mb-6">
         <Link
           href="/dashboard/memorials"
@@ -524,6 +525,6 @@ export default function MemorialTributesPage() {
           )}
         </div>
       )}
-    </div>
+    </DashboardShell>
   );
 }

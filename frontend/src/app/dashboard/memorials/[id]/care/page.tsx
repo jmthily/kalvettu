@@ -8,6 +8,7 @@ import { SectionTitle } from "@/components/SectionTitle";
 import { formatDate } from "@/lib/utils";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import type { CareGesture, Memorial } from "@/lib/types";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
 const CARE_GESTURE_LABEL: Record<CareGesture["gesture"], string> = {
   flowers: "Leave flowers",
@@ -82,7 +83,7 @@ export default function MemorialCarePage() {
   const published = care.filter((c) => c.approved);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
+    <DashboardShell>
       <div className="mb-6">
         <Link href="/dashboard/memorials" className="text-sm text-maroon-700 underline">
           ← Back to memorials
@@ -194,6 +195,6 @@ export default function MemorialCarePage() {
           </section>
         </div>
       )}
-    </div>
+    </DashboardShell>
   );
 }

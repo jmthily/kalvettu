@@ -100,6 +100,7 @@ import { KalvettuTributeEditor } from "@/components/kalvettu-designer/KalvettuTr
 import { KalvettuCustomPagesEditor } from "@/components/kalvettu-designer/KalvettuCustomPagesEditor";
 import { useKalvettuUploads } from "@/hooks/useKalvettuUploads";
 import { useKalvettuSave } from "@/hooks/useKalvettuSave";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
 type TributeMode = "all" | "selected";
 type PhotoMode = "all" | "selected";
@@ -750,7 +751,7 @@ export default function MemorialKalvettuPage() {
 
   if (memorial && !canDesigner) {
     return (
-      <div className="w-full max-w-none px-4 py-4 sm:px-6 sm:py-6">
+      <DashboardShell>
         <Link
           href="/dashboard/memorials"
           className="text-sm text-maroon-700 underline"
@@ -764,7 +765,7 @@ export default function MemorialKalvettuPage() {
           feature="kalvettuBook"
           title="Kalvettu book designer needs a higher plan"
         />
-      </div>
+      </DashboardShell>
     );
   }
 
@@ -844,7 +845,7 @@ export default function MemorialKalvettuPage() {
 
   return (
     <KalvettuDesignerProvider value={designerBag}>
-    <div className="w-full max-w-none px-4 py-4 sm:px-6 sm:py-6">
+    <DashboardShell>
       <Link
         href={editFocus ? workspacePath : "/dashboard/memorials"}
         className="text-sm text-maroon-700 underline"
@@ -1965,7 +1966,7 @@ export default function MemorialKalvettuPage() {
           </div>
         </div>
       )}
-    </div>
+    </DashboardShell>
     </KalvettuDesignerProvider>
   );
 }

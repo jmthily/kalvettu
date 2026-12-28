@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { FormInput } from "@/components/FormInput";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
 export default function ChangePasswordForm() {
   const router = useRouter();
@@ -40,18 +41,18 @@ export default function ChangePasswordForm() {
 
   if (done) {
     return (
-      <div className="mx-auto max-w-md p-4 sm:p-6">
+      <DashboardShell>
         <h1 className="font-serif text-2xl text-maroon-800">Password updated</h1>
         <p className="mt-4 text-stone-600">Your password has been changed successfully.</p>
         <Link href="/dashboard" className="mt-6 inline-block text-maroon-700 underline">
           Back to dashboard
         </Link>
-      </div>
+      </DashboardShell>
     );
   }
 
   return (
-    <div className="mx-auto max-w-md p-4 sm:p-6">
+    <DashboardShell>
       <Link href="/dashboard" className="text-sm text-maroon-700 underline">
         ← Dashboard
       </Link>
@@ -72,6 +73,6 @@ export default function ChangePasswordForm() {
           {loading ? "Updating…" : "Update password"}
         </button>
       </form>
-    </div>
+    </DashboardShell>
   );
 }

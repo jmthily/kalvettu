@@ -23,6 +23,7 @@ import {
   standaloneFeaturesFor,
 } from "@/lib/standalone-coverage";
 import type { Memorial } from "@/lib/types";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
 type StandaloneOption = {
   productId: string;
@@ -389,7 +390,7 @@ export default function MemorialBillingPage() {
   const usedBytes = memorial?.storageBytesUsed ?? 0;
 
   return (
-    <div className="mx-auto max-w-6xl p-4 sm:p-6">
+    <DashboardShell>
       <Link
         href="/dashboard/memorials"
         className="text-sm text-maroon-700 underline"
@@ -733,6 +734,6 @@ export default function MemorialBillingPage() {
           </section>
         </div>
       )}
-    </div>
+    </DashboardShell>
   );
 }

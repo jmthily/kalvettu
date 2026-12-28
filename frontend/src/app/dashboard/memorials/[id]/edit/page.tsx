@@ -64,6 +64,7 @@ import {
   type PortraitGesturePlacement,
   type PortraitShape,
 } from "@/lib/portrait-cover";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
 type BookCoverMode = "profile" | "media" | "none";
 
@@ -429,7 +430,7 @@ export default function EditMemorialPage() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-5xl p-4 sm:p-6 lg:p-8">
+    <DashboardShell>
       <Link
         href="/dashboard/memorials"
         className="text-sm text-maroon-700 underline"
@@ -548,6 +549,6 @@ export default function EditMemorialPage() {
       )}
 
       {!memorial && error && <p className="mt-4 text-sm text-red-600">{error}</p>}
-    </div>
+    </DashboardShell>
   );
 }

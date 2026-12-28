@@ -12,6 +12,7 @@ import type {
   MemorialGrants,
   MemorialPermission,
 } from "@/lib/types";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
 const PAGE_PERMISSIONS: { id: MemorialPermission; label: string; hint: string }[] = [
   { id: "memorial", label: "Memorial", hint: "Edit details & profile photo" },
@@ -258,7 +259,7 @@ export default function AdminsPage() {
   if (!me && !error) return <p className="p-6 text-stone-500">Loading…</p>;
 
   return (
-    <div className="mx-auto max-w-3xl p-4 sm:p-6 lg:p-8">
+    <DashboardShell>
       <SectionTitle
         title="Admins"
         subtitle="Invite other admins and choose which pages of each memorial they can manage"
@@ -491,6 +492,6 @@ export default function AdminsPage() {
           </div>
         </>
       )}
-    </div>
+    </DashboardShell>
   );
 }
