@@ -13,6 +13,7 @@ import type {
   MemorialPermission,
 } from "@/lib/types";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { memorialHasFeature } from "@/lib/plans";
 
 const PAGE_PERMISSIONS: { id: MemorialPermission; label: string; hint: string }[] = [
   { id: "memorial", label: "Memorial", hint: "Edit details & profile photo" },
@@ -323,10 +324,18 @@ export default function AdminsPage() {
                 just approve, edit and delete tributes on that memorial.
               </p>
               <GrantsMatrix
-                memorials={memorials}
+                memorials={memorials.filter((m) =>
+                  memorialHasFeature(m, "multiAdmin")
+                )}
                 value={inviteGrants}
                 onChange={setInviteGrants}
               />
+              {memorials.some((m) => !memorialHasFeature(m, "multiAdmin")) && (
+                <p className="mt-2 text-xs text-stone-500">
+                  Remembrance memorials include the owner only. Upgrade to
+                  Family or Kalvettu to invite extra admins.
+                </p>
+              )}
             </div>
             <button
               type="submit"

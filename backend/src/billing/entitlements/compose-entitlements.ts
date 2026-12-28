@@ -147,14 +147,13 @@ export function purchasesFromProfile(
     ];
   }
 
-  const unpaidStripePlan =
+  const unpaidPaidPlan =
     profile.planStatus === 'pending_payment' &&
-    profile.paymentMethod === 'stripe' &&
     profile.plan != null &&
     profile.plan !== 'free' &&
     !profile.planActivatedAt &&
     !profile.grandfathered;
-  const explicitFree = profile.plan === 'free' || unpaidStripePlan;
+  const explicitFree = profile.plan === 'free' || unpaidPaidPlan;
   if (explicitFree) {
     const free = packageFromCatalogue(catalogue, 'free');
     return free

@@ -239,3 +239,46 @@ export function assertMemorialUpdateFeatures(
     assertHasFeature(ent, 'portraitDecor');
   }
 }
+
+const PREMIUM_DEATH_NOTICE_PUBLIC_KEYS = [
+  'imageMediaId',
+  'imageMediaIds',
+  'mediaOutlet',
+  'publishedDate',
+] as const;
+
+/** Hide paid memorial fields the current package does not include. */
+export function redactMemorialForFeatures<T extends Record<string, unknown>>(
+  memorial: T,
+  features: readonly string[],
+): T {
+  const next: Record<string, unknown> = { ...memorial };
+  if (!features.includes('portraitDecor')) {
+    for (const field of PORTRAIT_DECOR_FIELDS) {
+      delete next[field];
+    }
+  }
+  const cfg = next.bookConfig;
+  if (cfg && typeof cfg === 'object' && !Array.isArray(cfg)) {
+    const bookConfig = { ...(cfg as Record<string, unknown>) };
+    if (!features.includes('funeralVideos')) {
+      delete bookConfig.funeralVideos;
+    }
+    if (
+      !features.includes('deathNotice') &&
+      bookConfig.deathNotice &&
+      typeof bookConfig.deathNotice === 'object' &&
+      !Array.isArray(bookConfig.deathNotice)
+    ) {
+      const notice = {
+        ...(bookConfig.deathNotice as Record<string, unknown>),
+      };
+      for (const key of PREMIUM_DEATH_NOTICE_PUBLIC_KEYS) {
+        delete notice[key];
+      }
+      bookConfig.deathNotice = notice;
+    }
+    next.bookConfig = bookConfig;
+  }
+  return next as T;
+}

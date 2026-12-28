@@ -314,6 +314,77 @@ export function planHasFeature(
   return getPlan(plan).features.includes(feature);
 }
 
+/** Catalogue keys that unlock each UI plan feature. */
+const PLAN_FEATURE_CATALOGUE_KEYS: Record<PlanFeature, readonly string[]> = {
+  events: ["events", "day31Invitation", "anniversaryInvitation"],
+  venueSignIn: ["venueSignIn"],
+  whatsappPhotoAttach: ["events"],
+  careReview: ["careGestures"],
+  familyTreeFull: ["familyTreeNested"],
+  multiChildAdd: [],
+  portraitDecor: ["portraitDecor"],
+  sectionExpandDefaults: ["portraitDecor"],
+  basicDeathNotice: ["basicDeathNotice", "deathNotice"],
+  deathNotice: ["deathNotice"],
+  bookQr: ["bookQr"],
+  funeralVideos: ["funeralVideos"],
+  kalvettuBook: ["kalvettuBook"],
+  bookPrint: ["bookPrint"],
+  pageBackground: ["pageBackground"],
+  inlineSectionImages: ["inlineSectionImages"],
+  tributeMediaFull: ["tributeAudioVideo"],
+  mediaBatchUpload: ["photoGallery"],
+  multiAdmin: ["adminPermissions"],
+  history: ["history"],
+  multipleMemorials: ["multipleMemorials"],
+  bookPreviewBasic: ["bookPreviewBasic", "kalvettuBook"],
+  dataExport: ["dataExport"],
+  photoGallery: ["photoGallery"],
+};
+
+export function featuresIncludePlanFeature(
+  features: string[] | null | undefined,
+  feature: PlanFeature
+): boolean {
+  if (!Array.isArray(features)) return false;
+  const keys = PLAN_FEATURE_CATALOGUE_KEYS[feature];
+  if (keys.length === 0) return true;
+  return keys.some((key) => features.includes(key));
+}
+
+export type MemorialAccess = {
+  plan?: string | null;
+  planStatus?: string | null;
+  grandfathered?: boolean | null;
+  features?: string[] | null;
+};
+
+/**
+ * Paid features stay locked until entitlements include them.
+ * Unpaid Stripe packages keep Remembrance access only.
+ */
+export function memorialHasFeature(
+  memorial: MemorialAccess | null | undefined,
+  feature: PlanFeature,
+  entitlementFeatures?: string[] | null
+): boolean {
+  const features = Array.isArray(entitlementFeatures)
+    ? entitlementFeatures
+    : memorial?.features;
+  if (Array.isArray(features)) {
+    return featuresIncludePlanFeature(features, feature);
+  }
+  if (
+    memorial?.planStatus === "pending_payment" &&
+    !memorial.grandfathered &&
+    memorial.plan &&
+    memorial.plan !== "free"
+  ) {
+    return PLANS.free.features.includes(feature);
+  }
+  return planHasFeature(memorial?.plan, feature);
+}
+
 export function planStatusIsUsable(
   status: string | null | undefined
 ): boolean {

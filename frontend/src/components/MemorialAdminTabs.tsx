@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
-import { planHasFeature, type PlanFeature } from "@/lib/plans";
+import { featuresIncludePlanFeature, type PlanFeature } from "@/lib/plans";
 
 type TabKey =
   | "edit"
@@ -79,7 +79,9 @@ export function MemorialAdminTabs({
   const [resolvedPlan, setResolvedPlan] = useState<string | null | undefined>(
     plan
   );
-  const [entitlementFeatures, setEntitlementFeatures] = useState<string[]>([]);
+  const [entitlementFeatures, setEntitlementFeatures] = useState<string[] | null>(
+    null
+  );
 
   useEffect(() => {
     if (plan !== undefined) {
@@ -138,19 +140,21 @@ export function MemorialAdminTabs({
         {tabs.map((tab) => {
           const isActive = tab.key === active;
           const entitlementUnlocked =
-            (tab.feature ? entitlementFeatures.includes(tab.feature) : false) ||
-            (tab.key === "events" &&
-              (entitlementFeatures.includes("events") ||
-                entitlementFeatures.includes("day31Invitation") ||
-                entitlementFeatures.includes("anniversaryInvitation"))) ||
-            (tab.key === "photos" &&
-              (entitlementFeatures.includes("photoGallery") ||
-                entitlementFeatures.includes("tributeAudioVideo")));
+            entitlementFeatures !== null &&
+            ((tab.feature
+              ? featuresIncludePlanFeature(entitlementFeatures, tab.feature)
+              : false) ||
+              (tab.key === "events" &&
+                featuresIncludePlanFeature(entitlementFeatures, "events")) ||
+              (tab.key === "photos" &&
+                (featuresIncludePlanFeature(
+                  entitlementFeatures,
+                  "photoGallery"
+                ) ||
+                  entitlementFeatures.includes("tributeAudioVideo"))));
           const locked =
             Boolean(tab.feature) &&
-            resolvedPlan !== undefined &&
-            !planHasFeature(resolvedPlan, tab.feature!) &&
-            !entitlementUnlocked;
+            (entitlementFeatures === null || !entitlementUnlocked);
           if (placeholder || !memorialId) {
             return (
               <span

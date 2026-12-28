@@ -91,7 +91,7 @@ export default function MemorialEventsPage() {
   }, [load]);
 
   useEffect(() => {
-    if (eventFeatures.includes("events") || eventFeatures.length === 0) return;
+    if (eventFeatures.includes("events")) return;
     const allowed = EVENT_TEMPLATES.filter((t) => {
       if (t.type === "day_31") return eventFeatures.includes("day31Invitation");
       if (t.type === "death_anniversary")

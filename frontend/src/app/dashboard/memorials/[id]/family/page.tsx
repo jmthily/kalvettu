@@ -27,7 +27,7 @@ import { FamilyTreeTileForm } from "@/components/FamilyTreeTileForm";
 import { FamilyMemberBirthOrderControl } from "@/components/FamilyMemberBirthOrderControl";
 import { MemorialSiblingOrderControl } from "@/components/MemorialSiblingOrderControl";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
-import { getPlan } from "@/lib/plans";
+import { getPlan, memorialHasFeature } from "@/lib/plans";
 import type { FamilyMember, FamilyTreeExport, Memorial } from "@/lib/types";
 
 import { emptyForm, type PersonFormData } from "@/components/dashboard/family/person-form";
@@ -113,10 +113,19 @@ export default function MemorialFamilyPage() {
   }, [load]);
 
   const treeLimit = memorial
-    ? getPlan(memorial.plan).maxFamilyTreeMembers
+    ? memorial.planStatus === "pending_payment" &&
+      memorial.plan &&
+      memorial.plan !== "free" &&
+      !memorial.grandfathered &&
+      !memorial.features?.includes("familyTreeNested")
+      ? getPlan("free").maxFamilyTreeMembers
+      : getPlan(memorial.plan).maxFamilyTreeMembers
     : Number.POSITIVE_INFINITY;
   const atTreeLimit = people.length >= treeLimit;
-  const allowFamilyInvites = memorial?.plan !== "free";
+  const allowFamilyInvites = memorial
+    ? Boolean(memorial.features?.includes("familyInvites")) ||
+      memorialHasFeature(memorial, "familyTreeFull")
+    : false;
 
   useEffect(() => {
     if (memorial && people.length === 0 && !showForm) {

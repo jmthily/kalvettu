@@ -16,6 +16,7 @@ import type {
 } from '../common/types';
 import { isoNow } from '../common/utils';
 import { MediaService } from './media.service';
+import { EntitlementsService } from '../billing/entitlements/entitlements.service';
 import { collectPublishedBookMediaIds } from './book-media.util';
 import {
   isMediaAccessRecord,
@@ -44,7 +45,16 @@ export class MediaAccessService {
     private readonly people: PeopleService,
     private readonly media: MediaService,
     private readonly auth: AuthService,
+    private readonly entitlements: EntitlementsService,
   ) {}
+
+  private async galleryAllowed(profileId: string): Promise<boolean> {
+    const ent = await this.entitlements.getEffectiveEntitlementsById(profileId);
+    return (
+      ent.features.includes('photoGallery') ||
+      ent.features.includes('tributeAudioVideo')
+    );
+  }
 
   private table() {
     return this.db.table('media');
@@ -68,6 +78,9 @@ export class MediaAccessService {
     user?: AuthUserPayload,
   ): Promise<MediaRecord[]> {
     const profile = await this.requireProfile(profileId);
+    if (!(await this.galleryAllowed(profileId))) {
+      return [];
+    }
     if (!memorialMediaIsPrivate(profile.mediaVisibility)) {
       return this.media.listPublicApproved(profileId);
     }
@@ -115,7 +128,9 @@ export class MediaAccessService {
     }
 
     if (!memorialMediaIsPrivate(profile.mediaVisibility)) {
-      const items = await this.media.listPublicApproved(profileId);
+      const items = (await this.galleryAllowed(profileId))
+        ? await this.media.listPublicApproved(profileId)
+        : [];
       return {
         status: 'public',
         message: 'This memorial media is public.',
@@ -279,7 +294,9 @@ export class MediaAccessService {
       updatedAt: now,
     };
     await this.db.put(this.table(), updated);
-    const items = await this.media.listPublicApproved(profileId);
+    const items = (await this.galleryAllowed(profileId))
+      ? await this.media.listPublicApproved(profileId)
+      : [];
     return {
       status: 'approved',
       message: 'Permission granted.',

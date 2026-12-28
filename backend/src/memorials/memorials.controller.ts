@@ -36,6 +36,7 @@ import {
   memorialToUpdateProfile,
 } from './memorial-mapper.util';
 import { EntitlementsService } from '../billing/entitlements/entitlements.service';
+import { redactMemorialForFeatures } from '../billing/entitlements/feature-access';
 
 const S3_PHOTO_PREFIX = 's3:';
 const MAX_BIOGRAPHY_IMAGES = 12;
@@ -110,7 +111,10 @@ export class MemorialsController {
     try {
       const ent = await this.entitlements.getEffectiveEntitlements(profile);
       return {
-        ...memorial,
+        ...redactMemorialForFeatures(
+          memorial as unknown as Record<string, unknown>,
+          ent.features,
+        ),
         features: ent.features,
         tributeImageLimit: ent.limits.tributeImages,
       };
@@ -156,7 +160,11 @@ export class MemorialsController {
         accessible.push(p);
       }
     }
-    return Promise.all(accessible.map((p) => this.toMemorialResponse(p)));
+    return Promise.all(
+      accessible.map((p) =>
+        this.toMemorialResponse(p, { withEntitlements: true }),
+      ),
+    );
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)

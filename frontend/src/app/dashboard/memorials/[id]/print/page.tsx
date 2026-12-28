@@ -23,7 +23,7 @@ import {
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { PlanUpgradeBanner } from "@/components/PlanUpgradeBanner";
-import { planHasFeature } from "@/lib/plans";
+import { memorialHasFeature } from "@/lib/plans";
 import {
   connectTributePages,
   listTributeBookLeaves,
@@ -739,15 +739,17 @@ export default function MemorialKalvettuPage() {
           )[editFocus] || editFocus
     : null;
 
-  const canDesigner =
-    entitlementFeatures.includes("kalvettuBook") ||
-    planHasFeature(memorial?.plan, "kalvettuBook");
-  const canBookPrint =
-    entitlementFeatures.includes("bookPrint") ||
-    planHasFeature(memorial?.plan, "bookPrint");
-  const canBookQr =
-    entitlementFeatures.includes("bookQr") ||
-    planHasFeature(memorial?.plan, "bookQr");
+  const canDesigner = memorialHasFeature(
+    memorial,
+    "kalvettuBook",
+    entitlementFeatures
+  );
+  const canBookPrint = memorialHasFeature(
+    memorial,
+    "bookPrint",
+    entitlementFeatures
+  );
+  const canBookQr = memorialHasFeature(memorial, "bookQr", entitlementFeatures);
 
   if (memorial && !canDesigner) {
     return (
@@ -762,6 +764,9 @@ export default function MemorialKalvettuPage() {
         <PlanUpgradeBanner
           memorialId={id}
           plan={memorial.plan}
+          planStatus={memorial.planStatus}
+          grandfathered={memorial.grandfathered}
+          features={entitlementFeatures}
           feature="kalvettuBook"
           title="Kalvettu book designer needs a higher plan"
         />

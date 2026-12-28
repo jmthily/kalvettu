@@ -57,7 +57,7 @@ export function EventForm({
               }}
             >
               {EVENT_TEMPLATES.filter((t) => {
-                if (eventFeatures.includes("events") || eventFeatures.length === 0)
+                if (eventFeatures.includes("events"))
                   return true;
                 if (t.type === "day_31")
                   return eventFeatures.includes("day31Invitation");
@@ -206,6 +206,7 @@ export function EventForm({
           )}
         </div>
 
+        {eventFeatures.includes("venueSignIn") ? (
         <div className="rounded-lg border border-stone-200 bg-cream-50/70 p-4 space-y-3">
           <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-maroon-900">
             <input
@@ -293,6 +294,7 @@ export function EventForm({
             </div>
           )}
         </div>
+        ) : null}
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row">
           <button

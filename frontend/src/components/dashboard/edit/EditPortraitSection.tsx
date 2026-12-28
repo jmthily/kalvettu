@@ -52,6 +52,7 @@ export type EditPortraitSectionProps = {
   handlePhotoChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   style: PortraitStyleState;
   setters: PortraitStyleSetters;
+  canPortraitDecor?: boolean;
 };
 
 export function EditPortraitSection({
@@ -60,6 +61,7 @@ export function EditPortraitSection({
   handlePhotoChange,
   style,
   setters,
+  canPortraitDecor = true,
 }: EditPortraitSectionProps) {
   return (
     <div className="space-y-4 border-b border-stone-100 pb-5">
@@ -142,6 +144,8 @@ export function EditPortraitSection({
           options={PORTRAIT_SHAPE_OPTIONS}
           onChange={setters.setShape}
         />
+        {canPortraitDecor ? (
+          <>
         <OptionFieldset
           legend="Photo frame"
           name="portrait_frame_style"
@@ -198,6 +202,13 @@ export function EditPortraitSection({
           />
           Show bunch of flowers at bottom of frame
         </label>
+          </>
+        ) : (
+          <p className="text-xs text-stone-500">
+            Portrait frame, garland, and décor need the Family or Kalvettu
+            package.
+          </p>
+        )}
         <label className="mt-3 block text-xs text-stone-700">
           Fine-tune portrait size ({style.scalePct}%)
           <div className="mt-1 flex items-center gap-3">

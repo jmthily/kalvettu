@@ -9,6 +9,7 @@ import {
   assertTributeContentAllowed,
   assertTributeUploadAllowed,
   assertMemorialUpdateFeatures,
+  redactMemorialForFeatures,
 } from './feature-access';
 
 function remembranceEnt() {
@@ -139,6 +140,27 @@ describe('feature-access Remembrance gates', () => {
     ).toThrow(ForbiddenException);
   });
 
+  it('rejects Kalvettu-only writes on Family', () => {
+    const ent = familyEnt();
+    expect(ent.features).not.toContain('kalvettuBook');
+    expect(ent.features).not.toContain('funeralVideos');
+    expect(ent.features).not.toContain('bookPrint');
+    expect(() =>
+      assertMemorialUpdateFeatures(ent, {
+        bookConfig: { frontCover: { title: 'Kalvettu' } },
+      }),
+    ).toThrow(ForbiddenException);
+    expect(() =>
+      assertMemorialUpdateFeatures(ent, {
+        bookConfig: {
+          funeralVideos: [
+            { id: 'v1', title: 'Service', url: 'https://youtu.be/x' },
+          ],
+        },
+      }),
+    ).toThrow(ForbiddenException);
+  });
+
   it('lets Family save a premium death notice', () => {
     const ent = familyEnt();
     expect(ent.features).toContain('deathNotice');
@@ -154,5 +176,33 @@ describe('feature-access Remembrance gates', () => {
         },
       }),
     ).not.toThrow();
+  });
+
+  it('hides funeral videos and portrait decor when the package lacks them', () => {
+    const free = remembranceEnt();
+    const redacted = redactMemorialForFeatures(
+      {
+        portraitFrameStyle: 'ornate',
+        bookConfig: {
+          funeralVideos: [{ id: 'v1', url: 'https://youtu.be/x' }],
+          deathNotice: {
+            enabled: true,
+            headingEnglish: 'Death Notice',
+            mediaOutlet: 'Virakesari',
+          },
+        },
+      },
+      free.features,
+    );
+    expect(redacted.portraitFrameStyle).toBeUndefined();
+    expect(
+      (redacted.bookConfig as { funeralVideos?: unknown }).funeralVideos,
+    ).toBeUndefined();
+    expect(
+      (
+        (redacted.bookConfig as { deathNotice?: { mediaOutlet?: string } })
+          .deathNotice ?? {}
+      ).mediaOutlet,
+    ).toBeUndefined();
   });
 });

@@ -11,7 +11,7 @@ import { TributeContent } from "@/components/TributeContent";
 import { TributeViewScale } from "@/components/TributeViewScale";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { mergeTributeHtml, splitTributeAv } from "@/lib/tribute-html";
-import { getPlan, planHasFeature } from "@/lib/plans";
+import { getPlan, memorialHasFeature } from "@/lib/plans";
 import type { Memorial, Tribute } from "@/lib/types";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 
@@ -41,8 +41,7 @@ export default function MemorialTributesPage() {
   const [orderDirty, setOrderDirty] = useState(false);
   const [entitlementFeatures, setEntitlementFeatures] = useState<string[]>([]);
   const allowTributeMedia = memorial
-    ? entitlementFeatures.includes("tributeAudioVideo") ||
-      planHasFeature(memorial.plan, "tributeMediaFull")
+    ? memorialHasFeature(memorial, "tributeMediaFull", entitlementFeatures)
     : false;
   const allowTributeImages = memorial
     ? (memorial.tributeImageLimit ?? getPlan(memorial.plan).maxTributeImages) >

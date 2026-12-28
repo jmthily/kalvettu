@@ -216,6 +216,40 @@ describe('composeEntitlements', () => {
     expect(ent.limits.familyTreeMembers).toBe(500);
   });
 
+  it('Unpaid Stripe Kalvettu stays on Remembrance features', () => {
+    const ent = composeEntitlements({
+      memorialId: 'm1',
+      profile: baseProfile({
+        plan: 'kalvettu',
+        planStatus: 'pending_payment',
+        paymentMethod: 'stripe',
+      }),
+      catalogue,
+      purchases: [],
+    });
+    expect(ent.planId).toBe('free');
+    expect(ent.features).not.toContain('kalvettuBook');
+    expect(ent.features).not.toContain('photoGallery');
+    expect(ent.features).not.toContain('funeralVideos');
+  });
+
+  it('Unpaid Family stays on Remembrance features', () => {
+    const ent = composeEntitlements({
+      memorialId: 'm1',
+      profile: baseProfile({
+        plan: 'family',
+        planStatus: 'pending_payment',
+        paymentMethod: 'card_manual',
+      }),
+      catalogue,
+      purchases: [],
+    });
+    expect(ent.planId).toBe('free');
+    expect(ent.features).not.toContain('photoGallery');
+    expect(ent.features).not.toContain('events');
+    expect(ent.features).not.toContain('deathNotice');
+  });
+
   it('Existing memorial without plan is grandfathered Kalvettu', () => {
     const ent = composeEntitlements({
       memorialId: 'm1',

@@ -3,8 +3,9 @@
 import Link from "next/link";
 import {
   featureRequiresPlan,
+  featuresIncludePlanFeature,
   getPlan,
-  planHasFeature,
+  memorialHasFeature,
   type PlanFeature,
 } from "@/lib/plans";
 
@@ -13,15 +14,26 @@ export function PlanUpgradeBanner({
   plan,
   feature,
   title,
+  features,
+  planStatus,
+  grandfathered,
 }: {
   memorialId: string;
   plan?: string | null;
   feature: PlanFeature;
   title?: string;
+  features?: string[] | null;
+  planStatus?: string | null;
+  grandfathered?: boolean | null;
 }) {
-  if (planHasFeature(plan, feature)) return null;
+  const allowed = Array.isArray(features)
+    ? featuresIncludePlanFeature(features, feature)
+    : memorialHasFeature({ plan, planStatus, grandfathered }, feature);
+  if (allowed) return null;
   const needed = getPlan(featureRequiresPlan(feature));
-  const current = getPlan(plan);
+  const current = getPlan(
+    planStatus === "pending_payment" && plan && plan !== "free" ? "free" : plan
+  );
 
   return (
     <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">

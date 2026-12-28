@@ -77,6 +77,14 @@ export class EventsController {
   @Get('public')
   async listPublic(@Param('memorialId') memorialId: string) {
     await this.assertPublicMemorial(memorialId);
+    const ent = await this.entitlements.getEffectiveEntitlementsById(memorialId);
+    if (
+      !ent.features.includes('events') &&
+      !ent.features.includes('day31Invitation') &&
+      !ent.features.includes('anniversaryInvitation')
+    ) {
+      return [];
+    }
     const rows = await this.events.list(memorialId);
     return Promise.all(rows.map((row) => this.toEventResponse(row, false)));
   }

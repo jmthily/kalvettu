@@ -31,6 +31,7 @@ import type {
   MemorialEvent,
   Tribute,
 } from "@/lib/types";
+import type { FuneralVideoItem } from "@/lib/kalvettu-book-config";
 import { EventPhotoGallery } from "@/components/EventPhotoGallery";
 import { MemorialPortraitGestures } from "@/components/MemorialPortraitGestures";
 import {
@@ -46,6 +47,7 @@ import {
   countCareGestures,
   totalCareGestures,
 } from "@/lib/care-gestures";
+import { memorialHasFeature } from "@/lib/plans";
 
 type MemorialViewMode = "classic" | "book";
 
@@ -233,6 +235,15 @@ function MemorialContent({
   })();
   const videos = media.filter((m) => m.mediaType === "video" && m.approved);
   const audios = media.filter((m) => m.mediaType === "audio" && m.approved);
+  const canGallery = memorialHasFeature(memorial, "photoGallery");
+  const canEvents = memorialHasFeature(memorial, "events");
+  const canFuneralVideos = memorialHasFeature(memorial, "funeralVideos");
+  const canBookPrint = memorialHasFeature(memorial, "bookPrint");
+  const canPortraitDecor = memorialHasFeature(memorial, "portraitDecor");
+  const canVoiceTribute = memorialHasFeature(memorial, "tributeMediaFull");
+  const funeralVideos = canFuneralVideos
+    ? memorial.bookConfig?.funeralVideos ?? []
+    : [];
 
   return (
     <div className="flex min-h-screen flex-col bg-cream-50">
@@ -259,12 +270,14 @@ function MemorialContent({
             size={memorial.portraitSize}
             scalePct={memorial.bookConfig?.portraitScalePct}
             shape={memorial.portraitShape}
-            frameStyle={memorial.portraitFrameStyle}
-            garland={memorial.portraitGarland}
-            garlandStyle={memorial.portraitGarlandStyle}
-            bottomFlowers={Boolean(memorial.bookConfig?.portraitBottomFlowers)}
+            frameStyle={canPortraitDecor ? memorial.portraitFrameStyle : "plain"}
+            garland={canPortraitDecor ? memorial.portraitGarland : false}
+            garlandStyle={canPortraitDecor ? memorial.portraitGarlandStyle : "none"}
+            bottomFlowers={
+              canPortraitDecor && Boolean(memorial.bookConfig?.portraitBottomFlowers)
+            }
             gesturePlacement={memorial.portraitGesturePlacement}
-            richDecor={memorial.portraitRichDecor}
+            richDecor={canPortraitDecor ? memorial.portraitRichDecor : false}
           />
         </div>
         <h1 className="font-serif text-2xl font-bold sm:text-4xl">{memorial.fullName}</h1>
@@ -305,12 +318,12 @@ function MemorialContent({
               Death Notice
             </Link>
           )}
-          {(memorial.bookConfig?.funeralVideos?.length ?? 0) > 0 && (
+          {funeralVideos.length > 0 && (
             <a
               href="#service-videos"
               className="inline-block rounded-lg border border-gold-200 bg-maroon-900/20 px-4 py-2.5 text-sm text-white hover:bg-maroon-900/35 sm:px-5"
             >
-              {memorial.bookConfig?.funeralVideos?.some((v) => v.kind === "livestream")
+              {funeralVideos.some((v) => v.kind === "livestream")
                 ? "🔴 Live Stream & Videos"
                 : "▶ Service Videos"}
             </a>
@@ -325,12 +338,14 @@ function MemorialContent({
           <ClassicMemorial
             memorial={memorial}
             family={family}
-            photos={photos}
-            videos={videos}
-            audios={audios}
+            photos={canGallery ? photos : []}
+            videos={canGallery ? videos : []}
+            audios={canGallery ? audios : []}
+            funeralVideos={funeralVideos}
+            canVoiceTribute={canVoiceTribute}
             tributes={tributes}
             care={care}
-            events={events}
+            events={canEvents ? events : []}
             slug={slug}
             mediaLocked={mediaLocked}
             onMediaGranted={grantMedia}
@@ -347,15 +362,16 @@ function MemorialContent({
           <BookMemorial
             memorial={memorial}
             family={family}
-            photos={photos}
+            photos={canGallery ? photos : []}
             coverPhotos={bookResolvePhotos}
-            videos={videos}
-            audios={audios}
+            videos={canGallery ? videos : []}
+            audios={canGallery ? audios : []}
             tributes={tributes}
             care={care}
-            events={events}
+            events={canEvents ? events : []}
             slug={slug}
-            openPrintOptions={openPrintOptions}
+            openPrintOptions={canBookPrint && openPrintOptions}
+            canBookPrint={canBookPrint}
             mediaLocked={mediaLocked}
             onMediaGranted={grantMedia}
             onCareCreated={(entry) => {
@@ -428,6 +444,8 @@ function ClassicMemorial({
   mediaLocked,
   onMediaGranted,
   onCareCreated,
+  funeralVideos,
+  canVoiceTribute,
 }: {
   memorial: Memorial;
   family: FamilyMember[];
@@ -441,6 +459,8 @@ function ClassicMemorial({
   mediaLocked: boolean;
   onMediaGranted: (items: MediaItem[]) => void;
   onCareCreated: (entry: CareGesture) => void;
+  funeralVideos: FuneralVideoItem[];
+  canVoiceTribute: boolean;
 }) {
   const sectionOrder = normalizeSectionOrder(memorial.bookSectionOrder);
   const [expanded, setExpanded] = useState<Record<MemorialSectionKey, boolean>>(
@@ -507,13 +527,13 @@ function ClassicMemorial({
 
   const sections: Record<MemorialSectionKey, ReactNode> = {
     videos:
-      (memorial.bookConfig?.funeralVideos?.length ?? 0) > 0
+      funeralVideos.length > 0
         ? renderCollapsible(
             "videos",
             "service-videos",
             "Funeral Service Live Stream & Videos",
             <div className="space-y-6">
-              {memorial.bookConfig!.funeralVideos!.map((vid) => {
+              {funeralVideos.map((vid) => {
                 const parsed = parseVideoUrl(vid.url);
                 return (
                   <div
@@ -743,12 +763,14 @@ function ClassicMemorial({
           >
             Write a tribute
           </Link>
+          {canVoiceTribute ? (
           <Link
             href={`/memorial/${slug}/contribute?voice=1`}
             className="inline-block w-full rounded-lg border border-maroon-300 bg-white px-6 py-2.5 text-maroon-800 hover:bg-maroon-50 sm:w-auto"
           >
             Voice a new memory
           </Link>
+          ) : null}
         </div>
       </div>
     ),
@@ -756,11 +778,19 @@ function ClassicMemorial({
 
   return (
     <div className="min-w-0 space-y-0">
-      {sectionOrder.map((key) => (
+      {sectionOrder.map((key) => {
+        if (key === "media" && !memorialHasFeature(memorial, "photoGallery")) {
+          return null;
+        }
+        if (key === "events" && !memorialHasFeature(memorial, "events")) {
+          return null;
+        }
+        return (
         <div key={key} className="min-w-0">
           {sections[key]}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

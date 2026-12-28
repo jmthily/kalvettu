@@ -67,6 +67,7 @@ export function BookMemorial({
   events,
   slug,
   openPrintOptions = false,
+  canBookPrint = false,
   mediaLocked,
   onMediaGranted,
   onCareCreated,
@@ -82,6 +83,7 @@ export function BookMemorial({
   events: MemorialEvent[];
   slug: string;
   openPrintOptions?: boolean;
+  canBookPrint?: boolean;
   mediaLocked: boolean;
   onMediaGranted: (items: MediaItem[]) => void;
   onCareCreated: (entry: CareGesture) => void;
@@ -226,7 +228,7 @@ export function BookMemorial({
     coverPhotos,
     tributes,
     slug,
-    openPrintOptions,
+    openPrintOptions: canBookPrint && openPrintOptions,
     printRootRef,
     stopReading,
   });
@@ -422,6 +424,7 @@ export function BookMemorial({
           >
             {reading ? "Stop reading" : "Read aloud"}
           </button>
+          {canBookPrint ? (
           <button
             type="button"
             onClick={() => setShowPrintOptions((o) => !o)}
@@ -429,10 +432,11 @@ export function BookMemorial({
           >
             {showPrintOptions ? "Hide print options" : "Print / Save as PDF"}
           </button>
+          ) : null}
         </div>
       </div>
 
-      {showPrintOptions && (
+      {canBookPrint && showPrintOptions && (
         <div className="no-print mb-4 rounded-xl border border-maroon-200 bg-maroon-50/40 p-4">
           <p className="text-sm font-medium text-maroon-800">
             Choose sections to print

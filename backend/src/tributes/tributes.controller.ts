@@ -100,7 +100,20 @@ export class MemorialTributesController {
   @Get('public')
   async listPublic(@Param('memorialId') memorialId: string) {
     const tributes = await this.stories.listTributes(memorialId, true);
-    return Promise.all(tributes.map((t) => this.toTributeResolved(t)));
+    const resolved = await Promise.all(
+      tributes.map((t) => this.toTributeResolved(t)),
+    );
+    const ent = await this.entitlements.getEffectiveEntitlementsById(memorialId);
+    const allowImages = ent.limits.tributeImages > 0;
+    const allowAv = ent.features.includes('tributeAudioVideo');
+    if (allowImages && allowAv) return resolved;
+    return resolved.map((tribute) => ({
+      ...tribute,
+      message: tribute.message
+        ?.replace(allowImages ? /$^/ : /<img\b[^>]*>/gi, '')
+        .replace(allowAv ? /$^/ : /<(audio|video)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+        .replace(allowAv ? /$^/ : /<(audio|video)\b[^>]*\/>/gi, ''),
+    }));
   }
 
   /** Public reaction (like / prayer) on an approved tribute. */

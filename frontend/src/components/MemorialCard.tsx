@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Memorial } from "@/lib/types";
 import { formatLifeDates } from "@/lib/utils";
-import { getPlan, planHasFeature } from "@/lib/plans";
+import { getPlan, memorialHasFeature } from "@/lib/plans";
 
 const linkClass =
   "block w-full py-1.5 text-sm text-maroon-700 underline underline-offset-2 hover:text-maroon-800";
@@ -16,7 +16,16 @@ export function MemorialCard({
 }) {
   const can = (p: string) => !permissions || permissions.includes(p);
   const plan = memorial.plan;
-  const planDef = getPlan(plan);
+  const planDef = getPlan(
+    memorial.planStatus === "pending_payment" &&
+      memorial.plan &&
+      memorial.plan !== "free" &&
+      !memorial.grandfathered
+      ? "free"
+      : plan
+  );
+  const canFeature = (feature: Parameters<typeof memorialHasFeature>[1]) =>
+    memorialHasFeature(memorial, feature);
   return (
     <div className="rounded-xl border border-stone-200 bg-cream-50 p-4 shadow-sm transition hover:border-maroon-200 hover:shadow-md sm:p-5">
       <div className="flex items-start gap-3 sm:gap-4">
@@ -100,7 +109,7 @@ export function MemorialCard({
             Family tree
           </Link>
         )}
-        {can("memorial") && planHasFeature(plan, "events") && (
+        {can("memorial") && canFeature("events") && (
           <Link
             href={`/dashboard/memorials/${memorial.memorialId}/events`}
             className={linkClass}
@@ -124,7 +133,7 @@ export function MemorialCard({
             Review care
           </Link>
         )}
-        {can("media") && planHasFeature(plan, "photoGallery") && (
+        {can("media") && canFeature("photoGallery") && (
           <Link
             href={`/dashboard/memorials/${memorial.memorialId}/photos`}
             className={linkClass}
@@ -133,7 +142,7 @@ export function MemorialCard({
           </Link>
         )}
         {(can("memorial") || can("print")) &&
-          planHasFeature(plan, "kalvettuBook") && (
+          canFeature("kalvettuBook") && (
           <Link
             href={`/dashboard/memorials/${memorial.memorialId}/print`}
             className={linkClass}
@@ -141,12 +150,12 @@ export function MemorialCard({
             Kalvettu generator
           </Link>
         )}
-        {planHasFeature(plan, "photoGallery") && (
+        {canFeature("photoGallery") && (
           <Link href={`/memorial/${memorial.slug}#media`} className={linkClass}>
             View media
           </Link>
         )}
-        {planHasFeature(plan, "history") && (
+        {canFeature("history") && (
           <Link
             href={`/dashboard/memorials/${memorial.memorialId}/history`}
             className={linkClass}

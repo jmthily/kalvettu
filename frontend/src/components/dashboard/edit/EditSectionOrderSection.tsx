@@ -12,6 +12,7 @@ export type EditSectionOrderSectionProps = {
   sectionExpanded: Record<MemorialSectionKey, boolean>;
   setSectionExpanded: Dispatch<SetStateAction<Record<MemorialSectionKey, boolean>>>;
   moveSection: (index: number, direction: -1 | 1) => void;
+  canSectionDefaults?: boolean;
 };
 
 export function EditSectionOrderSection({
@@ -19,6 +20,7 @@ export function EditSectionOrderSection({
   sectionExpanded,
   setSectionExpanded,
   moveSection,
+  canSectionDefaults = true,
 }: EditSectionOrderSectionProps) {
 
   return (
@@ -28,8 +30,11 @@ export function EditSectionOrderSection({
             </p>
             <p className="mt-1 text-xs text-stone-500">
               Controls the order of sections on the public memorial page and in
-              book view, and whether each section starts expanded or collapsed
-              when the page loads. Use ↑ ↓ to rearrange, then save.
+              book view
+              {canSectionDefaults
+                ? ", and whether each section starts expanded or collapsed when the page loads"
+                : ""}
+              . Use ↑ ↓ to rearrange, then save.
             </p>
             <ol className="mt-3 space-y-2">
               {sectionOrder.map((key, index) => (
@@ -43,6 +48,7 @@ export function EditSectionOrderSection({
                   <span className="min-w-0 flex-1 text-sm text-stone-800">
                     {MEMORIAL_SECTION_LABELS[key]}
                   </span>
+                  {canSectionDefaults ? (
                   <select
                     aria-label={`${MEMORIAL_SECTION_LABELS[key]} initial state`}
                     value={sectionExpanded[key] ? "expanded" : "collapsed"}
@@ -57,6 +63,7 @@ export function EditSectionOrderSection({
                     <option value="expanded">Expanded on load</option>
                     <option value="collapsed">Collapsed on load</option>
                   </select>
+                  ) : null}
                   <MoveButtons
                     label={MEMORIAL_SECTION_LABELS[key]}
                     index={index}

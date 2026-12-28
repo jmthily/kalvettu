@@ -19,10 +19,7 @@ import { EditFuneralVideosSection } from "@/components/dashboard/edit/EditFunera
 import type { MediaItem, Memorial } from "@/lib/types";
 import type { DeathNoticeConfig, FuneralVideoItem } from "@/lib/kalvettu-book-config";
 import { KALVETTU_ASSET_CAPTION_PREFIX } from "@/lib/book-cover";
-import {
-  getPlan,
-  planHasFeature,
-} from "@/lib/plans";
+import { getPlan, memorialHasFeature } from "@/lib/plans";
 import {
   MEMORIAL_TIMEZONE_OPTIONS,
   toDateInputValue,
@@ -311,9 +308,11 @@ export default function EditMemorialPage() {
     try {
       // Send only the bookConfig keys this form owns. The API merges them into
       // the stored Kalvettu design so Edit Memorial does not re-post the full book.
-      const canPremiumDeathNoticeNow =
-        entitlementFeatures.includes("deathNotice") ||
-        planHasFeature(memorial?.plan, "deathNotice");
+      const canPremiumDeathNoticeNow = memorialHasFeature(
+        memorial,
+        "deathNotice",
+        entitlementFeatures
+      );
       const noticeToSave = canPremiumDeathNoticeNow
         ? deathNotice
         : {
@@ -325,12 +324,16 @@ export default function EditMemorialPage() {
             body: deathNotice.body,
             showOtherKalvettu: deathNotice.showOtherKalvettu,
           };
-      const canFuneralVideosNow =
-        entitlementFeatures.includes("funeralVideos") ||
-        planHasFeature(memorial?.plan, "funeralVideos");
-      const canPortraitDecorNow =
-        entitlementFeatures.includes("portraitDecor") ||
-        planHasFeature(memorial?.plan, "portraitDecor");
+      const canFuneralVideosNow = memorialHasFeature(
+        memorial,
+        "funeralVideos",
+        entitlementFeatures
+      );
+      const canPortraitDecorNow = memorialHasFeature(
+        memorial,
+        "portraitDecor",
+        entitlementFeatures
+      );
       const payload = {
         fullName: fd.get("full_name"),
         tamilName: fd.get("tamil_name") || undefined,
@@ -411,22 +414,28 @@ export default function EditMemorialPage() {
     return <p className="p-6 text-stone-500">Loading…</p>;
   }
 
-  const canPremiumDeathNotice =
-    entitlementFeatures.includes("deathNotice") ||
-    planHasFeature(memorial?.plan, "deathNotice");
+  const canPremiumDeathNotice = memorialHasFeature(
+    memorial,
+    "deathNotice",
+    entitlementFeatures
+  );
   const canDeathNotice =
     canPremiumDeathNotice ||
-    entitlementFeatures.includes("basicDeathNotice") ||
-    planHasFeature(memorial?.plan, "basicDeathNotice");
-  const canFuneralVideos =
-    entitlementFeatures.includes("funeralVideos") ||
-    planHasFeature(memorial?.plan, "funeralVideos");
-  const canPortraitDecor =
-    entitlementFeatures.includes("portraitDecor") ||
-    planHasFeature(memorial?.plan, "portraitDecor");
-  const canSectionDefaults = planHasFeature(
-    memorial?.plan,
-    "sectionExpandDefaults"
+    memorialHasFeature(memorial, "basicDeathNotice", entitlementFeatures);
+  const canFuneralVideos = memorialHasFeature(
+    memorial,
+    "funeralVideos",
+    entitlementFeatures
+  );
+  const canPortraitDecor = memorialHasFeature(
+    memorial,
+    "portraitDecor",
+    entitlementFeatures
+  );
+  const canSectionDefaults = memorialHasFeature(
+    memorial,
+    "sectionExpandDefaults",
+    entitlementFeatures
   );
 
   return (
@@ -485,6 +494,7 @@ export default function EditMemorialPage() {
             memorial={memorial}
             photoUploading={photoUploading}
             handlePhotoChange={handlePhotoChange}
+            canPortraitDecor={canPortraitDecor}
             style={{
               size: portraitSize,
               shape: portraitShape,
@@ -516,6 +526,7 @@ export default function EditMemorialPage() {
             sectionExpanded={sectionExpanded}
             setSectionExpanded={setSectionExpanded}
             moveSection={moveSection}
+            canSectionDefaults={canSectionDefaults}
           />
 
           <EditDeathNoticeSection

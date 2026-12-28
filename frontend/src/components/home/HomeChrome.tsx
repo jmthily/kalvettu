@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AuthHomeLink, AuthSignLink } from "@/components/AuthNav";
 import { SHOW_EVENTS_ON_PUBLIC_MEMORIAL } from "@/lib/memorial-sections";
+import { api } from "@/lib/api";
+import { memorialHasFeature } from "@/lib/plans";
+import type { Memorial } from "@/lib/types";
 
 const homeNavLinks = [
   { href: "https://tamilmarabu.com/#mission", label: "Mission" },
@@ -21,9 +24,29 @@ type SiteHeaderProps = {
 export function SiteHeader({ memorialSlug, memorialName }: SiteHeaderProps = {}) {
   const onMemorial = Boolean(memorialSlug);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [memorialAccess, setMemorialAccess] = useState<Memorial | null>(null);
 
   useEffect(() => {
     setMenuOpen(false);
+  }, [memorialSlug]);
+
+  useEffect(() => {
+    if (!memorialSlug) {
+      setMemorialAccess(null);
+      return;
+    }
+    let cancelled = false;
+    api.memorials
+      .getPublic(memorialSlug)
+      .then((memorial) => {
+        if (!cancelled) setMemorialAccess(memorial);
+      })
+      .catch(() => {
+        if (!cancelled) setMemorialAccess(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [memorialSlug]);
 
   useEffect(() => {
@@ -39,8 +62,11 @@ export function SiteHeader({ memorialSlug, memorialName }: SiteHeaderProps = {})
     ? [
         { href: `/memorial/${memorialSlug}/biography`, label: "Biography" },
         { href: `/memorial/${memorialSlug}#family`, label: "Family" },
-        { href: `/memorial/${memorialSlug}#media`, label: "Media" },
-        ...(SHOW_EVENTS_ON_PUBLIC_MEMORIAL
+        ...(memorialHasFeature(memorialAccess, "photoGallery")
+          ? [{ href: `/memorial/${memorialSlug}#media`, label: "Media" }]
+          : []),
+        ...(SHOW_EVENTS_ON_PUBLIC_MEMORIAL &&
+        memorialHasFeature(memorialAccess, "events")
           ? [
               {
                 href: `/memorial/${memorialSlug}#events`,
@@ -52,7 +78,14 @@ export function SiteHeader({ memorialSlug, memorialName }: SiteHeaderProps = {})
         { href: `/memorial/${memorialSlug}#care`, label: "Care" },
         { href: `/memorial/${memorialSlug}?view=book`, label: "Book view", scroll: false },
         { href: `/memorial/${memorialSlug}/contribute`, label: "Share memory" },
-        { href: `/memorial/${memorialSlug}/contribute?voice=1`, label: "Voice memory" },
+        ...(memorialHasFeature(memorialAccess, "tributeMediaFull")
+          ? [
+              {
+                href: `/memorial/${memorialSlug}/contribute?voice=1`,
+                label: "Voice memory",
+              },
+            ]
+          : []),
       ]
     : [];
 

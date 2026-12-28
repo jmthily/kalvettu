@@ -21,7 +21,7 @@ import {
 } from "@/lib/tribute-html";
 import { transcriptToHtml } from "@/lib/speech-transcript";
 import type { Memorial } from "@/lib/types";
-import { getPlan, planHasFeature } from "@/lib/plans";
+import { getPlan, memorialHasFeature } from "@/lib/plans";
 
 type AvAttachment = {
   storageHtml: string;
@@ -75,9 +75,7 @@ function ContributeForm() {
     const hasText = stripHtml(textHtml).length > 0;
     const hasAv = attachments.length > 0;
     const hasImages = countTributeImages(textHtml) > 0;
-    const allowAvSubmit =
-      Boolean(memorial.features?.includes("tributeAudioVideo")) ||
-      planHasFeature(memorial.plan, "tributeMediaFull");
+    const allowAvSubmit = memorialHasFeature(memorial, "tributeMediaFull");
     const allowImagesSubmit =
       (memorial.tributeImageLimit ?? getPlan(memorial.plan).maxTributeImages) >
         0;
@@ -189,9 +187,7 @@ function ContributeForm() {
     );
   }
 
-  const allowAv =
-    Boolean(memorial.features?.includes("tributeAudioVideo")) ||
-    planHasFeature(memorial.plan, "tributeMediaFull");
+  const allowAv = memorialHasFeature(memorial, "tributeMediaFull");
   const allowImages =
     (memorial.tributeImageLimit ?? getPlan(memorial.plan).maxTributeImages) > 0;
 
