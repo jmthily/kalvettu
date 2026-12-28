@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
+import { uploadMedia } from "@/lib/upload-media";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { PlanFeatureGate } from "@/components/PlanFeatureGate";
@@ -104,25 +105,9 @@ export default function MemorialPhotosPage() {
               : uploadKind === "video"
                 ? "video/mp4"
                 : "audio/mpeg");
-          const { mediaId, fileKey, uploadUrl } = await api.media.presign(id, {
+          const { saved } = await uploadMedia(id, file, {
             mediaType: uploadKind,
             contentType,
-            fileSize: file.size,
-            fileExtension: ext,
-          });
-          const put = await fetch(uploadUrl, {
-            method: "PUT",
-            body: file,
-            headers: { "Content-Type": contentType },
-          });
-          if (!put.ok) throw new Error("Upload to storage failed");
-
-          const saved = await api.media.confirm(id, {
-            mediaId,
-            fileKey,
-            mediaType: uploadKind,
-            contentType,
-            fileSize: file.size,
             fileExtension: ext,
             caption: caption.trim() || undefined,
             privacyLevel: "public",

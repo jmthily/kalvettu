@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { api } from "@/lib/api";
+import { fileExtension } from "@/lib/file-hash";
 import {
   countTributeAv,
   countTributeImages,
@@ -47,11 +48,6 @@ type RichTextEditorProps = {
     file: File
   ) => Promise<{ fileKey: string; imageUrl: string }>;
 };
-
-function fileExtension(name: string): string {
-  const parts = name.split(".");
-  return parts.length > 1 ? parts.pop()!.toLowerCase() : "jpg";
-}
 
 type FormatCommand =
   | "bold"

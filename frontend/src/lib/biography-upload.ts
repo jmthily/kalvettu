@@ -1,9 +1,5 @@
 import { api } from "@/lib/api";
-
-function fileExtension(name: string): string {
-  const parts = name.split(".");
-  return parts.length > 1 ? parts.pop()!.toLowerCase() : "jpg";
-}
+import { fileExtension } from "@/lib/file-hash";
 
 export async function uploadBiographyImage(
   memorialId: string,

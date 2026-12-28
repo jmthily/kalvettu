@@ -5,9 +5,17 @@ import Link from "next/link";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { fileExtension } from "@/lib/file-hash";
+import { uploadMedia } from "@/lib/upload-media";
+import { moveItem } from "@/lib/move-item";
 import { FormInput } from "@/components/FormInput";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
+import { EditPortraitSection } from "@/components/dashboard/edit/EditPortraitSection";
+import { EditIdentitySection } from "@/components/dashboard/edit/EditIdentitySection";
+import { EditSectionOrderSection } from "@/components/dashboard/edit/EditSectionOrderSection";
+import { EditDeathNoticeSection } from "@/components/dashboard/edit/EditDeathNoticeSection";
+import { EditFuneralVideosSection } from "@/components/dashboard/edit/EditFuneralVideosSection";
 import type { MediaItem, Memorial } from "@/lib/types";
 import type { DeathNoticeConfig, FuneralVideoItem } from "@/lib/kalvettu-book-config";
 import { KALVETTU_ASSET_CAPTION_PREFIX } from "@/lib/book-cover";
@@ -58,11 +66,6 @@ import {
 } from "@/lib/portrait-cover";
 
 type BookCoverMode = "profile" | "media" | "none";
-
-function fileExtension(name: string): string {
-  const parts = name.split(".");
-  return parts.length > 1 ? parts.pop()!.toLowerCase() : "jpg";
-}
 
 function normalizeCoverMode(raw?: string | null): BookCoverMode {
   if (raw === "media" || raw === "none" || raw === "profile") return raw;
@@ -162,13 +165,7 @@ export default function EditMemorialPage() {
   }, [load]);
 
   function moveSection(index: number, direction: -1 | 1) {
-    setSectionOrder((prev) => {
-      const next = [...prev];
-      const target = index + direction;
-      if (target < 0 || target >= next.length) return prev;
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
+    setSectionOrder((prev) => moveItem(prev, index, direction));
   }
 
   async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -213,24 +210,9 @@ export default function EditMemorialPage() {
       const ext = fileExtension(file.name);
       const contentType =
         (file.type || "").split(";")[0].trim() || "image/jpeg";
-      const { mediaId, fileKey, uploadUrl } = await api.media.presign(id, {
+      const { mediaId, saved } = await uploadMedia(id, file, {
         mediaType: "photo",
         contentType,
-        fileSize: file.size,
-        fileExtension: ext,
-      });
-      const put = await fetch(uploadUrl, {
-        method: "PUT",
-        body: file,
-        headers: { "Content-Type": contentType },
-      });
-      if (!put.ok) throw new Error("Upload to storage failed");
-      const saved = await api.media.confirm(id, {
-        mediaId,
-        fileKey,
-        mediaType: "photo",
-        contentType,
-        fileSize: file.size,
         fileExtension: ext,
         caption: slot === "top" ? "Book cover (top)" : "Book cover (bottom)",
         privacyLevel: "public",
@@ -447,7 +429,7 @@ export default function EditMemorialPage() {
   );
 
   return (
-    <div className="mx-auto max-w-xl p-4 sm:p-6">
+    <div className="mx-auto w-full max-w-5xl p-4 sm:p-6 lg:p-8">
       <Link
         href="/dashboard/memorials"
         className="text-sm text-maroon-700 underline"
@@ -498,878 +480,61 @@ export default function EditMemorialPage() {
             </Link>
             .
           </p>
-          <div className="space-y-4 border-b border-stone-100 pb-5">
-            <p className="text-sm font-medium text-stone-700">Profile photo</p>
-            <div className="flex items-center gap-4">
-              {memorial.profilePhotoUrl ? (
-                <div className="h-20 w-20 overflow-hidden rounded-full border-2 border-gold-200">
-                  <Image
-                    src={memorial.profilePhotoUrl}
-                    alt={memorial.fullName}
-                    width={80}
-                    height={80}
-                    className="h-full w-full object-cover"
-                    unoptimized
-                  />
-                </div>
-              ) : (
-                <div className="flex h-20 w-20 items-center justify-center rounded-full bg-maroon-100 font-serif text-2xl text-maroon-700">
-                  {memorial.fullName.charAt(0)}
-                </div>
-              )}
-              <div>
-                <label className="inline-block cursor-pointer rounded-lg border border-stone-300 px-4 py-2 text-sm text-stone-700 hover:bg-cream-50">
-                  {photoUploading ? "Uploading…" : "Upload photo"}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
-                    className="hidden"
-                    disabled={photoUploading}
-                    onChange={handlePhotoChange}
-                  />
-                </label>
-                <p className="mt-2 text-xs text-stone-500">
-                  JPEG, PNG, WebP or GIF
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="portrait_size"
-                className="block text-sm font-medium text-stone-700"
-              >
-                Memorial photo size on public page
-              </label>
-              <select
-                id="portrait_size"
-                value={portraitSize}
-                onChange={(e) =>
-                  setPortraitSize(normalizePortraitSize(e.target.value))
-                }
-                className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-stone-900"
-              >
-                {PORTRAIT_SIZE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <p className="text-xs text-stone-500">
-                Half A3 is about 21 cm across. Smaller sizes work better on
-                phones; the page still scales down on narrow screens.
-              </p>
-            </div>
-
-            <div className="space-y-4 border-t border-stone-100 pt-4">
-              <div>
-                <p className="text-sm font-medium text-stone-700">
-                  Cover photo style
-                </p>
-                <p className="mt-1 text-xs text-stone-500">
-                  Saved with the memorial when you click Save changes below.
-                </p>
-              </div>
-
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium text-stone-700">
-                  Shape
-                </legend>
-                {PORTRAIT_SHAPE_OPTIONS.map((opt) => (
-                  <label
-                    key={opt.value}
-                    className="flex cursor-pointer items-start gap-2 text-sm text-stone-700"
-                  >
-                    <input
-                      type="radio"
-                      name="portrait_shape"
-                      className="mt-1"
-                      checked={portraitShape === opt.value}
-                      onChange={() => setPortraitShape(opt.value)}
-                    />
-                    <span>
-                      <span className="font-medium">{opt.label}</span>
-                      <span className="mt-0.5 block text-xs text-stone-500">
-                        {opt.hint}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
-
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium text-stone-700">
-                  Photo frame
-                </legend>
-                {PORTRAIT_FRAME_STYLE_OPTIONS.map((opt) => (
-                  <label
-                    key={opt.value}
-                    className="flex cursor-pointer items-start gap-2 text-sm text-stone-700"
-                  >
-                    <input
-                      type="radio"
-                      name="portrait_frame_style"
-                      className="mt-1"
-                      checked={portraitFrameStyle === opt.value}
-                      onChange={() => setPortraitFrameStyle(opt.value)}
-                    />
-                    <span>
-                      <span className="font-medium">{opt.label}</span>
-                      <span className="mt-0.5 block text-xs text-stone-500">
-                        {opt.hint}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
-
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium text-stone-700">
-                  Flower garland
-                </legend>
-                {PORTRAIT_GARLAND_STYLE_OPTIONS.map((opt) => (
-                  <label
-                    key={opt.value}
-                    className="flex cursor-pointer items-start gap-2 text-sm text-stone-700"
-                  >
-                    <input
-                      type="radio"
-                      name="portrait_garland_style"
-                      className="mt-1"
-                      checked={portraitGarlandStyle === opt.value}
-                      onChange={() => setPortraitGarlandStyle(opt.value)}
-                    />
-                    <span>
-                      <span className="font-medium">{opt.label}</span>
-                      <span className="mt-0.5 block text-xs text-stone-500">
-                        {opt.hint}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
-
-              <label className="flex cursor-pointer items-start gap-2 text-sm text-stone-700">
-                <input
-                  type="checkbox"
-                  className="mt-1"
-                  checked={portraitRichDecor}
-                  onChange={(e) => setPortraitRichDecor(e.target.checked)}
-                />
-                <span>
-                  <span className="font-medium">
-                    Photo-real garland &amp; taller lamps
-                  </span>
-                  <span className="mt-0.5 block text-xs text-stone-500">
-                    Use richer flower and brass lamp images instead of simple
-                    drawings
-                  </span>
-                </span>
-              </label>
-
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium text-stone-700">
-                  Background
-                </legend>
-                {PORTRAIT_BACKDROP_OPTIONS.map((opt) => (
-                  <label
-                    key={opt.value}
-                    className="flex cursor-pointer items-start gap-2 text-sm text-stone-700"
-                  >
-                    <input
-                      type="radio"
-                      name="portrait_backdrop"
-                      className="mt-1"
-                      checked={portraitBackdrop === opt.value}
-                      onChange={() => setPortraitBackdrop(opt.value)}
-                    />
-                    <span>
-                      <span className="font-medium">{opt.label}</span>
-                      <span className="mt-0.5 block text-xs text-stone-500">
-                        {opt.hint}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
-
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium text-stone-700">
-                  Care gestures
-                </legend>
-                {PORTRAIT_GESTURE_OPTIONS.map((opt) => (
-                  <label
-                    key={opt.value}
-                    className="flex cursor-pointer items-start gap-2 text-sm text-stone-700"
-                  >
-                    <input
-                      type="radio"
-                      name="portrait_gesture_placement"
-                      className="mt-1"
-                      checked={portraitGesturePlacement === opt.value}
-                      onChange={() => setPortraitGesturePlacement(opt.value)}
-                    />
-                    <span>
-                      <span className="font-medium">{opt.label}</span>
-                      <span className="mt-0.5 block text-xs text-stone-500">
-                        {opt.hint}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
-              <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-stone-700">
-                <input
-                  type="checkbox"
-                  checked={portraitBottomFlowers}
-                  onChange={(e) => setPortraitBottomFlowers(e.target.checked)}
-                  className="rounded border-stone-300 text-maroon-700"
-                />
-                Show bunch of flowers at bottom of frame
-              </label>
-              <label className="mt-3 block text-xs text-stone-700">
-                Fine-tune portrait size ({portraitScalePct}%)
-                <div className="mt-1 flex items-center gap-3">
-                  <input
-                    type="range"
-                    min={50}
-                    max={130}
-                    step={5}
-                    value={portraitScalePct}
-                    onChange={(e) => setPortraitScalePct(Number(e.target.value))}
-                    className="w-48 accent-maroon-700"
-                  />
-                  <span className="text-xs font-medium text-maroon-900">
-                    {portraitScalePct}%
-                  </span>
-                  {portraitScalePct !== 100 && (
-                    <button
-                      type="button"
-                      onClick={() => setPortraitScalePct(100)}
-                      className="text-xs text-stone-500 underline"
-                    >
-                      Reset
-                    </button>
-                  )}
-                </div>
-              </label>
-            </div>
-          </div>
-
-          <FormInput
-            label="Full name"
-            name="full_name"
-            required
-            defaultValue={memorial.fullName}
+          <EditPortraitSection
+            memorial={memorial}
+            photoUploading={photoUploading}
+            handlePhotoChange={handlePhotoChange}
+            style={{
+              size: portraitSize,
+              shape: portraitShape,
+              frameStyle: portraitFrameStyle,
+              garlandStyle: portraitGarlandStyle,
+              richDecor: portraitRichDecor,
+              backdrop: portraitBackdrop,
+              gesturePlacement: portraitGesturePlacement,
+              bottomFlowers: portraitBottomFlowers,
+              scalePct: portraitScalePct,
+            }}
+            setters={{
+              setSize: setPortraitSize,
+              setShape: setPortraitShape,
+              setFrameStyle: setPortraitFrameStyle,
+              setGarlandStyle: setPortraitGarlandStyle,
+              setRichDecor: setPortraitRichDecor,
+              setBackdrop: setPortraitBackdrop,
+              setGesturePlacement: setPortraitGesturePlacement,
+              setBottomFlowers: setPortraitBottomFlowers,
+              setScalePct: setPortraitScalePct,
+            }}
           />
-          <FormInput
-            label="Tamil name"
-            name="tamil_name"
-            defaultValue={memorial.tamilName ?? ""}
-          />
-          <FormInput
-            label="Known as"
-            name="known_as"
-            defaultValue={memorial.knownAs ?? ""}
-          />
-          <div className="space-y-1.5">
-            <label htmlFor="gender" className="block text-sm font-medium text-stone-700">
-              Gender
-            </label>
-            <select
-              id="gender"
-              name="gender"
-              defaultValue={memorial.gender ?? ""}
-              className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-stone-900"
-            >
-              <option value="">Not specified</option>
-              <option value="male">Male</option>
-              <option value="female">Female</option>
-              <option value="other">Other</option>
-            </select>
-            <p className="text-xs text-stone-500">
-              Used on the family tree to label the partner as Wife or Husband.
-            </p>
-          </div>
-          <FormInput
-            label="Birth order among siblings"
-            name="sibling_order"
-            type="number"
-            min={1}
-            defaultValue={
-              memorial.siblingOrder != null ? String(memorial.siblingOrder) : "1"
-            }
-          />
-          <p className="-mt-2 text-xs text-stone-500">
-            1 = eldest. Controls where the memorial person sits among siblings in
-            the family tree (left, centre, or right).
-          </p>
-          <div className="space-y-1.5">
-            <label htmlFor="privacy_level" className="block text-sm font-medium text-stone-700">
-              Public visibility
-            </label>
-            <select
-              id="privacy_level"
-              name="privacy_level"
-              defaultValue={memorial.privacyLevel ?? "public"}
-              className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-stone-900"
-            >
-              <option value="public">Public — anyone can view the memorial page</option>
-              <option value="family">Family only — hidden from public page</option>
-              <option value="private">Private — hidden from public page</option>
-            </select>
-          </div>
-          <FormInput
-            label="Village"
-            name="village"
-            defaultValue={memorial.village ?? ""}
-          />
-          <FormInput
-            label="Date of birth"
-            name="date_of_birth"
-            type="date"
-            defaultValue={toDateInputValue(memorial.dateOfBirth)}
-          />
-          <FormInput
-            label="Date of passing"
-            name="date_of_passing"
-            type="date"
-            defaultValue={toDateInputValue(memorial.dateOfPassing)}
-          />
-          <div className="space-y-1.5">
-            <label
-              htmlFor="timezone"
-              className="block text-sm font-medium text-stone-700"
-            >
-              Memorial timezone
-            </label>
-            <select
-              id="timezone"
-              name="timezone"
-              defaultValue={memorial.timezone ?? "Australia/Sydney"}
-              className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-stone-900"
-            >
-              {(["Australia", "Canada", "Asia", "Europe", "Pacific", "Other"] as const).map(
-                (group) => (
-                  <optgroup key={group} label={group}>
-                    {MEMORIAL_TIMEZONE_OPTIONS.filter((o) => o.group === group).map(
-                      (o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      )
-                    )}
-                  </optgroup>
-                )
-              )}
-            </select>
-            <p className="text-xs text-stone-500">
-              Birth and passing dates are calendar days — they show the same date
-              worldwide (e.g. 26 November in Australia and Canada). Timezone is
-              kept for event times and timestamps.
-            </p>
-          </div>
-          <div className="rounded-xl border border-stone-200 bg-cream-50/80 p-4">
-            <p className="text-sm font-medium text-stone-800">
-              Memorial page section order &amp; expand/collapse defaults
-            </p>
-            <p className="mt-1 text-xs text-stone-500">
-              Controls the order of sections on the public memorial page and in
-              book view, and whether each section starts expanded or collapsed
-              when the page loads. Use ↑ ↓ to rearrange, then save.
-            </p>
-            <ol className="mt-3 space-y-2">
-              {sectionOrder.map((key, index) => (
-                <li
-                  key={key}
-                  className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2"
-                >
-                  <span className="w-5 shrink-0 text-xs text-stone-400">
-                    {index + 1}.
-                  </span>
-                  <span className="min-w-0 flex-1 text-sm text-stone-800">
-                    {MEMORIAL_SECTION_LABELS[key]}
-                  </span>
-                  <select
-                    aria-label={`${MEMORIAL_SECTION_LABELS[key]} initial state`}
-                    value={sectionExpanded[key] ? "expanded" : "collapsed"}
-                    onChange={(e) =>
-                      setSectionExpanded((prev) => ({
-                        ...prev,
-                        [key]: e.target.value === "expanded",
-                      }))
-                    }
-                    className="rounded border border-stone-200 bg-cream-50/60 px-2 py-1 text-xs text-stone-700"
-                  >
-                    <option value="expanded">Expanded on load</option>
-                    <option value="collapsed">Collapsed on load</option>
-                  </select>
-                  <div className="flex shrink-0 flex-col gap-0.5">
-                    <button
-                      type="button"
-                      aria-label={`Move ${MEMORIAL_SECTION_LABELS[key]} up`}
-                      disabled={index === 0}
-                      onClick={() => moveSection(index, -1)}
-                      className="rounded border border-stone-200 px-2 py-0.5 text-xs text-stone-600 hover:bg-cream-50 disabled:opacity-30"
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Move ${MEMORIAL_SECTION_LABELS[key]} down`}
-                      disabled={index === sectionOrder.length - 1}
-                      onClick={() => moveSection(index, 1)}
-                      className="rounded border border-stone-200 px-2 py-0.5 text-xs text-stone-600 hover:bg-cream-50 disabled:opacity-30"
-                    >
-                      ↓
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
 
-          <div className="rounded-xl border border-stone-200 bg-cream-50/80 p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-sm font-medium text-stone-800">
-                  Death Notice Page (மரண அறிவித்தல்)
-                </p>
-                <p className="mt-0.5 text-xs text-stone-500">
-                  Display the death notice sent to newspapers or media on a dedicated shareable page.
-                </p>
-              </div>
-              {!canDeathNotice && (
-                <Link
-                  href={`/dashboard/memorials/${id}/billing`}
-                  className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900"
-                >
-                  Open Billing
-                </Link>
-              )}
-              {canDeathNotice && memorial?.slug && (
-                <Link
-                  href={`/memorial/${memorial.slug}/death-notice`}
-                  target="_blank"
-                  className="rounded-lg border border-maroon-300 bg-white px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-50"
-                >
-                  Open Death Notice page ↗
-                </Link>
-              )}
-            </div>
-            {!canDeathNotice ? (
-              <p className="text-xs text-stone-500">
-                Basic death notice is included on every package. Open Billing if
-                this memorial cannot save a death notice yet.
-              </p>
-            ) : (
-              <>
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-700">
-              <input
-                type="checkbox"
-                checked={Boolean(deathNotice.enabled)}
-                onChange={(e) =>
-                  setDeathNotice((prev) => ({
-                    ...prev,
-                    enabled: e.target.checked,
-                  }))
-                }
-                className="rounded border-stone-300 text-maroon-700"
-              />
-              Enable public Death Notice page
-            </label>
-            {deathNotice.enabled && (
-              <div className="space-y-3 pt-1">
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-stone-700">
-                  <input
-                    type="checkbox"
-                    checked={deathNotice.showOtherKalvettu !== false}
-                    onChange={(e) =>
-                      setDeathNotice((prev) => ({
-                        ...prev,
-                        showOtherKalvettu: e.target.checked,
-                      }))
-                    }
-                    className="rounded border-stone-300 text-maroon-700"
-                  />
-                  Show other Kalvettu memorial pages (rotating links at bottom of Death Notice)
-                </label>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <label className="block text-xs text-stone-700">
-                    Heading — Tamil
-                    <input
-                      type="text"
-                      value={deathNotice.headingTamil ?? ""}
-                      onChange={(e) =>
-                        setDeathNotice((prev) => ({
-                          ...prev,
-                          headingTamil: e.target.value,
-                        }))
-                      }
-                      placeholder="மரண அறிவித்தல்"
-                      className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
-                    />
-                  </label>
-                  <label className="block text-xs text-stone-700">
-                    Heading — English
-                    <input
-                      type="text"
-                      value={deathNotice.headingEnglish ?? ""}
-                      onChange={(e) =>
-                        setDeathNotice((prev) => ({
-                          ...prev,
-                          headingEnglish: e.target.value,
-                        }))
-                      }
-                      placeholder="Death Notice"
-                      className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
-                    />
-                  </label>
-                  <label className="block text-xs text-stone-700">
-                    Heading — Other language
-                    <input
-                      type="text"
-                      value={deathNotice.headingOther ?? ""}
-                      onChange={(e) =>
-                        setDeathNotice((prev) => ({
-                          ...prev,
-                          headingOther: e.target.value,
-                        }))
-                      }
-                      placeholder="Optional (e.g. Sinhala / French)"
-                      className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
-                    />
-                  </label>
-                </div>
-                <p className="text-[11px] text-stone-500">
-                  At least one heading is required when the Death Notice page is enabled.
-                </p>
-                {canPremiumDeathNotice ? (
-                <label className="block text-xs text-stone-700">
-                  Media / Newspaper name (optional)
-                  <input
-                    type="text"
-                    value={deathNotice.mediaOutlet ?? ""}
-                    onChange={(e) =>
-                      setDeathNotice((prev) => ({
-                        ...prev,
-                        mediaOutlet: e.target.value,
-                      }))
-                    }
-                    placeholder="e.g. Virakesari, TamilMirror, Lankasri"
-                    className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
-                  />
-                </label>
-                ) : (
-                  <p className="text-xs text-stone-500">
-                    Remembrance includes a basic death notice. Newspaper name,
-                    photos, and PDF uploads are part of Premium death notice.
-                  </p>
-                )}
-                <label className="block text-xs text-stone-700">
-                  Death notice text (Tamil / English)
-                  <textarea
-                    rows={5}
-                    value={deathNotice.body ?? ""}
-                    onChange={(e) =>
-                      setDeathNotice((prev) => ({
-                        ...prev,
-                        body: e.target.value,
-                      }))
-                    }
-                    placeholder="Paste the death notice text sent to media…"
-                    className="mt-1 w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
-                  />
-                </label>
-                {canPremiumDeathNotice ? (
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <label className="inline-flex cursor-pointer items-center rounded-lg border border-maroon-300 bg-white px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-50">
-                      {deathNoticeUploading
-                        ? "Uploading…"
-                        : "Upload media notice image(s) or PDF"}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp,application/pdf"
-                        multiple
-                        className="hidden"
-                        disabled={deathNoticeUploading}
-                        onChange={async (e) => {
-                          const files = Array.from(e.target.files ?? []);
-                          e.target.value = "";
-                          if (files.length === 0) return;
-                          setDeathNoticeUploading(true);
-                          setError(null);
-                          try {
-                            const uploadedIds: string[] = [];
-                            for (const file of files) {
-                              const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-                              const isPdf = file.type === "application/pdf" || ext === "pdf";
-                              const contentType = isPdf
-                                ? "application/pdf"
-                                : (file.type || "").split(";")[0].trim() || "image/jpeg";
-                              const mediaType = isPdf ? "document" : "photo";
-                              const { mediaId, fileKey, uploadUrl } = await api.media.presign(id, {
-                                mediaType,
-                                contentType,
-                                fileSize: file.size,
-                                fileExtension: isPdf ? "pdf" : ext,
-                              });
-                              const put = await fetch(uploadUrl, {
-                                method: "PUT",
-                                body: file,
-                                headers: { "Content-Type": contentType },
-                              });
-                              if (!put.ok) throw new Error("Upload failed");
-                              const saved = await api.media.confirm(id, {
-                                mediaId,
-                                fileKey,
-                                mediaType,
-                                contentType,
-                                fileSize: file.size,
-                                fileExtension: isPdf ? "pdf" : ext,
-                                caption: `${KALVETTU_ASSET_CAPTION_PREFIX}Death notice`,
-                                privacyLevel: "public",
-                              });
-                              const finalId = saved.mediaId || mediaId;
-                              await api.media.approve(id, finalId, true).catch(() => {});
-                              uploadedIds.push(finalId);
-                            }
-                            setDeathNotice((prev) => {
-                              const existing = [
-                                ...(prev.imageMediaIds ?? []),
-                                ...(prev.imageMediaId ? [prev.imageMediaId] : []),
-                              ];
-                              const merged = [...new Set([...existing, ...uploadedIds])];
-                              return {
-                                ...prev,
-                                imageMediaId: undefined,
-                                imageMediaIds: merged,
-                              };
-                            });
-                          } catch (err) {
-                            setError(err instanceof Error ? err.message : "Could not upload notice image");
-                          } finally {
-                            setDeathNoticeUploading(false);
-                          }
-                        }}
-                      />
-                    </label>
-                    {(() => {
-                      const ids = [
-                        ...(deathNotice.imageMediaIds ?? []),
-                        ...(deathNotice.imageMediaId ? [deathNotice.imageMediaId] : []),
-                      ];
-                      if (ids.length === 0) return null;
-                      return (
-                        <span className="text-xs text-stone-600">
-                          {ids.length} notice image{ids.length === 1 ? "" : "s"} attached
-                        </span>
-                      );
-                    })()}
-                  </div>
-                  {(() => {
-                    const ids = [
-                      ...new Set([
-                        ...(deathNotice.imageMediaIds ?? []),
-                        ...(deathNotice.imageMediaId ? [deathNotice.imageMediaId] : []),
-                      ]),
-                    ];
-                    if (ids.length === 0) return null;
-                    return (
-                      <div className="flex flex-wrap gap-2">
-                        {ids.map((imgId, idx) => (
-                          <span
-                            key={imgId}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs text-stone-700"
-                          >
-                            Notice image {idx + 1}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setDeathNotice((prev) => ({
-                                  ...prev,
-                                  imageMediaId: prev.imageMediaId === imgId ? undefined : prev.imageMediaId,
-                                  imageMediaIds: (prev.imageMediaIds ?? []).filter((x) => x !== imgId),
-                                }))
-                              }
-                              className="text-red-600 hover:underline"
-                            >
-                              ×
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    );
-                  })()}
-                </div>
-                ) : null}
-              </div>
-            )}
-              </>
-            )}
-          </div>
+          <EditIdentitySection memorial={memorial} />
 
-          <div className="rounded-xl border border-stone-200 bg-cream-50/80 p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-sm font-medium text-stone-800">
-                  Funeral Live Stream &amp; Recorded Videos (YouTube / Stream)
-                </p>
-                <p className="mt-0.5 text-xs text-stone-500">
-                  Paste a YouTube Live link for the funeral service or add past recorded videos so family and friends can watch directly on the memorial page or on YouTube.
-                </p>
-              </div>
-              {!canFuneralVideos ? (
-                <Link
-                  href={`/dashboard/memorials/${id}/billing`}
-                  className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900"
-                >
-                  Needs Kalvettu plan
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setFuneralVideos((prev) => [
-                      ...prev,
-                      {
-                        id: `vid-${Date.now()}`,
-                        title:
-                          prev.length === 0
-                            ? "Funeral Service Live Stream"
-                            : "Recorded Service Video",
-                        url: "",
-                        kind: prev.length === 0 ? "livestream" : "recording",
-                      },
-                    ])
-                  }
-                  className="rounded-lg border border-maroon-300 bg-white px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-50"
-                >
-                  + Add Live Stream / Video
-                </button>
-              )}
-            </div>
+          <EditSectionOrderSection
+            sectionOrder={sectionOrder}
+            sectionExpanded={sectionExpanded}
+            setSectionExpanded={setSectionExpanded}
+            moveSection={moveSection}
+          />
 
-            {!canFuneralVideos ? (
-              <p className="text-xs text-stone-500">
-                Upgrade to the Kalvettu or Legacy plan to add live streams and recorded videos.
-              </p>
-            ) : funeralVideos.length === 0 ? (
-              <p className="text-xs text-stone-500">
-                No live stream or video links added yet.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {funeralVideos.map((vid, idx) => (
-                  <div
-                    key={vid.id}
-                    className="space-y-2 rounded-lg border border-stone-200 bg-white p-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <select
-                        value={vid.kind}
-                        onChange={(e) =>
-                          setFuneralVideos((prev) =>
-                            prev.map((item, i) =>
-                              i === idx
-                                ? {
-                                    ...item,
-                                    kind: e.target.value as "livestream" | "recording",
-                                  }
-                                : item
-                            )
-                          )
-                        }
-                        className="rounded border border-stone-300 bg-cream-50/60 px-2 py-1 text-xs font-medium text-stone-800"
-                      >
-                        <option value="livestream">Live Stream (Funeral Service)</option>
-                        <option value="recording">Past / Recorded Video</option>
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setFuneralVideos((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        className="text-xs text-red-600 underline"
-                      >
-                        Remove
-                      </button>
-                    </div>
+          <EditDeathNoticeSection
+            id={id}
+            memorial={memorial}
+            deathNotice={deathNotice}
+            setDeathNotice={setDeathNotice}
+            deathNoticeUploading={deathNoticeUploading}
+            setDeathNoticeUploading={setDeathNoticeUploading}
+            canDeathNotice={canDeathNotice}
+            canPremiumDeathNotice={canPremiumDeathNotice}
+            setError={setError}
+          />
 
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <label className="block text-xs text-stone-700">
-                        Title
-                        <input
-                          type="text"
-                          value={vid.title}
-                          onChange={(e) =>
-                            setFuneralVideos((prev) =>
-                              prev.map((item, i) =>
-                                i === idx ? { ...item, title: e.target.value } : item
-                              )
-                            )
-                          }
-                          placeholder="e.g. Final Rites Live Stream"
-                          className="mt-1 w-full rounded border border-stone-300 px-2.5 py-1.5 text-sm"
-                        />
-                      </label>
-                      <label className="block text-xs text-stone-700">
-                        Date / Time (optional)
-                        <input
-                          type="text"
-                          value={vid.scheduledAt ?? ""}
-                          onChange={(e) =>
-                            setFuneralVideos((prev) =>
-                              prev.map((item, i) =>
-                                i === idx ? { ...item, scheduledAt: e.target.value } : item
-                              )
-                            )
-                          }
-                          placeholder="e.g. Sunday 14 Dec, 10:00 AM AEDT"
-                          className="mt-1 w-full rounded border border-stone-300 px-2.5 py-1.5 text-sm"
-                        />
-                      </label>
-                    </div>
-
-                    <label className="block text-xs text-stone-700">
-                      YouTube or Live Stream URL
-                      <input
-                        type="url"
-                        value={vid.url}
-                        onChange={(e) =>
-                          setFuneralVideos((prev) =>
-                            prev.map((item, i) =>
-                              i === idx ? { ...item, url: e.target.value } : item
-                            )
-                          )
-                        }
-                        placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
-                        className="mt-1 w-full rounded border border-stone-300 px-2.5 py-1.5 text-sm"
-                      />
-                    </label>
-
-                    <label className="block text-xs text-stone-700">
-                      Short note (optional)
-                      <input
-                        type="text"
-                        value={vid.note ?? ""}
-                        onChange={(e) =>
-                          setFuneralVideos((prev) =>
-                            prev.map((item, i) =>
-                              i === idx ? { ...item, note: e.target.value } : item
-                            )
-                          )
-                        }
-                        placeholder="e.g. Stream begins 15 minutes before the service"
-                        className="mt-1 w-full rounded border border-stone-300 px-2.5 py-1.5 text-sm"
-                      />
-                    </label>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <EditFuneralVideosSection
+            id={id}
+            funeralVideos={funeralVideos}
+            setFuneralVideos={setFuneralVideos}
+            canFuneralVideos={canFuneralVideos}
+          />
 
           {error && <p className="text-sm text-red-600">{error}</p>}
           <button

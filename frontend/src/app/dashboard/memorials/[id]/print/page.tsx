@@ -71,10 +71,7 @@ import {
   buildThothiramSectionFromDefaults,
   mergeEmptyThothiramWithDefaults,
 } from "@/lib/kalvettu-hymn-defaults";
-import {
-  KalvettuCoverDesigner,
-  resolveCoverImageSrc,
-} from "@/components/KalvettuCoverDesigner";
+import { resolveCoverImageSrc } from "@/components/KalvettuCoverDesigner";
 import { NumberStepper } from "@/components/NumberStepper";
 import { SectionSaveBar } from "@/components/SectionSaveBar";
 import { HymnLibraryControls } from "@/components/HymnLibraryControls";
@@ -92,40 +89,23 @@ import {
 } from "@/lib/book-kavasam";
 import { KalvettuProfileTemplateEditor } from "@/components/KalvettuProfileTemplate";
 import { KalvettuPageNumberControls } from "@/components/KalvettuPageNumberControls";
+import { FocusEditLinks } from "@/components/kalvettu-designer/FocusEditLinks";
+import { KalvettuDesignerProvider } from "@/components/kalvettu-designer/KalvettuDesignerContext";
+import { KalvettuCoverEditor } from "@/components/kalvettu-designer/KalvettuCoverEditors";
+import { MoveButtons } from "@/components/ui/MoveButtons";
+import { moveItem } from "@/lib/move-item";
+import { KalvettuHymnEditors } from "@/components/kalvettu-designer/KalvettuHymnEditors";
+import { KalvettuBiographyEditor } from "@/components/kalvettu-designer/KalvettuBiographyEditor";
+import { KalvettuTributeEditor } from "@/components/kalvettu-designer/KalvettuTributeEditor";
+import { KalvettuCustomPagesEditor } from "@/components/kalvettu-designer/KalvettuCustomPagesEditor";
+import { useKalvettuUploads } from "@/hooks/useKalvettuUploads";
+import { useKalvettuSave } from "@/hooks/useKalvettuSave";
 
 type TributeMode = "all" | "selected";
 type PhotoMode = "all" | "selected";
 
 function sortApproved(tributes: Tribute[]): Tribute[] {
   return orderBookTributes(tributes, "all", null);
-}
-
-function FocusEditLinks({
-  href,
-  largeWorkspace,
-}: {
-  href: string;
-  largeWorkspace?: boolean;
-}) {
-  if (largeWorkspace) return null;
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      <a
-        href={href}
-        className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
-      >
-        Edit large
-      </a>
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
-      >
-        New tab
-      </a>
-    </div>
-  );
 }
 
 export default function MemorialKalvettuPage() {
@@ -418,13 +398,7 @@ export default function MemorialKalvettuPage() {
 
   function moveSelectedTribute(index: number, direction: -1 | 1) {
     markDirty();
-    setSelectedTributeIds((prev) => {
-      const next = [...prev];
-      const target = index + direction;
-      if (target < 0 || target >= next.length) return prev;
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
+    setSelectedTributeIds((prev) => moveItem(prev, index, direction));
   }
 
   function togglePhoto(mediaId: string) {
@@ -436,200 +410,51 @@ export default function MemorialKalvettuPage() {
     );
   }
 
-  async function uploadKalvettuImage(file: File): Promise<string | null> {
-    setError(null);
-    setMessage(null);
-    try {
-      const ext = fileExtension(file.name);
-      const contentType =
-        (file.type || "").split(";")[0].trim() || "image/jpeg";
-      const { mediaId, fileKey, uploadUrl } = await api.media.presign(id, {
-        mediaType: "photo",
-        contentType,
-        fileSize: file.size,
-        fileExtension: ext,
-      });
-      const putRes = await fetch(uploadUrl, {
-        method: "PUT",
-        body: file,
-        headers: { "Content-Type": contentType },
-      });
-      if (!putRes.ok) {
-        throw new Error(`Upload failed (HTTP ${putRes.status})`);
-      }
-      const created = await api.media.confirm(id, {
-        mediaId,
-        fileKey,
-        mediaType: "photo",
-        contentType,
-        fileExtension: ext,
-        caption: `${KALVETTU_ASSET_CAPTION_PREFIX}${file.name.replace(/\.[^.]+$/, "")}`,
-        fileSize: file.size,
-      });
-      const finalId = created.mediaId ?? mediaId;
-      try {
-        await api.media.approve(id, finalId, true);
-      } catch {
-        /* already approved or non-fatal */
-      }
-      const latestMedia = await api.media.list(id).catch(() => allMedia);
-      setAllMedia(latestMedia);
-      markDirty();
-      return `media:${finalId}`;
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not upload image"
-      );
-      return null;
-    }
-  }
+  const { uploadKalvettuImage, handlePhotoUpload, handleDeletePhoto } =
+    useKalvettuUploads({
+      id,
+      memorial,
+      allMedia,
+      photoCaption,
+      media: {
+        setAllMedia,
+        setPhotos,
+        setSelectedPhotoIds,
+        setPhotoCaption,
+        setUploadingPhoto,
+      },
+      status: { setError, setMessage, markDirty },
+    });
 
-  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingPhoto(true);
-    setError(null);
-    setMessage(null);
-    try {
-      const ext = fileExtension(file.name);
-      const contentType =
-        (file.type || "").split(";")[0].trim() || "image/jpeg";
-      const { mediaId, fileKey, uploadUrl } = await api.media.presign(id, {
-        mediaType: "photo",
-        contentType,
-        fileSize: file.size,
-        fileExtension: ext,
-      });
-      const put = await fetch(uploadUrl, {
-        method: "PUT",
-        body: file,
-        headers: { "Content-Type": contentType },
-      });
-      if (!put.ok) throw new Error("Upload to storage failed");
-      const saved = await api.media.confirm(id, {
-        mediaId,
-        fileKey,
-        mediaType: "photo",
-        contentType,
-        fileSize: file.size,
-        fileExtension: ext,
-        caption: photoCaption.trim() || undefined,
-        privacyLevel: "public",
-      });
-      const finalId = saved.mediaId || mediaId;
-      await api.media.approve(id, finalId, true);
-      setPhotoCaption("");
-      const media = await api.media
-        .list(id)
-        .catch(() => api.media.listBook(id).catch(() => [] as MediaItem[]));
-      const approvedPhotos = media.filter(
-        (item) =>
-          item.mediaType === "photo" &&
-          item.approved &&
-          !isBookCoverPhoto(item, memorial)
-      );
-      setPhotos(approvedPhotos);
-      setSelectedPhotoIds((prev) =>
-        prev.includes(finalId) ? prev : [...prev, finalId]
-      );
-      setMessage("Photo uploaded and added to this Kalvettu.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not upload photo");
-    } finally {
-      setUploadingPhoto(false);
-      e.target.value = "";
-    }
-  }
-
-  async function handleDeletePhoto(mediaId: string) {
-    if (!window.confirm("Delete this photo from the memorial?")) return;
-    setError(null);
-    try {
-      await api.media.remove(id, mediaId);
-      setPhotos((prev) => prev.filter((p) => p.mediaId !== mediaId));
-      setSelectedPhotoIds((prev) => prev.filter((x) => x !== mediaId));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete photo");
-    }
-  }
-
-  async function handleSave() {
-    setSaving(true);
-    setError(null);
-    setMessage(null);
-    try {
-      // Fetch latest memorial first so we preserve Edit Memorial keys (deathNotice, funeralVideos, sectionExpanded, etc.)
-      // even if Edit Memorial was saved in another tab or the backend is an older deploy.
-      const latest = await api.memorials.get(id).catch(() => memorial);
-      const existingBookConfig = (latest?.bookConfig ??
-        memorial?.bookConfig ??
-        {}) as Record<string, unknown>;
-      const nextBookConfig = {
-        ...existingBookConfig,
-        pageBackground,
-        pageFrame,
-        visibility,
-        sectionStyles,
-        sectionExtraPages,
-        customPages,
-        frontCover: frontCover ?? null,
-        backCover,
-        innerCover,
-        thothiram,
-        tributesBook,
-        chapterOrder,
-        nanriNavilalTamil,
-        acknowledgementsEnglish,
-        oorchirappu,
-      } as unknown as Record<string, unknown>;
-      const panchapuranamText = thothiram.panchapuranam?.text ?? "";
-      const sivapuranamText = thothiram.thiruvasagamSivapuranam?.text ?? "";
-
-      const payload: Record<string, unknown> = {
-        bookSamarpanam: samarpanam,
-        bookPanchapuranam: panchapuranamText,
-        bookSivapuranam: sivapuranamText,
-        bookMudivurai: mudivurai,
-        bookNanriNavilal: nanriNavilalTamil,
-        bookConfig: nextBookConfig,
-        bookTributeMode: tributeMode,
-        bookTributeIds: selectedTributeIds,
-        bookPhotoMode: photoMode,
-        bookSelectedPhotoIds: selectedPhotoIds,
-      };
-      const savedBiography = combinedBiographyHtml(
-        latest?.biography ?? memorial?.biography,
-        latest?.lifeHistory ?? memorial?.lifeHistory
-      );
-      if (biographyHtml !== savedBiography) {
-        payload.biography = normalizeTributeHtmlForStorage(biographyHtml);
-        payload.lifeHistory = "";
-      }
-      const updated = await api.memorials.update(id, payload);
-      setMemorial(updated);
-
-      const chaptersSaved =
-        (!samarpanam.trim() || updated.bookSamarpanam === samarpanam) &&
-        Boolean(updated.bookConfig);
-
-      if (!chaptersSaved) {
-        setError(
-          "Kalvettu book design & chapter fields did not save on the server. Restart the local API (or redeploy App Runner) so the new bookConfig field is accepted, then save again."
-        );
-        setSaving(false);
-        return;
-      }
-
-      setDirty(false);
-      setMessage(
-        "Kalvettu book saved. Open the online book to preview or print."
-      );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save Kalvettu");
-    } finally {
-      setSaving(false);
-    }
-  }
+  const { handleSave } = useKalvettuSave({
+    id,
+    memorial,
+    draft: {
+      pageBackground,
+      pageFrame,
+      visibility,
+      sectionStyles,
+      sectionExtraPages,
+      customPages,
+      frontCover,
+      backCover,
+      innerCover,
+      thothiram,
+      tributesBook,
+      chapterOrder,
+      nanriNavilalTamil,
+      acknowledgementsEnglish,
+      oorchirappu,
+      samarpanam,
+      mudivurai,
+      tributeMode,
+      selectedTributeIds,
+      photoMode,
+      selectedPhotoIds,
+      biographyHtml,
+    },
+    status: { setMemorial, setSaving, setError, setMessage, setDirty },
+  });
 
   const biographyStyle = styleOf("biography");
   const biographyHeading =
@@ -744,6 +569,52 @@ export default function MemorialKalvettuPage() {
     markDirty();
   }
 
+  const sectionEditorSharedProps = {
+    bookPageFrame: pageFrame,
+    coverTopUrl,
+    coverBottomUrl,
+    media: allMedia,
+    onUploadImage: uploadKalvettuImage,
+  };
+
+  function renderTextSection(
+    key: KalvettuSectionId,
+    section: {
+      title: string;
+      pageHeading: string;
+      subtitle: string;
+      placeholder: string;
+      value: string;
+      setValue: (value: string) => void;
+      lang: "ta" | "en";
+      rows: number;
+    }
+  ) {
+    const { setValue, ...props } = section;
+    return (
+      <KalvettuSectionEditor
+        {...props}
+        {...sectionEditorSharedProps}
+        style={styleOf(key)}
+        visible={isVis(key)}
+        editKey={key}
+        workspacePath={workspacePath}
+        largeWorkspace={editFocus === key}
+        onToggleVisible={(v) => setVis(key, v)}
+        onChangeText={(v) => {
+          setValue(v);
+          markDirty();
+        }}
+        onChangeStyle={(next) => setStyleOf(key, next)}
+        onClear={() => {
+          setValue("");
+          setStyleOf(key, {});
+          markDirty();
+        }}
+      />
+    );
+  }
+
   function renderSectionExtraPages(
     sectionKey: string,
     pageHeading: string,
@@ -789,11 +660,7 @@ export default function MemorialKalvettuPage() {
               style={cont.formatting ?? {}}
               visible
               lang={lang}
-              bookPageFrame={pageFrame}
-              coverTopUrl={coverTopUrl}
-              coverBottomUrl={coverBottomUrl}
-              media={allMedia}
-              onUploadImage={uploadKalvettuImage}
+              {...sectionEditorSharedProps}
               rows={5}
               onToggleVisible={() => {}}
               onChangeText={(v) => {
@@ -901,7 +768,82 @@ export default function MemorialKalvettuPage() {
     );
   }
 
+  const designerBag = {
+    id,
+    editFocus,
+    workspacePath,
+    showEdit,
+    memorial,
+    approved,
+    photos,
+    allMedia,
+    samarpanam,
+    setSamarpanam,
+    biography,
+    setBiography,
+    biographyHtml,
+    setBiographyHtml,
+    biographyDesignerPage,
+    setBiographyDesignerPage,
+    frontCover,
+    setFrontCover,
+    pageFrame,
+    backCover,
+    setBackCover,
+    thothiram,
+    setThothiram,
+    customPages,
+    setCustomPages,
+    tributeMode,
+    setTributeMode,
+    selectedTributeIds,
+    setSelectedTributeIds,
+    tributesBook,
+    setTributesBook,
+    openTributeStyleId,
+    setOpenTributeStyleId,
+    tributeLeafIndexSafe,
+    tributePreviewPart,
+    tributeBookLeaves,
+    currentTributeLeaf,
+    previewTributes,
+    openTributeDesignerLeaf,
+    markDirty,
+    toggleTribute,
+    moveSelectedTribute,
+    uploadKalvettuImage,
+    handleSave,
+    saving,
+    dirty,
+    openThothiramGroup,
+    setOpenThothiramGroup,
+    openTributes,
+    setOpenTributes,
+    openCustomPages,
+    setOpenCustomPages,
+    selectedOrderedTributes,
+    coverTopUrl,
+    coverBottomUrl,
+    isVis,
+    setVis,
+    styleOf,
+    setStyleOf,
+    updateThothiram,
+    renderSectionExtraPages,
+    biographyStyle,
+    biographyHeading,
+    biographyBookChunks,
+    biographyPageIndex,
+    biographyCurrentChunk,
+    biographyCanvasHtml,
+    biographyCanvasText,
+    biographyCanvasHeading,
+    biographyLayout,
+    updateBiographyDesignerChunk,
+  };
+
   return (
+    <KalvettuDesignerProvider value={designerBag}>
     <div className="w-full max-w-none px-4 py-4 sm:px-6 sm:py-6">
       <Link
         href={editFocus ? workspacePath : "/dashboard/memorials"}
@@ -1034,48 +976,15 @@ export default function MemorialKalvettuPage() {
                   <span className="min-w-0 flex-1 text-sm text-stone-800">
                     {label.replace(/^\d+\.\s*/, "")}
                   </span>
-                  <div className="flex shrink-0 flex-col gap-0.5">
-                    <button
-                      type="button"
-                      aria-label={`Move ${label} up`}
-                      disabled={index === 0}
-                      onClick={() => {
-                        setChapterOrder((prev) => {
-                          if (index <= 0) return prev;
-                          const next = [...prev];
-                          [next[index - 1], next[index]] = [
-                            next[index],
-                            next[index - 1],
-                          ];
-                          return next;
-                        });
-                        markDirty();
-                      }}
-                      className="rounded border border-stone-200 px-2 py-0.5 text-xs text-stone-600 hover:bg-cream-50 disabled:opacity-30"
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Move ${label} down`}
-                      disabled={index === chapterOrder.length - 1}
-                      onClick={() => {
-                        setChapterOrder((prev) => {
-                          if (index >= prev.length - 1) return prev;
-                          const next = [...prev];
-                          [next[index], next[index + 1]] = [
-                            next[index + 1],
-                            next[index],
-                          ];
-                          return next;
-                        });
-                        markDirty();
-                      }}
-                      className="rounded border border-stone-200 px-2 py-0.5 text-xs text-stone-600 hover:bg-cream-50 disabled:opacity-30"
-                    >
-                      ↓
-                    </button>
-                  </div>
+                  <MoveButtons
+                    label={label}
+                    index={index}
+                    count={chapterOrder.length}
+                    onMove={(direction) => {
+                      setChapterOrder((prev) => moveItem(prev, index, direction));
+                      markDirty();
+                    }}
+                  />
                 </li>
               );
             })}
@@ -1354,36 +1263,7 @@ export default function MemorialKalvettuPage() {
         </section>
         )}
 
-        {/* 1. Front Cover Page Designer */}
-        {showEdit("frontCover") && memorial && frontCover && (
-          <>
-          <div className="mb-2 flex justify-end">
-            <FocusEditLinks
-              href={`${workspacePath}?edit=frontCover`}
-              largeWorkspace={editFocus === "frontCover"}
-            />
-          </div>
-          <KalvettuCoverDesigner
-            title="1. Front Cover Page Design (முன் அட்டை)"
-            subtitle="Drag images and text on the A5 canvas. Under the canvas, choose parchment and a deity, or upload new images."
-            design={frontCover}
-            defaultDesign={buildDefaultFrontCover(memorial)}
-            coverTopUrl={coverTopUrl}
-            coverBottomUrl={coverBottomUrl}
-            media={allMedia}
-            onUploadImage={uploadKalvettuImage}
-            visible={isVis("frontCover")}
-            onToggleVisible={(v) => setVis("frontCover", v)}
-            onChange={(next) => {
-              setFrontCover(next);
-              markDirty();
-            }}
-            pageFrame={pageFrame}
-            previewFolio="01"
-          />
-          <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
-          </>
-        )}
+        <KalvettuCoverEditor side="front" />
 
         {/* Book-wide ornamental page frame (carried to every leaf; overridable per section) */}
         {showEdit("pageFrame") && (
@@ -1432,36 +1312,16 @@ export default function MemorialKalvettuPage() {
         {/* 2. Samarpanam — full formatting, image positioning, live A5 preview & freeform canvas */}
         {showEdit("samarpanam") && (
         <div className="space-y-0">
-        <KalvettuSectionEditor
-          title="2. சமர்ப்பணம் (Samarpanam)"
-          pageHeading="சமர்ப்பணம்"
-          subtitle="Page 2 — family dedication. Freeform A5 canvas with parchment and deity under the canvas."
-          placeholder="Write or paste the சமர்ப்பணம் dedication…"
-          value={samarpanam}
-          style={styleOf("samarpanam")}
-          visible={isVis("samarpanam")}
-          lang="ta"
-          bookPageFrame={pageFrame}
-          coverTopUrl={coverTopUrl}
-          coverBottomUrl={coverBottomUrl}
-          media={allMedia}
-          onUploadImage={uploadKalvettuImage}
-          rows={6}
-          editKey="samarpanam"
-          workspacePath={workspacePath}
-          largeWorkspace={editFocus === "samarpanam"}
-          onToggleVisible={(v) => setVis("samarpanam", v)}
-          onChangeText={(v) => {
-            setSamarpanam(v);
-            markDirty();
-          }}
-          onChangeStyle={(next) => setStyleOf("samarpanam", next)}
-          onClear={() => {
-            setSamarpanam("");
-            setStyleOf("samarpanam", {});
-            markDirty();
-          }}
-        />
+        {renderTextSection("samarpanam", {
+          title: "2. சமர்ப்பணம் (Samarpanam)",
+          pageHeading: "சமர்ப்பணம்",
+          subtitle: "Page 2 — family dedication. Freeform A5 canvas with parchment and deity under the canvas.",
+          placeholder: "Write or paste the சமர்ப்பணம் dedication…",
+          value: samarpanam,
+          setValue: setSamarpanam,
+          lang: "ta",
+          rows: 6,
+        })}
         {renderSectionExtraPages("samarpanam", "சமர்ப்பணம்", "ta")}
         <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </div>
@@ -1602,11 +1462,7 @@ export default function MemorialKalvettuPage() {
                 }}
                 visible={isVis("innerCover")}
                 lang="ta"
-                bookPageFrame={pageFrame}
-                coverTopUrl={coverTopUrl}
-                coverBottomUrl={coverBottomUrl}
-                media={allMedia}
-                onUploadImage={uploadKalvettuImage}
+              {...sectionEditorSharedProps}
                 rows={5}
                 startExpanded
                 hideChrome
@@ -1668,921 +1524,11 @@ export default function MemorialKalvettuPage() {
         </section>
         )}
 
-        {/* 4. தோத்திரப் பாடல்கள் (4.1 - 4.7) — unified editors + default hymn contents */}
-        {(!editFocus || editFocus.startsWith("thothiram.")) && (
-        <div className="space-y-3 rounded-xl border border-gold-300/70 bg-cream-50/40 p-3">
-          <div className="flex flex-wrap items-start justify-between gap-2 px-1">
-            <div>
-              <h2 className="font-medium text-maroon-900">
-                4. தோத்திரப் பாடல்கள் (Thothirappadalkal · 7 hymns)
-              </h2>
-              <p className="text-xs text-stone-500">
-                Defaults included for 4.1–4.7 (multi-page where noted). Edit
-                each hymn on the freeform A5 canvas, then choose parchment and
-                a deity under the canvas. Add another page next to any hymn. Shared தேவாரம் /
-                thothiram texts live in the{" "}
-                <Link
-                  href="/dashboard/hymn-library"
-                  className="underline hover:text-maroon-800"
-                >
-                  hymn pool
-                </Link>
-                .
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setOpenThothiramGroup((v) => !v)}
-              className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
-            >
-              {openThothiramGroup ? "▾ Collapse" : "▸ Expand hymns"}
-            </button>
-          </div>
+        <KalvettuHymnEditors />
 
-          {(openThothiramGroup || editFocus.startsWith("thothiram.")) &&
-            THOTHIRAM_SECTIONS.filter(
-              (sec) =>
-                !editFocus || editFocus === `thothiram.${sec.key}`
-            ).map((sec) => {
-            const secId = `thothiram.${sec.key}` as KalvettuSectionId;
-            const data = thothiram[sec.key];
-            const continuations = data?.continuationPages ?? [];
-            const mergedStyle: SectionPageStyle = {
-              ...(data?.formatting ?? {}),
-              ...(styleOf(secId) ?? {}),
-              imageRef:
-                styleOf(secId).imageRef ??
-                data?.formatting?.imageRef ??
-                data?.deityImage,
-              imagePosition:
-                styleOf(secId).imagePosition ??
-                data?.formatting?.imagePosition ??
-                data?.imagePosition ??
-                "top",
-            };
-            if (sec.key === "skanthaSashtiKavasam") {
-              const kavasamImage =
-                resolveCoverImageSrc(collectKavasamImageRef(data), {
-                  media: allMedia,
-                }) ?? collectKavasamImageRef(data);
-              return (
-                <div key={sec.key} className="space-y-2">
-                  <KavasamSectionEditor
-                    data={data}
-                    visible={isVis(secId)}
-                    imageUrl={kavasamImage}
-                    media={allMedia}
-                    memorialId={id}
-                    memorialName={memorial?.fullName}
-                    defaultText={
-                      THOTHIRAM_HYMN_DEFAULTS[sec.key]?.pages[0]?.text ?? ""
-                    }
-                    onToggleVisible={(v) => setVis(secId, v)}
-                    onApplyDefault={() => {
-                      const built = buildThothiramSectionFromDefaults(sec.key);
-                      updateThothiram(sec.key, {
-                        ...built,
-                        formatting: {
-                          ...(built.formatting ?? {}),
-                          kavasamFlow: true,
-                          richHtml: undefined,
-                          kavasamBoxXPct: undefined,
-                          kavasamBoxYPct: undefined,
-                          kavasamBoxWidthPct: undefined,
-                          kavasamBoxHeightPct: undefined,
-                        },
-                      });
-                    }}
-                    onChangeText={(text, html) => {
-                      updateThothiram(sec.key, {
-                        text,
-                        continuationPages: [],
-                        formatting: {
-                          ...(data?.formatting ?? {}),
-                          kavasamFlow: true,
-                          richHtml: html || undefined,
-                          customCanvas: data?.formatting?.customCanvas
-                            ? {
-                                ...data.formatting.customCanvas,
-                                useCustom: false,
-                              }
-                            : data?.formatting?.customCanvas,
-                        },
-                      });
-                    }}
-                    onChangeStyle={(patch) => {
-                      const flowText = collectKavasamText(data);
-                      const flowHtml = collectKavasamHtml(data);
-                      updateThothiram(sec.key, {
-                        text: flowText,
-                        continuationPages: [],
-                        formatting: {
-                          ...(data?.formatting ?? {}),
-                          kavasamFlow: true,
-                          richHtml: data?.formatting?.richHtml?.trim()
-                            ? data.formatting.richHtml
-                            : flowHtml,
-                          fontSize: patch.fontSize ?? data?.formatting?.fontSize,
-                          color: patch.color ?? data?.formatting?.color,
-                          bold: patch.bold ?? data?.formatting?.bold,
-                          italic: patch.italic ?? data?.formatting?.italic,
-                          align: patch.align ?? data?.formatting?.align,
-                          kavasamBoxXPct:
-                            patch.xPct ?? data?.formatting?.kavasamBoxXPct,
-                          kavasamBoxYPct:
-                            patch.yPct ?? data?.formatting?.kavasamBoxYPct,
-                          kavasamBoxWidthPct:
-                            patch.widthPct ??
-                            data?.formatting?.kavasamBoxWidthPct,
-                          kavasamBoxHeightPct:
-                            patch.heightPct ??
-                            data?.formatting?.kavasamBoxHeightPct,
-                          customCanvas: data?.formatting?.customCanvas
-                            ? {
-                                ...data.formatting.customCanvas,
-                                useCustom: false,
-                              }
-                            : data?.formatting?.customCanvas,
-                        },
-                      });
-                    }}
-                  />
-                  <SectionSaveBar
-                    onSave={handleSave}
-                    saving={saving}
-                    dirty={dirty}
-                    label={`Save ${sec.code}`}
-                  />
-                </div>
-              );
-            }
-            return (
-              <div key={sec.key} className="space-y-2">
-                <KalvettuSectionEditor
-                  title={`${sec.code} ${sec.title} — Page 1`}
-                  pageHeading={sec.tamilTitle}
-                  subtitle={`${sec.subtitle} Freeform A5 canvas with parchment and deity under the canvas.`}
-                  placeholder={sec.placeholder}
-                  value={data?.text ?? ""}
-                  style={mergedStyle}
-                  visible={isVis(secId)}
-                  lang="ta"
-                  bookPageFrame={pageFrame}
-                  coverTopUrl={coverTopUrl}
-                  coverBottomUrl={coverBottomUrl}
-                  media={allMedia}
-                  onUploadImage={uploadKalvettuImage}
-                  rows={5}
-                  editKey={secId}
-                  workspacePath={workspacePath}
-                  largeWorkspace={editFocus === secId}
-                  defaultText={
-                    THOTHIRAM_HYMN_DEFAULTS[sec.key]?.pages[0]?.text
-                  }
-                  defaultImageRef={
-                    THOTHIRAM_HYMN_DEFAULTS[sec.key]?.pages[0]?.imageRef ??
-                    sec.defaultDeity
-                  }
-                  onApplyDefault={() => {
-                    const built = buildThothiramSectionFromDefaults(sec.key);
-                    updateThothiram(sec.key, built);
-                    setStyleOf(secId, built.formatting ?? { layoutMode: "default" });
-                  }}
-                  onToggleVisible={(v) => setVis(secId, v)}
-                  onChangeText={(v) => updateThothiram(sec.key, { text: v })}
-                  onChangeStyle={(nextStyle) => {
-                    setStyleOf(secId, nextStyle);
-                    updateThothiram(sec.key, {
-                      deityImage: nextStyle.imageRef,
-                      imagePosition: nextStyle.imagePosition,
-                      formatting: nextStyle,
-                    });
-                  }}
-                  onClear={() => {
-                    setThothiram((prev) => {
-                      const next = { ...prev };
-                      delete next[sec.key];
-                      return next;
-                    });
-                    setStyleOf(secId, {});
-                    markDirty();
-                  }}
-                />
+        <KalvettuBiographyEditor />
 
-                <HymnLibraryControls
-                  category={categoryForThothiramKey(sec.key)}
-                  categories={poolCategoriesForThothiramKey(sec.key)}
-                  allowMultiple={allowsMultiplePoolHymns(sec.key)}
-                  currentText={data?.text ?? ""}
-                  currentTitle={sec.tamilTitle}
-                  memorialId={id}
-                  memorialName={memorial?.fullName}
-                  onApplyText={(text) => {
-                    updateThothiram(sec.key, { text });
-                  }}
-                />
-
-                {continuations.map((cont, contIdx) => (
-                  <div key={cont.id} className="relative pl-2 sm:pl-4">
-                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs font-medium text-maroon-800">
-                        {sec.code} continuation — Page {contIdx + 2}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (
-                            !window.confirm(
-                              `Delete page ${contIdx + 2} of ${sec.tamilTitle}?`
-                            )
-                          ) {
-                            return;
-                          }
-                          updateThothiram(sec.key, {
-                            continuationPages: continuations.filter(
-                              (p) => p.id !== cont.id
-                            ),
-                          });
-                        }}
-                        className="rounded border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-800 hover:bg-red-100"
-                      >
-                        Delete page
-                      </button>
-                    </div>
-                    <KalvettuSectionEditor
-                      title={`${sec.code} ${sec.tamilTitle} — Page ${contIdx + 2}`}
-                      pageHeading={
-                        cont.title?.trim() ||
-                        `${sec.tamilTitle} (தொடர்ச்சி ${contIdx + 2})`
-                      }
-                      subtitle="Continue verses on a freeform A5 canvas. Choose parchment and a deity under the canvas."
-                      placeholder="Continue verses on this page…"
-                      value={cont.text}
-                      style={cont.formatting ?? {}}
-                      visible={isVis(secId)}
-                      lang="ta"
-                      bookPageFrame={pageFrame}
-                      coverTopUrl={coverTopUrl}
-                      coverBottomUrl={coverBottomUrl}
-                      media={allMedia}
-                      onUploadImage={uploadKalvettuImage}
-                      rows={5}
-                      defaultText={
-                        THOTHIRAM_HYMN_DEFAULTS[sec.key]?.pages[contIdx + 1]
-                          ?.text
-                      }
-                      defaultImageRef={
-                        THOTHIRAM_HYMN_DEFAULTS[sec.key]?.pages[contIdx + 1]
-                          ?.imageRef
-                      }
-                      onApplyDefault={() => {
-                        const pageDef =
-                          THOTHIRAM_HYMN_DEFAULTS[sec.key]?.pages[contIdx + 1];
-                        if (!pageDef) return;
-                        updateThothiram(sec.key, {
-                          continuationPages: continuations.map((p) =>
-                            p.id === cont.id
-                              ? {
-                                  ...p,
-                                  text: pageDef.text,
-                                  formatting: {
-                                    layoutMode: "default",
-                                    align: pageDef.align ?? "center",
-                                    fontSize: pageDef.fontSize ?? 13,
-                                    imageRef: pageDef.imageRef,
-                                    imagePosition: "top",
-                                    imageHeightPct: 22,
-                                  },
-                                }
-                              : p
-                          ),
-                        });
-                      }}
-                      onToggleVisible={(v) => setVis(secId, v)}
-                      onChangeText={(v) => {
-                        updateThothiram(sec.key, {
-                          continuationPages: continuations.map((p) =>
-                            p.id === cont.id ? { ...p, text: v } : p
-                          ),
-                        });
-                      }}
-                      onChangeStyle={(nextStyle) => {
-                        updateThothiram(sec.key, {
-                          continuationPages: continuations.map((p) =>
-                            p.id === cont.id
-                              ? { ...p, formatting: nextStyle }
-                              : p
-                          ),
-                        });
-                      }}
-                      onClear={() => {
-                        updateThothiram(sec.key, {
-                          continuationPages: continuations.map((p) =>
-                            p.id === cont.id
-                              ? { ...p, text: "", formatting: {} }
-                              : p
-                          ),
-                        });
-                      }}
-                    />
-                  </div>
-                ))}
-
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextPage: ThothiramContinuationPage = {
-                        id: `cont-${Date.now()}`,
-                        text: "",
-                        formatting: {},
-                      };
-                      updateThothiram(sec.key, {
-                        continuationPages: [...continuations, nextPage],
-                      });
-                    }}
-                    className="rounded-lg border border-maroon-300 bg-white px-3 py-1.5 text-xs font-medium text-maroon-800 hover:bg-maroon-50"
-                  >
-                    + Add another page for {sec.tamilTitle}
-                  </button>
-                </div>
-                <SectionSaveBar
-                  onSave={handleSave}
-                  saving={saving}
-                  dirty={dirty}
-                  label={`Save ${sec.code}`}
-                />
-              </div>
-            );
-          })}
-          <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
-        </div>
-        )}
-
-        {/* 5. Biography & Memories / Tributes */}
-        {showEdit("biography") && (
-        <div className="space-y-0">
-        <KalvettuSectionEditor
-          title="5. Biography / Life Story"
-          pageHeading="Biography"
-          subtitle="Life story — appears before Memories & Tributes. A long biography continues on the next book pages automatically. Every automatic leaf is listed below so you can open and edit it. Select a line to change bold, italic, or font."
-          editKey="biography"
-          workspacePath={workspacePath}
-          largeWorkspace={editFocus === "biography"}
-          startExpanded
-          placeholder="Write the biography…"
-          value={biography}
-          canvasText={biographyCanvasText || biography}
-          canvasHtml={biographyCanvasHtml}
-          canvasHeading={biographyCanvasHeading}
-          canvasPageIndex={biographyPageIndex}
-          canvasPageCount={biographyBookChunks.length}
-          onCanvasPageChange={setBiographyDesignerPage}
-          previewPages={
-            biographyBookChunks.length > 1
-              ? biographyBookChunks.map((chunk, chunkIdx) => {
-                  const pageTitle =
-                    chunkIdx === 0
-                      ? biographyHeading
-                      : `${biographyHeading} (${chunkIdx + 1})`;
-                  return biographyLayout.fromCanvas ? (
-                    <BiographyBookLeaf
-                      key={`bio-preview-${chunkIdx}`}
-                      heading={pageTitle}
-                      content={chunk}
-                      style={biographyStyle}
-                      showHeading={biographyStyle.showHeading !== false}
-                    />
-                  ) : (
-                    <div
-                      key={`bio-preview-${chunkIdx}`}
-                      className="kalvettu-biography-leaf min-h-0 overflow-hidden"
-                    >
-                      {pageTitle.trim() ? (
-                        <h2 className="mb-4 text-center font-serif text-xl text-maroon-800 sm:mb-5 sm:text-2xl">
-                          {pageTitle}
-                        </h2>
-                      ) : null}
-                      <BiographyBody content={chunk} emptyLabel="" />
-                    </div>
-                  );
-                })
-              : undefined
-          }
-          previewContent={
-            biographyBookChunks.length > 1 || biographyLayout.fromCanvas ? (
-              biographyLayout.fromCanvas ? (
-                <BiographyBookLeaf
-                  heading={biographyCanvasHeading}
-                  content={biographyCurrentChunk}
-                  style={biographyStyle}
-                  showHeading={biographyStyle.showHeading !== false}
-                />
-              ) : (
-                <div className="kalvettu-biography-leaf min-h-0 overflow-hidden">
-                  {biographyCanvasHeading.trim() ? (
-                    <h2 className="mb-4 text-center font-serif text-xl text-maroon-800 sm:mb-5 sm:text-2xl">
-                      {biographyCanvasHeading}
-                    </h2>
-                  ) : null}
-                  <BiographyBody
-                    content={biographyCurrentChunk}
-                    emptyLabel=""
-                  />
-                </div>
-              )
-            ) : undefined
-          }
-          style={styleOf("biography")}
-          visible={isVis("biography")}
-          lang="en"
-          bookPageFrame={pageFrame}
-          coverTopUrl={coverTopUrl}
-          coverBottomUrl={coverBottomUrl}
-          media={allMedia}
-          onUploadImage={uploadKalvettuImage}
-          rows={6}
-          readOnlyNote="Font size and X/Y on this canvas apply to every biography leaf. Click a biography page to edit that leaf. Select a line in Selected Text to change bold, italic, or font."
-          onToggleVisible={(v) => setVis("biography", v)}
-          onChangeText={updateBiographyDesignerChunk}
-          onChangeStyle={(next) => setStyleOf("biography", next)}
-          onClear={() => {
-            setStyleOf("biography", {});
-            markDirty();
-          }}
-        />
-        {renderSectionExtraPages("biography", "Biography", "en")}
-        <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
-        </div>
-        )}
-
-        {/* Tributes section */}
-        {showEdit("tributes") && (
-        <section
-          className={`space-y-3 rounded-xl border p-4 transition ${
-            isVis("tributes")
-              ? "border-stone-200 bg-white"
-              : "border-stone-200/80 bg-stone-50/80 opacity-80"
-          }`}
-        >
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-300 bg-cream-50 px-2.5 py-0.5 text-[11px] font-medium text-stone-700 hover:border-maroon-400">
-                  <input
-                    type="checkbox"
-                    checked={isVis("tributes")}
-                    onChange={(e) => setVis("tributes", e.target.checked)}
-                    className="accent-maroon-700"
-                  />
-                  Display in Kalvettu
-                </label>
-                <h2 className="font-medium text-maroon-900">
-                  5. Memories &amp; Tributes ({previewTributes.length} included)
-                </h2>
-              </div>
-              <p className="mt-0.5 text-xs text-stone-500">
-                Each tribute starts on its own leaf. Type fills the A5 page
-                automatically, and leftover text continues onto the next leaf.
-                Use{" "}
-                <span className="font-medium text-stone-700">
-                  Same page as…
-                </span>{" "}
-                to stack 2+ short tributes together. Click a leaf to change
-                the displayed name and background.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <FocusEditLinks
-                href={`${workspacePath}?edit=tributes`}
-                largeWorkspace={editFocus === "tributes"}
-              />
-              <button
-                type="button"
-                onClick={() => setOpenTributes((v) => !v)}
-                className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
-              >
-                {openTributes || editFocus === "tributes"
-                  ? "▾ Collapse"
-                  : "▸ Manage tributes"}
-              </button>
-            </div>
-          </div>
-
-          {(openTributes || editFocus === "tributes") && (
-          <div className="space-y-3 border-t border-stone-100 pt-3">
-
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-stone-200 px-3 py-2 text-sm">
-              <input
-                type="radio"
-                name="tribute-mode"
-                checked={tributeMode === "all"}
-                onChange={() => {
-                  setTributeMode("all");
-                  markDirty();
-                }}
-              />
-              All approved tributes ({approved.length})
-            </label>
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-stone-200 px-3 py-2 text-sm">
-              <input
-                type="radio"
-                name="tribute-mode"
-                checked={tributeMode === "selected"}
-                onChange={() => {
-                  setTributeMode("selected");
-                  markDirty();
-                }}
-              />
-              Selected only ({previewTributes.length})
-            </label>
-          </div>
-
-          {tributeBookLeaves.length > 0 ? (
-            <div className="space-y-2 rounded-lg border border-maroon-100 bg-cream-50/70 p-3">
-              <p className="text-xs font-medium text-maroon-900">
-                Tribute pages — {tributeBookLeaves.length} automatic{" "}
-                {tributeBookLeaves.length === 1 ? "leaf" : "leaves"}. Click a
-                page to view it. Images on a tribute appear on that leaf.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {tributeBookLeaves.map((leaf, pageIdx) => {
-                  const active = pageIdx === tributeLeafIndexSafe;
-                  return (
-                    <button
-                      key={leaf.id}
-                      type="button"
-                      onClick={() => openTributeDesignerLeaf(pageIdx)}
-                      className={`rounded-md border bg-white p-1 text-left ${
-                        active
-                          ? "border-maroon-600 ring-2 ring-maroon-200"
-                          : "border-stone-200 hover:border-maroon-300"
-                      }`}
-                      aria-pressed={active}
-                      aria-label={`View tribute page ${pageIdx + 1}`}
-                    >
-                      <div className="relative h-[148px] w-[104px] overflow-hidden rounded-sm bg-gradient-to-b from-[#fffdf8] to-[#faf5ea]">
-                        <div
-                          className="pointer-events-none absolute left-0 top-0 origin-top-left"
-                          style={{
-                            width: 240,
-                            height: 340,
-                            transform: "scale(0.4333)",
-                          }}
-                        >
-                          <div className="kalvettu-tribute-designer-leaf h-full w-full p-2">
-                            <TributeBookLeafPreview
-                              leaf={leaf}
-                              tributesBook={tributesBook}
-                              media={allMedia}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                      <p className="mt-1 max-w-[104px] truncate text-center text-[10px] font-medium text-stone-600">
-                        Page {pageIdx + 1}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-              {currentTributeLeaf ? (
-                <div className="flex flex-col items-center gap-2 rounded-lg border border-maroon-200 bg-maroon-50/40 p-3">
-                  {tributeBookLeaves.length > 1 ? (
-                    <div className="flex w-full flex-wrap items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        disabled={tributeLeafIndexSafe <= 0}
-                        onClick={() =>
-                          openTributeDesignerLeaf(tributeLeafIndexSafe - 1)
-                        }
-                        className="rounded border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 disabled:opacity-40"
-                      >
-                        Previous page
-                      </button>
-                      <p className="text-[11px] font-medium text-maroon-900">
-                        Page {tributeLeafIndexSafe + 1} of{" "}
-                        {tributeBookLeaves.length}
-                        {currentTributeLeaf.title
-                          ? ` · ${currentTributeLeaf.title}`
-                          : ""}
-                      </p>
-                      <button
-                        type="button"
-                        disabled={
-                          tributeLeafIndexSafe >= tributeBookLeaves.length - 1
-                        }
-                        onClick={() =>
-                          openTributeDesignerLeaf(tributeLeafIndexSafe + 1)
-                        }
-                        className="rounded border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 disabled:opacity-40"
-                      >
-                        Next page
-                      </button>
-                    </div>
-                  ) : null}
-                  <div
-                    className="relative w-full overflow-hidden rounded-lg border border-stone-300 bg-gradient-to-b from-[#fffdf8] to-[#faf5ea] shadow-md"
-                    style={{
-                      maxWidth: currentTributeLeaf.shared ? 280 : 240,
-                      aspectRatio: "148 / 210",
-                      minHeight: currentTributeLeaf.shared ? 320 : 280,
-                    }}
-                  >
-                    <div className="kalvettu-tribute-designer-leaf absolute inset-0 box-border overflow-hidden p-2.5">
-                      <TributeBookLeafPreview
-                        leaf={currentTributeLeaf}
-                        tributesBook={tributesBook}
-                        media={allMedia}
-                      />
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          ) : (
-            <p className="text-sm text-stone-500">
-              No tributes included in the book.
-            </p>
-          )}
-
-          <div className="space-y-1.5 rounded-lg border border-maroon-200/60 bg-maroon-50/30 p-2.5">
-            <p className="text-xs font-medium text-maroon-900">
-              Name and background for tribute pages
-            </p>
-            <p className="text-[11px] text-stone-500">
-              Type fills each A5 leaf automatically. Headings stay bold. If a
-              tribute overflows, the extra text continues onto the next page.
-            </p>
-            <TributeBookStyleEditor
-              value={tributesBook.defaults ?? {}}
-              media={allMedia}
-              onUploadImage={uploadKalvettuImage}
-              tribute={approved[0] ?? null}
-              defaultFromName={approved[0]?.name || "Sample tribute"}
-              onChange={(next) => {
-                setTributesBook((prev) => ({ ...prev, defaults: next }));
-                markDirty();
-              }}
-            />
-            <KalvettuPageNumberControls
-              showPageNumber={styleOf("tributes").showPageNumber}
-              pageNumberPosition={styleOf("tributes").pageNumberPosition}
-              onChange={({ showPageNumber, pageNumberPosition }) =>
-                setStyleOf("tributes", {
-                  ...styleOf("tributes"),
-                  showPageNumber,
-                  pageNumberPosition,
-                })
-              }
-            />
-          </div>
-
-          {tributeMode === "selected" && (
-            <>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    markDirty();
-                    setSelectedTributeIds(approved.map((t) => t.tributeId));
-                  }}
-                  className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 hover:bg-stone-50"
-                >
-                  Select all
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    markDirty();
-                    setSelectedTributeIds([]);
-                  }}
-                  className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-700 hover:bg-stone-50"
-                >
-                  Clear
-                </button>
-              </div>
-
-              {selectedOrderedTributes.length > 0 && (
-                <div className="border-t border-stone-100 pt-3">
-                  <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-stone-500">
-                    Tribute page order
-                  </h3>
-                  <ol className="space-y-2">
-                    {selectedOrderedTributes.map((t, index) => (
-                      <li
-                        key={t.tributeId}
-                        className="flex items-center gap-2 rounded-lg border border-maroon-100 bg-maroon-50/40 px-3 py-2"
-                      >
-                        <span className="w-6 shrink-0 text-xs text-stone-400">
-                          {index + 1}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-sm text-stone-800">
-                          {tributesBook.byTributeId?.[t.tributeId]?.fromName ||
-                            t.name ||
-                            "Anonymous"}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label="Move up"
-                          disabled={index === 0}
-                          onClick={() => moveSelectedTribute(index, -1)}
-                          className="rounded border border-stone-300 px-2 py-0.5 text-xs disabled:opacity-40"
-                        >
-                          ↑
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Move down"
-                          disabled={index === selectedOrderedTributes.length - 1}
-                          onClick={() => moveSelectedTribute(index, 1)}
-                          className="rounded border border-stone-300 px-2 py-0.5 text-xs disabled:opacity-40"
-                        >
-                          ↓
-                        </button>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              )}
-            </>
-          )}
-
-          <ul className="space-y-2">
-            {approved.length === 0 && (
-              <li className="text-sm text-stone-500">
-                No approved tributes yet.
-              </li>
-            )}
-            {approved.map((t) => {
-              const checked = selectedTributeIds.includes(t.tributeId);
-              const styleOpen = openTributeStyleId === t.tributeId;
-              const perStyle: TributeBookPageStyle =
-                tributesBook.byTributeId?.[t.tributeId] ?? {};
-              const included =
-                tributeMode === "all" || checked;
-              const partners = sharedPagePartners(
-                t.tributeId,
-                tributesBook.sharedPages
-              );
-              const shareWith = partners[0] ?? "";
-              const otherIncluded = previewTributes.filter(
-                (o) => o.tributeId !== t.tributeId
-              );
-              return (
-                <li
-                  id={`tribute-designer-${t.tributeId}`}
-                  key={t.tributeId}
-                  className={`rounded-lg border px-3 py-2 ${
-                    included
-                      ? partners.length
-                        ? "border-maroon-200 bg-maroon-50/40"
-                        : "border-stone-200 bg-white"
-                      : "border-stone-100 bg-stone-50/80 opacity-70"
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    {tributeMode === "selected" && (
-                      <input
-                        type="checkbox"
-                        className="mt-1"
-                        checked={checked}
-                        onChange={() => toggleTribute(t.tributeId)}
-                      />
-                    )}
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <p className="text-sm font-medium text-stone-800">
-                        {perStyle.fromName || t.name || "Anonymous"}
-                        {t.relationship ? (
-                          <span className="font-normal text-stone-500">
-                            {" "}
-                            · {t.relationship}
-                          </span>
-                        ) : null}
-                      </p>
-                      <p className="text-xs text-stone-400">
-                        {formatDate(t.createdAt)}
-                        {perStyle.backgroundImageRef ? " · bg image" : ""}
-                        {partners.length
-                          ? ` · shared page (+${partners.length})`
-                          : ""}
-                      </p>
-                      {included && otherIncluded.length > 0 && (
-                        <label className="flex max-w-md flex-col gap-0.5">
-                          <span className="text-[10px] font-medium text-stone-600">
-                            Same page as…
-                          </span>
-                          <select
-                            value={shareWith}
-                            onChange={(e) => {
-                              const partnerId = e.target.value || null;
-                              setTributesBook((prev) => ({
-                                ...prev,
-                                sharedPages: connectTributePages(
-                                  prev.sharedPages,
-                                  t.tributeId,
-                                  partnerId
-                                ),
-                              }));
-                              markDirty();
-                            }}
-                            className="h-7 rounded border border-stone-300 bg-white px-1.5 text-xs"
-                          >
-                            <option value="">Own page (alone)</option>
-                            {otherIncluded.map((o) => {
-                              const label =
-                                tributesBook.byTributeId?.[o.tributeId]
-                                  ?.fromName ||
-                                o.name ||
-                                "Anonymous";
-                              return (
-                                <option
-                                  key={o.tributeId}
-                                  value={o.tributeId}
-                                >
-                                  {label}
-                                </option>
-                              );
-                            })}
-                          </select>
-                        </label>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setOpenTributeStyleId((id) =>
-                          id === t.tributeId ? null : t.tributeId
-                        )
-                      }
-                      className="rounded border border-maroon-400 bg-maroon-700 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-maroon-800"
-                    >
-                      {styleOpen ? "Hide name & background" : "Name & background"}
-                    </button>
-                  </div>
-                  {styleOpen && (
-                    <div className="mt-2 border-t border-stone-100 pt-2">
-                      <TributeBookStyleEditor
-                        value={perStyle}
-                        baseStyle={tributesBook.defaults}
-                        defaultFromName={t.name || undefined}
-                        media={allMedia}
-                        onUploadImage={uploadKalvettuImage}
-                        tribute={t}
-                        pageTributes={
-                          tributeBookLeaves.find((leaf) =>
-                            leaf.tributes.some((x) => x.tributeId === t.tributeId)
-                          )?.tributes ?? [t]
-                        }
-                        styleForTribute={(id) =>
-                          resolveTributeBookStyle(tributesBook, id)
-                        }
-                        previewPart={
-                          openTributeStyleId === t.tributeId
-                            ? tributePreviewPart
-                            : 1
-                        }
-                        onChange={(next) => {
-                          setTributesBook((prev) => ({
-                            ...prev,
-                            byTributeId: {
-                              ...(prev.byTributeId ?? {}),
-                              [t.tributeId]: next,
-                            },
-                          }));
-                          markDirty();
-                        }}
-                      />
-                      {Object.keys(perStyle).length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTributesBook((prev) => {
-                              const nextMap = {
-                                ...(prev.byTributeId ?? {}),
-                              };
-                              delete nextMap[t.tributeId];
-                              return { ...prev, byTributeId: nextMap };
-                            });
-                            markDirty();
-                          }}
-                          className="mt-1.5 text-[11px] text-red-700 underline hover:text-red-800"
-                        >
-                          Clear this tribute’s overrides (use defaults)
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          </div>
-          )}
-          <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
-        </section>
-        )}
+        <KalvettuTributeEditor />
 
         {/* 6. Photos to upload / include */}
         {showEdit("photos") && (
@@ -2759,36 +1705,16 @@ export default function MemorialKalvettuPage() {
         {/* 7. Gratitude: 7.1 Tamil & 7.2 English */}
         {showEdit("nanriNavilalTamil") && (
         <div className="space-y-0">
-        <KalvettuSectionEditor
-          title="7.1 நன்றி நவிலல் (Tamil)"
-          pageHeading="நன்றி நவிலல்"
-          subtitle="Family gratitude note in Tamil."
-          placeholder="எமது குடும்பத்தின் துயரத்தில் பங்குகொண்ட அனைவருக்கும் மனமார்ந்த நன்றி…"
-          value={nanriNavilalTamil}
-          style={styleOf("nanriNavilalTamil")}
-          visible={isVis("nanriNavilalTamil")}
-          lang="ta"
-          bookPageFrame={pageFrame}
-          coverTopUrl={coverTopUrl}
-          coverBottomUrl={coverBottomUrl}
-          media={allMedia}
-          onUploadImage={uploadKalvettuImage}
-          rows={5}
-          editKey="nanriNavilalTamil"
-          workspacePath={workspacePath}
-          largeWorkspace={editFocus === "nanriNavilalTamil"}
-          onToggleVisible={(v) => setVis("nanriNavilalTamil", v)}
-          onChangeText={(v) => {
-            setNanriNavilalTamil(v);
-            markDirty();
-          }}
-          onChangeStyle={(next) => setStyleOf("nanriNavilalTamil", next)}
-          onClear={() => {
-            setNanriNavilalTamil("");
-            setStyleOf("nanriNavilalTamil", {});
-            markDirty();
-          }}
-        />
+        {renderTextSection("nanriNavilalTamil", {
+          title: "7.1 நன்றி நவிலல் (Tamil)",
+          pageHeading: "நன்றி நவிலல்",
+          subtitle: "Family gratitude note in Tamil.",
+          placeholder: "எமது குடும்பத்தின் துயரத்தில் பங்குகொண்ட அனைவருக்கும் மனமார்ந்த நன்றி…",
+          value: nanriNavilalTamil,
+          setValue: setNanriNavilalTamil,
+          lang: "ta",
+          rows: 5,
+        })}
         {renderSectionExtraPages("nanriNavilalTamil", "நன்றி நவிலல்", "ta")}
         <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </div>
@@ -2796,36 +1722,16 @@ export default function MemorialKalvettuPage() {
 
         {showEdit("acknowledgementsEnglish") && (
         <div className="space-y-0">
-        <KalvettuSectionEditor
-          title="7.2 Acknowledgements (English)"
-          pageHeading="Acknowledgements"
-          subtitle="Family gratitude note in English."
-          placeholder="We sincerely thank all family, relatives, and friends who stood with us…"
-          value={acknowledgementsEnglish}
-          style={styleOf("acknowledgementsEnglish")}
-          visible={isVis("acknowledgementsEnglish")}
-          lang="en"
-          bookPageFrame={pageFrame}
-          coverTopUrl={coverTopUrl}
-          coverBottomUrl={coverBottomUrl}
-          media={allMedia}
-          onUploadImage={uploadKalvettuImage}
-          rows={5}
-          editKey="acknowledgementsEnglish"
-          workspacePath={workspacePath}
-          largeWorkspace={editFocus === "acknowledgementsEnglish"}
-          onToggleVisible={(v) => setVis("acknowledgementsEnglish", v)}
-          onChangeText={(v) => {
-            setAcknowledgementsEnglish(v);
-            markDirty();
-          }}
-          onChangeStyle={(next) => setStyleOf("acknowledgementsEnglish", next)}
-          onClear={() => {
-            setAcknowledgementsEnglish("");
-            setStyleOf("acknowledgementsEnglish", {});
-            markDirty();
-          }}
-        />
+        {renderTextSection("acknowledgementsEnglish", {
+          title: "7.2 Acknowledgements (English)",
+          pageHeading: "Acknowledgements",
+          subtitle: "Family gratitude note in English.",
+          placeholder: "We sincerely thank all family, relatives, and friends who stood with us…",
+          value: acknowledgementsEnglish,
+          setValue: setAcknowledgementsEnglish,
+          lang: "en",
+          rows: 5,
+        })}
         {renderSectionExtraPages(
           "acknowledgementsEnglish",
           "Acknowledgements",
@@ -2838,36 +1744,16 @@ export default function MemorialKalvettuPage() {
         {/* 8. Oorchirappu */}
         {showEdit("oorchirappu") && (
         <div className="space-y-0">
-        <KalvettuSectionEditor
-          title="8. ஊர்ச்சிறப்பு (Oorchirappu)"
-          pageHeading="ஊர்ச்சிறப்பு"
-          subtitle="Heritage, village / hometown story, and community roots."
-          placeholder="Write about the ancestral village / ஊர்ச்சிறப்பு…"
-          value={oorchirappu}
-          style={styleOf("oorchirappu")}
-          visible={isVis("oorchirappu")}
-          lang="ta"
-          bookPageFrame={pageFrame}
-          coverTopUrl={coverTopUrl}
-          coverBottomUrl={coverBottomUrl}
-          media={allMedia}
-          onUploadImage={uploadKalvettuImage}
-          rows={5}
-          editKey="oorchirappu"
-          workspacePath={workspacePath}
-          largeWorkspace={editFocus === "oorchirappu"}
-          onToggleVisible={(v) => setVis("oorchirappu", v)}
-          onChangeText={(v) => {
-            setOorchirappu(v);
-            markDirty();
-          }}
-          onChangeStyle={(next) => setStyleOf("oorchirappu", next)}
-          onClear={() => {
-            setOorchirappu("");
-            setStyleOf("oorchirappu", {});
-            markDirty();
-          }}
-        />
+        {renderTextSection("oorchirappu", {
+          title: "8. ஊர்ச்சிறப்பு (Oorchirappu)",
+          pageHeading: "ஊர்ச்சிறப்பு",
+          subtitle: "Heritage, village / hometown story, and community roots.",
+          placeholder: "Write about the ancestral village / ஊர்ச்சிறப்பு…",
+          value: oorchirappu,
+          setValue: setOorchirappu,
+          lang: "ta",
+          rows: 5,
+        })}
         {renderSectionExtraPages("oorchirappu", "ஊர்ச்சிறப்பு", "ta")}
         <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </div>
@@ -2876,36 +1762,16 @@ export default function MemorialKalvettuPage() {
         {/* Optional Mudivurai + 9. Vamsavali / Family Tree */}
         {showEdit("mudivurai") && (
         <div className="space-y-0">
-        <KalvettuSectionEditor
-          title="முடிவுரை (Mudivurai — optional)"
-          pageHeading="முடிவுரை"
-          subtitle="Closing note before the Family Tree."
-          placeholder="Write or paste the முடிவுரை closing note…"
-          value={mudivurai}
-          style={styleOf("mudivurai")}
-          visible={isVis("mudivurai")}
-          lang="ta"
-          bookPageFrame={pageFrame}
-          coverTopUrl={coverTopUrl}
-          coverBottomUrl={coverBottomUrl}
-          media={allMedia}
-          onUploadImage={uploadKalvettuImage}
-          rows={4}
-          editKey="mudivurai"
-          workspacePath={workspacePath}
-          largeWorkspace={editFocus === "mudivurai"}
-          onToggleVisible={(v) => setVis("mudivurai", v)}
-          onChangeText={(v) => {
-            setMudivurai(v);
-            markDirty();
-          }}
-          onChangeStyle={(next) => setStyleOf("mudivurai", next)}
-          onClear={() => {
-            setMudivurai("");
-            setStyleOf("mudivurai", {});
-            markDirty();
-          }}
-        />
+        {renderTextSection("mudivurai", {
+          title: "முடிவுரை (Mudivurai — optional)",
+          pageHeading: "முடிவுரை",
+          subtitle: "Closing note before the Family Tree.",
+          placeholder: "Write or paste the முடிவுரை closing note…",
+          value: mudivurai,
+          setValue: setMudivurai,
+          lang: "ta",
+          rows: 4,
+        })}
         {renderSectionExtraPages("mudivurai", "முடிவுரை", "ta")}
         <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
         </div>
@@ -2969,262 +1835,9 @@ export default function MemorialKalvettuPage() {
         </section>
         )}
 
-        {/* Custom Pages (images, diagrams, formatted text, freeform A5 canvas) */}
-        {(!editFocus || editFocus.startsWith("custom-")) && (
-        <section className="space-y-3 rounded-xl border border-gold-300/70 bg-cream-50/40 p-4">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 className="font-medium text-maroon-900">
-                Custom Pages ({customPages.length}) — Images, Diagrams &amp; Freeform Layouts
-              </h2>
-              <p className="text-xs text-stone-500">
-                Add any extra A5 page — insert uploaded images or diagrams,
-                format text, or design freely on the A5 canvas. Use Place to put
-                it at the beginning (after front cover), near the end (before
-                back cover), or between chapters. Use ↑ Earlier / ↓ Later to
-                reorder pages that share the same place.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  const nextNum = customPages.length + 1;
-                  const newPage: CustomBookPage = {
-                    id: `custom-${Date.now()}`,
-                    title: `Custom Page ${nextNum}`,
-                    visible: true,
-                    placement: "before-back-cover",
-                    text: "",
-                    style: {},
-                  };
-                  setCustomPages((prev) => [...prev, newPage]);
-                  setOpenCustomPages(true);
-                  markDirty();
-                }}
-                className="rounded-lg bg-maroon-700 px-3 py-1 text-xs font-medium text-white hover:bg-maroon-800"
-              >
-                + Add custom page
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpenCustomPages((v) => !v)}
-                className="rounded-lg border border-maroon-300 bg-maroon-50 px-3 py-1 text-xs font-medium text-maroon-800 hover:bg-maroon-100"
-              >
-                {openCustomPages ? "▾ Collapse" : "▸ Expand"}
-              </button>
-            </div>
-          </div>
+        <KalvettuCustomPagesEditor />
 
-          {(openCustomPages || editFocus.startsWith("custom-")) &&
-          (customPages.length === 0 ? (
-            <p className="text-xs text-stone-500">
-              No custom pages added yet. Click &ldquo;+ Add custom page&rdquo;
-              to create a page with images, diagrams, or formatted text.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {customPages
-                .filter(
-                  (cp) => !editFocus || editFocus === `custom-${cp.id}`
-                )
-                .map((cp, idx) => (
-                <div key={cp.id} className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs">
-                    <label className="flex flex-1 min-w-[160px] items-center gap-1.5">
-                      <span className="shrink-0 font-medium text-stone-600">
-                        Page title:
-                      </span>
-                      <input
-                        type="text"
-                        value={cp.title}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setCustomPages((prev) =>
-                            prev.map((p) =>
-                              p.id === cp.id ? { ...p, title: val } : p
-                            )
-                          );
-                          markDirty();
-                        }}
-                        placeholder={`Custom Page ${idx + 1}`}
-                        className="w-full rounded border border-stone-300 px-2 py-1 text-xs"
-                      />
-                    </label>
-                    <label className="flex items-center gap-1.5">
-                      <span className="shrink-0 font-medium text-stone-600">
-                        Place:
-                      </span>
-                      <select
-                        value={cp.placement}
-                        onChange={(e) => {
-                          const val = e.target
-                            .value as CustomBookPagePlacement;
-                          setCustomPages((prev) =>
-                            prev.map((p) =>
-                              p.id === cp.id ? { ...p, placement: val } : p
-                            )
-                          );
-                          markDirty();
-                        }}
-                        className="rounded border border-stone-300 bg-white px-2 py-1 text-xs"
-                      >
-                        {CUSTOM_PAGE_PLACEMENT_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        aria-label="Move custom page earlier in list"
-                        disabled={idx === 0}
-                        onClick={() => {
-                          setCustomPages((prev) => {
-                            if (idx <= 0) return prev;
-                            const next = [...prev];
-                            const tmp = next[idx - 1];
-                            next[idx - 1] = next[idx];
-                            next[idx] = tmp;
-                            return next;
-                          });
-                          markDirty();
-                        }}
-                        className="rounded border border-stone-300 px-2 py-0.5 text-xs text-stone-700 hover:bg-stone-50 disabled:opacity-30"
-                      >
-                        ↑ Earlier
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Move custom page later in list"
-                        disabled={idx === customPages.length - 1}
-                        onClick={() => {
-                          setCustomPages((prev) => {
-                            if (idx >= prev.length - 1) return prev;
-                            const next = [...prev];
-                            const tmp = next[idx + 1];
-                            next[idx + 1] = next[idx];
-                            next[idx] = tmp;
-                            return next;
-                          });
-                          markDirty();
-                        }}
-                        className="rounded border border-stone-300 px-2 py-0.5 text-xs text-stone-700 hover:bg-stone-50 disabled:opacity-30"
-                      >
-                        ↓ Later
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete custom page ${cp.title || idx + 1}`}
-                        onClick={() => {
-                          const label = cp.title?.trim() || `Custom Page ${idx + 1}`;
-                          if (
-                            !window.confirm(
-                              `Delete “${label}”? This removes it from the Kalvettu book. Save Kalvettu to keep the change.`
-                            )
-                          ) {
-                            return;
-                          }
-                          setCustomPages((prev) =>
-                            prev.filter((p) => p.id !== cp.id)
-                          );
-                          markDirty();
-                        }}
-                        className="rounded border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-800 hover:bg-red-100"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-
-                  <KalvettuSectionEditor
-                    title={cp.title || `Custom Page ${idx + 1}`}
-                    pageHeading={cp.title || `Custom Page ${idx + 1}`}
-                    subtitle="Freeform A5 canvas. Choose parchment and a deity under the canvas, or upload new images."
-                    placeholder="Write text or captions for this canvas page…"
-                    value={cp.text}
-                    style={cp.style}
-                    visible={cp.visible}
-                    lang="ta"
-                    bookPageFrame={pageFrame}
-                    coverTopUrl={coverTopUrl}
-                    coverBottomUrl={coverBottomUrl}
-                    media={allMedia}
-                    onUploadImage={uploadKalvettuImage}
-                    rows={4}
-                    editKey={`custom-${cp.id}`}
-                    workspacePath={workspacePath}
-                    largeWorkspace={editFocus === `custom-${cp.id}`}
-                    onToggleVisible={(v) => {
-                      setCustomPages((prev) =>
-                        prev.map((p) =>
-                          p.id === cp.id ? { ...p, visible: v } : p
-                        )
-                      );
-                      markDirty();
-                    }}
-                    onChangeText={(v) => {
-                      setCustomPages((prev) =>
-                        prev.map((p) =>
-                          p.id === cp.id ? { ...p, text: v } : p
-                        )
-                      );
-                      markDirty();
-                    }}
-                    onChangeStyle={(nextStyle) => {
-                      setCustomPages((prev) =>
-                        prev.map((p) =>
-                          p.id === cp.id ? { ...p, style: nextStyle } : p
-                        )
-                      );
-                      markDirty();
-                    }}
-                    onClear={() => {
-                      setCustomPages((prev) =>
-                        prev.filter((p) => p.id !== cp.id)
-                      );
-                      markDirty();
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-          ))}
-          <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
-        </section>
-        )}
-
-        {/* 10. Back Cover Page — கீதாசாரம் (Keethasaram) */}
-        {showEdit("backCover") && (
-        <>
-        <div className="mb-2 flex justify-end">
-          <FocusEditLinks
-            href={`${workspacePath}?edit=backCover`}
-            largeWorkspace={editFocus === "backCover"}
-          />
-        </div>
-        <KalvettuCoverDesigner
-          title="10. Back Cover Page — கீதாசாரம் (Keethasaram)"
-          subtitle="Last page / back cover of the Kalvettu book. Freeform A5 canvas with parchment and deity under the canvas."
-          design={backCover}
-          defaultDesign={buildDefaultBackCover()}
-          coverTopUrl={coverTopUrl}
-          coverBottomUrl={coverBottomUrl}
-          media={allMedia}
-          onUploadImage={uploadKalvettuImage}
-          visible={isVis("backCover")}
-          onToggleVisible={(v) => setVis("backCover", v)}
-            onChange={(next) => {
-              setBackCover(next);
-              markDirty();
-            }}
-            pageFrame={pageFrame}
-          />
-        <SectionSaveBar onSave={handleSave} saving={saving} dirty={dirty} />
-        </>
-        )}
+        <KalvettuCoverEditor side="back" />
       </div>
 
       <div className="sticky bottom-3 mt-6 flex flex-col gap-2 rounded-xl border border-stone-200 bg-white/95 p-3 shadow-md backdrop-blur sm:flex-row sm:items-center sm:justify-between">
@@ -3353,5 +1966,6 @@ export default function MemorialKalvettuPage() {
         </div>
       )}
     </div>
+    </KalvettuDesignerProvider>
   );
 }
