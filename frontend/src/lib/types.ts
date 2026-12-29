@@ -79,6 +79,40 @@ export interface Memorial {
   tributeImageLimit?: number | null;
 }
 
+export type BookProcessingStatus =
+  | "UPLOADING"
+  | "PROCESSING"
+  | "READY"
+  | "FAILED";
+export type BookPublicationState = "UNPUBLISHED" | "PUBLISHED";
+
+export interface StaticBookPage {
+  pageNumber: number;
+  url: string;
+  thumbnailUrl: string;
+  width?: number;
+  height?: number;
+}
+
+export interface StaticBookStatus {
+  bookId: string | null;
+  versionId: string | null;
+  processingStatus: BookProcessingStatus | null;
+  publicationState: BookPublicationState | null;
+  fileName: string | null;
+  fileSize: number | null;
+  pageCount: number | null;
+  processedPages: number | null;
+  error: string | null;
+  originalPdfUrl: string | null;
+  pages: StaticBookPage[];
+  limits: {
+    maxPdfBytes: number;
+    maxPages: number;
+    maxConcurrentJobs: number;
+  };
+}
+
 export interface FamilyMember {
   personId: string;
   memorialId: string;

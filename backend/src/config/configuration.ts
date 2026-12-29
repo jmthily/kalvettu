@@ -41,6 +41,22 @@ export default () => ({
       'kalvettu-media-prod',
     maxUploadBytes: 50 * 1024 * 1024, // 50 MB
   },
+  books: {
+    maxPdfBytes: parseInt(
+      process.env.BOOK_MAX_PDF_BYTES ?? String(50 * 1024 * 1024),
+      10,
+    ),
+    maxPages: parseInt(process.env.BOOK_MAX_PAGES ?? '100', 10),
+    maxConcurrentJobs: parseInt(process.env.BOOK_MAX_CONCURRENT_JOBS ?? '1', 10),
+    pageDpi: parseInt(process.env.BOOK_PAGE_DPI ?? '150', 10),
+    webpQuality: parseInt(process.env.BOOK_WEBP_QUALITY ?? '82', 10),
+    thumbnailWidth: parseInt(process.env.BOOK_THUMBNAIL_WIDTH ?? '200', 10),
+    thumbnailQuality: parseInt(process.env.BOOK_THUMBNAIL_QUALITY ?? '70', 10),
+    staleProcessingMs: parseInt(
+      process.env.BOOK_STALE_PROCESSING_MS ?? String(10 * 60 * 1000),
+      10,
+    ),
+  },
   ses: {
     fromEmail: process.env.SES_FROM_EMAIL ?? 'noreply@example.com',
   },

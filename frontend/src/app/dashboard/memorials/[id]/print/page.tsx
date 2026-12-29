@@ -22,6 +22,7 @@ import {
 } from "@/lib/tribute-html";
 import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
+import { UploadExistingKalvettu } from "@/components/book/UploadExistingKalvettu";
 import { PlanUpgradeBanner } from "@/components/PlanUpgradeBanner";
 import { memorialHasFeature } from "@/lib/plans";
 import {
@@ -118,6 +119,9 @@ export default function MemorialKalvettuPage() {
     !editFocus || keys.some((k) => k === editFocus);
   const [memorial, setMemorial] = useState<Memorial | null>(null);
   const [entitlementFeatures, setEntitlementFeatures] = useState<string[]>([]);
+  const [entitlementPlanId, setEntitlementPlanId] = useState<string | null>(
+    null
+  );
   const [approved, setApproved] = useState<Tribute[]>([]);
   const [photos, setPhotos] = useState<MediaItem[]>([]);
   const [allMedia, setAllMedia] = useState<MediaItem[]>([]);
@@ -216,6 +220,13 @@ export default function MemorialKalvettuPage() {
             : Array.isArray(m.features)
               ? m.features
               : []
+        );
+        setEntitlementPlanId(
+          typeof ent?.planId === "string"
+            ? ent.planId
+            : typeof m.plan === "string"
+              ? m.plan
+              : null
         );
         const sortedTributes = sortApproved(tributes.filter((t) => t.approved));
         const approvedPhotos = media.filter(
@@ -750,6 +761,9 @@ export default function MemorialKalvettuPage() {
     entitlementFeatures
   );
   const canBookQr = memorialHasFeature(memorial, "bookQr", entitlementFeatures);
+  const canUploadExistingKalvettu =
+    canDesigner &&
+    (entitlementPlanId === "kalvettu" || entitlementPlanId === "legacy");
 
   if (memorial && !canDesigner) {
     return (
@@ -874,6 +888,10 @@ export default function MemorialKalvettuPage() {
             : "Design each page on a freeform A5 canvas. Under the canvas, choose parchment and a deity from existing uploads or upload new images. Use Edit large / New tab on any page for a bigger workspace."
         }
       />
+
+      {!editFocus && memorial && canUploadExistingKalvettu && (
+        <UploadExistingKalvettu memorialId={id} />
+      )}
 
       {editFocus && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-maroon-200 bg-maroon-50/50 px-4 py-3 text-sm text-maroon-900">

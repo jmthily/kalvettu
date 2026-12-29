@@ -95,6 +95,8 @@ export interface ProfileRecord {
   bookMudivurai?: string;
   bookNanriNavilal?: string;
   bookConfig?: Record<string, unknown>;
+  /** Uploaded static Kalvettu book generation state. Publication is separate. */
+  staticBook?: StaticBookRecord;
   /** Public memorial portrait size preset: sm | md | lg | xl. */
   portraitSize?: 'sm' | 'md' | 'lg' | 'xl';
   /** Circle (classic) or square framed cover. */
@@ -354,6 +356,29 @@ export type HostingStatus =
   | 'READ_ONLY'
   | 'RECOVERY'
   | 'ARCHIVED';
+
+export type BookProcessingStatus =
+  | 'UPLOADING'
+  | 'PROCESSING'
+  | 'READY'
+  | 'FAILED';
+export type BookPublicationState = 'UNPUBLISHED' | 'PUBLISHED';
+
+export interface StaticBookRecord {
+  bookId: string;
+  versionId: string;
+  processingStatus: BookProcessingStatus;
+  publicationState: BookPublicationState;
+  fileName: string;
+  fileSize: number;
+  pageCount?: number;
+  processedPages?: number;
+  originalKey: string;
+  storedBytes?: number;
+  error?: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
 /** One audit-history entry for a memorial (see KalvettuHistory table). */
 export interface HistoryRecord {

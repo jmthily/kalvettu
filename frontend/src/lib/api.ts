@@ -743,6 +743,45 @@ export const api = {
       ),
   },
 
+  books: {
+    limits: (memorialId: string) =>
+      apiFetch<{
+        maxPdfBytes: number;
+        maxPages: number;
+        maxConcurrentJobs: number;
+      }>(`/memorials/${memorialId}/books/limits`),
+    current: (memorialId: string) =>
+      apiFetch<import("@/lib/types").StaticBookStatus>(
+        `/memorials/${memorialId}/books/current`
+      ),
+    presign: (
+      memorialId: string,
+      body: { fileName: string; contentType: string; fileSize: number }
+    ) =>
+      apiFetch<{ bookId: string; versionId: string; uploadUrl: string }>(
+        `/memorials/${memorialId}/books/presign`,
+        { method: "POST", body: JSON.stringify(body) }
+      ),
+    confirm: (
+      memorialId: string,
+      body: {
+        bookId: string;
+        versionId: string;
+        fileName: string;
+        fileSize: number;
+      }
+    ) =>
+      apiFetch<import("@/lib/types").StaticBookStatus>(
+        `/memorials/${memorialId}/books/confirm`,
+        { method: "POST", body: JSON.stringify(body) }
+      ),
+    retry: (memorialId: string) =>
+      apiFetch<import("@/lib/types").StaticBookStatus>(
+        `/memorials/${memorialId}/books/retry`,
+        { method: "POST", body: JSON.stringify({}) }
+      ),
+  },
+
   billing: {
     catalogue: () =>
       apiFetch<{

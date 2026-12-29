@@ -5,6 +5,7 @@ import {
   PutObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
+  HeadObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
@@ -159,6 +160,48 @@ export class S3Service {
     return `profiles/${profileId}/biography/${mediaId}.${ext}`;
   }
 
+  buildBookVersionPrefix(
+    memorialId: string,
+    bookId: string,
+    versionId: string,
+  ): string {
+    return `memorials/${memorialId}/books/${bookId}/versions/${versionId}`;
+  }
+
+  buildBookOriginalKey(
+    memorialId: string,
+    bookId: string,
+    versionId: string,
+  ): string {
+    return `${this.buildBookVersionPrefix(memorialId, bookId, versionId)}/original.pdf`;
+  }
+
+  buildBookPageKey(
+    memorialId: string,
+    bookId: string,
+    versionId: string,
+    pageNumber: number,
+  ): string {
+    return `${this.buildBookVersionPrefix(memorialId, bookId, versionId)}/pages/${padPage(pageNumber)}.webp`;
+  }
+
+  buildBookThumbnailKey(
+    memorialId: string,
+    bookId: string,
+    versionId: string,
+    pageNumber: number,
+  ): string {
+    return `${this.buildBookVersionPrefix(memorialId, bookId, versionId)}/thumbnails/${padPage(pageNumber)}.webp`;
+  }
+
+  buildBookManifestKey(
+    memorialId: string,
+    bookId: string,
+    versionId: string,
+  ): string {
+    return `${this.buildBookVersionPrefix(memorialId, bookId, versionId)}/manifest.json`;
+  }
+
   async getUploadUrl(key: string, contentType: string): Promise<string> {
     const command = new PutObjectCommand({
       Bucket: this.bucket,
@@ -188,4 +231,56 @@ export class S3Service {
       new DeleteObjectCommand({ Bucket: this.bucket, Key: key }),
     );
   }
+
+  async headObject(
+    key: string,
+  ): Promise<{ contentLength: number; contentType?: string } | null> {
+    try {
+      const res = await this.client.send(
+        new HeadObjectCommand({ Bucket: this.bucket, Key: key }),
+      );
+      return {
+        contentLength: Number(res.ContentLength ?? 0),
+        contentType: res.ContentType,
+      };
+    } catch (err) {
+      const status = (err as { $metadata?: { httpStatusCode?: number } })
+        .$metadata?.httpStatusCode;
+      const name = (err as { name?: string }).name;
+      if (status === 404 || name === 'NotFound' || name === 'NoSuchKey') {
+        return null;
+      }
+      throw err;
+    }
+  }
+
+  async getObjectBuffer(key: string): Promise<Buffer> {
+    const res = await this.client.send(
+      new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+    );
+    if (!res.Body) {
+      throw new BadRequestException('Stored file is empty');
+    }
+    const bytes = await res.Body.transformToByteArray();
+    return Buffer.from(bytes);
+  }
+
+  async putObject(
+    key: string,
+    body: Buffer,
+    contentType: string,
+  ): Promise<void> {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+      }),
+    );
+  }
+}
+
+function padPage(pageNumber: number): string {
+  return String(pageNumber).padStart(3, '0');
 }
