@@ -295,3 +295,65 @@ export function rerootFamilyTree(
 
   return remapped;
 }
+
+export type ImportPersonMapping = {
+  tempId: string;
+  include: boolean;
+  relationshipGroup?: FamilyTreeExportPersonDto['relationshipGroup'];
+  relationshipLabel?: string;
+};
+
+function parentRoleFromGender(
+  gender?: FamilyTreeExportPersonDto['gender'] | null,
+): 'father' | 'mother' | undefined {
+  if (gender === 'male') return 'father';
+  if (gender === 'female') return 'mother';
+  return undefined;
+}
+
+/** Apply the admin's include / relationship decisions after reroot. */
+export function applyImportMappings(
+  people: FamilyTreeExportPersonDto[],
+  mappings?: ImportPersonMapping[],
+): FamilyTreeExportPersonDto[] {
+  if (!mappings?.length) return people.map((person) => ({ ...person }));
+
+  const byId = new Map(mappings.map((mapping) => [mapping.tempId, mapping]));
+  const included = people.filter((person) => byId.get(person.tempId)?.include !== false);
+  const includedIds = new Set(included.map((person) => person.tempId));
+
+  return included.map((person) => {
+    const mapping = byId.get(person.tempId);
+    const group = mapping?.relationshipGroup ?? person.relationshipGroup ?? 'other';
+    const label = mapping?.relationshipLabel?.trim() || person.relationshipLabel;
+    const next: FamilyTreeExportPersonDto = {
+      ...person,
+      relationshipGroup: group,
+      relationshipLabel: label,
+    };
+
+    if (group === 'parent') {
+      next.parentSide = next.parentSide ?? 'deceased';
+      next.parentRole = next.parentRole ?? parentRoleFromGender(person.gender);
+      next.parentTempId = null;
+    } else if (group === 'sibling') {
+      next.parentSide = 'deceased';
+      next.parentRole = undefined;
+      next.parentTempId = null;
+    } else if (group === 'spouse') {
+      next.parentSide = undefined;
+      next.parentRole = undefined;
+    } else if (group === 'other') {
+      next.parentSide = undefined;
+      next.parentRole = undefined;
+    }
+
+    if (next.parentTempId && !includedIds.has(next.parentTempId)) {
+      next.parentTempId = null;
+    }
+    if (next.spouseTempId && !includedIds.has(next.spouseTempId)) {
+      next.spouseTempId = null;
+    }
+    return next;
+  });
+}

@@ -27,6 +27,7 @@ import type {
 import { AuthService } from '../auth/auth.service';
 import { bestFamilyNameMatch } from '../people/family-name-match';
 import {
+  applyImportMappings,
   rerootFamilyTree,
   suggestRerootAnchor,
 } from '../people/family-tree-reroot';
@@ -330,19 +331,30 @@ export class MemorialPeopleController {
     @Param('sourceMemorialId') sourceMemorialId: string,
     @Body() dto: ImportFamilyTreeFromMemorialDto,
   ) {
+    if (!dto.anchorTempId?.trim()) {
+      throw new BadRequestException(
+        'Choose who this memorial person is on the other family tree.',
+      );
+    }
     const preview = await this.buildImportFromMemorialPreview(
       user,
       memorialId,
       sourceMemorialId,
       dto.anchorTempId,
     );
-    if (!preview.anchorTempId) {
+    if (!preview.anchorTempId || !preview.remapped) {
       throw new BadRequestException(
         'Choose who this memorial person is on the other family tree.',
       );
     }
+    const mappedPeople = applyImportMappings(preview.people, dto.mappings);
+    if (mappedPeople.length === 0) {
+      throw new BadRequestException(
+        'Include at least one family member to import.',
+      );
+    }
     const mode = dto.mode ?? 'merge';
-    const incoming = preview.people.length;
+    const incoming = mappedPeople.length;
     if (mode === 'replace') {
       await this.entitlements.requireFamilyTreeCapacity(memorialId, 0, incoming);
     } else {
@@ -357,7 +369,7 @@ export class MemorialPeopleController {
           memorialId: preview.source.memorialId,
           fullName: preview.source.fullName,
         },
-        people: preview.people,
+        people: mappedPeople,
       },
       mode,
     );
@@ -410,15 +422,51 @@ export class MemorialPeopleController {
       exportTree.people,
       target,
     );
-    const resolvedAnchor = anchorTempId?.trim() || suggestedAnchor;
-    let people = exportTree.people;
+    const resolvedAnchor = anchorTempId?.trim() || null;
+    const sourceChoices = [
+      {
+        tempId: '__source_memorial__',
+        fullName: source.fullName,
+        relationshipLabel: 'Memorial person',
+        relationshipGroup: undefined as
+          | 'parent'
+          | 'spouse'
+          | 'sibling'
+          | 'child'
+          | 'other'
+          | undefined,
+      },
+      ...exportTree.people.map((person) => ({
+        tempId: person.tempId,
+        fullName: person.fullName,
+        relationshipLabel: person.relationshipLabel,
+        relationshipGroup: person.relationshipGroup,
+      })),
+    ];
+    const sourceById = new Map(sourceChoices.map((person) => [person.tempId, person]));
+
+    let people = exportTree.people.map((person) => ({
+      ...person,
+      sourceRelationshipLabel: person.relationshipLabel,
+      sourceRelationshipGroup: person.relationshipGroup,
+    }));
+    let remapped = false;
     if (resolvedAnchor) {
       try {
         people = rerootFamilyTree(
           rerootSource,
           exportTree.people,
           resolvedAnchor,
-        );
+        ).map((person) => {
+          const original = sourceById.get(person.tempId);
+          return {
+            ...person,
+            sourceRelationshipLabel:
+              original?.relationshipLabel ?? person.relationshipLabel,
+            sourceRelationshipGroup: original?.relationshipGroup,
+          };
+        });
+        remapped = true;
       } catch {
         throw new BadRequestException(
           'That person is not on the source family tree.',
@@ -439,18 +487,12 @@ export class MemorialPeopleController {
       },
       suggestedAnchorTempId: suggestedAnchor,
       anchorTempId: resolvedAnchor,
-      anchorChoices: [
-        {
-          tempId: '__source_memorial__',
-          fullName: source.fullName,
-          relationshipLabel: 'Memorial person',
-        },
-        ...exportTree.people.map((person) => ({
-          tempId: person.tempId,
-          fullName: person.fullName,
-          relationshipLabel: person.relationshipLabel,
-        })),
-      ],
+      remapped,
+      anchorChoices: sourceChoices.map((person) => ({
+        tempId: person.tempId,
+        fullName: person.fullName,
+        relationshipLabel: person.relationshipLabel,
+      })),
       people,
     };
   }

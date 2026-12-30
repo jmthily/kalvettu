@@ -151,6 +151,18 @@ export type FamilyImportSource = {
   knownAs?: string | null;
 };
 
+export type FamilyImportPreviewPerson = FamilyTreeExportPerson & {
+  sourceRelationshipLabel?: string;
+  sourceRelationshipGroup?: "parent" | "spouse" | "sibling" | "child" | "other";
+};
+
+export type FamilyImportPersonMapping = {
+  tempId: string;
+  include: boolean;
+  relationshipGroup?: "parent" | "spouse" | "sibling" | "child" | "other";
+  relationshipLabel?: string;
+};
+
 export type FamilyImportPreview = {
   source: {
     memorialId: string;
@@ -165,12 +177,13 @@ export type FamilyImportPreview = {
   };
   suggestedAnchorTempId: string | null;
   anchorTempId: string | null;
+  remapped: boolean;
   anchorChoices: Array<{
     tempId: string;
     fullName: string;
     relationshipLabel: string;
   }>;
-  people: FamilyTreeExportPerson[];
+  people: FamilyImportPreviewPerson[];
 }
 
 /** Pages of a memorial an admin can be granted, per memorial. */

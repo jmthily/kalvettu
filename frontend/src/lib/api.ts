@@ -420,7 +420,11 @@ export const api = {
     importFromMemorial: (
       memorialId: string,
       sourceMemorialId: string,
-      body: { anchorTempId?: string; mode?: "merge" | "replace" }
+      body: {
+        anchorTempId?: string;
+        mode?: "merge" | "replace";
+        mappings?: import("@/lib/types").FamilyImportPersonMapping[];
+      }
     ) =>
       apiFetch<{
         imported: number;

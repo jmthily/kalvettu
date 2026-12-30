@@ -1,8 +1,17 @@
 "use client";
 
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useMemo, useState, type RefObject } from "react";
 import { api } from "@/lib/api";
-import type { FamilyImportPreview, FamilyImportSource } from "@/lib/types";
+import {
+  RELATIONSHIP_GROUPS,
+  type RelationshipGroup,
+} from "@/lib/family-groups";
+import type {
+  FamilyImportPersonMapping,
+  FamilyImportPreview,
+  FamilyImportPreviewPerson,
+  FamilyImportSource,
+} from "@/lib/types";
 import { SearchableSelect } from "@/components/SearchableSelect";
 
 export type FamilyTransferPanelProps = {
@@ -15,6 +24,27 @@ export type FamilyTransferPanelProps = {
   handleImportedFromMemorial: (message: string) => Promise<void> | void;
   transferMessage: string | null;
 };
+
+type MappingDraft = {
+  tempId: string;
+  fullName: string;
+  sourceRelationshipLabel: string;
+  include: boolean;
+  relationshipGroup: RelationshipGroup;
+  relationshipLabel: string;
+};
+
+function draftsFromPeople(people: FamilyImportPreviewPerson[]): MappingDraft[] {
+  return people.map((person) => ({
+    tempId: person.tempId,
+    fullName: person.fullName,
+    sourceRelationshipLabel:
+      person.sourceRelationshipLabel ?? person.relationshipLabel,
+    include: true,
+    relationshipGroup: person.relationshipGroup ?? "other",
+    relationshipLabel: person.relationshipLabel,
+  }));
+}
 
 export function FamilyTransferPanel({
   memorialId,
@@ -31,6 +61,8 @@ export function FamilyTransferPanel({
   const [sourceId, setSourceId] = useState("");
   const [preview, setPreview] = useState<FamilyImportPreview | null>(null);
   const [anchorTempId, setAnchorTempId] = useState("");
+  const [anchorConfirmed, setAnchorConfirmed] = useState(false);
+  const [drafts, setDrafts] = useState<MappingDraft[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,9 +81,19 @@ export function FamilyTransferPanel({
     };
   }, [memorialId, query]);
 
+  const groupedDrafts = useMemo(() => {
+    return RELATIONSHIP_GROUPS.map((group) => ({
+      ...group,
+      members: drafts.filter((draft) => draft.relationshipGroup === group.value),
+    })).filter((group) => group.members.length > 0);
+  }, [drafts]);
+
+  const includedCount = drafts.filter((draft) => draft.include).length;
+
   async function loadPreview(nextSourceId: string, nextAnchor?: string) {
     if (!nextSourceId) {
       setPreview(null);
+      setDrafts([]);
       return;
     }
     setBusy(true);
@@ -63,18 +105,61 @@ export function FamilyTransferPanel({
         nextAnchor
       );
       setPreview(next);
-      setAnchorTempId(next.anchorTempId ?? next.suggestedAnchorTempId ?? "");
+      if (next.remapped) {
+        setDrafts(draftsFromPeople(next.people));
+      } else {
+        setDrafts([]);
+        setAnchorTempId(next.suggestedAnchorTempId ?? "");
+      }
     } catch (err) {
       setPreview(null);
+      setDrafts([]);
       setError(err instanceof Error ? err.message : "Could not read that family tree");
     } finally {
       setBusy(false);
     }
   }
 
-  async function importFromSelected() {
+  function updateDraft(tempId: string, patch: Partial<MappingDraft>) {
+    setDrafts((prev) =>
+      prev.map((draft) => (draft.tempId === tempId ? { ...draft, ...patch } : draft))
+    );
+  }
+
+  function setGroupIncluded(group: RelationshipGroup, include: boolean) {
+    setDrafts((prev) =>
+      prev.map((draft) =>
+        draft.relationshipGroup === group ? { ...draft, include } : draft
+      )
+    );
+  }
+
+  function setGroupRelationship(group: RelationshipGroup, nextGroup: RelationshipGroup) {
+    setDrafts((prev) =>
+      prev.map((draft) =>
+        draft.relationshipGroup === group
+          ? { ...draft, relationshipGroup: nextGroup }
+          : draft
+      )
+    );
+  }
+
+  async function confirmAnchor() {
     if (!sourceId || !anchorTempId) {
-      setError("Choose the other memorial and who this person is on that tree.");
+      setError("Identify the memorial person on that family tree first.");
+      return;
+    }
+    setAnchorConfirmed(true);
+    await loadPreview(sourceId, anchorTempId);
+  }
+
+  async function importFromSelected() {
+    if (!sourceId || !anchorTempId || !anchorConfirmed) {
+      setError("Identify the memorial person on that family tree first.");
+      return;
+    }
+    if (includedCount === 0) {
+      setError("Include at least one family member to import.");
       return;
     }
     let mode: "merge" | "replace" = "merge";
@@ -85,18 +170,28 @@ export function FamilyTransferPanel({
         ? "replace"
         : "merge";
     }
+    const mappings: FamilyImportPersonMapping[] = drafts.map((draft) => ({
+      tempId: draft.tempId,
+      include: draft.include,
+      relationshipGroup: draft.relationshipGroup,
+      relationshipLabel: draft.relationshipLabel.trim() || draft.fullName,
+    }));
     setBusy(true);
     setError(null);
     try {
       const result = await api.people.importFromMemorial(memorialId, sourceId, {
         anchorTempId,
         mode,
+        mappings,
       });
       await handleImportedFromMemorial(
-        `Imported ${result.imported} people (${result.mode}) from “${preview?.source.fullName ?? "another memorial"}”. Relationships were rewritten for this memorial.`
+        `Imported ${result.imported} people (${result.mode}) from “${preview?.source.fullName ?? "another memorial"}”. Relationships were confirmed for this memorial.`
       );
       setPreview(null);
       setSourceId("");
+      setAnchorTempId("");
+      setAnchorConfirmed(false);
+      setDrafts([]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not import family tree");
     } finally {
@@ -104,15 +199,18 @@ export function FamilyTransferPanel({
     }
   }
 
+  const selectedAnchor = preview?.anchorChoices.find(
+    (choice) => choice.tempId === anchorTempId
+  );
+
   return (
     <div className="mt-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
       <h3 className="font-serif text-base text-maroon-800">
         Import family from another Kalvettu
       </h3>
       <p className="mt-1 text-sm text-stone-600">
-        Copy family details from another digital memorial. The same people keep
-        their names, but relationships are rewritten for this memorial — a child
-        on a parent’s page becomes a sibling here.
+        First identify this memorial person on the other family tree. Then
+        confirm each relationship and whether that person should be included.
       </p>
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -132,6 +230,9 @@ export function FamilyTransferPanel({
             onChange={(e) => {
               const next = e.target.value;
               setSourceId(next);
+              setAnchorConfirmed(false);
+              setAnchorTempId("");
+              setDrafts([]);
               void loadPreview(next);
             }}
             className="mt-1 w-full rounded-lg border border-stone-200 bg-white px-3 py-2"
@@ -147,20 +248,21 @@ export function FamilyTransferPanel({
         </label>
       </div>
 
-      {preview && (
+      {preview && !anchorConfirmed && (
         <div className="mt-3 space-y-3 rounded-lg border border-stone-100 bg-stone-50 p-3">
+          <p className="text-xs font-medium uppercase tracking-wider text-stone-400">
+            Step 1 · Identify the memorial person
+          </p>
           <div className="block text-sm text-stone-700">
             <label htmlFor="import-anchor-person" className="block">
-              Who is {preview.target.fullName} on that tree?
+              Who is {preview.target.fullName} on {preview.source.fullName}&apos;s
+              family tree?
             </label>
             <div className="mt-1">
               <SearchableSelect
                 id="import-anchor-person"
                 value={anchorTempId}
-                onChange={(next) => {
-                  setAnchorTempId(next);
-                  void loadPreview(sourceId, next);
-                }}
+                onChange={setAnchorTempId}
                 searchPlaceholder="Search people on that tree…"
                 emptyOption={{ value: "", label: "Choose the matching person" }}
                 selectClassName="w-full rounded-lg border border-stone-200 bg-white px-3 py-2"
@@ -171,25 +273,176 @@ export function FamilyTransferPanel({
               />
             </div>
           </div>
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-stone-400">
-              Relationships on this memorial
+          {preview.suggestedAnchorTempId && (
+            <p className="text-xs text-stone-500">
+              Suggested match:{" "}
+              {preview.anchorChoices.find(
+                (choice) => choice.tempId === preview.suggestedAnchorTempId
+              )?.fullName ?? "a person on that tree"}
+              . Confirm this, or choose someone else.
             </p>
-            <ul className="mt-2 max-h-48 space-y-1 overflow-auto text-sm text-stone-700">
-              {preview.people.map((person) => (
-                <li key={person.tempId}>
-                  {person.fullName} · {person.relationshipLabel}
-                </li>
-              ))}
-            </ul>
-          </div>
+          )}
           <button
             type="button"
             disabled={busy || transferBusy || !anchorTempId}
+            onClick={() => void confirmAnchor()}
+            className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
+          >
+            {busy ? "Checking…" : "Confirm this person"}
+          </button>
+        </div>
+      )}
+
+      {preview && anchorConfirmed && preview.remapped && (
+        <div className="mt-3 space-y-4 rounded-lg border border-stone-100 bg-stone-50 p-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-stone-400">
+                Step 2 · Confirm relationships
+              </p>
+              <p className="mt-1 text-sm text-stone-700">
+                {preview.target.fullName} is{" "}
+                <span className="font-medium">
+                  {selectedAnchor?.fullName ?? "the selected person"}
+                </span>{" "}
+                on {preview.source.fullName}&apos;s tree. For each group, confirm
+                the relationship and who to include.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="text-sm text-maroon-700 underline"
+              onClick={() => {
+                setAnchorConfirmed(false);
+                setDrafts([]);
+              }}
+            >
+              Change person
+            </button>
+          </div>
+
+          {groupedDrafts.map((group) => {
+            const includedInGroup = group.members.filter((member) => member.include)
+              .length;
+            return (
+              <section
+                key={group.value}
+                className="rounded-lg border border-stone-200 bg-white p-3"
+              >
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <h4 className="font-medium text-maroon-800">
+                      {group.label} ({group.members.length})
+                    </h4>
+                    <label className="mt-1 flex items-center gap-2 text-sm text-stone-700">
+                      <input
+                        type="checkbox"
+                        checked={includedInGroup === group.members.length}
+                        onChange={(e) =>
+                          setGroupIncluded(group.value, e.target.checked)
+                        }
+                      />
+                      Include this group
+                    </label>
+                  </div>
+                  <label className="block text-sm text-stone-700">
+                    Relationship on this memorial
+                    <select
+                      value={group.value}
+                      onChange={(e) =>
+                        setGroupRelationship(
+                          group.value,
+                          e.target.value as RelationshipGroup
+                        )
+                      }
+                      className="mt-1 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 sm:w-56"
+                    >
+                      {RELATIONSHIP_GROUPS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <ul className="mt-3 space-y-3">
+                  {group.members.map((member) => (
+                    <li
+                      key={member.tempId}
+                      className="rounded-lg border border-stone-100 bg-stone-50 p-3"
+                    >
+                      <label className="flex items-start gap-2 text-sm text-stone-800">
+                        <input
+                          type="checkbox"
+                          className="mt-1"
+                          checked={member.include}
+                          onChange={(e) =>
+                            updateDraft(member.tempId, {
+                              include: e.target.checked,
+                            })
+                          }
+                        />
+                        <span>
+                          <span className="font-medium">{member.fullName}</span>
+                          <span className="mt-0.5 block text-xs text-stone-500">
+                            On {preview.source.fullName}&apos;s tree:{" "}
+                            {member.sourceRelationshipLabel}
+                          </span>
+                        </span>
+                      </label>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        <label className="block text-xs text-stone-600">
+                          Relationship group
+                          <select
+                            value={member.relationshipGroup}
+                            disabled={!member.include}
+                            onChange={(e) =>
+                              updateDraft(member.tempId, {
+                                relationshipGroup: e.target
+                                  .value as RelationshipGroup,
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm disabled:opacity-50"
+                          >
+                            {RELATIONSHIP_GROUPS.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="block text-xs text-stone-600">
+                          Relationship label
+                          <input
+                            value={member.relationshipLabel}
+                            disabled={!member.include}
+                            onChange={(e) =>
+                              updateDraft(member.tempId, {
+                                relationshipLabel: e.target.value,
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm disabled:opacity-50"
+                          />
+                        </label>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+
+          <button
+            type="button"
+            disabled={busy || transferBusy || includedCount === 0}
             onClick={() => void importFromSelected()}
             className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
           >
-            {busy ? "Importing…" : "Import remapped family"}
+            {busy
+              ? "Importing…"
+              : `Import ${includedCount} confirmed ${
+                  includedCount === 1 ? "person" : "people"
+                }`}
           </button>
         </div>
       )}

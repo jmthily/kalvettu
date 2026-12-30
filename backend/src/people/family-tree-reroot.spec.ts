@@ -1,5 +1,6 @@
 import {
   SOURCE_MEMORIAL_TEMP_ID,
+  applyImportMappings,
   rerootFamilyTree,
   suggestRerootAnchor,
 } from './family-tree-reroot';
@@ -106,5 +107,41 @@ describe('family tree reroot', () => {
       relationshipLabel: 'Grandfather',
     });
     expect(byId['son-a']).toBeUndefined();
+  });
+
+  it('keeps only confirmed people and applies edited relationships', () => {
+    const remapped = rerootFamilyTree(source, people, 'son-a');
+    const confirmed = applyImportMappings(remapped, [
+      {
+        tempId: SOURCE_MEMORIAL_TEMP_ID,
+        include: true,
+        relationshipGroup: 'parent',
+        relationshipLabel: 'Appa',
+      },
+      {
+        tempId: 'wife',
+        include: true,
+        relationshipGroup: 'parent',
+        relationshipLabel: 'Amma',
+      },
+      { tempId: 'son-b', include: false },
+      {
+        tempId: 'grandfather',
+        include: true,
+        relationshipGroup: 'other',
+        relationshipLabel: 'Grandfather',
+      },
+    ]);
+
+    expect(confirmed.map((person) => person.tempId).sort()).toEqual(
+      [SOURCE_MEMORIAL_TEMP_ID, 'grandfather', 'wife'].sort(),
+    );
+    expect(
+      confirmed.find((person) => person.tempId === SOURCE_MEMORIAL_TEMP_ID),
+    ).toMatchObject({
+      relationshipGroup: 'parent',
+      relationshipLabel: 'Appa',
+    });
+    expect(confirmed.find((person) => person.tempId === 'son-b')).toBeUndefined();
   });
 });

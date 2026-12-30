@@ -102,4 +102,26 @@ export class ImportFamilyTreeFromMemorialDto {
   @IsOptional()
   @IsEnum(['merge', 'replace'])
   mode?: 'merge' | 'replace';
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ImportFamilyPersonMappingDto)
+  mappings?: ImportFamilyPersonMappingDto[];
+}
+
+export class ImportFamilyPersonMappingDto {
+  @IsString()
+  tempId!: string;
+
+  @IsBoolean()
+  include!: boolean;
+
+  @IsOptional()
+  @IsEnum(['parent', 'spouse', 'sibling', 'child', 'other'])
+  relationshipGroup?: RelationshipGroup;
+
+  @IsOptional()
+  @IsString()
+  relationshipLabel?: string;
 }
