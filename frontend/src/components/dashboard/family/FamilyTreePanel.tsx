@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormInput } from "@/components/FormInput";
 import { FamilyTreeView } from "@/components/FamilyTreeView";
+import { FamilyTreeSelectionToolbar } from "@/components/FamilyTreeSelectionToolbar";
 import { FamilyTreeTileForm } from "@/components/FamilyTreeTileForm";
 import { FamilyMemberBirthOrderControl } from "@/components/FamilyMemberBirthOrderControl";
 import { MemorialSiblingOrderControl } from "@/components/MemorialSiblingOrderControl";
@@ -16,6 +17,7 @@ export type FamilyTreePanelProps = {
   people: FamilyMember[];
   treeLayoutKey: string;
   selectedTileId: string | null;
+  hierarchySelectedIds: string[];
   handleTileClick: (personId: string) => void;
   tileContext: TreeTileContext | null;
   handleMemorialOrderSaved: (updated: Memorial) => void;
@@ -44,6 +46,7 @@ export function FamilyTreePanel({
   people,
   treeLayoutKey,
   selectedTileId,
+  hierarchySelectedIds,
   handleTileClick,
   tileContext,
   handleMemorialOrderSaved,
@@ -69,14 +72,22 @@ export function FamilyTreePanel({
   return (
         <div className="mt-8">
           <h3 className="mb-4 font-serif text-lg text-maroon-800">
-            Family tree — click a person to edit or add family
+            Family tree — click to select a branch, edit, or add family
           </h3>
+          <FamilyTreeSelectionToolbar
+            memorial={memorial}
+            members={people}
+            selectedIds={hierarchySelectedIds}
+          />
           <FamilyTreeView
             key={treeLayoutKey}
             memorial={memorial}
             members={people}
             interactive
             selectedId={selectedTileId}
+            selectedIds={hierarchySelectedIds}
+            dimUnselected={hierarchySelectedIds.length > 0}
+            interactiveHint="Select branch"
             onTileClick={handleTileClick}
           />
 

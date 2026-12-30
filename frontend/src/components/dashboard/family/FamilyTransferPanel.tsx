@@ -22,6 +22,7 @@ import {
   treeIdToImportTempId,
 } from "@/lib/family-import-tree";
 import { FamilyTreeView } from "@/components/FamilyTreeView";
+import { FamilyTreeSelectionToolbar } from "@/components/FamilyTreeSelectionToolbar";
 import { ImportFamilyIncludeControls } from "@/components/ImportFamilyIncludeControls";
 import { SearchableSelect } from "@/components/SearchableSelect";
 
@@ -124,16 +125,29 @@ export function FamilyTransferPanel({
       .filter((draft) => draft.include)
       .map((draft) => importTempIdToTreeId(draft.tempId));
   }, [anchorConfirmed, drafts]);
+  const includedTempIds = useMemo(
+    () => drafts.filter((draft) => draft.include).map((draft) => draft.tempId),
+    [drafts]
+  );
+
+  const selectionTreeIds = useMemo(
+    () => includedTempIds.map(importTempIdToTreeId),
+    [includedTempIds]
+  );
+
+  const previewMembersAll = useMemo(() => {
+    if (!preview?.people || !targetMemorial) return [];
+    return previewPeopleToMembers(preview.people, targetMemorial.memorialId);
+  }, [preview?.people, targetMemorial]);
+
   const previewMembers = useMemo(() => {
     if (!preview?.remapped || !targetMemorial) return [];
-    const included = new Set(
-      drafts.filter((draft) => draft.include).map((draft) => draft.tempId)
-    );
+    const included = new Set(includedTempIds);
     return previewPeopleToMembers(
       preview.people.filter((person) => included.has(person.tempId)),
       targetMemorial.memorialId
     );
-  }, [drafts, preview, targetMemorial]);
+  }, [drafts, includedTempIds, preview, targetMemorial]);
 
   async function loadPreview(
     nextSourceId: string,
@@ -338,9 +352,16 @@ export function FamilyTransferPanel({
         <div className="mt-4">
           <p className="mb-2 text-sm text-stone-700">
             {anchorConfirmed
-              ? "Click people to include or leave out. Highlighted people keep their family links."
+              ? "Click a person to select their branch below them. Click again to remove."
               : `Click who ${preview.target.fullName} is on ${sourceMemorial.fullName}'s tree.`}
           </p>
+          {anchorConfirmed && sourceMemorial && (
+            <FamilyTreeSelectionToolbar
+              memorial={sourceMemorial}
+              members={sourceFamily}
+              selectedIds={includedTempIds}
+            />
+          )}
           <FamilyTreeView
             memorial={sourceMemorial}
             members={sourceFamily}
@@ -348,6 +369,7 @@ export function FamilyTransferPanel({
             selectedId={
               anchorConfirmed ? null : importTempIdToTreeId(anchorTempId)
             }
+            selectedIds={anchorConfirmed ? selectionTreeIds : undefined}
             highlightedIds={highlightedIds}
             dimUnselected={anchorConfirmed}
             expandSiblingTrees
@@ -355,7 +377,7 @@ export function FamilyTransferPanel({
             interactiveHint="Click to select"
             interactiveHelp={
               anchorConfirmed
-                ? "Click a person to include or remove them. Parents, siblings, and siblings’ children can keep the same links."
+                ? "Click a person to add or remove them and everyone below them on this tree."
                 : `Click the person who is ${preview.target.fullName} on this tree.`
             }
             showPrintControls={false}
@@ -439,11 +461,17 @@ export function FamilyTransferPanel({
 
           <ImportFamilyIncludeControls
             people={preview.people}
-            includedIds={drafts
-              .filter((draft) => draft.include)
-              .map((draft) => draft.tempId)}
+            includedIds={includedTempIds}
             onChange={applyIncludedIds}
           />
+
+          {targetMemorial && (
+            <FamilyTreeSelectionToolbar
+              memorial={targetMemorial}
+              members={previewMembersAll}
+              selectedIds={includedTempIds}
+            />
+          )}
 
           {drafts.length === 0 && (
             <p className="text-sm text-stone-600">
@@ -461,21 +489,19 @@ export function FamilyTransferPanel({
                 memorial={targetMemorial}
                 members={previewMembers}
                 interactive
+                selectedIds={selectionTreeIds}
                 highlightedIds={previewMembers.map((member) => member.personId)}
                 dimUnselected
                 expandSiblingTrees
                 onTileClick={(treeId) => {
                   const tempId = treeIdToImportTempId(treeId);
                   if (!preview?.remapped || tempId === anchorTempId) return;
-                  const included = drafts
-                    .filter((draft) => draft.include)
-                    .map((draft) => draft.tempId);
                   applyIncludedIds(
-                    toggleIncludedPerson(preview.people, included, tempId)
+                    toggleIncludedPerson(preview.people, includedTempIds, tempId)
                   );
                 }}
                 interactiveHint="Click to select"
-                interactiveHelp="Click a person on this preview to include or remove them. Selected people keep their family links."
+                interactiveHelp="Click a person to add or remove their branch on the import."
                 showPrintControls={false}
               />
             </div>

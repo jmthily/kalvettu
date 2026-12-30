@@ -19,6 +19,7 @@ import type {
   Memorial,
 } from "@/lib/types";
 import { FamilyTreeView } from "@/components/FamilyTreeView";
+import { FamilyTreeSelectionToolbar } from "@/components/FamilyTreeSelectionToolbar";
 import { ImportFamilyIncludeControls } from "@/components/ImportFamilyIncludeControls";
 import { SearchableSelect } from "@/components/SearchableSelect";
 
@@ -161,6 +162,19 @@ function ImportOntoThisMemorial({
   const previewMembers = useMemo(
     () => previewPeopleToMembers(includedPeople, memorial.memorialId),
     [includedPeople, memorial.memorialId]
+  );
+
+  const previewMembersAll = useMemo(
+    () =>
+      preview?.people
+        ? previewPeopleToMembers(preview.people, memorial.memorialId)
+        : [],
+    [memorial.memorialId, preview?.people]
+  );
+
+  const selectionTreeIds = useMemo(
+    () => includedIds.map(importTempIdToTreeId),
+    [includedIds]
   );
 
   async function chooseSource(nextSourceId: string) {
@@ -332,9 +346,16 @@ function ImportOntoThisMemorial({
         <div className="mt-4">
           <p className="mb-2 text-sm text-stone-700">
             {anchorConfirmed
-              ? `Click people to include or leave out. Highlighted people and their links will be imported.`
+              ? `Click a person to select their branch below them. Click again to remove.`
               : `Click who ${memorial.fullName} is on ${sourceMemorial.fullName}'s tree.`}
           </p>
+          {anchorConfirmed && sourceMemorial && (
+            <FamilyTreeSelectionToolbar
+              memorial={sourceMemorial}
+              members={sourceFamily}
+              selectedIds={includedIds}
+            />
+          )}
           <FamilyTreeView
             memorial={sourceMemorial}
             members={sourceFamily}
@@ -342,6 +363,7 @@ function ImportOntoThisMemorial({
             selectedId={
               anchorConfirmed ? null : importTempIdToTreeId(anchorTempId)
             }
+            selectedIds={anchorConfirmed ? selectionTreeIds : undefined}
             highlightedIds={highlightedIds}
             dimUnselected={anchorConfirmed}
             expandSiblingTrees
@@ -349,7 +371,7 @@ function ImportOntoThisMemorial({
             interactiveHint="Click to select"
             interactiveHelp={
               anchorConfirmed
-                ? "Click a person to include or remove them. Siblings, children, grandchildren, and great-grandchildren stay linked."
+                ? "Click a person to add or remove them and everyone below them on this tree."
                 : `Click the person who is ${memorial.fullName} on this tree.`
             }
             showPrintControls={false}
@@ -405,6 +427,11 @@ function ImportOntoThisMemorial({
             includedIds={includedIds}
             onChange={setIncludedIds}
           />
+          <FamilyTreeSelectionToolbar
+            memorial={memorial}
+            members={previewMembersAll}
+            selectedIds={includedIds}
+          />
           <button
             type="button"
             className="text-sm text-maroon-700 underline"
@@ -424,6 +451,7 @@ function ImportOntoThisMemorial({
                 memorial={memorial}
                 members={[...family, ...previewMembers]}
                 interactive
+                selectedIds={selectionTreeIds}
                 highlightedIds={previewMembers.map((member) => member.personId)}
                 dimUnselected
                 expandSiblingTrees
@@ -438,7 +466,7 @@ function ImportOntoThisMemorial({
                   );
                 }}
                 interactiveHint="Click to select"
-                interactiveHelp="Click a person on this preview to include or remove them. Selected people keep their family links."
+                interactiveHelp="Click a person to add or remove their branch on the import."
                 showPrintControls={false}
               />
             </div>

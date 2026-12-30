@@ -150,70 +150,19 @@ export function importGroupTempIds(
     .map((person) => person.tempId);
 }
 
-function previewSpouseId(
-  people: FamilyImportPreviewPerson[],
-  tempId: string
-): string | null {
-  const person = people.find((row) => row.tempId === tempId);
-  if (person?.spouseTempId) return person.spouseTempId;
-  return (
-    people.find((row) => row.spouseTempId === tempId)?.tempId ?? null
-  );
-}
-
-function previewChildrenIds(
-  people: FamilyImportPreviewPerson[],
-  parentIds: Set<string>
+/** Select person + descendants; click again removes that branch (import / preview trees). */
+export function toggleHierarchySelection(
+  members: FamilyMember[],
+  selected: string[],
+  personId: string
 ): string[] {
-  return people
-    .filter(
-      (person) =>
-        person.parentTempId && parentIds.has(person.parentTempId)
-    )
-    .map((person) => person.tempId);
-}
-
-/** Include a person plus the relatives needed to keep their family links. */
-export function includeWithLinks(
-  people: FamilyImportPreviewPerson[],
-  included: Iterable<string>,
-  tempId: string
-): string[] {
-  const next = new Set(included);
-  const queue = [tempId];
-  while (queue.length > 0) {
-    const id = queue.shift()!;
-    if (next.has(id)) continue;
-    const person = people.find((row) => row.tempId === id);
-    if (!person) continue;
-    next.add(id);
-    const spouseId = previewSpouseId(people, id);
-    if (spouseId) queue.push(spouseId);
-    if (person.parentTempId) queue.push(person.parentTempId);
+  const branch = descendantBranchTreeIds(members, personId);
+  if (selected.includes(personId)) {
+    const next = new Set(selected);
+    for (const id of branch) next.delete(id);
+    return [...next];
   }
-  return [...next];
-}
-
-export function excludeWithDescendants(
-  people: FamilyImportPreviewPerson[],
-  included: Iterable<string>,
-  tempId: string
-): string[] {
-  const next = new Set(included);
-  const queue = [tempId];
-  while (queue.length > 0) {
-    const id = queue.shift()!;
-    if (!next.has(id) && id !== tempId) continue;
-    next.delete(id);
-    const spouseId = previewSpouseId(people, id);
-    if (spouseId) next.delete(spouseId);
-    const parentIds = new Set<string>([id]);
-    if (spouseId) parentIds.add(spouseId);
-    for (const childId of previewChildrenIds(people, parentIds)) {
-      queue.push(childId);
-    }
-  }
-  return [...next];
+  return [...new Set([...selected, ...branch])];
 }
 
 export function toggleIncludedPerson(
@@ -221,9 +170,8 @@ export function toggleIncludedPerson(
   included: string[],
   tempId: string
 ): string[] {
-  return included.includes(tempId)
-    ? excludeWithDescendants(people, included, tempId)
-    : includeWithLinks(people, included, tempId);
+  const members = previewPeopleToMembers(people, "selection");
+  return toggleHierarchySelection(members, included, tempId);
 }
 
 export function previewPeopleToMembers(

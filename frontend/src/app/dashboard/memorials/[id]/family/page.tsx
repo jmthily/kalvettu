@@ -23,6 +23,7 @@ import {
 import { FamilyTreeSetupWizard } from "@/components/FamilyTreeSetupWizard";
 import { FamilyTreeView } from "@/components/FamilyTreeView";
 import { familyTreeOrderKey } from "@/lib/family-tree-builder";
+import { toggleHierarchySelection } from "@/lib/family-tree-selection";
 import { FamilyTreeTileForm } from "@/components/FamilyTreeTileForm";
 import { FamilyMemberBirthOrderControl } from "@/components/FamilyMemberBirthOrderControl";
 import { MemorialSiblingOrderControl } from "@/components/MemorialSiblingOrderControl";
@@ -64,6 +65,9 @@ export default function MemorialFamilyPage() {
   const [transferBusy, setTransferBusy] = useState(false);
   const [transferMessage, setTransferMessage] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [hierarchySelectedIds, setHierarchySelectedIds] = useState<string[]>(
+    []
+  );
   const importInputRef = useRef<HTMLInputElement>(null);
   const [editorEmail, setEditorEmail] = useState("");
   const [editorName, setEditorName] = useState("");
@@ -105,6 +109,9 @@ export default function MemorialFamilyPage() {
       setGroupLists(grouped);
       setOrderDirty({});
       setSelectedIds((prev) =>
+        prev.filter((personId) => p.some((person) => person.personId === personId))
+      );
+      setHierarchySelectedIds((prev) =>
         prev.filter((personId) => p.some((person) => person.personId === personId))
       );
     } catch (e) {
@@ -155,6 +162,9 @@ export default function MemorialFamilyPage() {
   }, [memorial, people]);
 
   function handleTileClick(personId: string) {
+    setHierarchySelectedIds((prev) =>
+      toggleHierarchySelection(people, prev, personId)
+    );
     setSelectedTileId(personId);
     setTileAction(null);
     setEditorMessage(null);
@@ -558,6 +568,7 @@ export default function MemorialFamilyPage() {
           people={people}
           treeLayoutKey={treeLayoutKey}
           selectedTileId={selectedTileId}
+          hierarchySelectedIds={hierarchySelectedIds}
           handleTileClick={handleTileClick}
           tileContext={tileContext}
           handleMemorialOrderSaved={handleMemorialOrderSaved}
