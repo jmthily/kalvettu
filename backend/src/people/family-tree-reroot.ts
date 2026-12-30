@@ -178,6 +178,59 @@ function labelFor(
   return fallback?.trim() || 'Relative';
 }
 
+function isDescendantOf(
+  ancestorId: string,
+  nodeId: string,
+  nodes: Map<string, GraphNode>,
+): boolean {
+  const seen = new Set<string>();
+  const queue = [...(nodes.get(ancestorId)?.childIds ?? [])];
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (id === nodeId) return true;
+    for (const childId of nodes.get(id)?.childIds ?? []) queue.push(childId);
+  }
+  return false;
+}
+
+function descendantParentTempId(
+  node: GraphNode,
+  anchorTempId: string,
+  nodes: Map<string, GraphNode>,
+): string | undefined {
+  if (node.parentIds.has(anchorTempId)) return undefined;
+  const parents = [...node.parentIds].filter((parentId) => parentId !== anchorTempId);
+  const bloodParent = parents.find((parentId) => {
+    const parent = nodes.get(parentId);
+    if (!parent) return false;
+    return (
+      parent.parentIds.size > 0 ||
+      nodes.get(anchorTempId)?.childIds.has(parentId) ||
+      nodes.get(anchorTempId)?.siblingIds.has(parentId) ||
+      isDescendantOf(anchorTempId, parentId, nodes)
+    );
+  });
+  return bloodParent ?? parents[0];
+}
+
+function descendantSpouseTempId(
+  node: GraphNode,
+  anchorTempId: string,
+  nodes: Map<string, GraphNode>,
+): string | undefined {
+  const anchor = nodes.get(anchorTempId);
+  return [...node.spouseIds].find((spouseId) => {
+    if (spouseId === anchorTempId) return false;
+    return (
+      Boolean(anchor?.childIds.has(spouseId)) ||
+      Boolean(anchor?.siblingIds.has(spouseId)) ||
+      isDescendantOf(anchorTempId, spouseId, nodes)
+    );
+  });
+}
+
 function otherLabel(anchor: GraphNode, node: GraphNode, nodes: Map<string, GraphNode>): string {
   const anchorParents = [...anchor.parentIds];
   if (anchorParents.some((parentId) => nodes.get(parentId)?.parentIds.has(node.id))) {
@@ -246,23 +299,30 @@ export function rerootFamilyTree(
   for (const node of nodes.values()) {
     if (node.id === anchorTempId) continue;
 
+    const linkedParent = descendantParentTempId(node, anchorTempId, nodes);
+    const linkedSpouse = descendantSpouseTempId(node, anchorTempId, nodes);
     let group: FamilyTreeExportPersonDto['relationshipGroup'] = 'other';
     if (anchor.spouseIds.has(node.id)) group = 'spouse';
     else if (anchor.parentIds.has(node.id)) group = 'parent';
-    else if (anchor.childIds.has(node.id)) group = 'child';
     else if (anchor.siblingIds.has(node.id)) group = 'sibling';
+    else if (isDescendantOf(anchorTempId, node.id, nodes) || linkedParent) {
+      group = 'child';
+    } else if (linkedSpouse) group = 'spouse';
 
     const resolvedParentTempId =
-      group === 'child' && node.parentIds.has(anchorTempId)
-        ? undefined
-        : group === 'child'
-          ? [...node.parentIds].find((id) => anchor.childIds.has(id))
+      group === 'child'
+        ? descendantParentTempId(node, anchorTempId, nodes)
+        : group === 'spouse'
+          ? descendantSpouseTempId(node, anchorTempId, nodes)
           : undefined;
 
     const spouseTempId =
       group === 'spouse' && node.spouseIds.has(anchorTempId)
         ? undefined
-        : [...node.spouseIds].find((id) => id !== anchorTempId);
+        : group === 'spouse'
+          ? descendantSpouseTempId(node, anchorTempId, nodes) ??
+            [...node.spouseIds].find((id) => id !== anchorTempId)
+          : [...node.spouseIds].find((id) => id !== anchorTempId);
 
     const entry: FamilyTreeExportPersonDto = {
       tempId: node.id,

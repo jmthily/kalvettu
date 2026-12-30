@@ -126,6 +126,39 @@ describe('family tree reroot', () => {
       relationshipLabel: 'Grandfather',
     });
     expect(byId['son-a']).toBeUndefined();
+    expect(byId.grandson).toMatchObject({
+      relationshipGroup: 'child',
+      parentTempId: null,
+    });
+    expect(byId['daughter-in-law']).toMatchObject({
+      relationshipGroup: 'spouse',
+    });
+  });
+
+  it('keeps grandchildren linked under their parent child', () => {
+    const remapped = rerootFamilyTree(source, people, SOURCE_MEMORIAL_TEMP_ID);
+    const grandson = remapped.find((person) => person.tempId === 'grandson');
+    expect(grandson).toMatchObject({
+      relationshipGroup: 'child',
+      parentTempId: 'son-a',
+    });
+  });
+
+  it('links grandchildren under a sibling when that sibling is the memorial person', () => {
+    const remapped = rerootFamilyTree(source, people, 'son-b');
+    expect(remapped.find((person) => person.tempId === 'son-a')).toMatchObject({
+      relationshipGroup: 'sibling',
+    });
+    expect(remapped.find((person) => person.tempId === 'grandson')).toMatchObject({
+      relationshipGroup: 'child',
+      parentTempId: 'son-a',
+    });
+    expect(
+      remapped.find((person) => person.tempId === 'daughter-in-law'),
+    ).toMatchObject({
+      relationshipGroup: 'spouse',
+      spouseTempId: 'son-a',
+    });
   });
 
   it('keeps only confirmed people and applies edited relationships', () => {

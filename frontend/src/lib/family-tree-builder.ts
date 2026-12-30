@@ -222,7 +222,9 @@ function buildSubtree(
   const children = sortByOrder(
     members.filter(
       (m) =>
-        m.relationshipGroup === "child" && m.parentPersonId === person.personId
+        m.parentPersonId === person.personId &&
+        m.relationshipGroup !== "spouse" &&
+        m.personId !== person.personId
     )
   );
 
