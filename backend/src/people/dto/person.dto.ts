@@ -1,4 +1,6 @@
 import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
   IsArray,
   IsBoolean,
   IsEmail,
@@ -76,6 +78,14 @@ export class ReorderPeopleDto {
   relationshipGroup!: RelationshipGroup;
 
   @IsArray()
+  @IsString({ each: true })
+  personIds!: string[];
+}
+
+export class BulkDeletePeopleDto {
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(5000)
   @IsString({ each: true })
   personIds!: string[];
 }

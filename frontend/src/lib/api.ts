@@ -378,6 +378,11 @@ export const api = {
         `/memorials/${memorialId}/people/${personId}`,
         { method: "DELETE" }
       ),
+    bulkDelete: (memorialId: string, personIds: string[]) =>
+      apiFetch<{ success: boolean; deleted: number; missing: string[] }>(
+        `/memorials/${memorialId}/people/bulk-delete`,
+        { method: "POST", body: JSON.stringify({ personIds }) }
+      ),
     presignPhoto: (
       memorialId: string,
       personId: string,

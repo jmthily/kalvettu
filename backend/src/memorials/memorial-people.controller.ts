@@ -37,6 +37,7 @@ import { HistoryService } from '../history/history.service';
 import { toFamilyMember } from '../common/memorial-mapper';
 import { resolveEditablePersonIds } from '../people/family-edit-scope';
 import {
+  BulkDeletePeopleDto,
   CreatePersonDto,
   ReorderPeopleDto,
   UpdatePersonDto,
@@ -607,16 +608,44 @@ export class MemorialPeopleController {
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Post('bulk-delete')
+  async bulkRemove(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('memorialId') memorialId: string,
+    @Body() dto: BulkDeletePeopleDto,
+  ) {
+    const result = await this.people.deleteMany(memorialId, dto.personIds);
+    if (result.deleted.length === 0) {
+      throw new NotFoundException('No matching family members to remove');
+    }
+    const names = result.deleted.map((person) => person.fullName);
+    await this.history.record({
+      memorialId,
+      actorEmail: user.email ?? user.sub,
+      action: 'delete',
+      entity: 'person',
+      summary:
+        names.length === 1
+          ? `Removed family member ${names[0]}`
+          : `Removed ${names.length} family members: ${names.join(', ')}`,
+      detail: { personIds: result.deleted.map((person) => person.personId) },
+    });
+    return {
+      success: true,
+      deleted: result.deleted.length,
+      missing: result.missing,
+    };
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Delete(':personId')
   async remove(
     @CurrentUser() user: AuthUserPayload,
     @Param('memorialId') memorialId: string,
     @Param('personId') personId: string,
   ) {
-    const existing = (await this.people.list(memorialId)).find(
-      (p) => p.personId === personId,
-    );
-    await this.people.delete(memorialId, personId);
+    const result = await this.people.deleteMany(memorialId, [personId]);
+    const existing = result.deleted[0];
     await this.history.record({
       memorialId,
       actorEmail: user.email ?? user.sub,

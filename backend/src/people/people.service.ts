@@ -151,7 +151,50 @@ export class PeopleService {
   }
 
   async delete(profileId: string, personId: string): Promise<void> {
-    await this.db.delete(this.table(), { profileId, personId });
+    await this.deleteMany(profileId, [personId]);
+  }
+
+  async deleteMany(
+    profileId: string,
+    personIds: string[],
+  ): Promise<{ deleted: PersonRecord[]; missing: string[] }> {
+    const uniqueIds = [...new Set(personIds.map((id) => id.trim()).filter(Boolean))];
+    const people = await this.list(profileId);
+    const byId = new Map(people.map((person) => [person.personId, person]));
+    const deleted: PersonRecord[] = [];
+    const missing: string[] = [];
+
+    for (const personId of uniqueIds) {
+      const existing = byId.get(personId);
+      if (!existing) {
+        missing.push(personId);
+        continue;
+      }
+      await this.db.delete(this.table(), { profileId, personId });
+      deleted.push(existing);
+    }
+
+    if (deleted.length === 0) {
+      return { deleted, missing };
+    }
+
+    const removed = new Set(deleted.map((person) => person.personId));
+    const remaining = people.filter((person) => !removed.has(person.personId));
+    for (const person of remaining) {
+      const clearParent = Boolean(
+        person.parentPersonId && removed.has(person.parentPersonId),
+      );
+      const clearSpouse = Boolean(
+        person.spousePersonId && removed.has(person.spousePersonId),
+      );
+      if (!clearParent && !clearSpouse) continue;
+      const updated: PersonRecord = { ...person };
+      if (clearParent) updated.parentPersonId = undefined;
+      if (clearSpouse) updated.spousePersonId = undefined;
+      await this.db.put(this.table(), updated);
+    }
+
+    return { deleted, missing };
   }
 
   async findByEmail(profileId: string, email: string): Promise<PersonRecord | null> {

@@ -13,6 +13,11 @@ export type FamilyGroupedListsProps = {
   people: FamilyMember[];
   openEditForm: (person: FamilyMember) => void;
   handleDelete: (personId: string) => void;
+  selectedIds: string[];
+  toggleSelected: (personId: string) => void;
+  toggleGroupSelected: (group: RelationshipGroup) => void;
+  toggleAllSelected: () => void;
+  handleBulkDelete: () => void;
 };
 
 export function FamilyGroupedLists({
@@ -24,19 +29,68 @@ export function FamilyGroupedLists({
   people,
   openEditForm,
   handleDelete,
+  selectedIds,
+  toggleSelected,
+  toggleGroupSelected,
+  toggleAllSelected,
+  handleBulkDelete,
 }: FamilyGroupedListsProps) {
+  const selected = new Set(selectedIds);
+  const allSelected = people.length > 0 && selectedIds.length === people.length;
 
   return (
         <div className="mt-8 space-y-10">
+          {people.length > 0 && (
+            <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+              <label className="flex items-center gap-2 text-sm text-stone-700">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={toggleAllSelected}
+                  disabled={saving}
+                />
+                Select all family members
+              </label>
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-sm text-stone-500">
+                  {selectedIds.length === 0
+                    ? "Select members to remove several at once."
+                    : `${selectedIds.length} selected`}
+                </p>
+                <button
+                  type="button"
+                  disabled={saving || selectedIds.length === 0}
+                  onClick={handleBulkDelete}
+                  className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-sm text-red-800 hover:bg-red-100 disabled:opacity-50"
+                >
+                  Remove selected
+                </button>
+              </div>
+            </div>
+          )}
           {RELATIONSHIP_GROUPS.map((group) => {
             const members = groupLists[group.value];
             if (members.length === 0) return null;
+            const groupSelected = members.every((member) =>
+              selected.has(member.personId)
+            );
             return (
               <section key={group.value}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-serif text-lg text-maroon-800">
-                    {group.label} ({members.length})
-                  </h3>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <h3 className="font-serif text-lg text-maroon-800">
+                      {group.label} ({members.length})
+                    </h3>
+                    <label className="flex items-center gap-2 text-xs text-stone-600">
+                      <input
+                        type="checkbox"
+                        checked={groupSelected}
+                        onChange={() => toggleGroupSelected(group.value)}
+                        disabled={saving}
+                      />
+                      Select group
+                    </label>
+                  </div>
                   <div className="flex gap-2">
                     {orderDirty[group.value] && members.length > 1 && (
                       <button
@@ -56,6 +110,15 @@ export function FamilyGroupedLists({
                       key={p.personId}
                       className="flex items-start gap-3 rounded-xl border border-stone-200 bg-white p-4 shadow-sm"
                     >
+                      <label className="mt-1 flex shrink-0 items-center">
+                        <input
+                          type="checkbox"
+                          checked={selected.has(p.personId)}
+                          onChange={() => toggleSelected(p.personId)}
+                          disabled={saving}
+                          aria-label={`Select ${p.fullName}`}
+                        />
+                      </label>
                       {members.length > 1 && (
                         <MoveButtons
                           label={p.fullName}

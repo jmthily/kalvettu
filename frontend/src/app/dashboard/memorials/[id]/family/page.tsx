@@ -63,6 +63,7 @@ export default function MemorialFamilyPage() {
   const [editingPhotoUrl, setEditingPhotoUrl] = useState<string | null>(null);
   const [transferBusy, setTransferBusy] = useState(false);
   const [transferMessage, setTransferMessage] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const importInputRef = useRef<HTMLInputElement>(null);
   const [editorEmail, setEditorEmail] = useState("");
   const [editorName, setEditorName] = useState("");
@@ -103,6 +104,9 @@ export default function MemorialFamilyPage() {
       }
       setGroupLists(grouped);
       setOrderDirty({});
+      setSelectedIds((prev) =>
+        prev.filter((personId) => p.some((person) => person.personId === personId))
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load family");
     }
@@ -311,9 +315,62 @@ export default function MemorialFamilyPage() {
     setError(null);
     try {
       await api.people.delete(id, personId);
+      setSelectedIds((prev) => prev.filter((idToKeep) => idToKeep !== personId));
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete");
+    }
+  }
+
+  function toggleSelected(personId: string) {
+    setSelectedIds((prev) =>
+      prev.includes(personId)
+        ? prev.filter((idToKeep) => idToKeep !== personId)
+        : [...prev, personId]
+    );
+  }
+
+  function toggleGroupSelected(group: RelationshipGroup) {
+    const groupIds = groupLists[group].map((person) => person.personId);
+    const allGroupSelected = groupIds.every((personId) =>
+      selectedIds.includes(personId)
+    );
+    setSelectedIds((prev) => {
+      if (allGroupSelected) {
+        return prev.filter((personId) => !groupIds.includes(personId));
+      }
+      return [...new Set([...prev, ...groupIds])];
+    });
+  }
+
+  function toggleAllSelected() {
+    setSelectedIds((prev) =>
+      prev.length === people.length ? [] : people.map((person) => person.personId)
+    );
+  }
+
+  async function handleBulkDelete() {
+    if (selectedIds.length === 0) return;
+    const count = selectedIds.length;
+    if (
+      !confirm(
+        count === 1
+          ? "Remove this family member from the memorial?"
+          : `Remove ${count} family members from the memorial?`
+      )
+    ) {
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await api.people.bulkDelete(id, selectedIds);
+      setSelectedIds([]);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove selected family members");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -569,6 +626,11 @@ export default function MemorialFamilyPage() {
           people={people}
           openEditForm={openEditForm}
           handleDelete={(personId) => void handleDelete(personId)}
+          selectedIds={selectedIds}
+          toggleSelected={toggleSelected}
+          toggleGroupSelected={toggleGroupSelected}
+          toggleAllSelected={toggleAllSelected}
+          handleBulkDelete={() => void handleBulkDelete()}
         />
       ) : null}
 
