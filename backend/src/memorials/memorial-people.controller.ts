@@ -28,6 +28,7 @@ import { AuthService } from '../auth/auth.service';
 import { bestFamilyNameMatch } from '../people/family-name-match';
 import {
   applyImportMappings,
+  filterToDescendantBranch,
   rerootFamilyTree,
   suggestRerootAnchor,
 } from '../people/family-tree-reroot';
@@ -314,12 +315,14 @@ export class MemorialPeopleController {
     @Param('memorialId') memorialId: string,
     @Param('sourceMemorialId') sourceMemorialId: string,
     @Query('anchorTempId') anchorTempId?: string,
+    @Query('branchTempId') branchTempId?: string,
   ) {
     return this.buildImportFromMemorialPreview(
       user,
       memorialId,
       sourceMemorialId,
       anchorTempId,
+      branchTempId,
     );
   }
 
@@ -341,6 +344,7 @@ export class MemorialPeopleController {
       memorialId,
       sourceMemorialId,
       dto.anchorTempId,
+      dto.branchTempId,
     );
     if (!preview.anchorTempId || !preview.remapped) {
       throw new BadRequestException(
@@ -350,7 +354,7 @@ export class MemorialPeopleController {
     const mappedPeople = applyImportMappings(preview.people, dto.mappings);
     if (mappedPeople.length === 0) {
       throw new BadRequestException(
-        'Include at least one family member to import.',
+        'That person has no descendants to import. Choose another person, or include someone from the branch.',
       );
     }
     const mode = dto.mode ?? 'merge';
@@ -392,6 +396,7 @@ export class MemorialPeopleController {
     memorialId: string,
     sourceMemorialId: string,
     anchorTempId?: string,
+    branchTempId?: string,
   ) {
     if (sourceMemorialId === memorialId) {
       throw new BadRequestException('Choose a different memorial to import from.');
@@ -423,6 +428,7 @@ export class MemorialPeopleController {
       target,
     );
     const resolvedAnchor = anchorTempId?.trim() || null;
+    const resolvedBranch = branchTempId?.trim() || resolvedAnchor;
     const sourceChoices = [
       {
         tempId: '__source_memorial__',
@@ -472,6 +478,21 @@ export class MemorialPeopleController {
           'That person is not on the source family tree.',
         );
       }
+      if (resolvedBranch) {
+        try {
+          people = filterToDescendantBranch(
+            people,
+            rerootSource,
+            exportTree.people,
+            resolvedBranch,
+            resolvedAnchor,
+          );
+        } catch {
+          throw new BadRequestException(
+            'That person is not on the source family tree.',
+          );
+        }
+      }
     }
     return {
       source: {
@@ -487,6 +508,7 @@ export class MemorialPeopleController {
       },
       suggestedAnchorTempId: suggestedAnchor,
       anchorTempId: resolvedAnchor,
+      branchTempId: remapped ? resolvedBranch : null,
       remapped,
       anchorChoices: sourceChoices.map((person) => ({
         tempId: person.tempId,

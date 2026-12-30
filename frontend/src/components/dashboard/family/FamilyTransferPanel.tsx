@@ -61,6 +61,7 @@ export function FamilyTransferPanel({
   const [sourceId, setSourceId] = useState("");
   const [preview, setPreview] = useState<FamilyImportPreview | null>(null);
   const [anchorTempId, setAnchorTempId] = useState("");
+  const [branchTempId, setBranchTempId] = useState("");
   const [anchorConfirmed, setAnchorConfirmed] = useState(false);
   const [drafts, setDrafts] = useState<MappingDraft[]>([]);
   const [busy, setBusy] = useState(false);
@@ -90,7 +91,11 @@ export function FamilyTransferPanel({
 
   const includedCount = drafts.filter((draft) => draft.include).length;
 
-  async function loadPreview(nextSourceId: string, nextAnchor?: string) {
+  async function loadPreview(
+    nextSourceId: string,
+    nextAnchor?: string,
+    nextBranch?: string
+  ) {
     if (!nextSourceId) {
       setPreview(null);
       setDrafts([]);
@@ -102,11 +107,13 @@ export function FamilyTransferPanel({
       const next = await api.people.previewImportFromMemorial(
         memorialId,
         nextSourceId,
-        nextAnchor
+        nextAnchor,
+        nextBranch
       );
       setPreview(next);
       if (next.remapped) {
         setDrafts(draftsFromPeople(next.people));
+        setBranchTempId(next.branchTempId ?? nextAnchor ?? "");
       } else {
         setDrafts([]);
         setAnchorTempId(next.suggestedAnchorTempId ?? "");
@@ -150,7 +157,14 @@ export function FamilyTransferPanel({
       return;
     }
     setAnchorConfirmed(true);
-    await loadPreview(sourceId, anchorTempId);
+    setBranchTempId(anchorTempId);
+    await loadPreview(sourceId, anchorTempId, anchorTempId);
+  }
+
+  async function changeBranch(nextBranch: string) {
+    setBranchTempId(nextBranch);
+    if (!sourceId || !anchorTempId || !nextBranch) return;
+    await loadPreview(sourceId, anchorTempId, nextBranch);
   }
 
   async function importFromSelected() {
@@ -159,7 +173,9 @@ export function FamilyTransferPanel({
       return;
     }
     if (includedCount === 0) {
-      setError("Include at least one family member to import.");
+      setError(
+        "That person has no descendants to import. Choose another person, or include someone from the branch."
+      );
       return;
     }
     let mode: "merge" | "replace" = "merge";
@@ -181,6 +197,7 @@ export function FamilyTransferPanel({
     try {
       const result = await api.people.importFromMemorial(memorialId, sourceId, {
         anchorTempId,
+        branchTempId: branchTempId || anchorTempId,
         mode,
         mappings,
       });
@@ -190,6 +207,7 @@ export function FamilyTransferPanel({
       setPreview(null);
       setSourceId("");
       setAnchorTempId("");
+      setBranchTempId("");
       setAnchorConfirmed(false);
       setDrafts([]);
     } catch (err) {
@@ -210,7 +228,8 @@ export function FamilyTransferPanel({
       </h3>
       <p className="mt-1 text-sm text-stone-600">
         First identify this memorial person on the other family tree. Then
-        confirm each relationship and whether that person should be included.
+        choose whose branch to import: that person, their partner, and their
+        descendants only.
       </p>
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -232,6 +251,7 @@ export function FamilyTransferPanel({
               setSourceId(next);
               setAnchorConfirmed(false);
               setAnchorTempId("");
+              setBranchTempId("");
               setDrafts([]);
               void loadPreview(next);
             }}
@@ -298,15 +318,15 @@ export function FamilyTransferPanel({
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <p className="text-xs font-medium uppercase tracking-wider text-stone-400">
-                Step 2 · Confirm relationships
+                Step 2 · Choose the branch, then confirm relationships
               </p>
               <p className="mt-1 text-sm text-stone-700">
                 {preview.target.fullName} is{" "}
                 <span className="font-medium">
                   {selectedAnchor?.fullName ?? "the selected person"}
                 </span>{" "}
-                on {preview.source.fullName}&apos;s tree. For each group, confirm
-                the relationship and who to include.
+                on {preview.source.fullName}&apos;s tree. Import only the chosen
+                person, their partner, and their children and later descendants.
               </p>
             </div>
             <button
@@ -314,12 +334,40 @@ export function FamilyTransferPanel({
               className="text-sm text-maroon-700 underline"
               onClick={() => {
                 setAnchorConfirmed(false);
+                setBranchTempId("");
                 setDrafts([]);
               }}
             >
               Change person
             </button>
           </div>
+
+          <div className="block text-sm text-stone-700">
+            <label htmlFor="import-branch-person" className="block">
+              Import this person and their descendants
+            </label>
+            <div className="mt-1">
+              <SearchableSelect
+                id="import-branch-person"
+                value={branchTempId}
+                onChange={(next) => void changeBranch(next)}
+                searchPlaceholder="Search people on that tree…"
+                emptyOption={{ value: "", label: "Choose the branch person" }}
+                selectClassName="w-full rounded-lg border border-stone-200 bg-white px-3 py-2"
+                options={preview.anchorChoices.map((choice) => ({
+                  value: choice.tempId,
+                  label: `${choice.fullName} · ${choice.relationshipLabel}`,
+                }))}
+              />
+            </div>
+          </div>
+
+          {drafts.length === 0 && (
+            <p className="text-sm text-stone-600">
+              This person has no partner or descendants to import. Choose
+              someone else on the tree.
+            </p>
+          )}
 
           {groupedDrafts.map((group) => {
             const includedInGroup = group.members.filter((member) => member.include)
@@ -434,7 +482,7 @@ export function FamilyTransferPanel({
 
           <button
             type="button"
-            disabled={busy || transferBusy || includedCount === 0}
+            disabled={busy || transferBusy || includedCount === 0 || !branchTempId}
             onClick={() => void importFromSelected()}
             className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
           >

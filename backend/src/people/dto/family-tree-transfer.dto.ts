@@ -99,6 +99,11 @@ export class ImportFamilyTreeFromMemorialDto {
   @IsString()
   anchorTempId?: string;
 
+  /** Person whose branch to import: that person, partner, and descendants. */
+  @IsOptional()
+  @IsString()
+  branchTempId?: string;
+
   @IsOptional()
   @IsEnum(['merge', 'replace'])
   mode?: 'merge' | 'replace';

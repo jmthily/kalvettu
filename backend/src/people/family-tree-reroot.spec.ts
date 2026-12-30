@@ -1,6 +1,7 @@
 import {
   SOURCE_MEMORIAL_TEMP_ID,
   applyImportMappings,
+  filterToDescendantBranch,
   rerootFamilyTree,
   suggestRerootAnchor,
 } from './family-tree-reroot';
@@ -50,6 +51,24 @@ const people = [
     gender: 'male' as const,
     isLiving: false,
   },
+  {
+    tempId: 'grandson',
+    fullName: 'Arun Manoharan',
+    relationshipLabel: 'Grandson',
+    relationshipGroup: 'child' as const,
+    parentTempId: 'son-a',
+    gender: 'male' as const,
+    isLiving: true,
+  },
+  {
+    tempId: 'daughter-in-law',
+    fullName: 'Priya Manoharan',
+    relationshipLabel: 'Daughter-in-law',
+    relationshipGroup: 'spouse' as const,
+    spouseTempId: 'son-a',
+    gender: 'female' as const,
+    isLiving: true,
+  },
 ];
 
 describe('family name match', () => {
@@ -80,7 +99,7 @@ describe('family tree reroot', () => {
       rerootFamilyTree(source, people, SOURCE_MEMORIAL_TEMP_ID).map(
         (person) => person.relationshipGroup,
       ),
-    ).toEqual(['spouse', 'child', 'child', 'parent']);
+    ).toEqual(['spouse', 'child', 'child', 'parent', 'child', 'spouse']);
   });
 
   it('turns a father tree into parents and siblings for the son', () => {
@@ -125,6 +144,8 @@ describe('family tree reroot', () => {
         relationshipLabel: 'Amma',
       },
       { tempId: 'son-b', include: false },
+      { tempId: 'grandson', include: false },
+      { tempId: 'daughter-in-law', include: false },
       {
         tempId: 'grandfather',
         include: true,
@@ -143,5 +164,36 @@ describe('family tree reroot', () => {
       relationshipLabel: 'Appa',
     });
     expect(confirmed.find((person) => person.tempId === 'son-b')).toBeUndefined();
+  });
+
+  it('imports only the chosen person and their descendant branch', () => {
+    const remapped = rerootFamilyTree(source, people, 'son-a');
+    const branch = filterToDescendantBranch(
+      remapped,
+      source,
+      people,
+      'son-a',
+      'son-a',
+    );
+    expect(branch.map((person) => person.tempId).sort()).toEqual(
+      ['daughter-in-law', 'grandson'].sort(),
+    );
+    expect(branch.find((person) => person.tempId === 'wife')).toBeUndefined();
+    expect(branch.find((person) => person.tempId === 'son-b')).toBeUndefined();
+    expect(
+      branch.find((person) => person.tempId === SOURCE_MEMORIAL_TEMP_ID),
+    ).toBeUndefined();
+  });
+
+  it('keeps a sibling branch head when importing that sibling and descendants', () => {
+    const remapped = rerootFamilyTree(source, people, 'son-a');
+    const branch = filterToDescendantBranch(
+      remapped,
+      source,
+      people,
+      'son-b',
+      'son-a',
+    );
+    expect(branch.map((person) => person.tempId)).toEqual(['son-b']);
   });
 });

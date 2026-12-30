@@ -408,20 +408,25 @@ export const api = {
     previewImportFromMemorial: (
       memorialId: string,
       sourceMemorialId: string,
-      anchorTempId?: string
-    ) =>
-      apiFetch<import("@/lib/types").FamilyImportPreview>(
+      anchorTempId?: string,
+      branchTempId?: string
+    ) => {
+      const params = new URLSearchParams();
+      if (anchorTempId) params.set("anchorTempId", anchorTempId);
+      if (branchTempId) params.set("branchTempId", branchTempId);
+      const query = params.toString();
+      return apiFetch<import("@/lib/types").FamilyImportPreview>(
         `/memorials/${memorialId}/people/import-from/${sourceMemorialId}/preview${
-          anchorTempId
-            ? `?anchorTempId=${encodeURIComponent(anchorTempId)}`
-            : ""
+          query ? `?${query}` : ""
         }`
-      ),
+      );
+    },
     importFromMemorial: (
       memorialId: string,
       sourceMemorialId: string,
       body: {
         anchorTempId?: string;
+        branchTempId?: string;
         mode?: "merge" | "replace";
         mappings?: import("@/lib/types").FamilyImportPersonMapping[];
       }

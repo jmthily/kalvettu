@@ -296,6 +296,48 @@ export function rerootFamilyTree(
   return remapped;
 }
 
+/**
+ * People in one branch: the chosen person, their partner, every descendant,
+ * and each descendant's partner. Parents, siblings, and other branches are left out.
+ */
+export function descendantBranchIds(
+  source: RerootSourceMemorial,
+  people: FamilyTreeExportPersonDto[],
+  rootTempId: string,
+): Set<string> {
+  const nodes = buildFamilyGraph(source, people);
+  if (!nodes.has(rootTempId)) {
+    throw new Error('That person is not on the source family tree');
+  }
+
+  const ids = new Set<string>();
+  const queue = [rootTempId];
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    if (ids.has(id)) continue;
+    ids.add(id);
+    const node = nodes.get(id);
+    if (!node) continue;
+    for (const spouseId of node.spouseIds) ids.add(spouseId);
+    for (const childId of node.childIds) queue.push(childId);
+  }
+  return ids;
+}
+
+export function filterToDescendantBranch<T extends { tempId: string }>(
+  remapped: T[],
+  source: RerootSourceMemorial,
+  people: FamilyTreeExportPersonDto[],
+  rootTempId: string,
+  memorialAnchorTempId: string,
+): T[] {
+  const branchIds = descendantBranchIds(source, people, rootTempId);
+  return remapped.filter(
+    (person) =>
+      branchIds.has(person.tempId) && person.tempId !== memorialAnchorTempId,
+  );
+}
+
 export type ImportPersonMapping = {
   tempId: string;
   include: boolean;

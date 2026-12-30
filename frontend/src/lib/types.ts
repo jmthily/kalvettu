@@ -177,6 +177,7 @@ export type FamilyImportPreview = {
   };
   suggestedAnchorTempId: string | null;
   anchorTempId: string | null;
+  branchTempId: string | null;
   remapped: boolean;
   anchorChoices: Array<{
     tempId: string;
