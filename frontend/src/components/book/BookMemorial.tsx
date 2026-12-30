@@ -31,6 +31,7 @@ import { useBookLeafFit } from "@/hooks/useBookLeafFit";
 import { useTributeBookMeasureTick } from "@/hooks/useTributeBookMeasureTick";
 import { useBookReadAloud } from "@/hooks/useBookReadAloud";
 import { useBookPrint } from "@/hooks/useBookPrint";
+import { scalePrintBookPages } from "@/components/book/book-print";
 import {
   collectKavasamHtml,
   collectKavasamImageRef,
@@ -68,6 +69,7 @@ export function BookMemorial({
   slug,
   openPrintOptions = false,
   canBookPrint = false,
+  exportMode = false,
   mediaLocked,
   onMediaGranted,
   onCareCreated,
@@ -84,6 +86,8 @@ export function BookMemorial({
   slug: string;
   openPrintOptions?: boolean;
   canBookPrint?: boolean;
+  /** Render printable A5 leaves for Create PDF from this Kalvettu. */
+  exportMode?: boolean;
   mediaLocked: boolean;
   onMediaGranted: (items: MediaItem[]) => void;
   onCareCreated: (entry: CareGesture) => void;
@@ -234,6 +238,17 @@ export function BookMemorial({
   });
   const pagesRef = useRef(pages);
   pagesRef.current = pages;
+
+  useEffect(() => {
+    if (!exportMode) return;
+    const root = printRootRef.current;
+    if (!root) return;
+    const timer = window.setTimeout(() => {
+      scalePrintBookPages(root);
+      root.classList.add("book-print-only--export");
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [exportMode, pages.length]);
   const bookLeafStorageKey = `kalvettu:book-leaf:${slug || memorial.memorialId}`;
   const pageIdRef = useRef<string | undefined>(undefined);
   if (pageIdRef.current == null) {
@@ -396,7 +411,7 @@ export function BookMemorial({
     <section
       className="mx-auto w-full max-w-4xl"
     >
-      <div className="no-print mb-3 flex flex-col gap-3 text-sm text-stone-600 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <div className={`no-print mb-3 flex flex-col gap-3 text-sm text-stone-600 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between${exportMode ? " hidden" : ""}`}>
         <span className="min-w-0">
           Page {page + 1} of {pages.length}
           <span className="mx-2 text-stone-300">·</span>
@@ -436,7 +451,7 @@ export function BookMemorial({
         </div>
       </div>
 
-      {canBookPrint && showPrintOptions && (
+      {canBookPrint && showPrintOptions && !exportMode && (
         <div className="no-print mb-4 rounded-xl border border-maroon-200 bg-maroon-50/40 p-4">
           <p className="text-sm font-medium text-maroon-800">
             Choose sections to print
@@ -587,7 +602,7 @@ export function BookMemorial({
         ref={bookScrollRef}
         className={`book-scroll book-stage no-print${
           bookLeafFit.scroll ? " book-scroll--scroll" : ""
-        }`}
+        }${exportMode ? " hidden" : ""}`}
         style={{
           ["--book-view-scale" as string]: String(bookLeafScale),
           ["--book-zoom" as string]: String(bookViewScale),
@@ -697,7 +712,7 @@ export function BookMemorial({
         })()}
       </div>
 
-      <div className="no-print mt-4 flex flex-col gap-2 sm:flex-row sm:justify-between">
+      <div className={`no-print mt-4 flex flex-col gap-2 sm:flex-row sm:justify-between${exportMode ? " hidden" : ""}`}>
         <button
           type="button"
           onClick={() => {
@@ -723,7 +738,11 @@ export function BookMemorial({
       </div>
 
       <TributeViewScaleContext.Provider value={1}>
-      <div ref={printRootRef} className="book-print-only" aria-hidden>
+      <div
+        ref={printRootRef}
+        className={`book-print-only${exportMode ? " book-print-only--export" : ""}`}
+        aria-hidden
+      >
         {/* Identity once: Cover page already has name/dates/photo — do not repeat a header. */}
         {!familyOnlyPrint && !printIncludesCover && (
           <header className="mb-8 text-center">

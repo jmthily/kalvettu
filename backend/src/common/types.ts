@@ -154,6 +154,8 @@ export interface PersonRecord {
   notes?: string;
   photoUrl?: string;
   sortOrder?: number;
+  linkedMemorialId?: string;
+  linkedMemorialSlug?: string;
   inviteStatus: PersonInviteStatus;
   userSub?: string;
   canContribute: boolean;

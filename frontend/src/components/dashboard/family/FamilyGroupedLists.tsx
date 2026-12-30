@@ -94,6 +94,9 @@ export function FamilyGroupedLists({
                         {!p.isLiving && (
                           <span className="mt-1 inline-block text-xs text-stone-400">
                             In memory
+                            {p.linkedMemorialSlug
+                              ? ` · memorial /${p.linkedMemorialSlug}`
+                              : ""}
                           </span>
                         )}
                         {p.email && (

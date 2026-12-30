@@ -83,6 +83,8 @@ export interface FamilyMemberDto {
   dateOfBirth?: string;
   isLiving: boolean;
   photoUrl?: string;
+  linkedMemorialId?: string;
+  linkedMemorialSlug?: string;
 }
 
 export interface TributeDto {
@@ -262,6 +264,8 @@ export function toFamilyMember(p: PersonRecord): FamilyMemberDto {
     dateOfBirth: p.dateOfBirth,
     isLiving: p.isLiving,
     photoUrl: p.photoUrl,
+    linkedMemorialId: p.linkedMemorialId,
+    linkedMemorialSlug: p.linkedMemorialSlug,
   };
 }
 

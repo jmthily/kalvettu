@@ -22,7 +22,7 @@ export type TreeTileContext = {
   member?: FamilyMember;
 };
 
-export type TreeAddAction = "partner" | "child" | "sibling";
+export type TreeAddAction = "partner" | "child" | "sibling" | "family";
 
 /** Partner relationship labels shown based on memorial person gender */
 export function partnerRelationshipOptions(
@@ -256,6 +256,7 @@ export function availableActions(ctx: TreeTileContext): TreeAddAction[] {
     ctx.role === "child"
   ) {
     actions.push("sibling");
+    actions.push("family");
   }
   return actions;
 }

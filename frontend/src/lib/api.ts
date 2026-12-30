@@ -332,6 +332,8 @@ export const api = {
         email?: string;
         dateOfBirth?: string;
         isLiving?: boolean;
+        linkedMemorialId?: string | null;
+        linkedMemorialSlug?: string | null;
       }
     ) =>
       apiFetch<FamilyMember>(`/memorials/${memorialId}/people`, {
@@ -354,6 +356,8 @@ export const api = {
         email?: string;
         dateOfBirth?: string;
         isLiving?: boolean;
+        linkedMemorialId?: string | null;
+        linkedMemorialSlug?: string | null;
       }
     ) =>
       apiFetch<FamilyMember>(`/memorials/${memorialId}/people/${personId}`, {
@@ -388,6 +392,39 @@ export const api = {
         `/memorials/${memorialId}/people/${personId}/photo/confirm`,
         { method: "POST", body: JSON.stringify({ fileKey }) }
       ),
+    memorialMatches: (memorialId: string, name: string) =>
+      apiFetch<import("@/lib/types").MemorialNameMatch[]>(
+        `/memorials/${memorialId}/people/memorial-matches?name=${encodeURIComponent(name)}`
+      ),
+    importSources: (memorialId: string, q = "") =>
+      apiFetch<import("@/lib/types").FamilyImportSource[]>(
+        `/memorials/${memorialId}/people/import-sources?q=${encodeURIComponent(q)}`
+      ),
+    previewImportFromMemorial: (
+      memorialId: string,
+      sourceMemorialId: string,
+      anchorTempId?: string
+    ) =>
+      apiFetch<import("@/lib/types").FamilyImportPreview>(
+        `/memorials/${memorialId}/people/import-from/${sourceMemorialId}/preview${
+          anchorTempId
+            ? `?anchorTempId=${encodeURIComponent(anchorTempId)}`
+            : ""
+        }`
+      ),
+    importFromMemorial: (
+      memorialId: string,
+      sourceMemorialId: string,
+      body: { anchorTempId?: string; mode?: "merge" | "replace" }
+    ) =>
+      apiFetch<{
+        imported: number;
+        mode: "merge" | "replace";
+        people: FamilyMember[];
+      }>(`/memorials/${memorialId}/people/import-from/${sourceMemorialId}`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
     exportTree: (memorialId: string) =>
       apiFetch<FamilyTreeExport>(`/memorials/${memorialId}/people/export`),
     importTree: (

@@ -260,6 +260,8 @@ export default function MemorialFamilyPage() {
       email: person.email ?? "",
       dateOfBirth: person.dateOfBirth ?? "",
       isLiving: person.isLiving,
+      linkedMemorialId: person.linkedMemorialId ?? "",
+      linkedMemorialSlug: person.linkedMemorialSlug ?? "",
     });
     setShowForm(true);
   }
@@ -284,6 +286,8 @@ export default function MemorialFamilyPage() {
       email: form.email.trim() || undefined,
       dateOfBirth: form.dateOfBirth || undefined,
       isLiving: form.isLiving,
+      linkedMemorialId: form.isLiving ? null : form.linkedMemorialId || null,
+      linkedMemorialSlug: form.isLiving ? null : form.linkedMemorialSlug || null,
     };
     try {
       if (editingId) {
@@ -456,10 +460,16 @@ export default function MemorialFamilyPage() {
       </div>
 
       <FamilyTransferPanel
+        memorialId={id}
+        peopleCount={people.length}
         transferBusy={transferBusy}
         handleExportTree={() => void handleExportTree()}
         importInputRef={importInputRef}
         handleImportFile={(e) => void handleImportFile(e)}
+        handleImportedFromMemorial={async (message) => {
+          setTransferMessage(message);
+          await load();
+        }}
         transferMessage={transferMessage}
       />
 
@@ -518,6 +528,7 @@ export default function MemorialFamilyPage() {
 
       {showForm && (
         <FamilyPersonForm
+          memorialId={id}
           handleSubmit={handleSubmit}
           form={form}
           setForm={setForm}

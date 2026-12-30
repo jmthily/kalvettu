@@ -7,6 +7,7 @@ import type {
   MediaAccessRequest,
   Memorial,
 } from "@/lib/types";
+import { SearchableSelect } from "@/components/SearchableSelect";
 
 export function MediaAccessAdmin({
   memorialId,
@@ -214,28 +215,35 @@ function RequestGroup({
                   )}
                 </div>
               </div>
-              <label className="mt-2 block text-sm text-stone-700">
-                Link in family tree
-                <select
-                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2"
-                  value={row.linkedPersonId ?? ""}
-                  disabled={busyEmail === row.email}
-                  onChange={(e) => {
-                    const linkedPersonId = e.target.value;
-                    if (linkedPersonId) {
-                      void onUpdate(row.email, { linkedPersonId });
-                    }
-                  }}
+              <div className="mt-2 block text-sm text-stone-700">
+                <label
+                  htmlFor={`link-family-${row.email}`}
+                  className="block"
                 >
-                  <option value="">Choose a family member</option>
-                  {people.map((person) => (
-                    <option key={person.personId} value={person.personId}>
-                      {person.fullName}
-                      {person.relationship ? ` — ${person.relationship}` : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  Link in family tree
+                </label>
+                <div className="mt-1">
+                  <SearchableSelect
+                    id={`link-family-${row.email}`}
+                    value={row.linkedPersonId ?? ""}
+                    disabled={busyEmail === row.email}
+                    onChange={(linkedPersonId) => {
+                      if (linkedPersonId) {
+                        void onUpdate(row.email, { linkedPersonId });
+                      }
+                    }}
+                    searchPlaceholder="Search family members…"
+                    emptyOption={{ value: "", label: "Choose a family member" }}
+                    selectClassName="w-full rounded-lg border border-stone-300 px-3 py-2"
+                    options={people.map((person) => ({
+                      value: person.personId,
+                      label: person.relationship
+                        ? `${person.fullName} — ${person.relationship}`
+                        : person.fullName,
+                    }))}
+                  />
+                </div>
+              </div>
               <div className="mt-2 flex flex-wrap gap-2">
                 {row.status !== "approved" && (
                   <button

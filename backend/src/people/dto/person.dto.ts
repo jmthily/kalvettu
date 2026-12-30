@@ -38,6 +38,8 @@ export class CreatePersonDto {
   @IsOptional() @IsBoolean() isLiving?: boolean;
   @IsOptional() @IsString() notes?: string;
   @IsOptional() @IsString() photoUrl?: string;
+  @IsOptional() @IsString() linkedMemorialId?: string;
+  @IsOptional() @IsString() linkedMemorialSlug?: string;
 }
 
 export class UpdatePersonDto {
@@ -65,6 +67,8 @@ export class UpdatePersonDto {
   @IsOptional() @IsBoolean() isLiving?: boolean;
   @IsOptional() @IsString() notes?: string;
   @IsOptional() @IsString() photoUrl?: string;
+  @IsOptional() @IsString() linkedMemorialId?: string | null;
+  @IsOptional() @IsString() linkedMemorialSlug?: string | null;
 }
 
 export class ReorderPeopleDto {

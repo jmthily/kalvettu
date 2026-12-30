@@ -125,6 +125,17 @@ export function FamilyTreePanel({
                   </button>
                 )}
 
+                {tileContext.member &&
+                  !tileContext.member.isLiving &&
+                  tileContext.member.linkedMemorialSlug && (
+                    <Link
+                      href={`/memorial/${tileContext.member.linkedMemorialSlug}`}
+                      className="block text-sm text-maroon-700 underline"
+                    >
+                      Open {tileContext.fullName}&apos;s memorial
+                    </Link>
+                  )}
+
                 {tileContext.member && allowFamilyInvites && (
                   <div className="rounded-lg border border-stone-100 bg-stone-50 p-3">
                     <p className="text-sm font-medium text-maroon-800">
@@ -209,7 +220,9 @@ export function FamilyTreePanel({
                           ? "Add partner"
                           : action === "child"
                             ? "Add child"
-                            : "Add sibling"}
+                            : action === "sibling"
+                              ? "Add sibling"
+                              : "Add children and siblings"}
                       </button>
                     ))}
                   </div>

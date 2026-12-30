@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { uploadBookPdf } from "@/lib/upload-book-pdf";
+import { generateKalvettuPdfFromBook } from "@/lib/generate-kalvettu-pdf";
 import type { StaticBookStatus } from "@/lib/types";
 
 function formatBytes(bytes: number): string {
@@ -11,12 +12,19 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function UploadExistingKalvettu({ memorialId }: { memorialId: string }) {
+export function UploadExistingKalvettu({
+  memorialId,
+  slug,
+}: {
+  memorialId: string;
+  slug: string;
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<StaticBookStatus | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uploadPercent, setUploadPercent] = useState<number | null>(null);
+  const [createLabel, setCreateLabel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [localFile, setLocalFile] = useState<{
     name: string;
@@ -77,6 +85,33 @@ export function UploadExistingKalvettu({ memorialId }: { memorialId: string }) {
     }
   }
 
+  async function createFromKalvettu() {
+    setError(null);
+    setBusy(true);
+    setUploadPercent(null);
+    try {
+      const file = await generateKalvettuPdfFromBook(slug, (label, percent) => {
+        setCreateLabel(label);
+        setUploadPercent(percent);
+      });
+      if (maxPdfBytes && file.size > maxPdfBytes) {
+        throw new Error(
+          `The Kalvettu PDF is larger than the ${formatBytes(maxPdfBytes)} limit.`
+        );
+      }
+      setLocalFile({ name: file.name, size: file.size });
+      setCreateLabel("Uploading Kalvettu PDF…");
+      const next = await uploadBookPdf(memorialId, file, setUploadPercent);
+      setStatus(next);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create the PDF");
+      await refresh().catch(() => undefined);
+    } finally {
+      setBusy(false);
+      setCreateLabel(null);
+    }
+  }
+
   async function retry() {
     setError(null);
     setBusy(true);
@@ -104,13 +139,25 @@ export function UploadExistingKalvettu({ memorialId }: { memorialId: string }) {
     <section className="mb-6 rounded-2xl border border-maroon-200 bg-white p-4 shadow-sm sm:p-5">
       <div className="mb-3">
         <h3 className="font-serif text-lg text-maroon-800">
-          Upload Existing Kalvettu
+          Kalvettu PDF
         </h3>
         <p className="mt-1 text-sm text-stone-600">
-          Included in the Kalvettu USD 99 package. Upload a finished Kalvettu
-          PDF. The original file is kept for print and download, and each page
-          is converted into a static book image.
+          Included in the Kalvettu USD 99 package. Create a PDF from this
+          Kalvettu, or upload a finished Kalvettu PDF. The original file is kept
+          for print and download, and each page is converted into a static book
+          image.
         </p>
+      </div>
+
+      <div className="mb-4">
+        <button
+          type="button"
+          disabled={busy || processing}
+          onClick={() => void createFromKalvettu()}
+          className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
+        >
+          Create PDF from this Kalvettu
+        </button>
       </div>
 
       <div
@@ -183,7 +230,10 @@ export function UploadExistingKalvettu({ memorialId }: { memorialId: string }) {
       )}
 
       {uploadPercent != null && busy && (
-        <Progress label="Upload progress" percent={uploadPercent} />
+        <Progress
+          label={createLabel ?? "Upload progress"}
+          percent={uploadPercent}
+        />
       )}
       {processing && (
         <Progress
@@ -220,6 +270,19 @@ export function UploadExistingKalvettu({ memorialId }: { memorialId: string }) {
         >
           Retry failed processing
         </button>
+      )}
+
+      {ready && status.originalPdfUrl && (
+        <p className="mt-3">
+          <a
+            href={status.originalPdfUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="text-sm font-medium text-maroon-800 underline"
+          >
+            Download Kalvettu PDF
+          </a>
+        </p>
       )}
 
       {ready && status.pages.length > 0 && (

@@ -13,6 +13,8 @@ export type PersonFormData = {
   email: string;
   dateOfBirth: string;
   isLiving: boolean;
+  linkedMemorialId: string;
+  linkedMemorialSlug: string;
 };
 
 export const emptyForm: PersonFormData = {
@@ -28,4 +30,6 @@ export const emptyForm: PersonFormData = {
   email: "",
   dateOfBirth: "",
   isLiving: true,
+  linkedMemorialId: "",
+  linkedMemorialSlug: "",
 };

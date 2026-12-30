@@ -576,6 +576,29 @@ html {
   display: none;
 }
 
+/* Capture layout for Create PDF from this Kalvettu. */
+.book-print-only.book-print-only--export {
+  display: block !important;
+  position: static;
+  left: auto;
+  top: auto;
+  visibility: visible;
+  pointer-events: none;
+  width: 148mm;
+}
+
+.book-print-only.book-print-only--export .book-print-page {
+  width: 148mm;
+  height: 210mm;
+  max-width: 148mm;
+  max-height: 210mm;
+  box-sizing: border-box;
+  overflow: hidden;
+  margin: 0 0 12px;
+  padding: 0;
+  background: #fffdf8;
+}
+
 /* Off-screen measurable print DOM (family tree scale needs real layout) */
 .book-print-only.book-print-only--measure {
   display: block !important;
@@ -637,6 +660,17 @@ html {
   width: 100%;
   overflow: hidden;
   transform-origin: top center;
+}
+
+.book-print-only.book-print-only--export,
+.book-print-only.book-print-only--export.book-print-only--measure {
+  display: block !important;
+  position: static !important;
+  left: auto !important;
+  top: auto !important;
+  visibility: visible !important;
+  pointer-events: none;
+  width: 148mm;
 }
 
 /* Book view: single-leaf A5-proportion stage. Online 100% uses the larger reading size; print stays physical A5. */

@@ -11,8 +11,11 @@ import type { PartnerRelationshipOption } from "@/lib/family-setup-options";
 import type { FamilyMember } from "@/lib/types";
 import type { Dispatch, SetStateAction } from "react";
 import { emptyForm, type PersonFormData } from "@/components/dashboard/family/person-form";
+import { MemorialLinkPicker } from "@/components/dashboard/family/MemorialLinkPicker";
+import { SearchableSelect } from "@/components/SearchableSelect";
 
 export type FamilyPersonFormProps = {
+  memorialId: string;
   handleSubmit: (e: React.FormEvent) => void;
   form: PersonFormData;
   setForm: Dispatch<SetStateAction<PersonFormData>>;
@@ -30,6 +33,7 @@ export type FamilyPersonFormProps = {
 };
 
 export function FamilyPersonForm({
+  memorialId,
   handleSubmit,
   form,
   setForm,
@@ -210,25 +214,25 @@ export function FamilyPersonForm({
                   ? "Parent (leave blank for memorial couple's children)"
                   : "Linked to person"}
               </label>
-              <select
+              <SearchableSelect
                 id="parent-person"
                 value={form.parentPersonId}
-                onChange={(e) =>
-                  setForm({ ...form, parentPersonId: e.target.value })
+                onChange={(parentPersonId) =>
+                  setForm({ ...form, parentPersonId })
                 }
-                className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-stone-900"
-              >
-                <option value="">
-                  {form.relationshipGroup === "child"
-                    ? "Memorial person & partner (main row)"
-                    : "None"}
-                </option>
-                {people.map((p) => (
-                  <option key={p.personId} value={p.personId}>
-                    {p.fullName} ({p.relationship})
-                  </option>
-                ))}
-              </select>
+                searchPlaceholder="Search family members…"
+                emptyOption={{
+                  value: "",
+                  label:
+                    form.relationshipGroup === "child"
+                      ? "Memorial person & partner (main row)"
+                      : "None",
+                }}
+                options={people.map((p) => ({
+                  value: p.personId,
+                  label: `${p.fullName} (${p.relationship})`,
+                }))}
+              />
             </div>
           )}
           {form.relationshipGroup === "spouse" && (
@@ -236,23 +240,24 @@ export function FamilyPersonForm({
               <label htmlFor="spouse-person" className="block text-sm font-medium text-stone-700">
                 Partner of (for child&apos;s spouse)
               </label>
-              <select
+              <SearchableSelect
                 id="spouse-person"
                 value={form.spousePersonId}
-                onChange={(e) =>
-                  setForm({ ...form, spousePersonId: e.target.value })
+                onChange={(spousePersonId) =>
+                  setForm({ ...form, spousePersonId })
                 }
-                className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-stone-900"
-              >
-                <option value="">Memorial person (main partner)</option>
-                {people
+                searchPlaceholder="Search children…"
+                emptyOption={{
+                  value: "",
+                  label: "Memorial person (main partner)",
+                }}
+                options={people
                   .filter((p) => p.relationshipGroup === "child")
-                  .map((p) => (
-                    <option key={p.personId} value={p.personId}>
-                      {p.fullName} ({p.relationship})
-                    </option>
-                  ))}
-              </select>
+                  .map((p) => ({
+                    value: p.personId,
+                    label: `${p.fullName} (${p.relationship})`,
+                  }))}
+              />
             </div>
           )}
           <div className="space-y-1.5">
@@ -306,10 +311,33 @@ export function FamilyPersonForm({
             <input
               type="checkbox"
               checked={form.isLiving}
-              onChange={(e) => setForm({ ...form, isLiving: e.target.checked })}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  isLiving: e.target.checked,
+                  linkedMemorialId: e.target.checked ? "" : form.linkedMemorialId,
+                  linkedMemorialSlug: e.target.checked
+                    ? ""
+                    : form.linkedMemorialSlug,
+                })
+              }
             />
             Living
           </label>
+          <MemorialLinkPicker
+            memorialId={memorialId}
+            fullName={form.fullName}
+            isLiving={form.isLiving}
+            linkedMemorialId={form.linkedMemorialId}
+            linkedMemorialSlug={form.linkedMemorialSlug}
+            onChange={(link) =>
+              setForm({
+                ...form,
+                linkedMemorialId: link.linkedMemorialId ?? "",
+                linkedMemorialSlug: link.linkedMemorialSlug ?? "",
+              })
+            }
+          />
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <button
               type="submit"

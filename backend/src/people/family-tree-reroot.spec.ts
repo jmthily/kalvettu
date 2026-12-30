@@ -1,0 +1,110 @@
+import {
+  SOURCE_MEMORIAL_TEMP_ID,
+  rerootFamilyTree,
+  suggestRerootAnchor,
+} from './family-tree-reroot';
+import { familyNamesMatch } from './family-name-match';
+
+const source = {
+  memorialId: 'mem-father',
+  slug: 'kandappar-thangavadivel',
+  fullName: 'Kandappar Thangavadivel',
+  tamilName: 'கந்தப்பர் தங்கவடிவேல்',
+  gender: 'male' as const,
+};
+
+const people = [
+  {
+    tempId: 'wife',
+    fullName: 'Vadivambikai Manoharan',
+    relationshipLabel: 'Wife',
+    relationshipGroup: 'spouse' as const,
+    gender: 'female' as const,
+    isLiving: false,
+  },
+  {
+    tempId: 'son-a',
+    fullName: 'Manoharan Kandappar',
+    relationshipLabel: 'Son',
+    relationshipGroup: 'child' as const,
+    gender: 'male' as const,
+    sortOrder: 1,
+    isLiving: true,
+  },
+  {
+    tempId: 'son-b',
+    fullName: 'Kumar Kandappar',
+    relationshipLabel: 'Son',
+    relationshipGroup: 'child' as const,
+    gender: 'male' as const,
+    sortOrder: 2,
+    isLiving: true,
+  },
+  {
+    tempId: 'grandfather',
+    fullName: 'Thangavadivel',
+    relationshipLabel: 'Father',
+    relationshipGroup: 'parent' as const,
+    parentRole: 'father' as const,
+    gender: 'male' as const,
+    isLiving: false,
+  },
+];
+
+describe('family name match', () => {
+  it('matches Tamil and English memorial names', () => {
+    expect(familyNamesMatch('கந்தப்பர் தங்கவடிவேல்', 'கந்தப்பர் தங்கவடிவேல்')).toBe(
+      'exact',
+    );
+    expect(familyNamesMatch('Kandappar', 'Kandappar Thangavadivel')).toBe(
+      'partial',
+    );
+  });
+});
+
+describe('family tree reroot', () => {
+  it('suggests the son when importing a father memorial onto the son', () => {
+    expect(
+      suggestRerootAnchor(source, people, { fullName: 'Manoharan Kandappar' }),
+    ).toBe('son-a');
+  });
+
+  it('keeps relationships when the source memorial is the same person', () => {
+    expect(
+      suggestRerootAnchor(source, people, {
+        fullName: 'Kandappar Thangavadivel',
+      }),
+    ).toBe(SOURCE_MEMORIAL_TEMP_ID);
+    expect(
+      rerootFamilyTree(source, people, SOURCE_MEMORIAL_TEMP_ID).map(
+        (person) => person.relationshipGroup,
+      ),
+    ).toEqual(['spouse', 'child', 'child', 'parent']);
+  });
+
+  it('turns a father tree into parents and siblings for the son', () => {
+    const remapped = rerootFamilyTree(source, people, 'son-a');
+    const byId = Object.fromEntries(remapped.map((person) => [person.tempId, person]));
+
+    expect(byId[SOURCE_MEMORIAL_TEMP_ID]).toMatchObject({
+      fullName: 'Kandappar Thangavadivel',
+      relationshipGroup: 'parent',
+      relationshipLabel: 'Father',
+      linkedMemorialSlug: 'kandappar-thangavadivel',
+      isLiving: false,
+    });
+    expect(byId.wife).toMatchObject({
+      relationshipGroup: 'parent',
+      relationshipLabel: 'Mother',
+    });
+    expect(byId['son-b']).toMatchObject({
+      relationshipGroup: 'sibling',
+      relationshipLabel: 'Brother',
+    });
+    expect(byId.grandfather).toMatchObject({
+      relationshipGroup: 'other',
+      relationshipLabel: 'Grandfather',
+    });
+    expect(byId['son-a']).toBeUndefined();
+  });
+});

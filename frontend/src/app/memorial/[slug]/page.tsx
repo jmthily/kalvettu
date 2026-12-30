@@ -5,7 +5,7 @@ export default async function MemorialPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ view?: string; print?: string }>;
+  searchParams: Promise<{ view?: string; print?: string; export?: string }>;
 }) {
   const { slug } = await params;
   const qp = await searchParams;
@@ -14,6 +14,7 @@ export default async function MemorialPage({
       slug={slug}
       initialView={qp.view === "book" ? "book" : "classic"}
       openPrintOptions={qp.print === "1"}
+      exportMode={qp.export === "1"}
     />
   );
 }

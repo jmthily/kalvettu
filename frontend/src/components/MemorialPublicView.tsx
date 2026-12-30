@@ -55,11 +55,14 @@ export default function MemorialPublicView({
   slug,
   initialView = "classic",
   openPrintOptions = false,
+  exportMode = false,
 }: {
   slug: string;
   initialView?: MemorialViewMode;
   /** Open Print / Save as PDF panel when landing in book view (admin Print tab). */
   openPrintOptions?: boolean;
+  /** Render printable leaves for Create PDF from this Kalvettu. */
+  exportMode?: boolean;
 }) {
   const [memorial, setMemorial] = useState<Memorial | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -109,6 +112,7 @@ export default function MemorialPublicView({
       slug={slug}
       initialView={initialView}
       openPrintOptions={openPrintOptions}
+      exportMode={exportMode}
     />
   );
 }
@@ -118,11 +122,13 @@ function MemorialContent({
   slug,
   initialView,
   openPrintOptions,
+  exportMode,
 }: {
   memorial: Memorial;
   slug: string;
   initialView: MemorialViewMode;
   openPrintOptions: boolean;
+  exportMode: boolean;
 }) {
   const [family, setFamily] = useState<FamilyMember[]>([]);
   const [tributes, setTributes] = useState<Tribute[]>([]);
@@ -133,7 +139,9 @@ function MemorialContent({
   );
   const [care, setCare] = useState<CareGesture[]>([]);
   const [events, setEvents] = useState<MemorialEvent[]>([]);
-  const [view, setView] = useState<MemorialViewMode>(initialView);
+  const [view, setView] = useState<MemorialViewMode>(
+    exportMode ? "book" : initialView
+  );
   const [burstGesture, setBurstGesture] = useState<CareGestureKind | null>(null);
   const [burstKey, setBurstKey] = useState(0);
 
@@ -247,9 +255,12 @@ function MemorialContent({
 
   return (
     <div className="flex min-h-screen flex-col bg-cream-50">
+      {!exportMode && (
       <div className="no-print">
         <SiteHeader memorialSlug={slug} memorialName={memorial.fullName} />
       </div>
+      )}
+      {!exportMode && (
       <header
         className={`no-print overflow-x-clip px-4 py-10 text-center text-white sm:py-16 ${
           memorial.portraitBackdrop === "black"
@@ -330,10 +341,11 @@ function MemorialContent({
           )}
         </div>
       </header>
+      )}
 
-      <RememberedWithLoveStats care={care} />
+      {!exportMode && <RememberedWithLoveStats care={care} />}
 
-      <main className="mx-auto w-full min-w-0 max-w-4xl flex-1 overflow-x-hidden px-3 py-6 sm:px-4 sm:py-12">
+      <main className={`mx-auto w-full min-w-0 max-w-4xl flex-1 overflow-x-hidden ${exportMode ? "px-0 py-0" : "px-3 py-6 sm:px-4 sm:py-12"}`}>
         {view === "classic" ? (
           <ClassicMemorial
             memorial={memorial}
@@ -372,6 +384,7 @@ function MemorialContent({
             slug={slug}
             openPrintOptions={canBookPrint && openPrintOptions}
             canBookPrint={canBookPrint}
+            exportMode={exportMode}
             mediaLocked={mediaLocked}
             onMediaGranted={grantMedia}
             onCareCreated={(entry) => {
@@ -385,9 +398,11 @@ function MemorialContent({
           />
         )}
       </main>
+      {!exportMode && (
       <div className="no-print">
         <SiteFooter />
       </div>
+      )}
     </div>
   );
 }

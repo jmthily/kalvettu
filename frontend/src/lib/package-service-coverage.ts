@@ -74,6 +74,14 @@ export const PACKAGE_SERVICE_COVERAGE: PackageServiceRow[] = [
     kalvettu: "Included",
   },
   {
+    id: "kalvettuPdf",
+    nameEn: "PDF from Kalvettu",
+    nameTa: "கல்வெட்டிலிருந்து PDF",
+    free: "Coming soon",
+    family: "Coming soon",
+    kalvettu: "Included",
+  },
+  {
     id: "bookQr",
     nameEn: "Memorial book QR",
     nameTa: "நினைவு புத்தக QR",

@@ -890,7 +890,7 @@ export default function MemorialKalvettuPage() {
       />
 
       {!editFocus && memorial && canUploadExistingKalvettu && (
-        <UploadExistingKalvettu memorialId={id} />
+        <UploadExistingKalvettu memorialId={id} slug={memorial.slug} />
       )}
 
       {editFocus && (

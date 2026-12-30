@@ -224,6 +224,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
       "1,000 family tree members",
       "10 extra admins",
       "Digital memorial book",
+      "PDF from Kalvettu",
       "Print-ready PDF",
       "Permanent memorial QR",
       "1 memorial",

@@ -84,6 +84,9 @@ export class PeopleService {
       notes: dto.notes,
       photoUrl: dto.photoUrl,
       sortOrder,
+      linkedMemorialId: dto.isLiving === false ? dto.linkedMemorialId ?? undefined : undefined,
+      linkedMemorialSlug:
+        dto.isLiving === false ? dto.linkedMemorialSlug ?? undefined : undefined,
       inviteStatus: 'not_invited',
       canContribute: false,
       createdAt: isoNow(),
@@ -123,6 +126,10 @@ export class PeopleService {
     };
     if (dto.relationshipGroup && dto.sortOrder == null) {
       updated.sortOrder = await this.nextSortOrder(profileId, dto.relationshipGroup);
+    }
+    if (updated.isLiving || dto.linkedMemorialId === null || dto.linkedMemorialId === '') {
+      updated.linkedMemorialId = undefined;
+      updated.linkedMemorialSlug = undefined;
     }
     await this.db.put(this.table(), updated);
     return updated;
@@ -190,6 +197,8 @@ export class PeopleService {
       notes: p.notes ?? null,
       email: p.email ?? null,
       phone: p.phone ?? null,
+      linkedMemorialId: p.linkedMemorialId ?? null,
+      linkedMemorialSlug: p.linkedMemorialSlug ?? null,
     }));
 
     return {
@@ -255,6 +264,8 @@ export class PeopleService {
         notes: entry.notes ?? undefined,
         email: entry.email ?? undefined,
         phone: entry.phone ?? undefined,
+        linkedMemorialId: entry.linkedMemorialId ?? undefined,
+        linkedMemorialSlug: entry.linkedMemorialSlug ?? undefined,
       });
       idMap.set(entry.tempId, created.personId);
     }

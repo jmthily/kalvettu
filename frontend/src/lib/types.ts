@@ -129,6 +129,48 @@ export interface FamilyMember {
   dateOfBirth?: string | null;
   isLiving: boolean;
   photoUrl?: string | null;
+  linkedMemorialId?: string | null;
+  linkedMemorialSlug?: string | null;
+}
+
+export type MemorialNameMatch = {
+  memorialId: string;
+  slug: string;
+  fullName: string;
+  tamilName?: string | null;
+  knownAs?: string | null;
+  dateOfPassing?: string | null;
+  match: "exact" | "partial";
+};
+
+export type FamilyImportSource = {
+  memorialId: string;
+  slug: string;
+  fullName: string;
+  tamilName?: string | null;
+  knownAs?: string | null;
+};
+
+export type FamilyImportPreview = {
+  source: {
+    memorialId: string;
+    slug: string;
+    fullName: string;
+    tamilName?: string | null;
+  };
+  target: {
+    memorialId: string;
+    fullName: string;
+    tamilName?: string | null;
+  };
+  suggestedAnchorTempId: string | null;
+  anchorTempId: string | null;
+  anchorChoices: Array<{
+    tempId: string;
+    fullName: string;
+    relationshipLabel: string;
+  }>;
+  people: FamilyTreeExportPerson[];
 }
 
 /** Pages of a memorial an admin can be granted, per memorial. */
@@ -332,6 +374,8 @@ export interface FamilyTreeExportPerson {
   notes?: string | null;
   email?: string | null;
   phone?: string | null;
+  linkedMemorialId?: string | null;
+  linkedMemorialSlug?: string | null;
 }
 
 export interface FamilyTreeExport {

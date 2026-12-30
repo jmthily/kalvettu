@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -17,7 +18,18 @@ import { ProfilesService } from '../profiles/profiles.service';
 import { ContributorsService } from '../contributors/contributors.service';
 import { AdminAuthGuard } from '../auth/admin-auth.guard';
 import { CurrentUser } from '../auth/user.decorator';
-import type { AuthUserPayload, FamilyEditScope, PersonRecord } from '../common/types';
+import type {
+  AuthUserPayload,
+  FamilyEditScope,
+  PersonRecord,
+  ProfileRecord,
+} from '../common/types';
+import { AuthService } from '../auth/auth.service';
+import { bestFamilyNameMatch } from '../people/family-name-match';
+import {
+  rerootFamilyTree,
+  suggestRerootAnchor,
+} from '../people/family-tree-reroot';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
 import { FamilyTreeAccessGuard } from '../common/guards/family-tree-access.guard';
 import { RequirePermission } from '../common/require-permission.decorator';
@@ -29,7 +41,10 @@ import {
   ReorderPeopleDto,
   UpdatePersonDto,
 } from '../people/dto/person.dto';
-import { ImportFamilyTreeDto } from '../people/dto/family-tree-transfer.dto';
+import {
+  ImportFamilyTreeDto,
+  ImportFamilyTreeFromMemorialDto,
+} from '../people/dto/family-tree-transfer.dto';
 import { S3Service } from '../s3/s3.service';
 import {
   PersonPhotoConfirmDto,
@@ -49,7 +64,50 @@ export class MemorialPeopleController {
     private readonly history: HistoryService,
     private readonly s3: S3Service,
     private readonly entitlements: EntitlementsService,
+    private readonly auth: AuthService,
   ) {}
+
+  private memorialNames(profile: ProfileRecord) {
+    return [profile.fullName, profile.tamilName, profile.knownAs];
+  }
+
+  private async canReadSourceMemorial(
+    user: AuthUserPayload,
+    source: ProfileRecord,
+  ) {
+    if (await this.auth.canAccessMemorial(user, source.profileId, 'family')) {
+      return true;
+    }
+    return (source.privacyLevel ?? 'public') === 'public';
+  }
+
+  private async resolveLinkedMemorial(dto: {
+    isLiving?: boolean;
+    linkedMemorialId?: string | null;
+    linkedMemorialSlug?: string | null;
+  }) {
+    if (dto.isLiving !== false) {
+      return { linkedMemorialId: null, linkedMemorialSlug: null };
+    }
+    const id = dto.linkedMemorialId?.trim();
+    const slug = dto.linkedMemorialSlug?.trim();
+    if (!id && !slug) {
+      return {
+        linkedMemorialId: dto.linkedMemorialId,
+        linkedMemorialSlug: dto.linkedMemorialSlug,
+      };
+    }
+    const profile = id
+      ? await this.profiles.findById(id)
+      : await this.profiles.findBySlug(slug!);
+    if (!profile || profile.profileType !== 'memorial') {
+      throw new BadRequestException('That memorial page was not found.');
+    }
+    return {
+      linkedMemorialId: profile.profileId,
+      linkedMemorialSlug: profile.slug,
+    };
+  }
 
   private async assertTreeRoom(memorialId: string, additional = 1) {
     const people = await this.people.list(memorialId);
@@ -81,6 +139,85 @@ export class MemorialPeopleController {
   async list(@Param('memorialId') memorialId: string) {
     const people = await this.people.list(memorialId);
     return Promise.all(people.map((p) => this.toFamilyMemberWithPhoto(p)));
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Get('memorial-matches')
+  async memorialMatches(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('memorialId') memorialId: string,
+    @Query('name') name?: string,
+  ) {
+    const query = name?.trim() ?? '';
+    if (query.length < 2) return [];
+    const profiles = await this.profiles.listAll();
+    const matches = [];
+    for (const profile of profiles) {
+      if (profile.profileType !== 'memorial') continue;
+      if (profile.profileId === memorialId) continue;
+      const match = bestFamilyNameMatch([query], this.memorialNames(profile));
+      if (!match) continue;
+      const accessible = await this.auth.canAccessMemorial(
+        user,
+        profile.profileId,
+      );
+      const isPublic = (profile.privacyLevel ?? 'public') === 'public';
+      if (!accessible && !isPublic) continue;
+      matches.push({
+        memorialId: profile.profileId,
+        slug: profile.slug,
+        fullName: profile.fullName,
+        tamilName: profile.tamilName ?? null,
+        knownAs: profile.knownAs ?? null,
+        dateOfPassing: profile.dateOfPassing ?? null,
+        match,
+      });
+    }
+    return matches
+      .sort((a, b) => {
+        if (a.match !== b.match) return a.match === 'exact' ? -1 : 1;
+        return a.fullName.localeCompare(b.fullName);
+      })
+      .slice(0, 8);
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Get('import-sources')
+  async importSources(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('memorialId') memorialId: string,
+    @Query('q') q?: string,
+  ) {
+    const query = q?.trim() ?? '';
+    const profiles = await this.profiles.listAll();
+    const sources = [];
+    for (const profile of profiles) {
+      if (profile.profileType !== 'memorial') continue;
+      if (profile.profileId === memorialId) continue;
+      const accessible = await this.auth.canAccessMemorial(
+        user,
+        profile.profileId,
+        'family',
+      );
+      const isPublic = (profile.privacyLevel ?? 'public') === 'public';
+      if (!accessible && !isPublic) continue;
+      if (
+        query &&
+        !bestFamilyNameMatch([query], this.memorialNames(profile))
+      ) {
+        continue;
+      }
+      sources.push({
+        memorialId: profile.profileId,
+        slug: profile.slug,
+        fullName: profile.fullName,
+        tamilName: profile.tamilName ?? null,
+        knownAs: profile.knownAs ?? null,
+      });
+    }
+    return sources
+      .sort((a, b) => a.fullName.localeCompare(b.fullName))
+      .slice(0, 20);
   }
 
   /** Scoped editor session: memorial + people they may update. */
@@ -169,6 +306,155 @@ export class MemorialPeopleController {
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Get('import-from/:sourceMemorialId/preview')
+  async previewImportFromMemorial(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('memorialId') memorialId: string,
+    @Param('sourceMemorialId') sourceMemorialId: string,
+    @Query('anchorTempId') anchorTempId?: string,
+  ) {
+    return this.buildImportFromMemorialPreview(
+      user,
+      memorialId,
+      sourceMemorialId,
+      anchorTempId,
+    );
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Post('import-from/:sourceMemorialId')
+  async importFromMemorial(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('memorialId') memorialId: string,
+    @Param('sourceMemorialId') sourceMemorialId: string,
+    @Body() dto: ImportFamilyTreeFromMemorialDto,
+  ) {
+    const preview = await this.buildImportFromMemorialPreview(
+      user,
+      memorialId,
+      sourceMemorialId,
+      dto.anchorTempId,
+    );
+    if (!preview.anchorTempId) {
+      throw new BadRequestException(
+        'Choose who this memorial person is on the other family tree.',
+      );
+    }
+    const mode = dto.mode ?? 'merge';
+    const incoming = preview.people.length;
+    if (mode === 'replace') {
+      await this.entitlements.requireFamilyTreeCapacity(memorialId, 0, incoming);
+    } else {
+      await this.assertTreeRoom(memorialId, incoming);
+    }
+    const result = await this.people.importFamilyTree(
+      memorialId,
+      {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        sourceMemorial: {
+          memorialId: preview.source.memorialId,
+          fullName: preview.source.fullName,
+        },
+        people: preview.people,
+      },
+      mode,
+    );
+    await this.history.record({
+      memorialId,
+      actorEmail: user.email ?? user.sub,
+      action: 'import',
+      entity: 'person',
+      summary: `Imported family tree (${result.imported} people, ${mode}) from ${preview.source.fullName}, remapped for this memorial`,
+    });
+    const people = await this.people.list(memorialId);
+    return {
+      ...result,
+      people: await Promise.all(people.map((p) => this.toFamilyMemberWithPhoto(p))),
+    };
+  }
+
+  private async buildImportFromMemorialPreview(
+    user: AuthUserPayload,
+    memorialId: string,
+    sourceMemorialId: string,
+    anchorTempId?: string,
+  ) {
+    if (sourceMemorialId === memorialId) {
+      throw new BadRequestException('Choose a different memorial to import from.');
+    }
+    const target = await this.profiles.findById(memorialId);
+    const source = await this.profiles.findById(sourceMemorialId);
+    if (!target || !source || source.profileType !== 'memorial') {
+      throw new NotFoundException('Memorial not found');
+    }
+    if (!(await this.canReadSourceMemorial(user, source))) {
+      throw new NotFoundException('Memorial not found');
+    }
+    const sourcePeople = await this.people.list(
+      sourceMemorialId,
+      !(await this.auth.canAccessMemorial(user, sourceMemorialId, 'family')),
+    );
+    const exportTree = this.people.buildFamilyTreeExport(source, sourcePeople);
+    const rerootSource = {
+      memorialId: source.profileId,
+      slug: source.slug,
+      fullName: source.fullName,
+      tamilName: source.tamilName,
+      knownAs: source.knownAs,
+      gender: source.gender,
+    };
+    const suggestedAnchor = suggestRerootAnchor(
+      rerootSource,
+      exportTree.people,
+      target,
+    );
+    const resolvedAnchor = anchorTempId?.trim() || suggestedAnchor;
+    let people = exportTree.people;
+    if (resolvedAnchor) {
+      try {
+        people = rerootFamilyTree(
+          rerootSource,
+          exportTree.people,
+          resolvedAnchor,
+        );
+      } catch {
+        throw new BadRequestException(
+          'That person is not on the source family tree.',
+        );
+      }
+    }
+    return {
+      source: {
+        memorialId: source.profileId,
+        slug: source.slug,
+        fullName: source.fullName,
+        tamilName: source.tamilName ?? null,
+      },
+      target: {
+        memorialId: target.profileId,
+        fullName: target.fullName,
+        tamilName: target.tamilName ?? null,
+      },
+      suggestedAnchorTempId: suggestedAnchor,
+      anchorTempId: resolvedAnchor,
+      anchorChoices: [
+        {
+          tempId: '__source_memorial__',
+          fullName: source.fullName,
+          relationshipLabel: 'Memorial person',
+        },
+        ...exportTree.people.map((person) => ({
+          tempId: person.tempId,
+          fullName: person.fullName,
+          relationshipLabel: person.relationshipLabel,
+        })),
+      ],
+      people,
+    };
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Put('reorder')
   async reorder(
     @CurrentUser() user: AuthUserPayload,
@@ -199,7 +485,12 @@ export class MemorialPeopleController {
     @Body() dto: CreatePersonDto,
   ) {
     await this.assertTreeRoom(memorialId, 1);
-    const person = await this.people.create(memorialId, dto);
+    const linked = await this.resolveLinkedMemorial(dto);
+    const person = await this.people.create(memorialId, {
+      ...dto,
+      linkedMemorialId: linked.linkedMemorialId ?? undefined,
+      linkedMemorialSlug: linked.linkedMemorialSlug ?? undefined,
+    });
     await this.history.record({
       memorialId,
       actorEmail: user.email ?? user.sub,
@@ -235,7 +526,30 @@ export class MemorialPeopleController {
           }
         : dto;
 
-    const person = await this.people.update(memorialId, personId, safeDto);
+    const existing = await this.people.findOne(memorialId, personId);
+    if (!existing) throw new NotFoundException('Person not found');
+    const shouldResolveLink =
+      user.role !== 'family_editor' &&
+      (dto.isLiving !== undefined ||
+        dto.linkedMemorialId !== undefined ||
+        dto.linkedMemorialSlug !== undefined);
+    const linked = shouldResolveLink
+      ? await this.resolveLinkedMemorial({
+          isLiving: dto.isLiving ?? existing.isLiving,
+          linkedMemorialId:
+            dto.linkedMemorialId !== undefined
+              ? dto.linkedMemorialId
+              : existing.linkedMemorialId,
+          linkedMemorialSlug:
+            dto.linkedMemorialSlug !== undefined
+              ? dto.linkedMemorialSlug
+              : existing.linkedMemorialSlug,
+        })
+      : {};
+    const person = await this.people.update(memorialId, personId, {
+      ...safeDto,
+      ...linked,
+    });
     await this.history.record({
       memorialId,
       actorEmail: user.email ?? user.sub,

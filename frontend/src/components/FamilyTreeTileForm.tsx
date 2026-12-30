@@ -15,6 +15,7 @@ import {
 } from "@/lib/family-setup-options";
 import { suggestNewSiblingOrder, resolveMemorialSiblingOrder } from "@/lib/family-sibling-order";
 import type { FamilyMember, Memorial } from "@/lib/types";
+import { MemorialLinkPicker } from "@/components/dashboard/family/MemorialLinkPicker";
 
 type Props = {
   memorialId: string;
@@ -32,6 +33,8 @@ type ChildDraftRow = {
   relationship: string;
   sortOrder: string;
   isLiving: boolean;
+  linkedMemorialId: string;
+  linkedMemorialSlug: string;
 };
 
 function resolveChildParentId(
@@ -76,6 +79,11 @@ export function FamilyTreeTileForm({
   onSaved,
   onCancel,
 }: Props) {
+  const siblingRelOptions = useMemo(
+    () => siblingRelationshipOptions(context.role),
+    [context.role]
+  );
+
   const relOptions = useMemo(() => {
     if (action === "partner") {
       if (context.role === "memorial") {
@@ -89,7 +97,9 @@ export function FamilyTreeTileForm({
       }
       return partnerRelationshipOptions(memorial.gender);
     }
-    if (action === "child") return childRelationshipOptionsForContext(context, members);
+    if (action === "child" || action === "family") {
+      return childRelationshipOptionsForContext(context, members);
+    }
     return siblingRelationshipOptions(context.role);
   }, [action, context, memorial.gender, members]);
 
@@ -129,6 +139,8 @@ export function FamilyTreeTileForm({
     return "";
   });
   const [isLiving, setIsLiving] = useState(true);
+  const [linkedMemorialId, setLinkedMemorialId] = useState("");
+  const [linkedMemorialSlug, setLinkedMemorialSlug] = useState("");
   const [childRows, setChildRows] = useState<ChildDraftRow[]>(() => [
     {
       key: newRowKey(),
@@ -136,6 +148,23 @@ export function FamilyTreeTileForm({
       relationship: defaultRel,
       sortOrder: String(suggestedChildOrder),
       isLiving: true,
+      linkedMemorialId: "",
+      linkedMemorialSlug: "",
+    },
+  ]);
+  const [siblingRows, setSiblingRows] = useState<ChildDraftRow[]>(() => [
+    {
+      key: newRowKey(),
+      fullName: "",
+      relationship: siblingRelationshipOptions(context.role)[0]?.value ?? "Brother",
+      sortOrder: String(
+        context.role === "memorial" || context.role === "main_partner"
+          ? suggestNewSiblingOrder(memorial, members)
+          : suggestNextChildOrder(members, context.childParentId)
+      ),
+      isLiving: true,
+      linkedMemorialId: "",
+      linkedMemorialSlug: "",
     },
   ]);
   const [saving, setSaving] = useState(false);
@@ -146,7 +175,9 @@ export function FamilyTreeTileForm({
       ? "Add partner"
       : action === "child"
         ? "Add children"
-        : "Add sibling";
+        : action === "family"
+          ? "Add children and siblings"
+          : "Add sibling";
 
   function updateChildRow(key: string, patch: Partial<ChildDraftRow>) {
     setChildRows((prev) =>
@@ -171,9 +202,44 @@ export function FamilyTreeTileForm({
           relationship: defaultRel,
           sortOrder: String(nextOrder),
           isLiving: true,
+          linkedMemorialId: "",
+          linkedMemorialSlug: "",
         },
       ];
     });
+  }
+
+  function updateSiblingRow(key: string, patch: Partial<ChildDraftRow>) {
+    setSiblingRows((prev) =>
+      prev.map((row) => (row.key === key ? { ...row, ...patch } : row))
+    );
+  }
+
+  function addSiblingRow() {
+    setSiblingRows((prev) => {
+      const usedOrders = prev
+        .map((r) => Number(r.sortOrder))
+        .filter((n) => Number.isFinite(n) && n > 0);
+      const nextOrder = usedOrders.length > 0 ? Math.max(...usedOrders) + 1 : 1;
+      return [
+        ...prev,
+        {
+          key: newRowKey(),
+          fullName: "",
+          relationship: siblingRelOptions[0]?.value ?? "Brother",
+          sortOrder: String(nextOrder),
+          isLiving: true,
+          linkedMemorialId: "",
+          linkedMemorialSlug: "",
+        },
+      ];
+    });
+  }
+
+  function removeSiblingRow(key: string) {
+    setSiblingRows((prev) =>
+      prev.length <= 1 ? prev : prev.filter((r) => r.key !== key)
+    );
   }
 
   function removeChildRow(key: string) {
@@ -200,6 +266,8 @@ export function FamilyTreeTileForm({
             context.role === "memorial" ? undefined : context.personId,
           sortOrder: 1,
           isLiving,
+          linkedMemorialId: isLiving ? undefined : linkedMemorialId || undefined,
+          linkedMemorialSlug: isLiving ? undefined : linkedMemorialSlug || undefined,
           gender:
             context.role === "child" && context.member?.gender === "male"
               ? "female"
@@ -207,7 +275,7 @@ export function FamilyTreeTileForm({
                 ? "male"
                 : undefined,
         });
-      } else if (action === "child") {
+      } else if (action === "child" || action === "family") {
         const rows = childRows
           .map((row) => ({
             ...row,
@@ -215,13 +283,27 @@ export function FamilyTreeTileForm({
             order: Number(row.sortOrder),
           }))
           .filter((row) => row.fullName.length > 0);
+        const siblings =
+          action === "family"
+            ? siblingRows
+                .map((row) => ({
+                  ...row,
+                  fullName: row.fullName.trim(),
+                  order: Number(row.sortOrder),
+                }))
+                .filter((row) => row.fullName.length > 0)
+            : [];
 
-        if (rows.length === 0) {
-          setError("Enter at least one child's name.");
+        if (rows.length === 0 && siblings.length === 0) {
+          setError(
+            action === "family"
+              ? "Enter at least one child or sibling name."
+              : "Enter at least one child's name."
+          );
           setSaving(false);
           return;
         }
-        for (const row of rows) {
+        for (const row of [...rows, ...siblings]) {
           if (!Number.isFinite(row.order) || row.order < 1) {
             setError(`Birth order for "${row.fullName}" must be 1 or higher (1 = eldest).`);
             setSaving(false);
@@ -237,7 +319,46 @@ export function FamilyTreeTileForm({
             parentPersonId: childParentId,
             sortOrder: row.order,
             isLiving: row.isLiving,
+            linkedMemorialId: row.isLiving
+              ? undefined
+              : row.linkedMemorialId || undefined,
+            linkedMemorialSlug: row.isLiving
+              ? undefined
+              : row.linkedMemorialSlug || undefined,
           });
+        }
+        for (const row of siblings) {
+          if (context.role === "memorial" || context.role === "main_partner") {
+            await api.people.create(memorialId, {
+              fullName: row.fullName,
+              relationshipLabel: row.relationship,
+              relationshipGroup: "sibling",
+              parentSide: context.role === "main_partner" ? "partner" : "deceased",
+              sortOrder: row.order,
+              isLiving: row.isLiving,
+              linkedMemorialId: row.isLiving
+                ? undefined
+                : row.linkedMemorialId || undefined,
+              linkedMemorialSlug: row.isLiving
+                ? undefined
+                : row.linkedMemorialSlug || undefined,
+            });
+          } else {
+            await api.people.create(memorialId, {
+              fullName: row.fullName,
+              relationshipLabel: row.relationship,
+              relationshipGroup: "child",
+              parentPersonId: context.childParentId,
+              sortOrder: row.order,
+              isLiving: row.isLiving,
+              linkedMemorialId: row.isLiving
+                ? undefined
+                : row.linkedMemorialId || undefined,
+              linkedMemorialSlug: row.isLiving
+                ? undefined
+                : row.linkedMemorialSlug || undefined,
+            });
+          }
         }
       } else {
         if (!fullName.trim()) {
@@ -254,6 +375,10 @@ export function FamilyTreeTileForm({
             parentSide: context.role === "main_partner" ? "partner" : "deceased",
             sortOrder: order,
             isLiving,
+            linkedMemorialId: isLiving ? undefined : linkedMemorialId || undefined,
+            linkedMemorialSlug: isLiving
+              ? undefined
+              : linkedMemorialSlug || undefined,
           });
         } else {
           const order = sortOrder ? Number(sortOrder) : suggestNextChildOrder(
@@ -267,6 +392,10 @@ export function FamilyTreeTileForm({
             parentPersonId: context.childParentId,
             sortOrder: order,
             isLiving,
+            linkedMemorialId: isLiving ? undefined : linkedMemorialId || undefined,
+            linkedMemorialSlug: isLiving
+              ? undefined
+              : linkedMemorialSlug || undefined,
           });
         }
       }
@@ -279,7 +408,9 @@ export function FamilyTreeTileForm({
   }
 
   const parentHint =
-    action === "child"
+    action === "family"
+      ? `Add children and siblings of ${context.fullName} together. Empty name rows are skipped.`
+      : action === "child"
       ? context.role === "memorial" || context.role === "main_partner"
         ? `Children of ${memorial.fullName} & partner (shown below them). Add several at once and set birth order (1 = eldest).`
         : context.role === "sibling"
@@ -303,7 +434,7 @@ export function FamilyTreeTileForm({
       </h4>
       <p className="text-xs text-stone-600">{parentHint}</p>
 
-      {action === "child" ? (
+      {action === "child" || action === "family" ? (
         <div className="space-y-3">
           {childRows.map((row, index) => (
             <div
@@ -331,7 +462,7 @@ export function FamilyTreeTileForm({
                 onChange={(e) =>
                   updateChildRow(row.key, { fullName: e.target.value })
                 }
-                required={index === 0}
+                required={action !== "family" && index === 0}
               />
               <div className="grid gap-2 sm:grid-cols-2">
                 <div className="space-y-1.5">
@@ -373,11 +504,30 @@ export function FamilyTreeTileForm({
                   type="checkbox"
                   checked={row.isLiving}
                   onChange={(e) =>
-                    updateChildRow(row.key, { isLiving: e.target.checked })
+                    updateChildRow(row.key, {
+                      isLiving: e.target.checked,
+                      linkedMemorialId: e.target.checked ? "" : row.linkedMemorialId,
+                      linkedMemorialSlug: e.target.checked
+                        ? ""
+                        : row.linkedMemorialSlug,
+                    })
                   }
                 />
                 Living
               </label>
+              <MemorialLinkPicker
+                memorialId={memorialId}
+                fullName={row.fullName}
+                isLiving={row.isLiving}
+                linkedMemorialId={row.linkedMemorialId}
+                linkedMemorialSlug={row.linkedMemorialSlug}
+                onChange={(link) =>
+                  updateChildRow(row.key, {
+                    linkedMemorialId: link.linkedMemorialId ?? "",
+                    linkedMemorialSlug: link.linkedMemorialSlug ?? "",
+                  })
+                }
+              />
             </div>
           ))}
           <button
@@ -387,6 +537,114 @@ export function FamilyTreeTileForm({
           >
             + Add another child
           </button>
+          {action === "family" && (
+            <div className="space-y-3 pt-2">
+              <p className="text-sm font-medium text-maroon-800">Siblings</p>
+              {siblingRows.map((row, index) => (
+                <div
+                  key={row.key}
+                  className="space-y-2 rounded-lg border border-stone-200 bg-white p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-medium text-stone-600">
+                      Sibling {index + 1}
+                    </p>
+                    {siblingRows.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeSiblingRow(row.key)}
+                        className="text-xs text-red-700 underline hover:text-red-800"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <FormInput
+                    label="Full name"
+                    name={`sibling_name_${row.key}`}
+                    value={row.fullName}
+                    onChange={(e) =>
+                      updateSiblingRow(row.key, { fullName: e.target.value })
+                    }
+                  />
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor={`sibling-rel-${row.key}`}
+                        className="block text-sm font-medium text-stone-700"
+                      >
+                        Relationship
+                      </label>
+                      <select
+                        id={`sibling-rel-${row.key}`}
+                        value={row.relationship}
+                        onChange={(e) =>
+                          updateSiblingRow(row.key, {
+                            relationship: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5"
+                      >
+                        {siblingRelOptions.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <FormInput
+                      label="Birth order (1 = eldest)"
+                      name={`sibling_order_${row.key}`}
+                      type="number"
+                      min={1}
+                      value={row.sortOrder}
+                      onChange={(e) =>
+                        updateSiblingRow(row.key, { sortOrder: e.target.value })
+                      }
+                    />
+                  </div>
+                  <label className="flex items-center gap-2 text-sm text-stone-700">
+                    <input
+                      type="checkbox"
+                      checked={row.isLiving}
+                      onChange={(e) =>
+                        updateSiblingRow(row.key, {
+                          isLiving: e.target.checked,
+                          linkedMemorialId: e.target.checked
+                            ? ""
+                            : row.linkedMemorialId,
+                          linkedMemorialSlug: e.target.checked
+                            ? ""
+                            : row.linkedMemorialSlug,
+                        })
+                      }
+                    />
+                    Living
+                  </label>
+                  <MemorialLinkPicker
+                    memorialId={memorialId}
+                    fullName={row.fullName}
+                    isLiving={row.isLiving}
+                    linkedMemorialId={row.linkedMemorialId}
+                    linkedMemorialSlug={row.linkedMemorialSlug}
+                    onChange={(link) =>
+                      updateSiblingRow(row.key, {
+                        linkedMemorialId: link.linkedMemorialId ?? "",
+                        linkedMemorialSlug: link.linkedMemorialSlug ?? "",
+                      })
+                    }
+                  />
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={addSiblingRow}
+                className="w-full rounded-lg border border-dashed border-maroon-300 bg-white px-3 py-2 text-sm font-medium text-maroon-800 hover:bg-maroon-50"
+              >
+                + Add another sibling
+              </button>
+            </div>
+          )}
           <p className="text-xs text-stone-500">
             Birth order controls left-to-right order on the tree (1 = eldest). Empty name rows are skipped on save.
           </p>
@@ -447,10 +705,27 @@ export function FamilyTreeTileForm({
             <input
               type="checkbox"
               checked={isLiving}
-              onChange={(e) => setIsLiving(e.target.checked)}
+              onChange={(e) => {
+                setIsLiving(e.target.checked);
+                if (e.target.checked) {
+                  setLinkedMemorialId("");
+                  setLinkedMemorialSlug("");
+                }
+              }}
             />
             Living
           </label>
+          <MemorialLinkPicker
+            memorialId={memorialId}
+            fullName={fullName}
+            isLiving={isLiving}
+            linkedMemorialId={linkedMemorialId}
+            linkedMemorialSlug={linkedMemorialSlug}
+            onChange={(link) => {
+              setLinkedMemorialId(link.linkedMemorialId ?? "");
+              setLinkedMemorialSlug(link.linkedMemorialSlug ?? "");
+            }}
+          />
         </>
       )}
 
@@ -463,10 +738,18 @@ export function FamilyTreeTileForm({
         >
           {(() => {
             if (saving) return "Saving…";
-            if (action !== "child") return "Save";
-            const n = childRows.filter((r) => r.fullName.trim()).length;
-            if (n <= 0) return "Save children";
-            return n === 1 ? "Save 1 child" : `Save ${n} children`;
+            if (action !== "child" && action !== "family") return "Save";
+            const children = childRows.filter((r) => r.fullName.trim()).length;
+            const siblings =
+              action === "family"
+                ? siblingRows.filter((r) => r.fullName.trim()).length
+                : 0;
+            if (action === "family") {
+              if (children + siblings <= 0) return "Save family";
+              return `Save ${children} child${children === 1 ? "" : "ren"} and ${siblings} sibling${siblings === 1 ? "" : "s"}`;
+            }
+            if (children <= 0) return "Save children";
+            return children === 1 ? "Save 1 child" : `Save ${children} children`;
           })()}
         </button>
         <button

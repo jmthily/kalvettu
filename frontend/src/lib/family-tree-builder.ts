@@ -14,6 +14,7 @@ export type TreePerson = {
   isLiving: boolean;
   isMemorial?: boolean;
   gender?: "male" | "female" | "other" | null;
+  linkedMemorialSlug?: string | null;
 };
 
 export type ParentPair = {
@@ -97,6 +98,7 @@ function toTreePerson(m: FamilyMember): TreePerson {
     photoUrl: m.photoUrl,
     isLiving: m.isLiving,
     gender: m.gender ?? null,
+    linkedMemorialSlug: m.linkedMemorialSlug ?? null,
   };
 }
 

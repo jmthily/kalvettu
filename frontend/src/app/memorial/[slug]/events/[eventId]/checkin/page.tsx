@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
 import { formatDate } from "@/lib/utils";
 import type { Memorial, MemorialEvent } from "@/lib/types";
+import { SearchableSelect } from "@/components/SearchableSelect";
 
 function VenueCheckInContent() {
   const { slug, eventId } = useParams<{ slug: string; eventId: string }>();
@@ -237,23 +238,32 @@ function VenueCheckInContent() {
 
             {knownToOptions.length > 0 ? (
               <div className="space-y-2">
-                <label className="block text-sm text-stone-700">
-                  Who is known to you? <span className="text-red-600">*</span>
-                  <select
-                    required
-                    value={knownToSelect}
-                    onChange={(e) => setKnownToSelect(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2"
-                  >
-                    <option value="">Select a family member / contact…</option>
-                    {knownToOptions.map((person) => (
-                      <option key={person} value={person}>
-                        {person}
-                      </option>
-                    ))}
-                    <option value="__other__">Other (add name)</option>
-                  </select>
-                </label>
+                <div className="block text-sm text-stone-700">
+                  <label htmlFor="known-to-person" className="block">
+                    Who is known to you? <span className="text-red-600">*</span>
+                  </label>
+                  <div className="mt-1">
+                    <SearchableSelect
+                      id="known-to-person"
+                      required
+                      value={knownToSelect}
+                      onChange={setKnownToSelect}
+                      searchPlaceholder="Search family members…"
+                      emptyOption={{
+                        value: "",
+                        label: "Select a family member / contact…",
+                      }}
+                      alwaysOptions={[
+                        { value: "__other__", label: "Other (add name)" },
+                      ]}
+                      selectClassName="w-full rounded-lg border border-stone-300 bg-white px-3 py-2"
+                      options={knownToOptions.map((person) => ({
+                        value: person,
+                        label: person,
+                      }))}
+                    />
+                  </div>
+                </div>
                 {knownToSelect === "__other__" && (
                   <input
                     required

@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import type { FamilyMember, Memorial } from "@/lib/types";
 import {
   buildFamilyTreeLayout,
@@ -122,6 +123,9 @@ function PersonNode({
       {interactive && (
         <span className="family-tree-node__hint">Click to edit</span>
       )}
+      {!interactive && !person.isLiving && person.linkedMemorialSlug && (
+        <span className="family-tree-node__hint">Open memorial</span>
+      )}
     </>
   );
 
@@ -135,6 +139,18 @@ function PersonNode({
       >
         {inner}
       </button>
+    );
+  }
+
+  if (!person.isLiving && person.linkedMemorialSlug) {
+    return (
+      <Link
+        href={`/memorial/${person.linkedMemorialSlug}`}
+        className={baseClass}
+        aria-label={`${name} — open memorial`}
+      >
+        {inner}
+      </Link>
     );
   }
 
@@ -548,6 +564,18 @@ function SiblingMiniNode({
       >
         {inner}
       </button>
+    );
+  }
+
+  if (!person.isLiving && person.linkedMemorialSlug) {
+    return (
+      <Link
+        href={`/memorial/${person.linkedMemorialSlug}`}
+        className={baseClass}
+        title={`Open ${person.fullName}'s memorial`}
+      >
+        {inner}
+      </Link>
     );
   }
 

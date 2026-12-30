@@ -46,6 +46,8 @@ export class FamilyTreeExportPersonDto {
   @IsOptional() @IsString() notes?: string | null;
   @IsOptional() @IsString() email?: string | null;
   @IsOptional() @IsString() phone?: string | null;
+  @IsOptional() @IsString() linkedMemorialId?: string | null;
+  @IsOptional() @IsString() linkedMemorialSlug?: string | null;
 }
 
 export class FamilyTreeExportSourceDto {
@@ -87,6 +89,16 @@ export class ImportFamilyTreeDto {
   tree!: FamilyTreeExportDto;
 
   /** merge = append; replace = delete existing people first */
+  @IsOptional()
+  @IsEnum(['merge', 'replace'])
+  mode?: 'merge' | 'replace';
+}
+
+export class ImportFamilyTreeFromMemorialDto {
+  @IsOptional()
+  @IsString()
+  anchorTempId?: string;
+
   @IsOptional()
   @IsEnum(['merge', 'replace'])
   mode?: 'merge' | 'replace';

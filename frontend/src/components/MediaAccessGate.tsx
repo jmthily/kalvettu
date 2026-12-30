@@ -7,6 +7,7 @@ import {
   rememberedMediaEmail,
 } from "@/lib/media-access";
 import type { FamilyMember, MediaItem, MediaVisitorType } from "@/lib/types";
+import { SearchableSelect } from "@/components/SearchableSelect";
 
 export function MediaAccessGate({
   memorialId,
@@ -125,23 +126,28 @@ export function MediaAccessGate({
       </label>
 
       {visitorType === "friend" && (
-        <label className="block text-sm text-stone-700">
-          Linked family-tree person
-          <select
-            required
-            className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2"
-            value={linkedPersonId}
-            onChange={(e) => setLinkedPersonId(e.target.value)}
-          >
-            <option value="">Choose a family member</option>
-            {family.map((person) => (
-              <option key={person.personId} value={person.personId}>
-                {person.fullName}
-                {person.relationship ? ` — ${person.relationship}` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="block text-sm text-stone-700">
+          <label htmlFor="linked-family-person" className="block">
+            Linked family-tree person
+          </label>
+          <div className="mt-1">
+            <SearchableSelect
+              id="linked-family-person"
+              required
+              value={linkedPersonId}
+              onChange={setLinkedPersonId}
+              searchPlaceholder="Search family members…"
+              emptyOption={{ value: "", label: "Choose a family member" }}
+              selectClassName="w-full rounded-lg border border-stone-300 px-3 py-2"
+              options={family.map((person) => ({
+                value: person.personId,
+                label: person.relationship
+                  ? `${person.fullName} — ${person.relationship}`
+                  : person.fullName,
+              }))}
+            />
+          </div>
+        </div>
       )}
 
       {error && <p className="text-sm text-red-600">{error}</p>}
