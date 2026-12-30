@@ -137,7 +137,49 @@ export function buildFamilyGraph(
     }
   }
 
+  for (const node of nodes.values()) {
+    for (const siblingId of node.siblingIds) {
+      for (const parentId of nodes.get(siblingId)?.parentIds ?? []) {
+        linkParentChild(nodes, parentId, node.id);
+      }
+    }
+  }
+
+  for (const node of nodes.values()) {
+    const parents = [...node.parentIds];
+    for (const parentId of parents) {
+      for (const siblingId of nodes.get(parentId)?.childIds ?? []) {
+        if (siblingId !== node.id) linkSiblings(nodes, node.id, siblingId);
+      }
+    }
+  }
+
+  connectSiblingCliques(nodes);
+
   return nodes;
+}
+
+function connectSiblingCliques(nodes: Map<string, GraphNode>) {
+  const seen = new Set<string>();
+  for (const node of nodes.values()) {
+    if (seen.has(node.id) || node.siblingIds.size === 0) continue;
+    const component: string[] = [];
+    const queue = [node.id];
+    const local = new Set<string>();
+    while (queue.length > 0) {
+      const id = queue.shift()!;
+      if (local.has(id)) continue;
+      local.add(id);
+      seen.add(id);
+      component.push(id);
+      for (const siblingId of nodes.get(id)?.siblingIds ?? []) queue.push(siblingId);
+    }
+    for (const a of component) {
+      for (const b of component) {
+        if (a !== b) linkSiblings(nodes, a, b);
+      }
+    }
+  }
 }
 
 function parentRoleOf(
@@ -215,20 +257,54 @@ function descendantParentTempId(
   return bloodParent ?? parents[0];
 }
 
+function partnerOf(
+  anchor: GraphNode,
+  nodes: Map<string, GraphNode>,
+): GraphNode | undefined {
+  const partnerId = [...anchor.spouseIds][0];
+  return partnerId ? nodes.get(partnerId) : undefined;
+}
+
+function isFamilyMember(
+  personId: string,
+  anchor: GraphNode,
+  nodes: Map<string, GraphNode>,
+): boolean {
+  if (personId === anchor.id) return true;
+  if (anchor.childIds.has(personId) || anchor.siblingIds.has(personId)) return true;
+  if (isDescendantOf(anchor.id, personId, nodes)) return true;
+  const partner = partnerOf(anchor, nodes);
+  if (!partner) return false;
+  if (personId === partner.id) return true;
+  if (partner.childIds.has(personId) || partner.siblingIds.has(personId)) return true;
+  return isDescendantOf(partner.id, personId, nodes);
+}
+
 function descendantSpouseTempId(
   node: GraphNode,
   anchorTempId: string,
   nodes: Map<string, GraphNode>,
 ): string | undefined {
   const anchor = nodes.get(anchorTempId);
+  if (!anchor) return undefined;
   return [...node.spouseIds].find((spouseId) => {
     if (spouseId === anchorTempId) return false;
-    return (
-      Boolean(anchor?.childIds.has(spouseId)) ||
-      Boolean(anchor?.siblingIds.has(spouseId)) ||
-      isDescendantOf(anchorTempId, spouseId, nodes)
-    );
+    return isFamilyMember(spouseId, anchor, nodes);
   });
+}
+
+function nestedChildParentTempId(
+  node: GraphNode,
+  anchor: GraphNode,
+  nodes: Map<string, GraphNode>,
+): string | undefined {
+  const parentId = descendantParentTempId(node, anchor.id, nodes);
+  if (!parentId) return undefined;
+  if (anchor.parentIds.has(parentId)) return undefined;
+  const partner = partnerOf(anchor, nodes);
+  if (partner?.parentIds.has(parentId)) return undefined;
+  if (isFamilyMember(parentId, anchor, nodes)) return parentId;
+  return undefined;
 }
 
 function otherLabel(anchor: GraphNode, node: GraphNode, nodes: Map<string, GraphNode>): string {
@@ -299,19 +375,34 @@ export function rerootFamilyTree(
   for (const node of nodes.values()) {
     if (node.id === anchorTempId) continue;
 
-    const linkedParent = descendantParentTempId(node, anchorTempId, nodes);
     const linkedSpouse = descendantSpouseTempId(node, anchorTempId, nodes);
+    const partner = partnerOf(anchor, nodes);
+    const nestedParentTempId = nestedChildParentTempId(node, anchor, nodes);
     let group: FamilyTreeExportPersonDto['relationshipGroup'] = 'other';
+    let parentSide: FamilyTreeExportPersonDto['parentSide'];
     if (anchor.spouseIds.has(node.id)) group = 'spouse';
-    else if (anchor.parentIds.has(node.id)) group = 'parent';
-    else if (anchor.siblingIds.has(node.id)) group = 'sibling';
-    else if (isDescendantOf(anchorTempId, node.id, nodes) || linkedParent) {
+    else if (anchor.parentIds.has(node.id)) {
+      group = 'parent';
+      parentSide = 'deceased';
+    } else if (anchor.siblingIds.has(node.id)) {
+      group = 'sibling';
+      parentSide = 'deceased';
+    } else if (partner?.parentIds.has(node.id)) {
+      group = 'parent';
+      parentSide = 'partner';
+    } else if (partner?.siblingIds.has(node.id)) {
+      group = 'sibling';
+      parentSide = 'partner';
+    } else if (
+      isDescendantOf(anchorTempId, node.id, nodes) ||
+      nestedParentTempId
+    ) {
       group = 'child';
     } else if (linkedSpouse) group = 'spouse';
 
     const resolvedParentTempId =
       group === 'child'
-        ? descendantParentTempId(node, anchorTempId, nodes)
+        ? nestedParentTempId
         : group === 'spouse'
           ? descendantSpouseTempId(node, anchorTempId, nodes)
           : undefined;
@@ -330,9 +421,21 @@ export function rerootFamilyTree(
       relationshipLabel:
         group === 'other'
           ? otherLabel(anchor, node, nodes)
-          : labelFor(group, node, node.original?.relationshipLabel),
+          : group === 'child' &&
+              nestedParentTempId &&
+              (nodes.get(nestedParentTempId)?.siblingIds.has(anchorTempId) ||
+                Boolean(partner?.siblingIds.has(nestedParentTempId)))
+            ? node.gender === 'male'
+              ? 'Nephew'
+              : node.gender === 'female'
+                ? 'Niece'
+                : 'Sibling’s child'
+            : labelFor(group, node, node.original?.relationshipLabel),
       relationshipGroup: group,
-      parentSide: group === 'sibling' || group === 'parent' ? 'deceased' : undefined,
+      parentSide:
+        group === 'sibling' || group === 'parent'
+          ? parentSide ?? 'deceased'
+          : undefined,
       parentRole: group === 'parent' ? parentRoleOf(node) : undefined,
       parentTempId: resolvedParentTempId ?? null,
       spouseTempId: spouseTempId ?? null,

@@ -10,6 +10,7 @@ import {
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { FamilyTreeView } from "@/components/FamilyTreeView";
+import { ImportConnectedFamilyMember } from "@/components/ImportConnectedFamilyMember";
 import { TributeCard } from "@/components/TributeCard";
 import { MediaGallery } from "@/components/MediaGallery";
 import { MediaAccessGate } from "@/components/MediaAccessGate";
@@ -369,6 +370,12 @@ function MemorialContent({
                 .getElementById("memorial-portrait")
                 ?.scrollIntoView({ behavior: "smooth", block: "center" });
             }}
+            onFamilyImported={async () => {
+              const next = await api.memorials.listPeoplePublic(
+                memorial.memorialId
+              );
+              setFamily(next);
+            }}
           />
         ) : (
           <BookMemorial
@@ -459,6 +466,7 @@ function ClassicMemorial({
   mediaLocked,
   onMediaGranted,
   onCareCreated,
+  onFamilyImported,
   funeralVideos,
   canVoiceTribute,
 }: {
@@ -474,6 +482,7 @@ function ClassicMemorial({
   mediaLocked: boolean;
   onMediaGranted: (items: MediaItem[]) => void;
   onCareCreated: (entry: CareGesture) => void;
+  onFamilyImported: () => Promise<void> | void;
   funeralVideos: FuneralVideoItem[];
   canVoiceTribute: boolean;
 }) {
@@ -617,15 +626,20 @@ function ClassicMemorial({
       "family",
       "family",
       "Family Tree",
-      family.length > 0 ? (
-        <div className="-mx-4 min-w-0 sm:mx-0">
+      <div className="-mx-4 min-w-0 sm:mx-0">
+        {family.length > 0 ? (
           <FamilyTreeView memorial={memorial} members={family} />
-        </div>
-      ) : (
-        <p className="text-sm text-stone-500">
-          Family members will appear here when added.
-        </p>
-      )
+        ) : (
+          <p className="text-sm text-stone-500">
+            Family members will appear here when added.
+          </p>
+        )}
+        <ImportConnectedFamilyMember
+          memorial={memorial}
+          family={family}
+          onImported={onFamilyImported}
+        />
+      </div>
     ),
     media: renderCollapsible(
       "media",

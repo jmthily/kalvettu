@@ -11,7 +11,18 @@ import type {
   FamilyImportPreview,
   FamilyImportPreviewPerson,
   FamilyImportSource,
+  FamilyMember,
+  Memorial,
 } from "@/lib/types";
+import {
+  importTempIdToTreeId,
+  loadMemorialFamilyTree,
+  previewPeopleToMembers,
+  toggleIncludedPerson,
+  treeIdToImportTempId,
+} from "@/lib/family-import-tree";
+import { FamilyTreeView } from "@/components/FamilyTreeView";
+import { ImportFamilyIncludeControls } from "@/components/ImportFamilyIncludeControls";
 import { SearchableSelect } from "@/components/SearchableSelect";
 
 export type FamilyTransferPanelProps = {
@@ -61,11 +72,13 @@ export function FamilyTransferPanel({
   const [sourceId, setSourceId] = useState("");
   const [preview, setPreview] = useState<FamilyImportPreview | null>(null);
   const [anchorTempId, setAnchorTempId] = useState("");
-  const [branchTempId, setBranchTempId] = useState("");
   const [anchorConfirmed, setAnchorConfirmed] = useState(false);
   const [drafts, setDrafts] = useState<MappingDraft[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [targetMemorial, setTargetMemorial] = useState<Memorial | null>(null);
+  const [sourceMemorial, setSourceMemorial] = useState<Memorial | null>(null);
+  const [sourceFamily, setSourceFamily] = useState<FamilyMember[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -82,6 +95,21 @@ export function FamilyTransferPanel({
     };
   }, [memorialId, query]);
 
+  useEffect(() => {
+    let cancelled = false;
+    api.memorials
+      .get(memorialId)
+      .then((row) => {
+        if (!cancelled) setTargetMemorial(row);
+      })
+      .catch(() => {
+        if (!cancelled) setTargetMemorial(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [memorialId]);
+
   const groupedDrafts = useMemo(() => {
     return RELATIONSHIP_GROUPS.map((group) => ({
       ...group,
@@ -90,6 +118,22 @@ export function FamilyTransferPanel({
   }, [drafts]);
 
   const includedCount = drafts.filter((draft) => draft.include).length;
+  const highlightedIds = useMemo(() => {
+    if (!anchorConfirmed) return [];
+    return drafts
+      .filter((draft) => draft.include)
+      .map((draft) => importTempIdToTreeId(draft.tempId));
+  }, [anchorConfirmed, drafts]);
+  const previewMembers = useMemo(() => {
+    if (!preview?.remapped || !targetMemorial) return [];
+    const included = new Set(
+      drafts.filter((draft) => draft.include).map((draft) => draft.tempId)
+    );
+    return previewPeopleToMembers(
+      preview.people.filter((person) => included.has(person.tempId)),
+      targetMemorial.memorialId
+    );
+  }, [drafts, preview, targetMemorial]);
 
   async function loadPreview(
     nextSourceId: string,
@@ -99,11 +143,24 @@ export function FamilyTransferPanel({
     if (!nextSourceId) {
       setPreview(null);
       setDrafts([]);
+      setSourceMemorial(null);
+      setSourceFamily([]);
       return;
     }
     setBusy(true);
     setError(null);
     try {
+      const source = sources.find((row) => row.memorialId === nextSourceId);
+      if (source && (!sourceMemorial || sourceMemorial.memorialId !== nextSourceId)) {
+        try {
+          const loaded = await loadMemorialFamilyTree(source);
+          setSourceMemorial(loaded.memorial);
+          setSourceFamily(loaded.people);
+        } catch {
+          setSourceMemorial(null);
+          setSourceFamily([]);
+        }
+      }
       const next = await api.people.previewImportFromMemorial(
         memorialId,
         nextSourceId,
@@ -113,7 +170,6 @@ export function FamilyTransferPanel({
       setPreview(next);
       if (next.remapped) {
         setDrafts(draftsFromPeople(next.people));
-        setBranchTempId(next.branchTempId ?? nextAnchor ?? "");
       } else {
         setDrafts([]);
         setAnchorTempId(next.suggestedAnchorTempId ?? "");
@@ -157,14 +213,14 @@ export function FamilyTransferPanel({
       return;
     }
     setAnchorConfirmed(true);
-    setBranchTempId(anchorTempId);
-    await loadPreview(sourceId, anchorTempId, anchorTempId);
+    await loadPreview(sourceId, anchorTempId);
   }
 
-  async function changeBranch(nextBranch: string) {
-    setBranchTempId(nextBranch);
-    if (!sourceId || !anchorTempId || !nextBranch) return;
-    await loadPreview(sourceId, anchorTempId, nextBranch);
+  function applyIncludedIds(nextIds: string[]) {
+    const included = new Set(nextIds);
+    setDrafts((prev) =>
+      prev.map((draft) => ({ ...draft, include: included.has(draft.tempId) }))
+    );
   }
 
   async function importFromSelected() {
@@ -174,7 +230,7 @@ export function FamilyTransferPanel({
     }
     if (includedCount === 0) {
       setError(
-        "That person has no descendants to import. Choose another person, or include someone from the branch."
+        "Include at least one family member to import."
       );
       return;
     }
@@ -197,7 +253,6 @@ export function FamilyTransferPanel({
     try {
       const result = await api.people.importFromMemorial(memorialId, sourceId, {
         anchorTempId,
-        branchTempId: branchTempId || anchorTempId,
         mode,
         mappings,
       });
@@ -207,7 +262,6 @@ export function FamilyTransferPanel({
       setPreview(null);
       setSourceId("");
       setAnchorTempId("");
-      setBranchTempId("");
       setAnchorConfirmed(false);
       setDrafts([]);
     } catch (err) {
@@ -221,6 +275,19 @@ export function FamilyTransferPanel({
     (choice) => choice.tempId === anchorTempId
   );
 
+  function handleSourceTreeClick(treeId: string) {
+    const tempId = treeIdToImportTempId(treeId);
+    if (!anchorConfirmed) {
+      setAnchorTempId(tempId);
+      return;
+    }
+    if (!preview?.remapped || tempId === anchorTempId) return;
+    const included = drafts
+      .filter((draft) => draft.include)
+      .map((draft) => draft.tempId);
+    applyIncludedIds(toggleIncludedPerson(preview.people, included, tempId));
+  }
+
   return (
     <div className="mt-4 rounded-xl border border-stone-200 bg-white p-4 shadow-sm">
       <h3 className="font-serif text-base text-maroon-800">
@@ -228,8 +295,8 @@ export function FamilyTransferPanel({
       </h3>
       <p className="mt-1 text-sm text-stone-600">
         First identify this memorial person on the other family tree. Then
-        choose whose branch to import: that person, their partner, and their
-        descendants only.
+        include the relatives you want, such as parents, siblings, and
+        siblings’ children, so the same links come across.
       </p>
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -251,7 +318,6 @@ export function FamilyTransferPanel({
               setSourceId(next);
               setAnchorConfirmed(false);
               setAnchorTempId("");
-              setBranchTempId("");
               setDrafts([]);
               void loadPreview(next);
             }}
@@ -267,6 +333,35 @@ export function FamilyTransferPanel({
           </select>
         </label>
       </div>
+
+      {sourceMemorial && preview && (
+        <div className="mt-4">
+          <p className="mb-2 text-sm text-stone-700">
+            {anchorConfirmed
+              ? "Click people to include or leave out. Highlighted people keep their family links."
+              : `Click who ${preview.target.fullName} is on ${sourceMemorial.fullName}'s tree.`}
+          </p>
+          <FamilyTreeView
+            memorial={sourceMemorial}
+            members={sourceFamily}
+            interactive
+            selectedId={
+              anchorConfirmed ? null : importTempIdToTreeId(anchorTempId)
+            }
+            highlightedIds={highlightedIds}
+            dimUnselected={anchorConfirmed}
+            expandSiblingTrees
+            onTileClick={handleSourceTreeClick}
+            interactiveHint="Click to select"
+            interactiveHelp={
+              anchorConfirmed
+                ? "Click a person to include or remove them. Parents, siblings, and siblings’ children can keep the same links."
+                : `Click the person who is ${preview.target.fullName} on this tree.`
+            }
+            showPrintControls={false}
+          />
+        </div>
+      )}
 
       {preview && !anchorConfirmed && (
         <div className="mt-3 space-y-3 rounded-lg border border-stone-100 bg-stone-50 p-3">
@@ -318,15 +413,16 @@ export function FamilyTransferPanel({
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <p className="text-xs font-medium uppercase tracking-wider text-stone-400">
-                Step 2 · Choose the branch, then confirm relationships
+                Step 2 · Include family members, then confirm relationships
               </p>
               <p className="mt-1 text-sm text-stone-700">
                 {preview.target.fullName} is{" "}
                 <span className="font-medium">
                   {selectedAnchor?.fullName ?? "the selected person"}
                 </span>{" "}
-                on {preview.source.fullName}&apos;s tree. Import only the chosen
-                person, their partner, and their children and later descendants.
+                on {preview.source.fullName}&apos;s tree. Include parents,
+                siblings, siblings’ children, descendants, and anyone else who
+                should keep the same links here.
               </p>
             </div>
             <button
@@ -334,7 +430,6 @@ export function FamilyTransferPanel({
               className="text-sm text-maroon-700 underline"
               onClick={() => {
                 setAnchorConfirmed(false);
-                setBranchTempId("");
                 setDrafts([]);
               }}
             >
@@ -342,31 +437,48 @@ export function FamilyTransferPanel({
             </button>
           </div>
 
-          <div className="block text-sm text-stone-700">
-            <label htmlFor="import-branch-person" className="block">
-              Import this person and their descendants
-            </label>
-            <div className="mt-1">
-              <SearchableSelect
-                id="import-branch-person"
-                value={branchTempId}
-                onChange={(next) => void changeBranch(next)}
-                searchPlaceholder="Search people on that tree…"
-                emptyOption={{ value: "", label: "Choose the branch person" }}
-                selectClassName="w-full rounded-lg border border-stone-200 bg-white px-3 py-2"
-                options={preview.anchorChoices.map((choice) => ({
-                  value: choice.tempId,
-                  label: `${choice.fullName} · ${choice.relationshipLabel}`,
-                }))}
-              />
-            </div>
-          </div>
+          <ImportFamilyIncludeControls
+            people={preview.people}
+            includedIds={drafts
+              .filter((draft) => draft.include)
+              .map((draft) => draft.tempId)}
+            onChange={applyIncludedIds}
+          />
 
           {drafts.length === 0 && (
             <p className="text-sm text-stone-600">
-              This person has no partner or descendants to import. Choose
-              someone else on the tree.
+              No family members were found on that tree after identifying this
+              memorial person.
             </p>
+          )}
+
+          {targetMemorial && previewMembers.length > 0 && (
+            <div>
+              <p className="mb-2 text-sm text-stone-700">
+                Preview on this memorial, with the family links:
+              </p>
+              <FamilyTreeView
+                memorial={targetMemorial}
+                members={previewMembers}
+                interactive
+                highlightedIds={previewMembers.map((member) => member.personId)}
+                dimUnselected
+                expandSiblingTrees
+                onTileClick={(treeId) => {
+                  const tempId = treeIdToImportTempId(treeId);
+                  if (!preview?.remapped || tempId === anchorTempId) return;
+                  const included = drafts
+                    .filter((draft) => draft.include)
+                    .map((draft) => draft.tempId);
+                  applyIncludedIds(
+                    toggleIncludedPerson(preview.people, included, tempId)
+                  );
+                }}
+                interactiveHint="Click to select"
+                interactiveHelp="Click a person on this preview to include or remove them. Selected people keep their family links."
+                showPrintControls={false}
+              />
+            </div>
           )}
 
           {groupedDrafts.map((group) => {
@@ -482,7 +594,7 @@ export function FamilyTransferPanel({
 
           <button
             type="button"
-            disabled={busy || transferBusy || includedCount === 0 || !branchTempId}
+            disabled={busy || transferBusy || includedCount === 0}
             onClick={() => void importFromSelected()}
             className="rounded-lg bg-maroon-700 px-4 py-2 text-sm text-white hover:bg-maroon-800 disabled:opacity-50"
           >

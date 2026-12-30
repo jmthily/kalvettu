@@ -1,9 +1,12 @@
 "use client";
 
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -54,6 +57,36 @@ type PersonNodeProps = {
   onClick?: (personId: string) => void;
 };
 
+type FamilyTreeUi = {
+  selectedId?: string | null;
+  selectedIds: string[];
+  highlightedIds: string[];
+  interactiveHint: string;
+  dimUnselected: boolean;
+};
+
+const FamilyTreeUiContext = createContext<FamilyTreeUi>({
+  selectedIds: [],
+  highlightedIds: [],
+  interactiveHint: "Click to edit",
+  dimUnselected: false,
+});
+
+function useTreeTileState(personId: string, selected?: boolean) {
+  const ui = useContext(FamilyTreeUiContext);
+  const isSelected =
+    Boolean(selected) ||
+    ui.selectedId === personId ||
+    ui.selectedIds.includes(personId);
+  const isHighlighted = ui.highlightedIds.includes(personId);
+  const isDimmed =
+    ui.dimUnselected &&
+    ui.highlightedIds.length > 0 &&
+    !isSelected &&
+    !isHighlighted;
+  return { isSelected, isHighlighted, isDimmed, hint: ui.interactiveHint };
+}
+
 function partnerVariant(variant: NodeVariant): NodeVariant {
   if (variant === "memorial") return "memorial-partner";
   if (variant === "sibling") return "sibling-partner";
@@ -77,6 +110,7 @@ function PersonNode({
   selected,
   onClick,
 }: PersonNodeProps) {
+  const tile = useTreeTileState(person?.id ?? "", selected);
   if (!person) return null;
 
   const name = person.fullName?.trim() || "Unknown";
@@ -86,7 +120,9 @@ function PersonNode({
     `family-tree-node--${variant}`,
     `family-tree-node--${size}`,
     interactive ? "family-tree-node--interactive" : "",
-    selected ? "family-tree-node--selected" : "",
+    tile.isSelected ? "family-tree-node--selected" : "",
+    tile.isHighlighted ? "family-tree-node--highlighted" : "",
+    tile.isDimmed ? "family-tree-node--dimmed" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -121,7 +157,7 @@ function PersonNode({
       <p className="family-tree-node__name">{name}</p>
       <p className="family-tree-node__label">{person.relationshipLabel ?? ""}</p>
       {interactive && (
-        <span className="family-tree-node__hint">Click to edit</span>
+        <span className="family-tree-node__hint">{tile.hint}</span>
       )}
       {!interactive && !person.isLiving && person.linkedMemorialSlug && (
         <span className="family-tree-node__hint">Open memorial</span>
@@ -135,7 +171,7 @@ function PersonNode({
         type="button"
         className={baseClass}
         onClick={() => onClick(person.id)}
-        aria-label={`${name} — click to edit family`}
+        aria-label={`${name} — ${tile.hint}`}
       >
         {inner}
       </button>
@@ -536,9 +572,12 @@ function SiblingMiniNode({
   selected?: boolean;
   onTileClick?: (personId: string) => void;
 }) {
+  const tile = useTreeTileState(person.id, selected);
   const baseClass = `ft-mini-card ${
     isSpouse ? "ft-mini-card--spouse" : "ft-mini-card--blood"
-  } ${selected ? "ft-mini-card--selected" : ""} ${
+  } ${tile.isSelected ? "ft-mini-card--selected" : ""} ${
+    tile.isHighlighted ? "ft-mini-card--highlighted" : ""
+  } ${tile.isDimmed ? "ft-mini-card--dimmed" : ""} ${
     interactive ? "ft-mini-card--interactive" : ""
   }`;
 
@@ -560,7 +599,7 @@ function SiblingMiniNode({
           onTileClick(person.id);
         }}
         className={baseClass}
-        title={`Click to edit or add partner / children for ${person.fullName}`}
+        title={`${tile.hint}: ${person.fullName}`}
       >
         {inner}
       </button>
@@ -648,11 +687,13 @@ function SiblingHoverCard({
   interactive,
   selectedId,
   onTileClick,
+  expandSiblingTrees,
 }: {
   node: SubtreeNode;
   interactive?: boolean;
   selectedId?: string | null;
   onTileClick?: (personId: string) => void;
+  expandSiblingTrees?: boolean;
 }) {
   const hasDescendants = node.children.length > 0;
   const hasPartner = Boolean(node.spouse);
@@ -685,7 +726,9 @@ function SiblingHoverCard({
 
   return (
     <div
-      className={`family-tree-branch-column family-tree-branch-column--sibling family-tree-sibling-hover ${
+      className={`family-tree-branch-column family-tree-branch-column--sibling ${
+        expandSiblingTrees ? "family-tree-sibling-expanded" : "family-tree-sibling-hover"
+      } ${
         hasDescendants ? "family-tree-sibling-hover--has-kids" : ""
       }`}
     >
@@ -713,7 +756,9 @@ function SiblingHoverCard({
       </div>
       {hasDescendants && (
         <div
-          className="family-tree-sibling-popover"
+          className={`family-tree-sibling-popover ${
+            expandSiblingTrees ? "family-tree-sibling-popover--expanded" : ""
+          }`}
           role="dialog"
           aria-label={`Family tree of ${coupleTitle}`}
           onClick={(e) => e.stopPropagation()}
@@ -819,7 +864,7 @@ function SiblingHoverCard({
           </div>
         </div>
       )}
-      {hasDescendants && (
+      {hasDescendants && !expandSiblingTrees && (
         <p className="mt-1 text-center text-[10px] text-stone-400">
           {interactive ? "Hover to view / edit family" : "Hover for family"}
         </p>
@@ -894,6 +939,7 @@ function CoupleLineages({
   interactive,
   selectedId,
   onTileClick,
+  expandSiblingTrees,
 }: {
   deceased: TreePerson;
   memorialOrder: number;
@@ -906,6 +952,7 @@ function CoupleLineages({
   interactive?: boolean;
   selectedId?: string | null;
   onTileClick?: (personId: string) => void;
+  expandSiblingTrees?: boolean;
 }) {
   const byOrderThenName = (a: SiblingSlot, b: SiblingSlot) =>
     a.order - b.order ||
@@ -976,6 +1023,7 @@ function CoupleLineages({
                 interactive={interactive}
                 selectedId={selectedId}
                 onTileClick={onTileClick}
+                expandSiblingTrees={expandSiblingTrees}
               />
             </PedigreeChild>
           ))}
@@ -998,6 +1046,7 @@ function CoupleLineages({
                 interactive={interactive}
                 selectedId={selectedId}
                 onTileClick={onTileClick}
+                expandSiblingTrees={expandSiblingTrees}
               />
             </PedigreeChild>
           ))}
@@ -1021,6 +1070,7 @@ function CoupleLineages({
                   interactive={interactive}
                   selectedId={selectedId}
                   onTileClick={onTileClick}
+                  expandSiblingTrees={expandSiblingTrees}
                 />
               </PedigreeChild>
             ))}
@@ -1043,6 +1093,7 @@ function CoupleLineages({
                   interactive={interactive}
                   selectedId={selectedId}
                   onTileClick={onTileClick}
+                  expandSiblingTrees={expandSiblingTrees}
                 />
               </PedigreeChild>
             ))}
@@ -1391,17 +1442,39 @@ export function FamilyTreeView({
   members,
   interactive,
   selectedId,
+  selectedIds,
+  highlightedIds,
   onTileClick,
+  interactiveHint = "Click to edit",
+  interactiveHelp,
+  expandSiblingTrees = false,
+  dimUnselected = false,
   showPrintControls = true,
 }: {
   memorial: Memorial;
   members: FamilyMember[];
   interactive?: boolean;
   selectedId?: string | null;
+  selectedIds?: string[];
+  highlightedIds?: string[];
   onTileClick?: (personId: string) => void;
+  interactiveHint?: string;
+  interactiveHelp?: string;
+  expandSiblingTrees?: boolean;
+  dimUnselected?: boolean;
   /** Show zoom-out + Print / Save as PDF for the whole tree (default on). */
   showPrintControls?: boolean;
 }) {
+  const treeUi = useMemo<FamilyTreeUi>(
+    () => ({
+      selectedId,
+      selectedIds: selectedIds ?? [],
+      highlightedIds: highlightedIds ?? [],
+      interactiveHint,
+      dimUnselected,
+    }),
+    [dimUnselected, highlightedIds, interactiveHint, selectedId, selectedIds]
+  );
   const layout = buildFamilyTreeLayout(memorial, members);
   const hasContent = treeHasContent(layout);
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -1590,6 +1663,7 @@ export function FamilyTreeView({
   const zoomPercent = Math.round(previewZoom * 100);
 
   return (
+    <FamilyTreeUiContext.Provider value={treeUi}>
     <div className="family-tree-print-host">
       {showPrintControls && hasContent && (
         <div className="no-print mb-3 flex flex-col gap-2 rounded-xl border border-stone-200 bg-white p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
@@ -1702,9 +1776,13 @@ export function FamilyTreeView({
         </p>
         {interactive && (
           <p className="mb-4 text-center text-sm text-stone-600 no-print">
-            Click a person to <strong>edit birth order</strong> or add their{" "}
-            <strong>partner</strong>, <strong>child</strong>, or{" "}
-            <strong>sibling</strong>. Sibling children appear on hover.
+            {interactiveHelp ?? (
+              <>
+                Click a person to <strong>edit birth order</strong> or add their{" "}
+                <strong>partner</strong>, <strong>child</strong>, or{" "}
+                <strong>sibling</strong>. Sibling children appear on hover.
+              </>
+            )}
           </p>
         )}
 
@@ -1759,6 +1837,7 @@ export function FamilyTreeView({
               interactive={interactive}
               selectedId={selectedId}
               onTileClick={onTileClick}
+              expandSiblingTrees={expandSiblingTrees}
             />
 
             {/* Children hang under the memorial couple with pedigree connectors */}
@@ -1788,5 +1867,6 @@ export function FamilyTreeView({
         </div>
       </div>
     </div>
+    </FamilyTreeUiContext.Provider>
   );
 }

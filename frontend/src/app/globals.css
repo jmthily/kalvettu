@@ -1768,6 +1768,11 @@ html {
   box-shadow: 0 0 0 2px rgba(124, 45, 18, 0.25);
 }
 
+.ft-mini-card--highlighted {
+  border-color: #b45309;
+  box-shadow: 0 0 0 2px rgba(180, 83, 9, 0.28);
+}
+
 .ft-mini-card__name {
   font-size: 0.74rem;
   font-weight: 600;
@@ -1789,8 +1794,17 @@ html {
 }
 
 .family-tree-sibling-hover:hover .family-tree-sibling-popover,
-.family-tree-sibling-hover:focus-within .family-tree-sibling-popover {
+.family-tree-sibling-hover:focus-within .family-tree-sibling-popover,
+.family-tree-sibling-popover--expanded {
   display: block;
+}
+
+.family-tree-sibling-popover--expanded {
+  position: relative;
+  left: auto;
+  top: auto;
+  transform: none;
+  padding-top: 0.5rem;
 }
 
 .family-tree-branch-column--sibling {
@@ -1954,6 +1968,15 @@ html {
 .family-tree-node--selected {
   outline: 2px solid rgb(127 29 29);
   outline-offset: 2px;
+}
+
+.family-tree-node--highlighted {
+  box-shadow: 0 0 0 2px rgb(180 83 9 / 0.55);
+}
+
+.family-tree-node--dimmed,
+.ft-mini-card--dimmed {
+  opacity: 0.38;
 }
 
 /* Sizes */

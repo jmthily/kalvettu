@@ -69,6 +69,15 @@ const people = [
     gender: 'female' as const,
     isLiving: true,
   },
+  {
+    tempId: 'niece',
+    fullName: 'Meena Kumar',
+    relationshipLabel: 'Niece',
+    relationshipGroup: 'child' as const,
+    parentTempId: 'son-b',
+    gender: 'female' as const,
+    isLiving: true,
+  },
 ];
 
 describe('family name match', () => {
@@ -99,7 +108,7 @@ describe('family tree reroot', () => {
       rerootFamilyTree(source, people, SOURCE_MEMORIAL_TEMP_ID).map(
         (person) => person.relationshipGroup,
       ),
-    ).toEqual(['spouse', 'child', 'child', 'parent', 'child', 'spouse']);
+    ).toEqual(['spouse', 'child', 'child', 'parent', 'child', 'spouse', 'child']);
   });
 
   it('turns a father tree into parents and siblings for the son', () => {
@@ -132,6 +141,148 @@ describe('family tree reroot', () => {
     });
     expect(byId['daughter-in-law']).toMatchObject({
       relationshipGroup: 'spouse',
+    });
+    expect(byId.niece).toMatchObject({
+      relationshipGroup: 'child',
+      parentTempId: 'son-b',
+      relationshipLabel: 'Niece',
+    });
+  });
+
+  it('gives a partner sibling the same parents as the partner', () => {
+    const withPartnerSibling = [
+      ...people,
+      {
+        tempId: 'partner-sister',
+        fullName: 'Vadivambikai',
+        relationshipLabel: 'Sister-in-law',
+        relationshipGroup: 'sibling' as const,
+        parentSide: 'partner' as const,
+        gender: 'female' as const,
+        isLiving: false,
+      },
+      {
+        tempId: 'partner-father',
+        fullName: 'Chelliah',
+        relationshipLabel: 'Father',
+        relationshipGroup: 'parent' as const,
+        parentSide: 'partner' as const,
+        parentRole: 'father' as const,
+        gender: 'male' as const,
+        isLiving: false,
+      },
+    ];
+    const remapped = rerootFamilyTree(source, withPartnerSibling, 'partner-sister');
+    expect(remapped.find((person) => person.tempId === 'partner-father')).toMatchObject({
+      relationshipGroup: 'parent',
+      parentSide: 'deceased',
+    });
+    expect(remapped.find((person) => person.tempId === 'wife')).toMatchObject({
+      relationshipGroup: 'sibling',
+    });
+  });
+
+  it('keeps every partner sibling, and their children, when rerooting to one of those siblings', () => {
+    const withPartnerFamily = [
+      ...people,
+      {
+        tempId: 'partner-sister',
+        fullName: 'Vadivambikai',
+        relationshipLabel: 'Sister-in-law',
+        relationshipGroup: 'sibling' as const,
+        parentSide: 'partner' as const,
+        gender: 'female' as const,
+        isLiving: false,
+      },
+      {
+        tempId: 'partner-brother',
+        fullName: 'Gunanayagam',
+        relationshipLabel: 'Brother-in-law',
+        relationshipGroup: 'sibling' as const,
+        parentSide: 'partner' as const,
+        gender: 'male' as const,
+        isLiving: false,
+      },
+      {
+        tempId: 'partner-father',
+        fullName: 'Chelliah',
+        relationshipLabel: 'Father',
+        relationshipGroup: 'parent' as const,
+        parentSide: 'partner' as const,
+        parentRole: 'father' as const,
+        gender: 'male' as const,
+        isLiving: false,
+      },
+      {
+        tempId: 'partner-nephew',
+        fullName: 'Muhunthan',
+        relationshipLabel: 'Nephew',
+        relationshipGroup: 'child' as const,
+        parentTempId: 'partner-sister',
+        gender: 'male' as const,
+        isLiving: true,
+      },
+      {
+        tempId: 'partner-grandnephew',
+        fullName: 'Aran',
+        relationshipLabel: 'Grandnephew',
+        relationshipGroup: 'child' as const,
+        parentTempId: 'partner-nephew',
+        gender: 'male' as const,
+        isLiving: true,
+      },
+      {
+        tempId: 'brother-child',
+        fullName: 'Selvakumaran',
+        relationshipLabel: 'Nephew',
+        relationshipGroup: 'child' as const,
+        parentTempId: 'partner-brother',
+        gender: 'male' as const,
+        isLiving: true,
+      },
+    ];
+    const remapped = rerootFamilyTree(
+      source,
+      withPartnerFamily,
+      'partner-sister',
+    );
+    expect(
+      remapped
+        .filter((person) => person.relationshipGroup === 'sibling')
+        .map((person) => person.tempId)
+        .sort(),
+    ).toEqual(['partner-brother', 'wife'].sort());
+    expect(remapped.find((person) => person.tempId === 'partner-nephew')).toMatchObject({
+      relationshipGroup: 'child',
+      parentTempId: null,
+    });
+    expect(
+      remapped.find((person) => person.tempId === 'partner-grandnephew'),
+    ).toMatchObject({
+      relationshipGroup: 'child',
+      parentTempId: 'partner-nephew',
+    });
+    expect(remapped.find((person) => person.tempId === 'brother-child')).toMatchObject({
+      relationshipGroup: 'child',
+      parentTempId: 'partner-brother',
+    });
+  });
+
+  it('keeps the partner’s parents and siblings on the partner side', () => {
+    const remapped = rerootFamilyTree(source, people, 'wife');
+    expect(remapped.find((person) => person.tempId === SOURCE_MEMORIAL_TEMP_ID)).toMatchObject({
+      relationshipGroup: 'spouse',
+    });
+    expect(remapped.find((person) => person.tempId === 'grandfather')).toMatchObject({
+      relationshipGroup: 'parent',
+      parentSide: 'partner',
+    });
+    expect(remapped.find((person) => person.tempId === 'son-a')).toMatchObject({
+      relationshipGroup: 'child',
+    });
+    expect(remapped.find((person) => person.tempId === 'niece')).toMatchObject({
+      relationshipGroup: 'child',
+      parentTempId: 'son-b',
     });
   });
 
@@ -179,6 +330,7 @@ describe('family tree reroot', () => {
       { tempId: 'son-b', include: false },
       { tempId: 'grandson', include: false },
       { tempId: 'daughter-in-law', include: false },
+      { tempId: 'niece', include: false },
       {
         tempId: 'grandfather',
         include: true,
@@ -227,6 +379,38 @@ describe('family tree reroot', () => {
       'son-b',
       'son-a',
     );
-    expect(branch.map((person) => person.tempId)).toEqual(['son-b']);
+    expect(branch.map((person) => person.tempId).sort()).toEqual(
+      ['niece', 'son-b'].sort(),
+    );
+  });
+
+  it('keeps parents, siblings, and siblings’ children when the full remapped tree is imported', () => {
+    const remapped = rerootFamilyTree(source, people, 'son-a');
+    expect(remapped.map((person) => person.tempId).sort()).toEqual(
+      [
+        SOURCE_MEMORIAL_TEMP_ID,
+        'daughter-in-law',
+        'grandfather',
+        'grandson',
+        'niece',
+        'son-b',
+        'wife',
+      ].sort(),
+    );
+    const included = applyImportMappings(
+      remapped,
+      remapped.map((person) => ({
+        tempId: person.tempId,
+        include: ['wife', SOURCE_MEMORIAL_TEMP_ID, 'son-b', 'niece'].includes(
+          person.tempId,
+        ),
+      })),
+    );
+    expect(included.map((person) => person.tempId).sort()).toEqual(
+      [SOURCE_MEMORIAL_TEMP_ID, 'niece', 'son-b', 'wife'].sort(),
+    );
+    expect(included.find((person) => person.tempId === 'niece')).toMatchObject({
+      parentTempId: 'son-b',
+    });
   });
 });

@@ -99,7 +99,7 @@ export class ImportFamilyTreeFromMemorialDto {
   @IsString()
   anchorTempId?: string;
 
-  /** Person whose branch to import: that person, partner, and descendants. */
+  /** Optional branch filter: that person, partner, and descendants. Omit to import the confirmed selection. */
   @IsOptional()
   @IsString()
   branchTempId?: string;

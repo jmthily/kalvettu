@@ -354,7 +354,7 @@ export class MemorialPeopleController {
     const mappedPeople = applyImportMappings(preview.people, dto.mappings);
     if (mappedPeople.length === 0) {
       throw new BadRequestException(
-        'That person has no descendants to import. Choose another person, or include someone from the branch.',
+        'Choose at least one family member to import.',
       );
     }
     const mode = dto.mode ?? 'merge';
@@ -428,7 +428,7 @@ export class MemorialPeopleController {
       target,
     );
     const resolvedAnchor = anchorTempId?.trim() || null;
-    const resolvedBranch = branchTempId?.trim() || resolvedAnchor;
+    const resolvedBranch = branchTempId?.trim() || null;
     const sourceChoices = [
       {
         tempId: '__source_memorial__',
