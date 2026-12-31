@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InstallAppHint } from "@/components/InstallAppHint";
 import { Navbar, LeafDivider, SiteFooter } from "@/components/Navbar";
 
 export default function KalvettuHome() {
@@ -41,6 +42,7 @@ export default function KalvettuHome() {
                 Sign in
               </Link>
             </div>
+            <InstallAppHint />
           </div>
         </section>
 

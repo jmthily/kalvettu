@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import {
   Anek_Tamil,
   Cormorant_Garamond,
@@ -88,11 +88,27 @@ const fontVars = [
 export const metadata: Metadata = {
   title: "Kalvettu · Tamil Marabu",
   description: "A digital memory book for Sri Lankan Tamil heritage and memorials",
+  applicationName: "Kalvettu",
+  appleWebApp: {
+    capable: true,
+    title: "Kalvettu",
+    statusBarStyle: "default",
+  },
+  icons: {
+    apple: [{ url: "/pwa/icon-180.png", sizes: "180x180", type: "image/png" }],
+  },
   openGraph: {
     title: "Kalvettu · Tamil Marabu",
     description: "A digital memory book for Sri Lankan Tamil heritage and memorials",
     type: "website",
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#7f1d1d",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

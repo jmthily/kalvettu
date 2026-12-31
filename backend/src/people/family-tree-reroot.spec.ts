@@ -1,3 +1,4 @@
+import { repairFamilyTreeExportPeople } from './family-tree-export-repair';
 import {
   SOURCE_MEMORIAL_TEMP_ID,
   applyImportMappings,
@@ -295,6 +296,43 @@ describe('family tree reroot', () => {
     });
   });
 
+  it('keeps grandnieces under their parent when rerooting to the spouse', () => {
+    const remapped = rerootFamilyTree(source, people, 'wife');
+    expect(remapped.find((person) => person.tempId === 'niece')).toMatchObject({
+      relationshipGroup: 'child',
+      parentTempId: 'son-b',
+    });
+  });
+
+  it('keeps great-grandchildren linked when stored as other with parentTempId', () => {
+    const withGreatGrandchild = [
+      ...people,
+      {
+        tempId: 'ggc',
+        fullName: 'Kavi Arun',
+        relationshipLabel: 'Great-grandson',
+        relationshipGroup: 'other' as const,
+        parentTempId: 'grandson',
+        gender: 'male' as const,
+        isLiving: true,
+      },
+    ];
+    const repaired = repairFamilyTreeExportPeople(
+      withGreatGrandchild,
+      undefined,
+      source,
+    );
+    const remapped = rerootFamilyTree(source, repaired, 'wife');
+    expect(remapped.find((person) => person.tempId === 'grandson')).toMatchObject({
+      relationshipGroup: 'child',
+      parentTempId: 'son-a',
+    });
+    expect(remapped.find((person) => person.tempId === 'ggc')).toMatchObject({
+      relationshipGroup: 'child',
+      parentTempId: 'grandson',
+    });
+  });
+
   it('links grandchildren under a sibling when that sibling is the memorial person', () => {
     const remapped = rerootFamilyTree(source, people, 'son-b');
     expect(remapped.find((person) => person.tempId === 'son-a')).toMatchObject({
@@ -382,6 +420,22 @@ describe('family tree reroot', () => {
     expect(branch.map((person) => person.tempId).sort()).toEqual(
       ['niece', 'son-b'].sort(),
     );
+  });
+
+  it('normalizes nested imports so grandchildren keep parentTempId', () => {
+    const remapped = rerootFamilyTree(source, people, 'wife');
+    const imported = applyImportMappings(
+      remapped,
+      remapped.map((person) => ({ tempId: person.tempId, include: true })),
+    );
+    expect(imported.find((person) => person.tempId === 'son-a')).toMatchObject({
+      relationshipGroup: 'child',
+      parentTempId: null,
+    });
+    expect(imported.find((person) => person.tempId === 'grandson')).toMatchObject({
+      relationshipGroup: 'child',
+      parentTempId: 'son-a',
+    });
   });
 
   it('keeps parents, siblings, and siblings’ children when the full remapped tree is imported', () => {

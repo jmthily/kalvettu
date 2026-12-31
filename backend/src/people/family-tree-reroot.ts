@@ -128,6 +128,17 @@ export function buildFamilyGraph(
     }
   }
 
+  // Grandchildren, great-grandchildren, etc. are often stored with parentTempId
+  // while relationshipGroup is "other" — still wire the full descendant chain.
+  for (const person of people) {
+    if (person.parentTempId && nodes.has(person.parentTempId)) {
+      linkParentChild(nodes, person.parentTempId, person.tempId);
+    }
+    if (person.spouseTempId && nodes.has(person.spouseTempId)) {
+      linkSpouses(nodes, person.tempId, person.spouseTempId);
+    }
+  }
+
   for (const node of nodes.values()) {
     const parents = [...node.parentIds];
     for (const parentId of parents) {
@@ -393,16 +404,27 @@ export function rerootFamilyTree(
     } else if (partner?.siblingIds.has(node.id)) {
       group = 'sibling';
       parentSide = 'partner';
+    } else if (isDescendantOf(anchorTempId, node.id, nodes)) {
+      group = 'child';
     } else if (
-      isDescendantOf(anchorTempId, node.id, nodes) ||
-      nestedParentTempId
+      nestedParentTempId ||
+      [...node.parentIds].some(
+        (parentId) =>
+          parentId !== anchorTempId &&
+          parentId !== SOURCE_MEMORIAL_TEMP_ID &&
+          (isDescendantOf(anchorTempId, parentId, nodes) ||
+            nodes.get(anchorTempId)?.childIds.has(parentId)),
+      )
     ) {
       group = 'child';
     } else if (linkedSpouse) group = 'spouse';
 
     const resolvedParentTempId =
       group === 'child'
-        ? nestedParentTempId
+        ? nestedParentTempId ??
+          (node.parentIds.has(anchorTempId)
+            ? null
+            : descendantParentTempId(node, anchorTempId, nodes) ?? null)
         : group === 'spouse'
           ? descendantSpouseTempId(node, anchorTempId, nodes)
           : undefined;
@@ -456,7 +478,198 @@ export function rerootFamilyTree(
     remapped.push(entry);
   }
 
-  return remapped;
+  return strengthenRemappedDescendants(remapped, anchorTempId, nodes);
+}
+
+/** Ensure every descendant of the anchor is a linked `child`, through all generations. */
+function strengthenRemappedDescendants(
+  remapped: FamilyTreeExportPersonDto[],
+  anchorTempId: string,
+  nodes: Map<string, GraphNode>,
+): FamilyTreeExportPersonDto[] {
+  const anchor = nodes.get(anchorTempId);
+  if (!anchor) return remapped;
+
+  const remappedIds = new Set(remapped.map((person) => person.tempId));
+
+  const pickParentTempId = (
+    person: FamilyTreeExportPersonDto,
+    node: GraphNode,
+  ): string | null => {
+    const resolved = resolveImportParentTempId(
+      anchorTempId,
+      node,
+      anchor,
+      nodes,
+    );
+    if (resolved && remappedIds.has(resolved)) return resolved;
+
+    if (
+      person.parentTempId &&
+      person.parentTempId !== anchorTempId &&
+      remappedIds.has(person.parentTempId) &&
+      nodes.has(person.parentTempId)
+    ) {
+      return person.parentTempId;
+    }
+
+    for (const rootId of [anchorTempId, SOURCE_MEMORIAL_TEMP_ID]) {
+      const fromGraph = descendantParentTempId(node, rootId, nodes);
+      if (
+        fromGraph &&
+        fromGraph !== anchorTempId &&
+        remappedIds.has(fromGraph)
+      ) {
+        return fromGraph;
+      }
+    }
+
+    const parents = [...node.parentIds].filter(
+      (id) => id !== SOURCE_MEMORIAL_TEMP_ID && id !== anchorTempId,
+    );
+    return parents.find((id) => remappedIds.has(id)) ?? null;
+  };
+
+  return remapped.map((person) => {
+    const node = nodes.get(person.tempId);
+    if (!node) return person;
+
+    const group = person.relationshipGroup ?? 'other';
+    if (group === 'parent' || group === 'sibling') return person;
+    if (group === 'spouse') {
+      return { ...person, parentTempId: null };
+    }
+
+    const parentTempId = pickParentTempId(person, node);
+    const underAnchor =
+      anchor.childIds.has(person.tempId) ||
+      isDescendantOf(anchorTempId, person.tempId, nodes);
+
+    if (parentTempId) {
+      return {
+        ...person,
+        relationshipGroup: 'child',
+        parentTempId,
+      };
+    }
+
+    if (underAnchor) {
+      return {
+        ...person,
+        relationshipGroup: 'child',
+        parentTempId: null,
+      };
+    }
+
+    return person;
+  });
+}
+
+function resolveImportParentTempId(
+  anchorTempId: string,
+  node: GraphNode,
+  anchor: GraphNode,
+  nodes: Map<string, GraphNode>,
+): string | null {
+  if (node.parentIds.has(anchorTempId)) return null;
+  const parentId =
+    nestedChildParentTempId(node, anchor, nodes) ??
+    descendantParentTempId(node, anchorTempId, nodes);
+  return parentId ?? null;
+}
+
+/**
+ * Fill missing parentTempId from the family graph (e.g. rows stored as "other"
+ * but structurally nested under a child in the tree).
+ */
+export function fillMissingParentTempIdsFromGraph(
+  source: RerootSourceMemorial,
+  people: FamilyTreeExportPersonDto[],
+): FamilyTreeExportPersonDto[] {
+  const nodes = buildFamilyGraph(source, people);
+  return people.map((person) => {
+    const group = person.relationshipGroup ?? 'other';
+    if (
+      group === 'parent' ||
+      group === 'sibling' ||
+      group === 'spouse' ||
+      person.parentTempId
+    ) {
+      return person;
+    }
+    const node = nodes.get(person.tempId);
+    if (!node || node.parentIds.size === 0) return person;
+
+    const parentId = descendantParentTempId(
+      node,
+      SOURCE_MEMORIAL_TEMP_ID,
+      nodes,
+    );
+    if (!parentId || !nodes.has(parentId)) return person;
+
+    return {
+      ...person,
+      relationshipGroup: group === 'other' ? 'child' : group,
+      parentTempId: parentId,
+    };
+  });
+}
+
+/**
+ * Drop edges to missing people, keep parent chains, and classify nested rows as children
+ * so the tree layout and DynamoDB parentPersonId links stay consistent.
+ */
+export function normalizeFamilyTreeImportPeople(
+  people: FamilyTreeExportPersonDto[],
+  anchorTempId?: string | null,
+): FamilyTreeExportPersonDto[] {
+  const includedIds = new Set(people.map((person) => person.tempId));
+  const childrenByParent = new Map<string, string[]>();
+  for (const person of people) {
+    if (!person.parentTempId) continue;
+    const list = childrenByParent.get(person.parentTempId) ?? [];
+    list.push(person.tempId);
+    childrenByParent.set(person.parentTempId, list);
+  }
+
+  const resolveParent = (
+    parentTempId: string | null | undefined,
+  ): string | null => {
+    if (!parentTempId) return null;
+    if (anchorTempId && parentTempId === anchorTempId) return null;
+    if (parentTempId === SOURCE_MEMORIAL_TEMP_ID) return null;
+    return includedIds.has(parentTempId) ? parentTempId : null;
+  };
+
+  return people.map((person) => {
+    const group = person.relationshipGroup ?? 'other';
+    let parentTempId = resolveParent(person.parentTempId);
+
+    if (group === 'parent' || group === 'sibling') {
+      return { ...person, parentTempId: null };
+    }
+    if (group === 'spouse') {
+      const spouseTempId = person.spouseTempId && includedIds.has(person.spouseTempId)
+        ? person.spouseTempId
+        : null;
+      return { ...person, parentTempId: null, spouseTempId };
+    }
+
+    const hasChildrenInBatch =
+      (childrenByParent.get(person.tempId)?.length ?? 0) > 0;
+    const nested = Boolean(parentTempId);
+    const shouldBeChild = nested || hasChildrenInBatch || group === 'child';
+
+    return {
+      ...person,
+      relationshipGroup: shouldBeChild ? 'child' : group,
+      parentTempId,
+      spouseTempId:
+        person.spouseTempId && includedIds.has(person.spouseTempId)
+          ? person.spouseTempId
+          : null,
+    };
+  });
 }
 
 /**
@@ -521,13 +734,15 @@ export function applyImportMappings(
   people: FamilyTreeExportPersonDto[],
   mappings?: ImportPersonMapping[],
 ): FamilyTreeExportPersonDto[] {
-  if (!mappings?.length) return people.map((person) => ({ ...person }));
+  if (!mappings?.length) {
+    return normalizeFamilyTreeImportPeople(people.map((person) => ({ ...person })));
+  }
 
   const byId = new Map(mappings.map((mapping) => [mapping.tempId, mapping]));
   const included = people.filter((person) => byId.get(person.tempId)?.include !== false);
   const includedIds = new Set(included.map((person) => person.tempId));
 
-  return included.map((person) => {
+  const mapped = included.map((person) => {
     const mapping = byId.get(person.tempId);
     const group = mapping?.relationshipGroup ?? person.relationshipGroup ?? 'other';
     const label = mapping?.relationshipLabel?.trim() || person.relationshipLabel;
@@ -551,6 +766,9 @@ export function applyImportMappings(
     } else if (group === 'other') {
       next.parentSide = undefined;
       next.parentRole = undefined;
+      if (next.parentTempId && includedIds.has(next.parentTempId)) {
+        next.relationshipGroup = 'child';
+      }
     }
 
     if (next.parentTempId && !includedIds.has(next.parentTempId)) {
@@ -561,4 +779,5 @@ export function applyImportMappings(
     }
     return next;
   });
+  return normalizeFamilyTreeImportPeople(mapped);
 }

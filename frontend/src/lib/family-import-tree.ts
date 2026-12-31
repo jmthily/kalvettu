@@ -47,6 +47,47 @@ function childrenOf(
   );
 }
 
+function previewSpouseTempId(
+  people: FamilyImportPreviewPerson[],
+  tempId: string
+): string | null {
+  const person = people.find((row) => row.tempId === tempId);
+  if (person?.spouseTempId) return person.spouseTempId;
+  return people.find((row) => row.spouseTempId === tempId)?.tempId ?? null;
+}
+
+/** All descendants via parentTempId (includes great-grandchildren and "other" rows). */
+export function descendantTempIdsFromPreview(
+  people: FamilyImportPreviewPerson[],
+  rootTempId: string
+): string[] {
+  const childrenByParent = new Map<string, string[]>();
+  for (const person of people) {
+    if (!person.parentTempId) continue;
+    const list = childrenByParent.get(person.parentTempId) ?? [];
+    list.push(person.tempId);
+    childrenByParent.set(person.parentTempId, list);
+  }
+
+  const ids = new Set<string>();
+  const queue = [rootTempId];
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    if (ids.has(id)) continue;
+    ids.add(id);
+    const spouseId = previewSpouseTempId(people, id);
+    if (spouseId) ids.add(spouseId);
+    const parentKeys = new Set<string>([id]);
+    if (spouseId) parentKeys.add(spouseId);
+    for (const parentKey of parentKeys) {
+      for (const childId of childrenByParent.get(parentKey) ?? []) {
+        queue.push(childId);
+      }
+    }
+  }
+  return [...ids];
+}
+
 function memorialPartner(members: FamilyMember[]): FamilyMember | null {
   return (
     members.find(
@@ -62,12 +103,10 @@ function memorialChildren(
 ): FamilyMember[] {
   return members.filter((member) => {
     if (member.relationshipGroup === "spouse") return false;
-    if (member.relationshipGroup === "child" && !member.parentPersonId) {
-      return true;
+    if (!member.parentPersonId) {
+      return member.relationshipGroup === "child" || member.relationshipGroup === "other";
     }
-    return Boolean(
-      partnerId && member.parentPersonId && member.parentPersonId === partnerId
-    );
+    return Boolean(partnerId && member.parentPersonId === partnerId);
   });
 }
 
@@ -125,6 +164,30 @@ export function importGroupTempIds(
       .map((person) => person.tempId)
   );
   if (group === "all") return people.map((person) => person.tempId);
+  if (group === "descendants") {
+    const seeds = people
+      .filter((person) => {
+        const rel = person.relationshipGroup ?? "other";
+        if (person.parentTempId) return false;
+        if (rel === "parent" || rel === "sibling" || rel === "spouse") return false;
+        if (rel === "child") return true;
+        return rel === "other";
+      })
+      .map((person) => person.tempId);
+    const collected = new Set<string>();
+    for (const seed of seeds) {
+      for (const id of descendantTempIdsFromPreview(people, seed)) {
+        collected.add(id);
+      }
+    }
+    return people
+      .filter((person) => {
+        if (!collected.has(person.tempId)) return false;
+        if (!person.parentTempId) return true;
+        return !siblingIds.has(person.parentTempId);
+      })
+      .map((person) => person.tempId);
+  }
   return people
     .filter((person) => {
       const rel = person.relationshipGroup ?? "other";
@@ -135,12 +198,6 @@ export function importGroupTempIds(
       if (group === "siblings") return rel === "sibling";
       if (group === "siblingChildren") {
         return Boolean(person.parentTempId && siblingIds.has(person.parentTempId));
-      }
-      if (group === "descendants") {
-        return (
-          rel === "child" &&
-          !(person.parentTempId && siblingIds.has(person.parentTempId))
-        );
       }
       return (
         rel === "other" ||
@@ -170,8 +227,19 @@ export function toggleIncludedPerson(
   included: string[],
   tempId: string
 ): string[] {
-  const members = previewPeopleToMembers(people, "selection");
-  return toggleHierarchySelection(members, included, tempId);
+  const branch =
+    tempId === SOURCE_MEMORIAL_TEMP_ID
+      ? descendantBranchTreeIds(
+          previewPeopleToMembers(people, "selection"),
+          TREE_MEMORIAL_ID
+        ).map(treeIdToImportTempId)
+      : descendantTempIdsFromPreview(people, tempId);
+  if (included.includes(tempId)) {
+    const next = new Set(included);
+    for (const id of branch) next.delete(id);
+    return [...next];
+  }
+  return [...new Set([...included, ...branch])];
 }
 
 export function previewPeopleToMembers(

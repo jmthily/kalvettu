@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   TREE_MEMORIAL_ID,
   descendantBranchTreeIds,
+  descendantTempIdsFromPreview,
   toggleHierarchySelection,
   toggleIncludedPerson,
 } from "./family-import-tree";
@@ -110,6 +111,35 @@ describe("buildSelectionFamilyTreeExport", () => {
   });
 });
 
+describe("descendantTempIdsFromPreview", () => {
+  it("walks the full depth via parentTempId", () => {
+    const people = [
+      {
+        tempId: "child",
+        fullName: "Child",
+        relationshipLabel: "Son",
+        relationshipGroup: "child" as const,
+      },
+      {
+        tempId: "gc",
+        fullName: "Grandchild",
+        relationshipLabel: "Grandson",
+        relationshipGroup: "other" as const,
+        parentTempId: "child",
+      },
+      {
+        tempId: "ggc",
+        fullName: "Great-grandchild",
+        relationshipLabel: "Great-grandson",
+        relationshipGroup: "other" as const,
+        parentTempId: "gc",
+      },
+    ];
+    const branch = descendantTempIdsFromPreview(people, "child");
+    assert.deepEqual(new Set(branch), new Set(["child", "gc", "ggc"]));
+  });
+});
+
 describe("toggleIncludedPerson", () => {
   const people: FamilyImportPreviewPerson[] = [
     {
@@ -130,6 +160,34 @@ describe("toggleIncludedPerson", () => {
   it("uses temp ids for preview people", () => {
     const next = toggleIncludedPerson(people, [], "a");
     assert.deepEqual(new Set(next), new Set(["a", "b"]));
+  });
+
+  it("removes an entire branch when toggled off", () => {
+    const people = [
+      {
+        tempId: "a",
+        fullName: "A",
+        relationshipLabel: "Son",
+        relationshipGroup: "child" as const,
+      },
+      {
+        tempId: "b",
+        fullName: "B",
+        relationshipLabel: "Grandson",
+        relationshipGroup: "other" as const,
+        parentTempId: "a",
+      },
+      {
+        tempId: "c",
+        fullName: "C",
+        relationshipLabel: "Great-grandson",
+        relationshipGroup: "other" as const,
+        parentTempId: "b",
+      },
+    ];
+    const selected = ["a", "b", "c", "other-branch"];
+    const next = toggleIncludedPerson(people, selected, "a");
+    assert.deepEqual(next, ["other-branch"]);
   });
 });
 

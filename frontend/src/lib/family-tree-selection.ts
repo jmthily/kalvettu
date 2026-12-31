@@ -1,4 +1,8 @@
 import { toggleHierarchySelection } from "@/lib/family-import-tree";
+import {
+  expandSelectionWithAncestors,
+  repairFamilyTreeExportPeople,
+} from "@/lib/family-tree-export-repair";
 import type {
   FamilyMember,
   FamilyTreeExport,
@@ -55,6 +59,7 @@ export function buildSelectionFamilyTreeExport(
   members: FamilyMember[],
   selectedIds: string[]
 ): FamilyTreeExport {
+  const expandedIds = expandSelectionWithAncestors(members, selectedIds);
   return {
     version: 1,
     exportedAt: new Date().toISOString(),
@@ -64,7 +69,9 @@ export function buildSelectionFamilyTreeExport(
       gender: memorial.gender ?? undefined,
       siblingOrder: memorial.siblingOrder ?? undefined,
     },
-    people: membersToExportPeople(members, selectedIds),
+    people: repairFamilyTreeExportPeople(
+      membersToExportPeople(members, expandedIds)
+    ),
   };
 }
 

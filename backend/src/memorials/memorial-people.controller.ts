@@ -29,9 +29,14 @@ import { bestFamilyNameMatch } from '../people/family-name-match';
 import {
   applyImportMappings,
   filterToDescendantBranch,
+  normalizeFamilyTreeImportPeople,
   rerootFamilyTree,
   suggestRerootAnchor,
 } from '../people/family-tree-reroot';
+import {
+  linkedSourceMemorialId,
+  repairFamilyTreeExportPeople,
+} from '../people/family-tree-export-repair';
 import { ProfileOwnerGuard } from '../common/guards/profile-owner.guard';
 import { FamilyTreeAccessGuard } from '../common/guards/family-tree-access.guard';
 import { RequirePermission } from '../common/require-permission.decorator';
@@ -45,6 +50,7 @@ import {
   UpdatePersonDto,
 } from '../people/dto/person.dto';
 import {
+  FamilyTreeExportPersonDto,
   ImportFamilyTreeDto,
   ImportFamilyTreeFromMemorialDto,
 } from '../people/dto/family-tree-transfer.dto';
@@ -82,6 +88,47 @@ export class MemorialPeopleController {
       return true;
     }
     return (source.privacyLevel ?? 'public') === 'public';
+  }
+
+  private graphRootFor(
+    memorial: ProfileRecord,
+  ): {
+    memorialId: string;
+    slug: string;
+    fullName: string;
+    tamilName?: string | null;
+    knownAs?: string | null;
+    gender?: 'male' | 'female' | 'other' | null;
+  } {
+    return {
+      memorialId: memorial.profileId,
+      slug: memorial.slug,
+      fullName: memorial.fullName,
+      tamilName: memorial.tamilName,
+      knownAs: memorial.knownAs,
+      gender: memorial.gender,
+    };
+  }
+
+  private async referencePeopleExport(
+    user: AuthUserPayload,
+    sourceMemorialId?: string | null,
+  ): Promise<FamilyTreeExportPersonDto[] | undefined> {
+    const id = sourceMemorialId?.trim();
+    if (!id) return undefined;
+    const source = await this.profiles.findById(id);
+    if (!source || source.profileType !== 'memorial') return undefined;
+    if (!(await this.canReadSourceMemorial(user, source))) return undefined;
+    const sourcePeople = await this.people.list(source.profileId);
+    const tree = this.people.buildFamilyTreeExport(source, sourcePeople);
+    return repairFamilyTreeExportPeople(tree.people, undefined, {
+      memorialId: source.profileId,
+      slug: source.slug,
+      fullName: source.fullName,
+      tamilName: source.tamilName,
+      knownAs: source.knownAs,
+      gender: source.gender,
+    });
   }
 
   private async resolveLinkedMemorial(dto: {
@@ -261,12 +308,39 @@ export class MemorialPeopleController {
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @Post('repair-tree-links')
+  async repairTreeLinks(@Param('memorialId') memorialId: string) {
+    const memorial = await this.profiles.findById(memorialId);
+    if (!memorial) throw new NotFoundException('Memorial not found');
+    await this.people.syncDescendantParentLinksFromGraph(
+      memorialId,
+      this.graphRootFor(memorial),
+    );
+    const people = await this.people.list(memorialId);
+    return {
+      repaired: true,
+      people: await Promise.all(people.map((p) => this.toFamilyMemberWithPhoto(p))),
+    };
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
   @Get('export')
   async exportTree(@Param('memorialId') memorialId: string) {
     const memorial = await this.profiles.findById(memorialId);
     if (!memorial) throw new NotFoundException('Memorial not found');
     const people = await this.people.list(memorialId);
-    return this.people.buildFamilyTreeExport(memorial, people);
+    const tree = this.people.buildFamilyTreeExport(memorial, people);
+    return {
+      ...tree,
+      people: repairFamilyTreeExportPeople(tree.people, undefined, {
+        memorialId: memorial.profileId,
+        slug: memorial.slug,
+        fullName: memorial.fullName,
+        tamilName: memorial.tamilName,
+        knownAs: memorial.knownAs,
+        gender: memorial.gender,
+      }),
+    };
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
@@ -286,10 +360,19 @@ export class MemorialPeopleController {
     } else {
       await this.assertTreeRoom(memorialId, incoming);
     }
+    const referencePeople = await this.referencePeopleExport(
+      user,
+      linkedSourceMemorialId(dto.tree.people) ?? undefined,
+    );
+    const repairedPeople = repairFamilyTreeExportPeople(
+      dto.tree.people,
+      referencePeople,
+    );
     const result = await this.people.importFamilyTree(
       memorialId,
-      dto.tree,
+      { ...dto.tree, people: repairedPeople },
       mode,
+      { graphRoot: this.graphRootFor(memorial) },
     );
 
     const sourceName = dto.tree?.sourceMemorial?.fullName ?? 'another memorial';
@@ -339,6 +422,9 @@ export class MemorialPeopleController {
         'Choose who this memorial person is on the other family tree.',
       );
     }
+    const targetMemorial = await this.profiles.findById(memorialId);
+    if (!targetMemorial) throw new NotFoundException('Memorial not found');
+
     const preview = await this.buildImportFromMemorialPreview(
       user,
       memorialId,
@@ -351,7 +437,26 @@ export class MemorialPeopleController {
         'Choose who this memorial person is on the other family tree.',
       );
     }
-    const mappedPeople = applyImportMappings(preview.people, dto.mappings);
+    let mappedPeople = applyImportMappings(preview.people, dto.mappings);
+    const referencePeople = await this.referencePeopleExport(
+      user,
+      sourceMemorialId,
+    );
+    const rerootSource = {
+      memorialId: preview.source.memorialId,
+      slug: preview.source.slug,
+      fullName: preview.source.fullName,
+      tamilName: preview.source.tamilName,
+    };
+    mappedPeople = repairFamilyTreeExportPeople(
+      mappedPeople,
+      referencePeople,
+      rerootSource,
+    );
+    mappedPeople = normalizeFamilyTreeImportPeople(
+      mappedPeople,
+      dto.anchorTempId,
+    );
     if (mappedPeople.length === 0) {
       throw new BadRequestException(
         'Choose at least one family member to import.',
@@ -376,6 +481,7 @@ export class MemorialPeopleController {
         people: mappedPeople,
       },
       mode,
+      { skipRepair: true, graphRoot: this.graphRootFor(targetMemorial) },
     );
     await this.history.record({
       memorialId,
@@ -422,9 +528,14 @@ export class MemorialPeopleController {
       knownAs: source.knownAs,
       gender: source.gender,
     };
+    const sourcePeopleForGraph = repairFamilyTreeExportPeople(
+      exportTree.people,
+      undefined,
+      rerootSource,
+    );
     const suggestedAnchor = suggestRerootAnchor(
       rerootSource,
-      exportTree.people,
+      sourcePeopleForGraph,
       target,
     );
     const resolvedAnchor = anchorTempId?.trim() || null;
@@ -442,7 +553,7 @@ export class MemorialPeopleController {
           | 'other'
           | undefined,
       },
-      ...exportTree.people.map((person) => ({
+      ...sourcePeopleForGraph.map((person) => ({
         tempId: person.tempId,
         fullName: person.fullName,
         relationshipLabel: person.relationshipLabel,
@@ -451,7 +562,7 @@ export class MemorialPeopleController {
     ];
     const sourceById = new Map(sourceChoices.map((person) => [person.tempId, person]));
 
-    let people = exportTree.people.map((person) => ({
+    let people = sourcePeopleForGraph.map((person) => ({
       ...person,
       sourceRelationshipLabel: person.relationshipLabel,
       sourceRelationshipGroup: person.relationshipGroup,
@@ -461,7 +572,7 @@ export class MemorialPeopleController {
       try {
         people = rerootFamilyTree(
           rerootSource,
-          exportTree.people,
+          sourcePeopleForGraph,
           resolvedAnchor,
         ).map((person) => {
           const original = sourceById.get(person.tempId);
@@ -483,7 +594,7 @@ export class MemorialPeopleController {
           people = filterToDescendantBranch(
             people,
             rerootSource,
-            exportTree.people,
+            sourcePeopleForGraph,
             resolvedBranch,
             resolvedAnchor,
           );

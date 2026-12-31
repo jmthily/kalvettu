@@ -11,6 +11,12 @@ import type {
   FamilyTreeExportDto,
   FamilyTreeExportPersonDto,
 } from './dto/family-tree-transfer.dto';
+import {
+  fillMissingParentTempIdsFromGraph,
+  normalizeFamilyTreeImportPeople,
+  type RerootSourceMemorial,
+} from './family-tree-reroot';
+import { repairFamilyTreeExportPeople } from './family-tree-export-repair';
 
 const GROUP_RANK: Record<RelationshipGroup, number> = {
   parent: 0,
@@ -266,6 +272,7 @@ export class PeopleService {
     profileId: string,
     tree: FamilyTreeExportDto,
     mode: 'merge' | 'replace' = 'merge',
+    options?: { skipRepair?: boolean; graphRoot?: RerootSourceMemorial },
   ): Promise<{ imported: number; mode: 'merge' | 'replace' }> {
     if (!tree || tree.version !== 1) {
       throw new BadRequestException('Unsupported family tree export version');
@@ -281,10 +288,29 @@ export class PeopleService {
       }
     }
 
+    let people: FamilyTreeExportPersonDto[];
+    if (options?.skipRepair) {
+      people = tree.people;
+    } else {
+      const source = tree.sourceMemorial?.fullName?.trim()
+        ? {
+            memorialId: tree.sourceMemorial.memorialId,
+            slug: '',
+            fullName: tree.sourceMemorial.fullName,
+            gender: tree.sourceMemorial.gender ?? null,
+          }
+        : undefined;
+      const repaired = repairFamilyTreeExportPeople(
+        tree.people,
+        undefined,
+        source,
+      );
+      people = normalizeFamilyTreeImportPeople(repaired);
+    }
     const idMap = new Map<string, string>();
 
     // Pass 1: create people without graph edges.
-    for (const entry of tree.people) {
+    for (const entry of people) {
       if (!entry.tempId?.trim() || !entry.fullName?.trim() || !entry.relationshipLabel?.trim()) {
         throw new BadRequestException(
           'Each exported person needs tempId, fullName, and relationshipLabel',
@@ -313,8 +339,20 @@ export class PeopleService {
       idMap.set(entry.tempId, created.personId);
     }
 
-    // Pass 2: remap parent/spouse links.
-    for (const entry of tree.people) {
+    // Pass 2: remap parent/spouse links (parents before children when possible).
+    const byTempId = new Map(people.map((entry) => [entry.tempId, entry]));
+    const linkOrder = [...people].sort((a, b) => {
+      const depth = (tempId: string, seen = new Set<string>()): number => {
+        if (seen.has(tempId)) return 0;
+        seen.add(tempId);
+        const row = byTempId.get(tempId);
+        if (!row?.parentTempId || !byTempId.has(row.parentTempId)) return 0;
+        return 1 + depth(row.parentTempId, seen);
+      };
+      return depth(a.tempId) - depth(b.tempId);
+    });
+
+    for (const entry of linkOrder) {
       const newIdForPerson = idMap.get(entry.tempId);
       if (!newIdForPerson) continue;
 
@@ -327,12 +365,84 @@ export class PeopleService {
 
       if (!parentPersonId && !spousePersonId) continue;
 
+      const group = entry.relationshipGroup ?? 'other';
+      const relationshipGroup =
+        parentPersonId &&
+        group !== 'parent' &&
+        group !== 'sibling' &&
+        group !== 'spouse'
+          ? ('child' as const)
+          : group;
+
       await this.update(profileId, newIdForPerson, {
         parentPersonId,
         spousePersonId,
+        relationshipGroup,
       });
     }
 
-    return { imported: tree.people.length, mode };
+    if (options?.graphRoot?.fullName?.trim()) {
+      await this.syncDescendantParentLinksFromGraph(
+        profileId,
+        options.graphRoot,
+      );
+    }
+
+    return { imported: people.length, mode };
+  }
+
+  /** Re-link orphans on the target memorial using the same graph rules as export repair. */
+  async syncDescendantParentLinksFromGraph(
+    profileId: string,
+    graphRoot: RerootSourceMemorial,
+  ): Promise<void> {
+    const rows = await this.list(profileId);
+    if (rows.length === 0) return;
+
+    const exportPeople: FamilyTreeExportPersonDto[] = rows.map((p) => ({
+      tempId: p.personId,
+      fullName: p.fullName,
+      relationshipLabel: p.relationshipLabel,
+      relationshipGroup: p.relationshipGroup,
+      parentSide: p.parentSide,
+      parentRole: p.parentRole,
+      parentTempId: p.parentPersonId ?? null,
+      spouseTempId: p.spousePersonId ?? null,
+      gender: p.gender,
+      sortOrder: p.sortOrder,
+      dateOfBirth: p.dateOfBirth ?? null,
+      isLiving: p.isLiving,
+    }));
+
+    const filled = fillMissingParentTempIdsFromGraph(graphRoot, exportPeople);
+    const normalized = normalizeFamilyTreeImportPeople(filled);
+
+    for (const entry of normalized) {
+      const existing = rows.find((row) => row.personId === entry.tempId);
+      if (!existing) continue;
+
+      const parentPersonId = entry.parentTempId ?? undefined;
+      const hadParent = existing.parentPersonId ?? undefined;
+      const parentChanged = parentPersonId !== hadParent;
+      const promoteChild =
+        Boolean(parentPersonId) &&
+        (existing.relationshipGroup === 'other' || existing.relationshipGroup == null);
+
+      if (!parentChanged && !promoteChild) continue;
+
+      const group = entry.relationshipGroup ?? existing.relationshipGroup;
+      const relationshipGroup =
+        parentPersonId &&
+        group !== 'parent' &&
+        group !== 'sibling' &&
+        group !== 'spouse'
+          ? ('child' as const)
+          : group;
+
+      await this.update(profileId, entry.tempId, {
+        parentPersonId,
+        relationshipGroup,
+      });
+    }
   }
 }

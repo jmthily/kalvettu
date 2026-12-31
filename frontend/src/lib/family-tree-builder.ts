@@ -224,6 +224,7 @@ function buildSubtree(
       (m) =>
         m.parentPersonId === person.personId &&
         m.relationshipGroup !== "spouse" &&
+        m.relationshipGroup !== "parent" &&
         m.personId !== person.personId
     )
   );
@@ -347,10 +348,21 @@ export function buildFamilyTreeLayout(
   const deceasedParents = buildParentPair(members, "deceased");
   const partnerParents = buildParentPair(members, "partner");
 
+  const memberIds = new Set(members.map((m) => m.personId));
   const mainChildren = sortByOrder(
-    members.filter(
-      (m) => m.relationshipGroup === "child" && !m.parentPersonId
-    )
+    members.filter((m) => {
+      if (m.relationshipGroup === "spouse" || m.relationshipGroup === "parent") {
+        return false;
+      }
+      if (
+        m.parentPersonId &&
+        memberIds.has(m.parentPersonId)
+      ) {
+        return false;
+      }
+      const group = m.relationshipGroup ?? "other";
+      return group === "child" || group === "other";
+    })
   );
 
   const children = mainChildren.map((c) =>
@@ -384,7 +396,9 @@ export function buildFamilyTreeLayout(
     members
       .filter((m) => {
         const g = m.relationshipGroup ?? "other";
-        return g === "other";
+        if (g !== "other") return false;
+        if (m.parentPersonId && memberIds.has(m.parentPersonId)) return false;
+        return true;
       })
       .map(toTreePerson)
   );
