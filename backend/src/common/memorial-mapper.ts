@@ -73,6 +73,7 @@ export interface FamilyMemberDto {
   fullName: string;
   relationship: string;
   relationshipGroup?: 'parent' | 'spouse' | 'sibling' | 'child' | 'other';
+  treeTier?: string | null;
   parentSide?: 'deceased' | 'partner';
   parentRole?: 'father' | 'mother';
   parentPersonId?: string;
@@ -254,6 +255,7 @@ export function toFamilyMember(p: PersonRecord): FamilyMemberDto {
     fullName: p.fullName,
     relationship: p.relationshipLabel,
     relationshipGroup: p.relationshipGroup ?? 'other',
+    treeTier: p.treeTier ?? null,
     parentSide: p.parentSide,
     parentRole: p.parentRole,
     parentPersonId: p.parentPersonId,

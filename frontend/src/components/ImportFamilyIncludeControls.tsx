@@ -8,11 +8,14 @@ import type { FamilyImportPreviewPerson } from "@/lib/types";
 
 const GROUPS: Array<{ id: ImportIncludeGroup; label: string }> = [
   { id: "parents", label: "Parents" },
-  { id: "partner", label: "Partner" },
+  { id: "partner", label: "Memorial row (partner)" },
   { id: "siblings", label: "Siblings" },
-  { id: "siblingChildren", label: "Siblings’ children" },
-  { id: "descendants", label: "Children & descendants" },
-  { id: "others", label: "Other relatives" },
+  { id: "memorial_children", label: "Memorial’s children" },
+  { id: "sibling_children", label: "Siblings’ children" },
+  { id: "memorial_grandchildren", label: "Memorial’s grandchildren" },
+  { id: "sibling_grandchildren", label: "Siblings’ grandchildren" },
+  { id: "memorial_great_grandchildren", label: "Memorial’s great‑grandchildren" },
+  { id: "sibling_great_grandchildren", label: "Siblings’ great‑grandchildren" },
   { id: "all", label: "Whole tree" },
 ];
 
@@ -34,7 +37,7 @@ export function ImportFamilyIncludeControls({
       if (include) next.add(id);
       else next.delete(id);
     }
-    if (include && group === "siblingChildren") {
+    if (include && group === "sibling_children") {
       for (const id of importGroupTempIds(people, "siblings")) next.add(id);
     }
     onChange([...next]);
@@ -43,8 +46,9 @@ export function ImportFamilyIncludeControls({
   return (
     <div className="space-y-2">
       <p className="text-sm text-stone-700">
-        Include other family members so the same links come across. Click a
-        person on the tree to add or remove them.
+        Same levels as the live family tree. Import fills partner and parents so
+        you can skip manual setup. Click people on the tree or use the toggles
+        below.
       </p>
       <div className="flex flex-wrap gap-2">
         {GROUPS.map((group) => {

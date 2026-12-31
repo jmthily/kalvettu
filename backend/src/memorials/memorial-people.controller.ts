@@ -29,11 +29,11 @@ import { bestFamilyNameMatch } from '../people/family-name-match';
 import {
   applyImportMappings,
   filterToDescendantBranch,
-  normalizeFamilyTreeImportPeople,
   rerootFamilyTree,
   suggestRerootAnchor,
 } from '../people/family-tree-reroot';
 import {
+  finalizeMemorialImportPeople,
   linkedSourceMemorialId,
   repairFamilyTreeExportPeople,
 } from '../people/family-tree-export-repair';
@@ -448,15 +448,11 @@ export class MemorialPeopleController {
       fullName: preview.source.fullName,
       tamilName: preview.source.tamilName,
     };
-    mappedPeople = repairFamilyTreeExportPeople(
-      mappedPeople,
-      referencePeople,
-      rerootSource,
-    );
-    mappedPeople = normalizeFamilyTreeImportPeople(
-      mappedPeople,
-      dto.anchorTempId,
-    );
+    mappedPeople = finalizeMemorialImportPeople(mappedPeople, {
+      anchorTempId: dto.anchorTempId,
+      source: rerootSource,
+      reference: referencePeople,
+    });
     if (mappedPeople.length === 0) {
       throw new BadRequestException(
         'Choose at least one family member to import.',
@@ -604,6 +600,23 @@ export class MemorialPeopleController {
           );
         }
       }
+      const referencePeople = await this.referencePeopleExport(
+        user,
+        sourceMemorialId,
+      );
+      people = finalizeMemorialImportPeople(people, {
+        anchorTempId: resolvedAnchor,
+        source: rerootSource,
+        reference: referencePeople,
+      }).map((person) => {
+        const original = sourceById.get(person.tempId);
+        return {
+          ...person,
+          sourceRelationshipLabel:
+            original?.relationshipLabel ?? person.relationshipLabel,
+          sourceRelationshipGroup: original?.relationshipGroup,
+        };
+      });
     }
     return {
       source: {

@@ -5,6 +5,7 @@ import {
   SOURCE_MEMORIAL_TEMP_ID,
   type RerootSourceMemorial,
 } from './family-tree-reroot';
+import { assignTreeTiers } from './family-tree-tiers';
 
 export function normalizeFamilyName(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -139,6 +140,25 @@ export function repairFamilyTreeExportPeople(
   }
 
   return normalizeFamilyTreeImportPeople(repaired, null);
+}
+
+/** Same repair + anchor normalize used for import-from preview and POST import. */
+export function finalizeMemorialImportPeople(
+  people: FamilyTreeExportPersonDto[],
+  options: {
+    anchorTempId?: string | null;
+    source?: RerootSourceMemorial;
+    reference?: FamilyTreeExportPersonDto[];
+  },
+): FamilyTreeExportPersonDto[] {
+  const repaired = repairFamilyTreeExportPeople(
+    people,
+    options.reference,
+    options.source,
+  );
+  return assignTreeTiers(
+    normalizeFamilyTreeImportPeople(repaired, options.anchorTempId ?? null),
+  );
 }
 
 export function linkedSourceMemorialId(

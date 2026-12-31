@@ -119,6 +119,8 @@ export interface FamilyMember {
   fullName: string;
   relationship: string;
   relationshipGroup?: "parent" | "spouse" | "sibling" | "child" | "other";
+  /** Standard tree row (see family-tree-tiers.ts). */
+  treeTier?: string | null;
   parentSide?: "deceased" | "partner" | null;
   parentRole?: "father" | "mother" | null;
   parentPersonId?: string | null;

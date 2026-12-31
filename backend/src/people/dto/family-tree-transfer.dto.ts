@@ -48,6 +48,9 @@ export class FamilyTreeExportPersonDto {
   @IsOptional() @IsString() phone?: string | null;
   @IsOptional() @IsString() linkedMemorialId?: string | null;
   @IsOptional() @IsString() linkedMemorialSlug?: string | null;
+
+  /** Row on the standard Kalvettu tree (parents → couple → siblings → descendants). */
+  @IsOptional() @IsString() treeTier?: string;
 }
 
 export class FamilyTreeExportSourceDto {

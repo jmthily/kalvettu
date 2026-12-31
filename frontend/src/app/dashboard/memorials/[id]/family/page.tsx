@@ -31,6 +31,7 @@ import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { getPlan, memorialHasFeature } from "@/lib/plans";
 import type { FamilyMember, FamilyTreeExport, Memorial } from "@/lib/types";
 
+import { familyTreeHasFoundation } from "@/lib/family-tree-tiers";
 import { emptyForm, type PersonFormData } from "@/components/dashboard/family/person-form";
 import { FamilyTransferPanel } from "@/components/dashboard/family/FamilyTransferPanel";
 import { FamilyTreePanel } from "@/components/dashboard/family/FamilyTreePanel";
@@ -139,8 +140,13 @@ export default function MemorialFamilyPage() {
     : false;
 
   useEffect(() => {
-    if (memorial && people.length === 0 && !showForm) {
+    if (!memorial || showForm) return;
+    if (people.length === 0) {
       setShowWizard(true);
+      return;
+    }
+    if (familyTreeHasFoundation(people)) {
+      setShowWizard(false);
     }
   }, [memorial, people.length, showForm]);
 
@@ -535,6 +541,7 @@ export default function MemorialFamilyPage() {
         handleImportFile={(e) => void handleImportFile(e)}
         handleImportedFromMemorial={async (message) => {
           setTransferMessage(message);
+          setShowWizard(false);
           await load();
         }}
         transferMessage={transferMessage}

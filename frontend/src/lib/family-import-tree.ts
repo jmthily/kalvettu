@@ -1,3 +1,8 @@
+import {
+  importTempIdsForTierGroup,
+  inferTreeTier,
+  type ImportTierGroup,
+} from "@/lib/family-tree-tiers";
 import type {
   FamilyImportPreviewPerson,
   FamilyMember,
@@ -145,66 +150,25 @@ export function descendantBranchTreeIds(
   return [...ids];
 }
 
-export type ImportIncludeGroup =
-  | "parents"
-  | "partner"
-  | "siblings"
-  | "siblingChildren"
-  | "descendants"
-  | "others"
-  | "all";
+export type ImportIncludeGroup = ImportTierGroup | "others" | "descendants";
 
 export function importGroupTempIds(
   people: FamilyImportPreviewPerson[],
   group: ImportIncludeGroup
 ): string[] {
-  const siblingIds = new Set(
-    people
-      .filter((person) => person.relationshipGroup === "sibling")
-      .map((person) => person.tempId)
-  );
-  if (group === "all") return people.map((person) => person.tempId);
   if (group === "descendants") {
-    const seeds = people
-      .filter((person) => {
-        const rel = person.relationshipGroup ?? "other";
-        if (person.parentTempId) return false;
-        if (rel === "parent" || rel === "sibling" || rel === "spouse") return false;
-        if (rel === "child") return true;
-        return rel === "other";
-      })
-      .map((person) => person.tempId);
-    const collected = new Set<string>();
-    for (const seed of seeds) {
-      for (const id of descendantTempIdsFromPreview(people, seed)) {
-        collected.add(id);
-      }
-    }
+    return [
+      ...importTempIdsForTierGroup(people, "memorial_children"),
+      ...importTempIdsForTierGroup(people, "memorial_grandchildren"),
+      ...importTempIdsForTierGroup(people, "memorial_great_grandchildren"),
+    ];
+  }
+  if (group === "others") {
     return people
-      .filter((person) => {
-        if (!collected.has(person.tempId)) return false;
-        if (!person.parentTempId) return true;
-        return !siblingIds.has(person.parentTempId);
-      })
+      .filter((person) => inferTreeTier(person, people) === "other")
       .map((person) => person.tempId);
   }
-  return people
-    .filter((person) => {
-      const rel = person.relationshipGroup ?? "other";
-      if (group === "parents") return rel === "parent";
-      if (group === "partner") {
-        return rel === "spouse" && !person.spouseTempId;
-      }
-      if (group === "siblings") return rel === "sibling";
-      if (group === "siblingChildren") {
-        return Boolean(person.parentTempId && siblingIds.has(person.parentTempId));
-      }
-      return (
-        rel === "other" ||
-        (rel === "spouse" && Boolean(person.spouseTempId))
-      );
-    })
-    .map((person) => person.tempId);
+  return importTempIdsForTierGroup(people, group);
 }
 
 /** Select person + descendants; click again removes that branch (import / preview trees). */

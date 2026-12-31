@@ -235,6 +235,7 @@ export class PeopleService {
       fullName: p.fullName,
       relationshipLabel: p.relationshipLabel,
       relationshipGroup: p.relationshipGroup,
+      treeTier: p.treeTier ?? null,
       parentSide: p.parentSide,
       parentRole: p.parentRole,
       parentTempId: p.parentPersonId ?? null,
@@ -324,6 +325,7 @@ export class PeopleService {
         fullName: entry.fullName.trim(),
         relationshipLabel: entry.relationshipLabel.trim(),
         relationshipGroup: entry.relationshipGroup,
+        treeTier: entry.treeTier ?? undefined,
         parentSide: entry.parentSide,
         parentRole: entry.parentRole,
         gender: entry.gender,
@@ -378,6 +380,7 @@ export class PeopleService {
         parentPersonId,
         spousePersonId,
         relationshipGroup,
+        treeTier: entry.treeTier ?? undefined,
       });
     }
 

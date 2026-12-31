@@ -144,6 +144,7 @@ export interface PersonRecord {
   relationshipLabel: string;
   relationshipType?: string;
   relationshipGroup?: 'parent' | 'spouse' | 'sibling' | 'child' | 'other';
+  treeTier?: string;
   parentSide?: 'deceased' | 'partner';
   parentRole?: 'father' | 'mother';
   parentPersonId?: string;
