@@ -355,7 +355,9 @@ function MemorialContent({
 
       {!exportMode && <RememberedWithLoveStats care={care} />}
 
-      <main className={`mx-auto w-full min-w-0 max-w-4xl flex-1 overflow-x-hidden ${exportMode ? "px-0 py-0" : "px-3 py-6 sm:px-4 sm:py-12"}`}>
+      <main
+        className={`w-full min-w-0 max-w-[100vw] flex-1 overflow-x-hidden ${exportMode ? "px-0 py-0" : "px-4 py-6 sm:px-6 sm:py-12 lg:px-8 xl:px-10"}`}
+      >
         {view === "classic" ? (
           <ClassicMemorial
             memorial={memorial}
@@ -853,7 +855,7 @@ function RememberedWithLoveStats({ care }: { care: CareGesture[] }) {
       className="no-print border-b border-stone-200 bg-cream-100/80 px-3 py-6 sm:px-4 sm:py-8"
       aria-label="Remembrance statistics"
     >
-      <div className="mx-auto max-w-4xl text-center">
+      <div className="w-full text-center">
         <p className="font-serif text-lg text-maroon-800 sm:text-2xl">
           Remembered with love
         </p>

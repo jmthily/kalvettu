@@ -37,7 +37,7 @@ export function MediaGallery({
   return (
     <>
       <div
-        className={`grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 ${
+        className={`grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 ${
           protect ? "media-protected" : ""
         }`}
         onContextMenu={protect ? preventSave : undefined}

@@ -408,9 +408,7 @@ export function BookMemorial({
 
   return (
     <TributeViewScaleContext.Provider value={tributeFontScale}>
-    <section
-      className="mx-auto w-full max-w-4xl"
-    >
+    <section className="w-full min-w-0">
       <div className={`no-print mb-3 flex flex-col gap-3 text-sm text-stone-600 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between${exportMode ? " hidden" : ""}`}>
         <span className="min-w-0">
           Page {page + 1} of {pages.length}
