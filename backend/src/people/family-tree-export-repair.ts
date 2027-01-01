@@ -98,7 +98,7 @@ export function repairFamilyTreeExportPeople(
 
   const byId = new Map(working.map((person) => [person.tempId, person]));
 
-  let repaired = working.map((person) => {
+  let repaired: FamilyTreeExportPersonDto[] = working.map((person) => {
     const group = inferRelationshipGroupFromLabel(
       person.relationshipLabel,
       person.relationshipGroup,

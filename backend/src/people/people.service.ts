@@ -93,6 +93,7 @@ export class PeopleService {
       linkedMemorialId: dto.isLiving === false ? dto.linkedMemorialId ?? undefined : undefined,
       linkedMemorialSlug:
         dto.isLiving === false ? dto.linkedMemorialSlug ?? undefined : undefined,
+      treeTier: dto.treeTier,
       inviteStatus: 'not_invited',
       canContribute: false,
       createdAt: isoNow(),
@@ -235,7 +236,7 @@ export class PeopleService {
       fullName: p.fullName,
       relationshipLabel: p.relationshipLabel,
       relationshipGroup: p.relationshipGroup,
-      treeTier: p.treeTier ?? null,
+      treeTier: p.treeTier,
       parentSide: p.parentSide,
       parentRole: p.parentRole,
       parentTempId: p.parentPersonId ?? null,

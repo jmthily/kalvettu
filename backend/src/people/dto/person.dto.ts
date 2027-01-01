@@ -42,6 +42,7 @@ export class CreatePersonDto {
   @IsOptional() @IsString() photoUrl?: string;
   @IsOptional() @IsString() linkedMemorialId?: string;
   @IsOptional() @IsString() linkedMemorialSlug?: string;
+  @IsOptional() @IsString() treeTier?: string;
 }
 
 export class UpdatePersonDto {
@@ -71,6 +72,7 @@ export class UpdatePersonDto {
   @IsOptional() @IsString() photoUrl?: string;
   @IsOptional() @IsString() linkedMemorialId?: string | null;
   @IsOptional() @IsString() linkedMemorialSlug?: string | null;
+  @IsOptional() @IsString() treeTier?: string;
 }
 
 export class ReorderPeopleDto {
