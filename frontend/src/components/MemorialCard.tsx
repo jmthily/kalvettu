@@ -138,7 +138,7 @@ export function MemorialCard({
             href={`/dashboard/memorials/${memorial.memorialId}/visits`}
             className={linkClass}
           >
-            Home visits & thanks
+            Visits & memories
           </Link>
         )}
         {can("media") && canFeature("photoGallery") && (

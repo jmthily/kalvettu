@@ -27,6 +27,7 @@ import {
 } from '../common/content-media.util';
 import { newId } from '../common/utils';
 import { CreateMemorialDto, UpdateMemorialDto } from './dto/memorial.dto';
+import { TransferMemorialOwnerDto } from './dto/transfer-memorial-owner.dto';
 import {
   ProfilePhotoConfirmDto,
   ProfilePhotoPresignDto,
@@ -187,7 +188,14 @@ export class MemorialsController {
       biography: storeBiographyHtml(dto.biography),
       lifeHistory: storeBiographyHtml(dto.lifeHistory),
     });
-    const profile = await this.profiles.create(ADMIN_USER_SUB, createDto);
+    let profile = await this.profiles.create(ADMIN_USER_SUB, createDto);
+  if (dto.primaryAdminEmail?.trim()) {
+      const primary = dto.primaryAdminEmail.trim().toLowerCase();
+      profile = await this.profiles.update(profile.profileId, {
+        primaryAdminEmail: primary,
+      });
+      await this.auth.ensureMemorialPrimaryAdmin(primary, profile.profileId);
+    }
     await this.contributors.ensureOwner(profile.profileId, user);
     await this.history.record({
       memorialId: profile.profileId,
@@ -232,6 +240,31 @@ export class MemorialsController {
       summary: `Updated memorial details${fields.length ? ` (${fields.join(', ')})` : ''}`,
     });
     return this.toMemorialResponse(profile);
+  }
+
+  @UseGuards(AdminAuthGuard, ProfileOwnerGuard)
+  @RequirePermission('memorial')
+  @Post(':id/transfer-owner')
+  async transferOwner(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('id') id: string,
+    @Body() dto: TransferMemorialOwnerDto,
+  ) {
+    const profile = await this.profiles.findById(id);
+    if (!profile) throw new NotFoundException('Memorial not found');
+    const result = await this.auth.transferMemorialOwner(user, profile, {
+      newOwnerEmail: dto.newOwnerEmail,
+      revokePreviousOwner: dto.revokePreviousOwner,
+    });
+    await this.history.record({
+      memorialId: id,
+      actorEmail: user.email ?? user.sub,
+      action: 'update',
+      entity: 'memorial',
+      entityId: id,
+      summary: `Transferred memorial owner admin to ${result.primaryAdminEmail}`,
+    });
+    return result;
   }
 
   @UseGuards(AdminAuthGuard, ProfileOwnerGuard)

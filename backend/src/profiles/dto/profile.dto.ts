@@ -1,6 +1,7 @@
 import {
   IsArray,
   IsBoolean,
+  IsEmail,
   IsEnum,
   IsIn,
   IsNumber,
@@ -76,6 +77,7 @@ export class CreateProfileDto {
 }
 
 export class UpdateProfileDto {
+  @IsOptional() @IsEmail() primaryAdminEmail?: string;
   @IsOptional() @IsString() fullName?: string;
   @IsOptional() @IsString() tamilName?: string;
   @IsOptional() @IsString() sinhalaName?: string;

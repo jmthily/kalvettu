@@ -22,6 +22,8 @@ export interface Memorial {
   mediaVisibility?: "private" | "public" | null;
   createdAt: string;
   updatedAt: string;
+  /** Family memorial owner admin (dashboard). */
+  primaryAdminEmail?: string | null;
   /** Admin-controlled book view settings. */
   bookSectionOrder?: string[] | null;
   bookPhotoMode?: "all" | "selected" | null;
@@ -280,6 +282,8 @@ export interface HomeVisit {
   visitDate: string;
   note?: string;
   visitorEmail?: string;
+  visitedHome?: boolean;
+  sharedFood?: boolean;
   photos: MemorialEventPhoto[];
   thanksSentAt?: string;
   thanksSentTo?: string;

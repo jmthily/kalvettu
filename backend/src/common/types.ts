@@ -38,6 +38,11 @@ export type MemorialBillingInterval = 'annual' | 'one_time';
 export interface ProfileRecord {
   profileId: string;
   ownerUserSub: string;
+  /**
+   * Family-facing memorial owner admin (dashboard grants). Set when handing off
+   * from personalised assistance or when transferring ownership.
+   */
+  primaryAdminEmail?: string;
   slug: string;
   profileType: ProfileType;
   fullName: string;
@@ -283,6 +288,10 @@ export interface HomeVisitRecord {
   note?: string;
   /** Optional email to pre-fill vote-of-thanks. */
   visitorEmail?: string;
+  /** Came to the home to be with the family. */
+  visitedHome?: boolean;
+  /** Shared a meal or brought food — time spent preparing. */
+  sharedFood?: boolean;
   photoUrls?: string[];
   thanksSentAt?: string;
   thanksSentTo?: string;

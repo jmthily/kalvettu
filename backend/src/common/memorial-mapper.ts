@@ -65,6 +65,8 @@ export interface MemorialDto {
   storageBytesUsed?: number;
   createdAt: string;
   updatedAt: string;
+  /** Normalised admin email that owns this memorial for the family. */
+  primaryAdminEmail?: string;
 }
 
 export interface FamilyMemberDto {
@@ -245,6 +247,7 @@ export function toMemorial(p: ProfileRecord): MemorialDto {
     storageBytesUsed: p.storageBytesUsed,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
+    primaryAdminEmail: p.primaryAdminEmail,
   };
 }
 

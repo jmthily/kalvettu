@@ -24,7 +24,22 @@ const emptyForm = {
   visitDate: new Date().toISOString().slice(0, 10),
   note: "",
   visitorEmail: "",
+  visitedHome: true,
+  sharedFood: false,
 };
+
+function defaultThanksTemplate(v: HomeVisit): HomeVisitThanksTemplate {
+  if (v.sharedFood && v.visitedHome !== false) return "both";
+  if (v.sharedFood) return "food";
+  return "visit";
+}
+
+function visitKindBadges(v: HomeVisit) {
+  const tags: string[] = [];
+  if (v.visitedHome !== false) tags.push("Visited home");
+  if (v.sharedFood) tags.push("Food & care");
+  return tags;
+}
 
 function normalizeImageContentType(file: File): string {
   const raw = (file.type || "").toLowerCase();
@@ -90,6 +105,8 @@ export default function MemorialHomeVisitsPage() {
       visitDate: form.visitDate,
       note: form.note.trim() || undefined,
       visitorEmail: form.visitorEmail.trim() || undefined,
+      visitedHome: form.visitedHome,
+      sharedFood: form.sharedFood,
     };
     try {
       let saved: HomeVisit;
@@ -124,6 +141,8 @@ export default function MemorialHomeVisitsPage() {
       visitDate: v.visitDate,
       note: v.note ?? "",
       visitorEmail: v.visitorEmail ?? "",
+      visitedHome: v.visitedHome !== false,
+      sharedFood: Boolean(v.sharedFood),
     });
     setPendingPhotos([]);
     setError(null);
@@ -187,8 +206,8 @@ export default function MemorialHomeVisitsPage() {
       <MemorialAdminTabs memorialId={id} active="visits" plan={memorial?.plan} />
 
       <SectionTitle
-        title={memorial ? `Home visits — ${memorial.fullName}` : "Home visits"}
-        subtitle="Private family log: who came to see you, photos to remember, and vote-of-thanks messages"
+        title={memorial ? `Visits & memories — ${memorial.fullName}` : "Visits & memories"}
+        subtitle="A private family journal: who came, the food they prepared, and photos to remember their kindness. Vote of thanks is optional and separate—one personal message at a time."
       />
 
       {error && (
@@ -207,10 +226,36 @@ export default function MemorialHomeVisitsPage() {
         className="mt-6 space-y-3 rounded-xl border border-stone-200 bg-white p-5 shadow-sm"
       >
         <h3 className="font-serif text-lg text-maroon-800">
-          {editingId ? "Edit visit" : "Record a visit"}
+          {editingId ? "Edit memory" : "Record a visit or meal"}
         </h3>
+        <p className="text-sm text-stone-600">
+          Capture who gave their time—at your home, with food, or both—then add photos
+          your family can look back on. Nothing here is shown on the public memorial page.
+        </p>
+        <fieldset className="flex flex-wrap gap-4 text-sm text-stone-700">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={form.visitedHome}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, visitedHome: e.target.checked }))
+              }
+            />
+            Visited our home
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={form.sharedFood}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, sharedFood: e.target.checked }))
+              }
+            />
+            Brought food / shared a meal
+          </label>
+        </fieldset>
         <label className="block text-sm text-stone-700">
-          Who visited
+          Who came (names)
           <textarea
             required
             rows={2}
@@ -231,10 +276,11 @@ export default function MemorialHomeVisitsPage() {
           />
         </label>
         <label className="block text-sm text-stone-700">
-          Note (optional)
+          Memory note (optional)
           <textarea
             rows={2}
             className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2"
+            placeholder="What they brought, stories from the visit, how it helped…"
             value={form.note}
             onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
           />
@@ -299,8 +345,8 @@ export default function MemorialHomeVisitsPage() {
         <h3 className="font-serif text-lg text-maroon-800">Visit log ({visits.length})</h3>
         {visits.length === 0 ? (
           <p className="mt-3 text-sm text-stone-500">
-            When relatives and friends visit your home, add their names here so you can remember
-            and thank them later.
+            Record each visit or meal shared during these days. Photos and notes stay in your
+            family dashboard as a lasting memory of who stood with you.
           </p>
         ) : (
           <ul className="mt-4 space-y-5">
@@ -313,6 +359,18 @@ export default function MemorialHomeVisitsPage() {
                   <div>
                     <p className="font-medium text-maroon-900">{v.visitorNames}</p>
                     <p className="text-sm text-stone-600">{formatDate(v.visitDate)}</p>
+                    {visitKindBadges(v).length > 0 && (
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        {visitKindBadges(v).map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded-full bg-cream-100 px-2 py-0.5 text-[11px] font-medium text-maroon-900"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     {v.note && (
                       <p className="mt-2 text-sm text-stone-700 whitespace-pre-wrap">{v.note}</p>
                     )}
@@ -415,7 +473,7 @@ function ThanksPanel({
   onSent: () => Promise<void>;
 }) {
   const [template, setTemplate] = useState<HomeVisitThanksTemplate>(
-    visit.thanksTemplate ?? "both"
+    visit.thanksTemplate ?? defaultThanksTemplate(visit)
   );
   const [toEmail, setToEmail] = useState(visit.visitorEmail ?? "");
   const [visitorName, setVisitorName] = useState(
@@ -466,9 +524,10 @@ function ThanksPanel({
 
   return (
     <div className="mt-5 rounded-lg border border-gold-200/80 bg-gold-50/50 p-4">
-      <h4 className="text-sm font-medium text-maroon-900">Vote of thanks</h4>
+      <h4 className="text-sm font-medium text-maroon-900">Vote of thanks (optional)</h4>
       <p className="mt-1 text-xs text-stone-600">
-        Use a gentle template for visit and food. Send by email or copy for WhatsApp.
+        Thank this visitor personally—template matches how they helped. Your memory log
+        above stays private; this goes only to the email you choose.
       </p>
       {visit.thanksSentAt && (
         <p className="mt-2 text-xs text-green-800">

@@ -41,6 +41,8 @@ export type HomeVisitDto = {
   visitDate: string;
   note?: string;
   visitorEmail?: string;
+  visitedHome?: boolean;
+  sharedFood?: boolean;
   photos: HomeVisitPhotoDto[];
   thanksSentAt?: string;
   thanksSentTo?: string;
@@ -80,6 +82,8 @@ export class HomeVisitsController {
       visitDate: visit.visitDate,
       note: visit.note,
       visitorEmail: visit.visitorEmail,
+      visitedHome: visit.visitedHome !== false,
+      sharedFood: Boolean(visit.sharedFood),
       photos: await this.resolvePhotos(visit),
       thanksSentAt: visit.thanksSentAt,
       thanksSentTo: visit.thanksSentTo,

@@ -41,7 +41,7 @@ const tabs: {
   { key: "care", label: "Care", path: (id) => `/dashboard/memorials/${id}/care` },
   {
     key: "visits",
-    label: "Visits",
+    label: "Visits & memory",
     path: (id) => `/dashboard/memorials/${id}/visits`,
   },
   {

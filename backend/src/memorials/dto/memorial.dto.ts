@@ -1,6 +1,7 @@
 import {
   IsArray,
   IsBoolean,
+  IsEmail,
   IsEnum,
   IsIn,
   IsNumber,
@@ -24,6 +25,11 @@ function toOptionalBoolean({ value }: { value: unknown }): boolean | undefined {
 export class CreateMemorialDto {
   @IsString()
   fullName!: string;
+
+  /** Family admin email — receives full dashboard access when the memorial is created. */
+  @IsOptional()
+  @IsEmail()
+  primaryAdminEmail?: string;
 
   @IsOptional() @IsString() tamilName?: string;
   @IsOptional() @IsString() knownAs?: string;

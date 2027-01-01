@@ -178,6 +178,23 @@ export const api = {
         method: "PATCH",
         body: JSON.stringify(body),
       }),
+    transferOwner: (
+      id: string,
+      body: { newOwnerEmail: string; revokePreviousOwner?: boolean }
+    ) =>
+      apiFetch<{
+        success: boolean;
+        memorialId: string;
+        primaryAdminEmail?: string;
+        previousPrimaryAdminEmail?: string;
+        alreadyAdmin?: boolean;
+        inviteLink?: string;
+        emailDelivered?: boolean;
+        emailError?: string;
+      }>(`/memorials/${id}/transfer-owner`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
     presignProfilePhoto: (
       id: string,
       body: { contentType: string; fileSize: number; fileExtension: string }

@@ -13,6 +13,7 @@ import { SectionTitle } from "@/components/SectionTitle";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { EditPortraitSection } from "@/components/dashboard/edit/EditPortraitSection";
 import { EditIdentitySection } from "@/components/dashboard/edit/EditIdentitySection";
+import { TransferMemorialOwnerSection } from "@/components/dashboard/edit/TransferMemorialOwnerSection";
 import { EditSectionOrderSection } from "@/components/dashboard/edit/EditSectionOrderSection";
 import { EditDeathNoticeSection } from "@/components/dashboard/edit/EditDeathNoticeSection";
 import { EditFuneralVideosSection } from "@/components/dashboard/edit/EditFuneralVideosSection";
@@ -520,6 +521,12 @@ export default function EditMemorialPage() {
           />
 
           <EditIdentitySection memorial={memorial} />
+
+          <TransferMemorialOwnerSection
+            memorialId={id}
+            memorial={memorial}
+            onTransferred={load}
+          />
 
           <EditSectionOrderSection
             sectionOrder={sectionOrder}

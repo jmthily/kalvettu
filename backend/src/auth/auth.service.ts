@@ -14,6 +14,7 @@ import {
   ALL_MEMORIAL_PERMISSIONS,
   type InviteRecord,
   type MemorialPermission,
+  type ProfileRecord,
 } from '../common/types';
 import { addDays, generateInviteToken, hashToken, isoNow } from '../common/utils';
 import * as bcrypt from 'bcryptjs';
@@ -653,5 +654,176 @@ export class AuthService {
     }
     await this.db.delete(this.adminsTable(), { email: normalized });
     return { success: true };
+  }
+
+  private profilesTable() {
+    return this.config.get<string>('dynamodb.profiles') ?? 'KalvettuProfiles';
+  }
+
+  private normalizeEmail(email: string): string {
+    return email.trim().toLowerCase();
+  }
+
+  private mergeFullMemorialGrant(
+    grants: Record<string, MemorialPermission[]>,
+    memorialId: string,
+  ): Record<string, MemorialPermission[]> {
+    return {
+      ...grants,
+      [memorialId]: [...ALL_MEMORIAL_PERMISSIONS],
+    };
+  }
+
+  /** Site owner or current memorial primary admin may transfer ownership. */
+  async assertCanTransferMemorialOwner(
+    user: AuthUserPayload,
+    profile: ProfileRecord,
+  ): Promise<void> {
+    const email = this.assertAdmin(user);
+    const me = await this.getMe(user);
+    if (me.isOwner) return;
+    const primary = profile.primaryAdminEmail?.trim().toLowerCase();
+    if (!primary) {
+      throw new ForbiddenException(
+        'Only the site owner can transfer this memorial until a family owner is set',
+      );
+    }
+    if (primary === email) return;
+    throw new ForbiddenException(
+      'Only the site owner or current memorial owner admin can transfer ownership',
+    );
+  }
+
+  /**
+   * Grant full dashboard access for one memorial. Does not count against
+   * "extra admin" limits — this is the family's primary owner slot.
+   */
+  async ensureMemorialPrimaryAdmin(
+    ownerEmail: string,
+    memorialId: string,
+  ): Promise<{
+    alreadyAdmin: boolean;
+    inviteLink?: string;
+    emailDelivered?: boolean;
+    emailError?: string;
+  }> {
+    const normalized = this.normalizeEmail(ownerEmail);
+    const grants = this.mergeFullMemorialGrant({}, memorialId);
+
+    const existing = await this.db.get<AdminRecord>(this.adminsTable(), {
+      email: normalized,
+    });
+    if (existing) {
+      const merged = this.mergeFullMemorialGrant(
+        this.grantsOf(existing),
+        memorialId,
+      );
+      existing.grants = merged;
+      existing.memorialIds = Object.keys(merged).filter(
+        (id) => (merged[id] ?? []).length > 0,
+      );
+      await this.db.put(this.adminsTable(), existing);
+      return { alreadyAdmin: true };
+    }
+
+    const sent = await this.createAndSendAdminInvite(normalized, grants);
+    return {
+      alreadyAdmin: false,
+      inviteLink: sent.inviteLink,
+      emailDelivered: sent.emailDelivered,
+      emailError: sent.emailError,
+    };
+  }
+
+  private async revokeMemorialFromAdmin(
+    email: string,
+    memorialId: string,
+  ): Promise<void> {
+    const normalized = this.normalizeEmail(email);
+    const admins = await this.db.scan<AdminRecord>(this.adminsTable());
+    if (normalized === this.ownerEmailOf(admins)) return;
+
+    const admin = await this.db.get<AdminRecord>(this.adminsTable(), {
+      email: normalized,
+    });
+    if (!admin) return;
+
+    const grants = this.grantsOf(admin);
+    if (!grants[memorialId]) return;
+    delete grants[memorialId];
+    admin.grants = grants;
+    admin.memorialIds = Object.keys(grants).filter(
+      (id) => (grants[id] ?? []).length > 0,
+    );
+    await this.db.put(this.adminsTable(), admin);
+  }
+
+  private async setProfilePrimaryAdmin(
+    memorialId: string,
+    email: string,
+  ): Promise<ProfileRecord> {
+    const profile = await this.db.get<ProfileRecord>(this.profilesTable(), {
+      profileId: memorialId,
+    });
+    if (!profile) {
+      throw new BadRequestException('Memorial not found');
+    }
+    const updated: ProfileRecord = {
+      ...profile,
+      primaryAdminEmail: this.normalizeEmail(email),
+      updatedAt: isoNow(),
+    };
+    await this.db.put(this.profilesTable(), updated);
+    return updated;
+  }
+
+  async transferMemorialOwner(
+    user: AuthUserPayload,
+    profile: ProfileRecord,
+    input: { newOwnerEmail: string; revokePreviousOwner?: boolean },
+  ) {
+    await this.assertCanTransferMemorialOwner(user, profile);
+
+    const memorialId = profile.profileId;
+    const newEmail = this.normalizeEmail(input.newOwnerEmail);
+    const previousEmail = profile.primaryAdminEmail?.trim().toLowerCase();
+
+    if (previousEmail && previousEmail === newEmail) {
+      throw new BadRequestException('This admin is already the memorial owner');
+    }
+
+    const access = await this.ensureMemorialPrimaryAdmin(newEmail, memorialId);
+    const updatedProfile = await this.setProfilePrimaryAdmin(memorialId, newEmail);
+
+    if (
+      input.revokePreviousOwner &&
+      previousEmail &&
+      previousEmail !== newEmail
+    ) {
+      await this.revokeMemorialFromAdmin(previousEmail, memorialId);
+    }
+
+    const admins = await this.db.scan<AdminRecord>(this.adminsTable());
+    const ownerEmail = this.ownerEmailOf(admins);
+    if (
+      input.revokePreviousOwner &&
+      user.email &&
+      this.normalizeEmail(user.email) !== newEmail &&
+      user.email !== ownerEmail
+    ) {
+      // Assistant transferring away: drop their own grant unless they are site owner.
+      await this.revokeMemorialFromAdmin(user.email, memorialId);
+    }
+
+    return {
+      success: true as const,
+      memorialId,
+      primaryAdminEmail: updatedProfile.primaryAdminEmail,
+      previousPrimaryAdminEmail: previousEmail,
+      alreadyAdmin: access.alreadyAdmin,
+      inviteLink: access.inviteLink,
+      emailDelivered: access.emailDelivered,
+      emailError: access.emailError,
+    };
   }
 }

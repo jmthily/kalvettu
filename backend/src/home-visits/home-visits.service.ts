@@ -91,6 +91,8 @@ export class HomeVisitsService {
       visitDate: dto.visitDate,
       note: dto.note?.trim() || undefined,
       visitorEmail: dto.visitorEmail?.trim().toLowerCase() || undefined,
+      visitedHome: dto.visitedHome !== false,
+      sharedFood: Boolean(dto.sharedFood),
       photoUrls: [],
       createdByEmail,
       createdAt: now,
@@ -122,11 +124,17 @@ export class HomeVisitsService {
         visitDate: dto.visitDate,
         note: dto.note?.trim() || undefined,
         visitorEmail: dto.visitorEmail?.trim().toLowerCase() || undefined,
+        visitedHome: dto.visitedHome,
+        sharedFood: dto.sharedFood,
       }),
       updatedAt: isoNow(),
     };
     if (dto.note === '') updated.note = undefined;
     if (dto.visitorEmail === '') updated.visitorEmail = undefined;
+    if (dto.visitedHome === false) updated.visitedHome = false;
+    if (dto.visitedHome === true) updated.visitedHome = true;
+    if (dto.sharedFood === true) updated.sharedFood = true;
+    if (dto.sharedFood === false) updated.sharedFood = false;
     await this.db.put(this.table(), updated);
     return updated;
   }

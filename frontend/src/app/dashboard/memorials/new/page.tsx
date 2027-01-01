@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { AdminAccount } from "@/lib/types";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { FormInput, TextAreaInput } from "@/components/FormInput";
@@ -27,6 +28,11 @@ export default function NewMemorialPage() {
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>("stripe");
   const [draft, setDraft] = useState<Record<string, string>>({});
+  const [me, setMe] = useState<AdminAccount | null>(null);
+
+  useEffect(() => {
+    void api.auth.me().then(setMe).catch(() => setMe(null));
+  }, []);
 
   const selectedPlan = getPlan(plan);
   const priceLabel = planPriceLabel(selectedPlan, billingInterval);
@@ -48,6 +54,7 @@ export default function NewMemorialPage() {
       date_of_birth: String(fd.get("date_of_birth") || ""),
       date_of_passing: String(fd.get("date_of_passing") || ""),
       biography: String(fd.get("biography") || ""),
+      primary_admin_email: String(fd.get("primary_admin_email") || ""),
     });
     setStep("plan");
   }
@@ -65,6 +72,7 @@ export default function NewMemorialPage() {
         dateOfBirth: draft.date_of_birth || undefined,
         dateOfPassing: draft.date_of_passing || undefined,
         biography: draft.biography || undefined,
+        primaryAdminEmail: draft.primary_admin_email?.trim() || undefined,
         privacyLevel: "public",
         plan,
         planStatus: paid ? "pending_payment" : "active",
@@ -118,6 +126,14 @@ export default function NewMemorialPage() {
           <FormInput label="Date of birth" name="date_of_birth" type="date" />
           <FormInput label="Date of passing" name="date_of_passing" type="date" />
           <TextAreaInput label="Biography" name="biography" rows={6} />
+          {me?.isOwner ? (
+            <FormInput
+              label="Family owner admin email (optional)"
+              name="primary_admin_email"
+              type="email"
+              placeholder="Hand off dashboard access when you create the memorial"
+            />
+          ) : null}
           {error && <p className="text-sm text-red-600">{error}</p>}
           <button
             type="submit"
