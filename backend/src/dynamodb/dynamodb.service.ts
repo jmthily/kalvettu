@@ -25,6 +25,7 @@ export class DynamoDbService implements OnModuleInit {
     admins: string;
     history: string;
     events: string;
+    homeVisits: string;
     translations: string;
   };
 

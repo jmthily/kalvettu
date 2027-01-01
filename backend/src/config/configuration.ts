@@ -19,6 +19,8 @@ export default () => ({
     admins: process.env.DYNAMODB_ADMINS_TABLE ?? 'KalvettuAdmins',
     history: process.env.DYNAMODB_HISTORY_TABLE ?? 'KalvettuHistory',
     events: process.env.DYNAMODB_EVENTS_TABLE ?? 'KalvettuEvents',
+    homeVisits:
+      process.env.DYNAMODB_HOME_VISITS_TABLE ?? 'KalvettuHomeVisits',
     billing: process.env.DYNAMODB_BILLING_TABLE ?? 'KalvettuBilling',
     hymnLibrary:
       process.env.DYNAMODB_HYMN_LIBRARY_TABLE ?? 'KalvettuHymnLibrary',

@@ -9,6 +9,8 @@ import type {
   MediaAccessRequest,
   MediaAccessResult,
   CareGesture,
+  HomeVisit,
+  HomeVisitThanksTemplate,
   Memorial,
   MemorialEvent,
   MemorialGrants,
@@ -563,6 +565,85 @@ export const api = {
       }),
   },
 
+
+  homeVisits: {
+    list: (memorialId: string) =>
+      apiFetch<HomeVisit[]>(`/memorials/${memorialId}/home-visits`),
+    create: (
+      memorialId: string,
+      body: {
+        visitorNames: string;
+        visitDate: string;
+        note?: string;
+        visitorEmail?: string;
+      }
+    ) =>
+      apiFetch<HomeVisit>(`/memorials/${memorialId}/home-visits`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    update: (
+      memorialId: string,
+      visitId: string,
+      body: Partial<{
+        visitorNames: string;
+        visitDate: string;
+        note: string;
+        visitorEmail: string;
+      }>
+    ) =>
+      apiFetch<HomeVisit>(`/memorials/${memorialId}/home-visits/${visitId}`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }),
+    remove: (memorialId: string, visitId: string) =>
+      apiFetch<{ success: boolean }>(
+        `/memorials/${memorialId}/home-visits/${visitId}`,
+        { method: "DELETE" }
+      ),
+    presignPhoto: (
+      memorialId: string,
+      visitId: string,
+      body: { contentType: string; fileSize: number; fileExtension: string }
+    ) =>
+      apiFetch<{ fileKey: string; uploadUrl: string }>(
+        `/memorials/${memorialId}/home-visits/${visitId}/photos/presign`,
+        { method: "POST", body: JSON.stringify(body) }
+      ),
+    confirmPhoto: (
+      memorialId: string,
+      visitId: string,
+      body: { fileKey: string }
+    ) =>
+      apiFetch<HomeVisit>(
+        `/memorials/${memorialId}/home-visits/${visitId}/photos/confirm`,
+        { method: "POST", body: JSON.stringify(body) }
+      ),
+    removePhoto: (
+      memorialId: string,
+      visitId: string,
+      body: { fileKey: string }
+    ) =>
+      apiFetch<HomeVisit>(
+        `/memorials/${memorialId}/home-visits/${visitId}/photos/remove`,
+        { method: "POST", body: JSON.stringify(body) }
+      ),
+    sendThanks: (
+      memorialId: string,
+      visitId: string,
+      body: {
+        toEmail: string;
+        visitorName: string;
+        template: HomeVisitThanksTemplate;
+        personalNote?: string;
+        familySignOff?: string;
+      }
+    ) =>
+      apiFetch<HomeVisit>(
+        `/memorials/${memorialId}/home-visits/${visitId}/thanks`,
+        { method: "POST", body: JSON.stringify(body) }
+      ),
+  },
 
   events: {
     list: (memorialId: string) =>

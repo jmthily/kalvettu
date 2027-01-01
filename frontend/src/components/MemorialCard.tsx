@@ -133,6 +133,14 @@ export function MemorialCard({
             Review care
           </Link>
         )}
+        {can("memorial") && (
+          <Link
+            href={`/dashboard/memorials/${memorial.memorialId}/visits`}
+            className={linkClass}
+          >
+            Home visits & thanks
+          </Link>
+        )}
         {can("media") && canFeature("photoGallery") && (
           <Link
             href={`/dashboard/memorials/${memorial.memorialId}/photos`}

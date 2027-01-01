@@ -12,6 +12,7 @@ type TabKey =
   | "events"
   | "tributes"
   | "care"
+  | "visits"
   | "photos"
   | "print"
   | "history"
@@ -38,6 +39,11 @@ const tabs: {
   },
   { key: "tributes", label: "Tributes", path: (id) => `/dashboard/memorials/${id}/tributes` },
   { key: "care", label: "Care", path: (id) => `/dashboard/memorials/${id}/care` },
+  {
+    key: "visits",
+    label: "Visits",
+    path: (id) => `/dashboard/memorials/${id}/visits`,
+  },
   {
     key: "photos",
     label: "Media",

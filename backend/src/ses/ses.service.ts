@@ -298,6 +298,29 @@ Only ${email} can publish corrections to the shared Thevaram / thothirappadalkal
     );
   }
 
+  async sendVoteOfThanksEmail(
+    email: string,
+    subject: string,
+    text: string,
+    html: string,
+  ): Promise<void> {
+    if (this.useDevConsole()) {
+      console.log(`[SES] Vote of thanks to ${email}:\n${text}`);
+      return;
+    }
+
+    await this.client.send(
+      new SendEmailCommand({
+        Source: this.fromEmail,
+        Destination: { ToAddresses: [email] },
+        Message: {
+          Subject: { Data: subject },
+          Body: { Text: { Data: text }, Html: { Data: html } },
+        },
+      }),
+    );
+  }
+
   async sendEventReminderEmail(
     email: string,
     memorialName: string,

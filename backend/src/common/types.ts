@@ -272,6 +272,26 @@ export interface VenueSignInRecord {
   distanceMeters?: number;
 }
 
+export type HomeVisitThanksTemplate = 'visit' | 'food' | 'both';
+
+export interface HomeVisitRecord {
+  memorialId: string;
+  visitId: string;
+  /** Who came — names, families, or groups (plain text). */
+  visitorNames: string;
+  visitDate: string;
+  note?: string;
+  /** Optional email to pre-fill vote-of-thanks. */
+  visitorEmail?: string;
+  photoUrls?: string[];
+  thanksSentAt?: string;
+  thanksSentTo?: string;
+  thanksTemplate?: HomeVisitThanksTemplate;
+  createdByEmail?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface MemorialEventRecord {
   memorialId: string;
   eventId: string;

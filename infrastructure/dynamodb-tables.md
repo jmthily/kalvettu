@@ -161,6 +161,30 @@ aws dynamodb create-table \
 
 Env: `DYNAMODB_TRANSLATIONS_TABLE=KalvettuTranslations`
 
+## KalvettuHomeVisits
+
+Family-only log of condolence home visits, optional photos, and vote-of-thanks tracking.
+
+| Key | Type |
+|-----|------|
+| PK: `memorialId` | String |
+| SK: `visitId` | String |
+
+```bash
+aws dynamodb create-table \
+  --table-name KalvettuHomeVisits \
+  --attribute-definitions \
+    AttributeName=memorialId,AttributeType=S \
+    AttributeName=visitId,AttributeType=S \
+  --key-schema \
+    AttributeName=memorialId,KeyType=HASH \
+    AttributeName=visitId,KeyType=RANGE \
+  --billing-mode PAY_PER_REQUEST \
+  --region ap-southeast-2
+```
+
+Env: `DYNAMODB_HOME_VISITS_TABLE=KalvettuHomeVisits`
+
 ## KalvettuEvents
 
 Memorial remembrance events + RSVPs. Required for the Events dashboard

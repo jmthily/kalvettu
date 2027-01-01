@@ -271,6 +271,23 @@ export interface MemorialEventPhoto {
   url: string;
 }
 
+export type HomeVisitThanksTemplate = "visit" | "food" | "both";
+
+export interface HomeVisit {
+  visitId: string;
+  memorialId: string;
+  visitorNames: string;
+  visitDate: string;
+  note?: string;
+  visitorEmail?: string;
+  photos: MemorialEventPhoto[];
+  thanksSentAt?: string;
+  thanksSentTo?: string;
+  thanksTemplate?: HomeVisitThanksTemplate;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface VenueSignIn {
   signInId: string;
   name: string;
