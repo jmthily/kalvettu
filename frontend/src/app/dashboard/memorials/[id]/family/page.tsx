@@ -534,6 +534,7 @@ export default function MemorialFamilyPage() {
 
       <FamilyTransferPanel
         memorialId={id}
+        targetFamily={people}
         peopleCount={people.length}
         transferBusy={transferBusy}
         handleExportTree={() => void handleExportTree()}

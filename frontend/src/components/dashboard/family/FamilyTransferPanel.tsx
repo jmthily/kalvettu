@@ -17,8 +17,10 @@ import type {
 import {
   importTempIdToTreeId,
   loadMemorialFamilyTree,
+  mergeTargetFamilyWithPreview,
   previewPeopleToMembers,
-  toggleIncludedPerson,
+  toggleImportSelectionFromPreviewMembers,
+  toggleImportSelectionFromSourceFamily,
   treeIdToImportTempId,
 } from "@/lib/family-import-tree";
 import { FamilyTreeView } from "@/components/FamilyTreeView";
@@ -28,6 +30,7 @@ import { SearchableSelect } from "@/components/SearchableSelect";
 
 export type FamilyTransferPanelProps = {
   memorialId: string;
+  targetFamily: FamilyMember[];
   peopleCount: number;
   transferBusy: boolean;
   handleExportTree: () => void;
@@ -60,6 +63,7 @@ function draftsFromPeople(people: FamilyImportPreviewPerson[]): MappingDraft[] {
 
 export function FamilyTransferPanel({
   memorialId,
+  targetFamily,
   peopleCount,
   transferBusy,
   handleExportTree,
@@ -119,12 +123,6 @@ export function FamilyTransferPanel({
   }, [drafts]);
 
   const includedCount = drafts.filter((draft) => draft.include).length;
-  const highlightedIds = useMemo(() => {
-    if (!anchorConfirmed) return [];
-    return drafts
-      .filter((draft) => draft.include)
-      .map((draft) => importTempIdToTreeId(draft.tempId));
-  }, [anchorConfirmed, drafts]);
   const includedTempIds = useMemo(
     () => drafts.filter((draft) => draft.include).map((draft) => draft.tempId),
     [drafts]
@@ -135,19 +133,20 @@ export function FamilyTransferPanel({
     [includedTempIds]
   );
 
+  const highlightedIds = useMemo(() => {
+    if (!anchorConfirmed) return [];
+    return selectionTreeIds;
+  }, [anchorConfirmed, selectionTreeIds]);
+
   const previewMembersAll = useMemo(() => {
     if (!preview?.people || !targetMemorial) return [];
     return previewPeopleToMembers(preview.people, targetMemorial.memorialId);
   }, [preview?.people, targetMemorial]);
 
-  const previewMembers = useMemo(() => {
+  const previewTreeMembers = useMemo(() => {
     if (!preview?.remapped || !targetMemorial) return [];
-    const included = new Set(includedTempIds);
-    return previewPeopleToMembers(
-      preview.people.filter((person) => included.has(person.tempId)),
-      targetMemorial.memorialId
-    );
-  }, [drafts, includedTempIds, preview, targetMemorial]);
+    return mergeTargetFamilyWithPreview(targetFamily, previewMembersAll);
+  }, [preview?.remapped, previewMembersAll, targetFamily, targetMemorial]);
 
   async function loadPreview(
     nextSourceId: string,
@@ -295,11 +294,16 @@ export function FamilyTransferPanel({
       setAnchorTempId(tempId);
       return;
     }
-    if (!preview?.remapped || tempId === anchorTempId) return;
-    const included = drafts
-      .filter((draft) => draft.include)
-      .map((draft) => draft.tempId);
-    applyIncludedIds(toggleIncludedPerson(preview.people, included, tempId));
+    if (!preview?.remapped) return;
+    applyIncludedIds(
+      toggleImportSelectionFromSourceFamily(
+        sourceFamily,
+        preview.people,
+        includedTempIds,
+        treeId,
+        anchorTempId
+      )
+    );
   }
 
   return (
@@ -480,24 +484,29 @@ export function FamilyTransferPanel({
             </p>
           )}
 
-          {targetMemorial && previewMembers.length > 0 && (
+          {targetMemorial && previewMembersAll.length > 0 && (
             <div>
               <p className="mb-2 text-sm text-stone-700">
                 Preview on this memorial, with the family links:
               </p>
               <FamilyTreeView
                 memorial={targetMemorial}
-                members={previewMembers}
+                members={previewTreeMembers}
                 interactive
                 selectedIds={selectionTreeIds}
-                highlightedIds={previewMembers.map((member) => member.personId)}
+                highlightedIds={selectionTreeIds}
                 dimUnselected
                 expandSiblingTrees
                 onTileClick={(treeId) => {
-                  const tempId = treeIdToImportTempId(treeId);
-                  if (!preview?.remapped || tempId === anchorTempId) return;
+                  if (!preview?.remapped || !targetMemorial) return;
                   applyIncludedIds(
-                    toggleIncludedPerson(preview.people, includedTempIds, tempId)
+                    toggleImportSelectionFromPreviewMembers(
+                      preview.people,
+                      targetMemorial.memorialId,
+                      includedTempIds,
+                      treeId,
+                      anchorTempId
+                    )
                   );
                 }}
                 interactiveHint="Click to select"

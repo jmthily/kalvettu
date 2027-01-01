@@ -5,6 +5,7 @@ import {
   descendantBranchTreeIds,
   descendantTempIdsFromPreview,
   toggleHierarchySelection,
+  toggleImportSelectionFromSourceFamily,
   toggleIncludedPerson,
 } from "./family-import-tree";
 import {
@@ -87,6 +88,38 @@ describe("descendantBranchTreeIds memorial root", () => {
     assert.ok(branch.includes(TREE_MEMORIAL_ID));
     assert.ok(branch.includes("wife"));
     assert.ok(branch.includes("son"));
+  });
+});
+
+describe("toggleImportSelectionFromSourceFamily", () => {
+  const sourceFamily: FamilyMember[] = [
+    member({ personId: "son", fullName: "Son", parentPersonId: "wife" }),
+    member({
+      personId: "grand",
+      fullName: "Grand",
+      parentPersonId: "son",
+      relationshipGroup: "child",
+    }),
+    member({
+      personId: "wife",
+      fullName: "Wife",
+      relationshipGroup: "spouse",
+    }),
+  ];
+  const previewPeople = [
+    { tempId: "son", fullName: "Son", relationshipLabel: "Son" },
+    { tempId: "grand", fullName: "Grand", relationshipLabel: "Grandchild" },
+  ] as FamilyImportPreviewPerson[];
+
+  it("toggles branches using source parent links, limited to import preview", () => {
+    const next = toggleImportSelectionFromSourceFamily(
+      sourceFamily,
+      previewPeople,
+      [],
+      "son",
+      "anchor-id"
+    );
+    assert.deepEqual([...next].sort(), ["grand", "son"]);
   });
 });
 

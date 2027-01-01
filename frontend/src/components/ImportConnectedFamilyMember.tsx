@@ -7,9 +7,11 @@ import {
   descendantBranchTreeIds,
   importTempIdToTreeId,
   loadMemorialFamilyTree,
+  mergeTargetFamilyWithPreview,
   previewPeopleToMembers,
   SOURCE_MEMORIAL_TEMP_ID,
-  toggleIncludedPerson,
+  toggleImportSelectionFromPreviewMembers,
+  toggleImportSelectionFromSourceFamily,
   treeIdToImportTempId,
 } from "@/lib/family-import-tree";
 import type {
@@ -146,10 +148,16 @@ function ImportOntoThisMemorial({
   }, [memorial.memorialId, query]);
 
   const selectedSource = sources.find((row) => row.memorialId === sourceId);
+
+  const selectionTreeIds = useMemo(
+    () => includedIds.map(importTempIdToTreeId),
+    [includedIds]
+  );
+
   const highlightedIds = useMemo(() => {
     if (!anchorConfirmed) return [];
-    return includedIds.map(importTempIdToTreeId);
-  }, [anchorConfirmed, includedIds]);
+    return selectionTreeIds;
+  }, [anchorConfirmed, selectionTreeIds]);
 
   const includedPeople = useMemo(
     () =>
@@ -172,9 +180,9 @@ function ImportOntoThisMemorial({
     [memorial.memorialId, preview?.people]
   );
 
-  const selectionTreeIds = useMemo(
-    () => includedIds.map(importTempIdToTreeId),
-    [includedIds]
+  const previewTreeMembers = useMemo(
+    () => mergeTargetFamilyWithPreview(family, previewMembersAll),
+    [family, previewMembersAll]
   );
 
   async function chooseSource(nextSourceId: string) {
@@ -246,9 +254,15 @@ function ImportOntoThisMemorial({
       setAnchorTempId(tempId);
       return;
     }
-    if (!preview?.remapped || tempId === anchorTempId) return;
+    if (!preview?.remapped) return;
     setIncludedIds((current) =>
-      toggleIncludedPerson(preview.people, current, tempId)
+      toggleImportSelectionFromSourceFamily(
+        sourceFamily,
+        preview.people,
+        current,
+        treeId,
+        anchorTempId
+      )
     );
   }
 
@@ -442,27 +456,29 @@ function ImportOntoThisMemorial({
           >
             Change who {memorial.fullName} is
           </button>
-          {previewMembers.length > 0 ? (
+          {previewMembersAll.length > 0 ? (
             <div>
               <p className="mb-2 text-sm text-stone-700">
                 Preview on this memorial, with the family links:
               </p>
               <FamilyTreeView
                 memorial={memorial}
-                members={[...family, ...previewMembers]}
+                members={previewTreeMembers}
                 interactive
                 selectedIds={selectionTreeIds}
-                highlightedIds={previewMembers.map((member) => member.personId)}
+                highlightedIds={selectionTreeIds}
                 dimUnselected
                 expandSiblingTrees
                 onTileClick={(treeId) => {
-                  const tempId = treeIdToImportTempId(treeId);
-                  if (!preview?.remapped || tempId === anchorTempId) return;
-                  if (!preview.people.some((person) => person.tempId === tempId)) {
-                    return;
-                  }
+                  if (!preview?.remapped) return;
                   setIncludedIds((current) =>
-                    toggleIncludedPerson(preview.people, current, tempId)
+                    toggleImportSelectionFromPreviewMembers(
+                      preview.people,
+                      memorial.memorialId,
+                      current,
+                      treeId,
+                      anchorTempId
+                    )
                   );
                 }}
                 interactiveHint="Click to select"
@@ -675,7 +691,13 @@ function CopyConnectedToOtherMemorial({
               const tempId = treeIdToImportTempId(treeId);
               if (tempId === anchorTempId) return;
               setIncludedIds((current) =>
-                toggleIncludedPerson(preview.people, current, tempId)
+                toggleImportSelectionFromSourceFamily(
+                  family,
+                  preview.people,
+                  current,
+                  treeId,
+                  anchorTempId
+                )
               );
               return;
             }
@@ -769,10 +791,15 @@ function CopyConnectedToOtherMemorial({
                 highlightedIds={previewMembers.map((member) => member.personId)}
                 expandSiblingTrees
                 onTileClick={(treeId) => {
-                  const tempId = treeIdToImportTempId(treeId);
-                  if (!preview?.remapped || tempId === anchorTempId) return;
+                  if (!preview?.remapped || !destination) return;
                   setIncludedIds((current) =>
-                    toggleIncludedPerson(preview.people, current, tempId)
+                    toggleImportSelectionFromPreviewMembers(
+                      preview.people,
+                      destination.memorialId,
+                      current,
+                      treeId,
+                      anchorTempId
+                    )
                   );
                 }}
                 interactiveHint="Click to select"

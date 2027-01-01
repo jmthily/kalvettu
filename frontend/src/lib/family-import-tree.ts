@@ -186,6 +186,84 @@ export function toggleHierarchySelection(
   return [...new Set([...selected, ...branch])];
 }
 
+function previewTempIdSet(people: FamilyImportPreviewPerson[]): Set<string> {
+  return new Set(people.map((person) => person.tempId));
+}
+
+/** Click-to-select on the **source** memorial tree (real parent/spouse links). */
+export function toggleImportSelectionFromSourceFamily(
+  sourceFamily: FamilyMember[],
+  previewPeople: FamilyImportPreviewPerson[],
+  includedTempIds: string[],
+  clickedTreeId: string,
+  anchorTempId: string
+): string[] {
+  const allowed = previewTempIdSet(previewPeople);
+  const clickedTempId = treeIdToImportTempId(clickedTreeId);
+  if (clickedTempId === anchorTempId) return includedTempIds;
+
+  const includedTreeIds = includedTempIds.map(importTempIdToTreeId);
+  let nextTreeIds: string[];
+
+  if (
+    clickedTreeId === TREE_MEMORIAL_ID ||
+    clickedTempId === SOURCE_MEMORIAL_TEMP_ID
+  ) {
+    nextTreeIds = toggleHierarchySelection(
+      sourceFamily,
+      includedTreeIds,
+      TREE_MEMORIAL_ID
+    );
+  } else if (sourceFamily.some((member) => member.personId === clickedTreeId)) {
+    nextTreeIds = toggleHierarchySelection(
+      sourceFamily,
+      includedTreeIds,
+      clickedTreeId
+    );
+  } else {
+    return toggleIncludedPerson(previewPeople, includedTempIds, clickedTempId);
+  }
+
+  return nextTreeIds
+    .map(treeIdToImportTempId)
+    .filter((id) => allowed.has(id));
+}
+
+/** Click-to-select on the remapped **preview** tree (temp ids as personIds). */
+export function toggleImportSelectionFromPreviewMembers(
+  previewPeople: FamilyImportPreviewPerson[],
+  memorialId: string,
+  includedTempIds: string[],
+  clickedTreeId: string,
+  anchorTempId: string
+): string[] {
+  if (clickedTreeId === TREE_MEMORIAL_ID) return includedTempIds;
+  const clickedTempId = treeIdToImportTempId(clickedTreeId);
+  if (clickedTempId === anchorTempId) return includedTempIds;
+
+  const members = previewPeopleToMembers(previewPeople, memorialId);
+  if (!members.some((member) => member.personId === clickedTreeId)) {
+    return includedTempIds;
+  }
+
+  const includedTreeIds = includedTempIds.map(importTempIdToTreeId);
+  const nextTreeIds = toggleHierarchySelection(
+    members,
+    includedTreeIds,
+    clickedTreeId
+  );
+  return nextTreeIds.map(treeIdToImportTempId);
+}
+
+export function mergeTargetFamilyWithPreview(
+  existing: FamilyMember[],
+  previewMembers: FamilyMember[]
+): FamilyMember[] {
+  const importedIds = new Set(previewMembers.map((member) => member.personId));
+  const kept = existing.filter((member) => !importedIds.has(member.personId));
+  return [...kept, ...previewMembers];
+}
+
 export function toggleIncludedPerson(
   people: FamilyImportPreviewPerson[],
   included: string[],
