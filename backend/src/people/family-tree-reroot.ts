@@ -637,7 +637,13 @@ export function normalizeFamilyTreeImportPeople(
   ): string | null => {
     if (!parentTempId) return null;
     if (anchorTempId && parentTempId === anchorTempId) return null;
-    if (parentTempId === SOURCE_MEMORIAL_TEMP_ID) return null;
+    if (parentTempId === SOURCE_MEMORIAL_TEMP_ID) {
+      if (anchorTempId === SOURCE_MEMORIAL_TEMP_ID) return null;
+      if (includedIds.has(SOURCE_MEMORIAL_TEMP_ID)) {
+        return SOURCE_MEMORIAL_TEMP_ID;
+      }
+      return null;
+    }
     return includedIds.has(parentTempId) ? parentTempId : null;
   };
 

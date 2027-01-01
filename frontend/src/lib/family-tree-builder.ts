@@ -1,3 +1,4 @@
+import { SOURCE_MEMORIAL_TEMP_ID } from "@/lib/family-import-tree";
 import type { FamilyMember, Memorial } from "@/lib/types";
 import { sortByOrder } from "@/lib/family-groups";
 import {
@@ -349,15 +350,69 @@ export function buildFamilyTreeLayout(
   const partnerParents = buildParentPair(members, "partner");
 
   const memberIds = new Set(members.map((m) => m.personId));
+  const spouseId = spouseMember?.personId ?? null;
+  const memberById = new Map(members.map((m) => [m.personId, m]));
+  const sourceMemorialMember = members.find(
+    (m) => m.personId === SOURCE_MEMORIAL_TEMP_ID
+  );
+  const sourceMemorialId =
+    sourceMemorialMember &&
+    sourceMemorialMember.personId !== spouseId
+      ? sourceMemorialMember.personId
+      : null;
+
+  function isDescendantOfMember(
+    member: FamilyMember,
+    ancestorId: string
+  ): boolean {
+    const seen = new Set<string>();
+    let cur: FamilyMember | undefined = member;
+    while (cur) {
+      if (cur.personId === ancestorId) return true;
+      const parentId = cur.parentPersonId;
+      if (!parentId || seen.has(cur.personId)) break;
+      seen.add(cur.personId);
+      cur = memberById.get(parentId);
+    }
+    return false;
+  }
+
+  /** Direct children of the memorial couple (often stored with parentPersonId = spouse). */
+  function isMemorialCoupleRootChild(m: FamilyMember): boolean {
+    if (m.relationshipGroup === "spouse" || m.relationshipGroup === "parent") {
+      return false;
+    }
+    if (
+      sourceMemorialId &&
+      (m.personId === sourceMemorialId ||
+        isDescendantOfMember(m, sourceMemorialId))
+    ) {
+      return false;
+    }
+    if (m.parentPersonId) {
+      const parent = memberById.get(m.parentPersonId);
+      if (
+        parent &&
+        (parent.relationshipGroup === "sibling" ||
+          parent.relationshipGroup === "parent")
+      ) {
+        return false;
+      }
+    }
+    const group = m.relationshipGroup ?? "other";
+    if (group !== "child" && group !== "other") return false;
+    if (!m.parentPersonId) return true;
+    if (spouseId && m.parentPersonId === spouseId) return true;
+    return false;
+  }
+
   const mainChildren = sortByOrder(
     members.filter((m) => {
+      if (isMemorialCoupleRootChild(m)) return true;
       if (m.relationshipGroup === "spouse" || m.relationshipGroup === "parent") {
         return false;
       }
-      if (
-        m.parentPersonId &&
-        memberIds.has(m.parentPersonId)
-      ) {
+      if (m.parentPersonId && memberIds.has(m.parentPersonId)) {
         return false;
       }
       const group = m.relationshipGroup ?? "other";
@@ -371,8 +426,28 @@ export function buildFamilyTreeLayout(
 
   const memorialSiblingOrder = resolveMemorialSiblingOrder(memorial);
   const partnerSiblingOrder = resolvePartnerSiblingOrder(spouseMember);
-  const memorialSiblings = buildSiblingSlots(members, "deceased", memorial.gender);
+  let memorialSiblings = buildSiblingSlots(members, "deceased", memorial.gender);
   const partnerSiblings = buildSiblingSlots(members, "partner", memorial.gender);
+
+  if (
+    sourceMemorialMember &&
+    sourceMemorialId &&
+    !memorialSiblings.some(
+      (slot) => slot.node.person.id === sourceMemorialMember.personId
+    )
+  ) {
+    memorialSiblings = [
+      ...memorialSiblings,
+      {
+        side: "deceased" as const,
+        order: memorialSiblings.length + 1,
+        node: buildSubtree(sourceMemorialMember, members, memorial.gender),
+      },
+    ].sort((a, b) => {
+      if (a.order !== b.order) return a.order - b.order;
+      return a.node.person.fullName.localeCompare(b.node.person.fullName);
+    });
+  }
 
   const combinedCount =
     memorialSiblings.length +
@@ -397,6 +472,7 @@ export function buildFamilyTreeLayout(
       .filter((m) => {
         const g = m.relationshipGroup ?? "other";
         if (g !== "other") return false;
+        if (isMemorialCoupleRootChild(m)) return false;
         if (m.parentPersonId && memberIds.has(m.parentPersonId)) return false;
         return true;
       })

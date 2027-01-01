@@ -3,6 +3,7 @@ import {
   SOURCE_MEMORIAL_TEMP_ID,
   applyImportMappings,
   filterToDescendantBranch,
+  normalizeFamilyTreeImportPeople,
   rerootFamilyTree,
   suggestRerootAnchor,
 } from './family-tree-reroot';
@@ -465,6 +466,34 @@ describe('family tree reroot', () => {
     );
     expect(included.find((person) => person.tempId === 'niece')).toMatchObject({
       parentTempId: 'son-b',
+    });
+  });
+
+  it('keeps parentTempId on source-memorial children when importing a branch', () => {
+    const normalized = normalizeFamilyTreeImportPeople(
+      [
+        {
+          tempId: SOURCE_MEMORIAL_TEMP_ID,
+          fullName: 'Kandappar Thangavadivel',
+          relationshipLabel: 'Brother',
+          relationshipGroup: 'sibling',
+          isLiving: false,
+        },
+        {
+          tempId: 'daughter',
+          fullName: 'Janaki',
+          relationshipLabel: 'Daughter',
+          relationshipGroup: 'child',
+          parentTempId: SOURCE_MEMORIAL_TEMP_ID,
+          isLiving: true,
+        },
+      ],
+      'kamalambikai',
+    );
+    expect(
+      normalized.find((person) => person.tempId === 'daughter'),
+    ).toMatchObject({
+      parentTempId: SOURCE_MEMORIAL_TEMP_ID,
     });
   });
 });
