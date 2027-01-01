@@ -6,6 +6,7 @@ import type { Tribute } from "@/lib/types";
 import type { TributeBookPageStyle } from "@/lib/kalvettu-book-config";
 import { formatDate } from "@/lib/utils";
 import { TributeContent } from "@/components/TributeContent";
+import { tributeBodyScope } from "@/lib/translation-scope";
 import { TributeViewScale } from "@/components/TributeViewScale";
 
 type ReactionKind = "like" | "prayer";
@@ -300,6 +301,10 @@ export function TributeCard({
                   fillImages={imageOnly}
                   fitMedia={fitMedia}
                   showTranslate={!bookMode}
+                  translateCacheScope={tributeBodyScope(
+                    tribute.memorialId,
+                    tribute.tributeId
+                  )}
                 />
               </div>
             </>

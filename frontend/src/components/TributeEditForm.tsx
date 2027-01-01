@@ -1,12 +1,15 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { AdminEnglishTranslationField } from "@/components/AdminEnglishTranslationField";
 import { api } from "@/lib/api";
 import { FormInput } from "@/components/FormInput";
+import { tributeBodyScope } from "@/lib/translation-scope";
 import { LocationInput } from "@/components/LocationInput";
 import { RichTextEditor, type RichTextEditorHandle } from "@/components/RichTextEditor";
 import { TributeMediaRecorder } from "@/components/TributeMediaRecorder";
 import {
+  biographyPlainText,
   countTributeImages,
   MAX_TRIBUTE_AV,
   MAX_TRIBUTE_IMAGES,
@@ -270,6 +273,15 @@ export function TributeForm({
             : "Edit the written message (voice/video attach separately above)…"
         }
       />
+
+      {tribute?.tributeId && biographyPlainText(message) ? (
+        <AdminEnglishTranslationField
+          memorialId={memorialId}
+          scope={tributeBodyScope(memorialId, tribute.tributeId)}
+          sourceText={biographyPlainText(message)}
+          rows={5}
+        />
+      ) : null}
 
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row">

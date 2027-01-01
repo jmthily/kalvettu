@@ -983,15 +983,50 @@ export const api = {
   },
 
   translate: {
-    toEnglish: (text: string) =>
+    getCached: (scope: string, text: string) =>
       apiFetch<{
         translatedText: string;
         sourceLanguage?: string;
         alreadyEnglish: boolean;
+        cached: boolean;
+        manual?: boolean;
       }>(
-        "/translate",
-        { method: "POST", body: JSON.stringify({ text }) },
+        "/translate/cached",
+        { method: "POST", body: JSON.stringify({ scope, text }) },
         false
       ),
+
+    toEnglish: (text: string, scope?: string) =>
+      apiFetch<{
+        translatedText: string;
+        sourceLanguage?: string;
+        alreadyEnglish: boolean;
+        cached: boolean;
+        manual?: boolean;
+      }>(
+        "/translate",
+        {
+          method: "POST",
+          body: JSON.stringify({ text, ...(scope ? { scope } : {}) }),
+        },
+        false
+      ),
+
+    saveManual: (body: {
+      memorialId: string;
+      scope: string;
+      text: string;
+      translatedText: string;
+    }) =>
+      apiFetch<{ success: boolean; manual: boolean }>("/translate/manual", {
+        method: "PUT",
+        body: JSON.stringify(body),
+      }),
+
+    clearManual: (body: { memorialId: string; scope: string }) =>
+      apiFetch<{ success: boolean }>("/translate/manual", {
+        method: "DELETE",
+        body: JSON.stringify(body),
+      }),
   },
 };

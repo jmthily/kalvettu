@@ -458,6 +458,7 @@ export default function MemorialEventsPage() {
       )}
 
       <EventForm
+        memorialId={id}
         submit={submit}
         editing={editing}
         form={form}

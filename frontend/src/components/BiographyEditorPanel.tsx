@@ -3,7 +3,9 @@
 import { BiographyBody } from "@/components/BiographyBody";
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { uploadBiographyImage } from "@/lib/biography-upload";
-import { MAX_BIOGRAPHY_IMAGES } from "@/lib/tribute-html";
+import { AdminEnglishTranslationField } from "@/components/AdminEnglishTranslationField";
+import { memorialBiographyScope } from "@/lib/translation-scope";
+import { biographyPlainText, MAX_BIOGRAPHY_IMAGES } from "@/lib/tribute-html";
 
 export function BiographyEditorPanel({
   memorialId,
@@ -30,10 +32,23 @@ export function BiographyEditorPanel({
   onSave: () => void;
   onCancel: () => void;
 }) {
+  const biographyPlain = biographyPlainText(biographyHtml || biography);
+  const biographyScope = memorialBiographyScope(memorialId);
+  const englishField = (
+    <AdminEnglishTranslationField
+      memorialId={memorialId}
+      scope={biographyScope}
+      sourceText={biographyPlain}
+      rows={6}
+      helpText="Saved English is shown when visitors tap Translate to English on the biography. Update when biography text changes."
+    />
+  );
+
   if (!editing) {
     return (
-      <div className="mt-5">
-        <BiographyBody content={biography} />
+      <div className="mt-5 space-y-5">
+        <BiographyBody content={biography} translateCacheScope={biographyScope} />
+        {englishField}
       </div>
     );
   }
@@ -58,6 +73,7 @@ export function BiographyEditorPanel({
         maxImages={MAX_BIOGRAPHY_IMAGES}
         uploadImage={(file) => uploadBiographyImage(memorialId, file)}
       />
+      {englishField}
       <div className="flex flex-col-reverse gap-2 sm:flex-row">
         <button
           type="submit"

@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
 import { TranslateToEnglish } from "@/components/TranslateToEnglish";
+import { eventDescriptionScope } from "@/lib/translation-scope";
 import { EventPhotoGallery } from "@/components/EventPhotoGallery";
 import { formatDate } from "@/lib/utils";
 import { shareEventOnWhatsApp } from "@/lib/whatsapp";
@@ -96,7 +97,15 @@ export default function EventRsvpPage() {
         {event?.description ? (
           <div className="mt-4 rounded-xl border border-stone-200 bg-white p-4 text-sm text-stone-700 shadow-sm">
             <p className="whitespace-pre-wrap">{event.description}</p>
-            <TranslateToEnglish source={event.description} className="mt-2" />
+            <TranslateToEnglish
+              source={event.description}
+              cacheScope={
+                memorial
+                  ? eventDescriptionScope(memorial.memorialId, event.eventId)
+                  : undefined
+              }
+              className="mt-2"
+            />
           </div>
         ) : null}
       </div>

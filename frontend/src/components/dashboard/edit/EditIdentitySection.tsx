@@ -1,6 +1,8 @@
 "use client";
 
+import { AdminEnglishTranslationField } from "@/components/AdminEnglishTranslationField";
 import { FormInput } from "@/components/FormInput";
+import { memorialTamilNameScope } from "@/lib/translation-scope";
 import { MEMORIAL_TIMEZONE_OPTIONS, toDateInputValue } from "@/lib/utils";
 import type { Memorial } from "@/lib/types";
 
@@ -23,6 +25,16 @@ export function EditIdentitySection({ memorial }: EditIdentitySectionProps) {
             name="tamil_name"
             defaultValue={memorial.tamilName ?? ""}
           />
+          {memorial.tamilName?.trim() ? (
+            <AdminEnglishTranslationField
+              memorialId={memorial.memorialId}
+              scope={memorialTamilNameScope(memorial.memorialId)}
+              sourceText={memorial.tamilName}
+              rows={2}
+              label="English for Tamil name (optional)"
+              helpText="Shown when visitors translate the Tamil name on the public memorial page."
+            />
+          ) : null}
           <FormInput
             label="Known as"
             name="known_as"

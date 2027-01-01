@@ -7,9 +7,12 @@ import {
   emptyEventForm as empty,
   type EventFormData,
 } from "@/components/dashboard/events/event-form";
+import { AdminEnglishTranslationField } from "@/components/AdminEnglishTranslationField";
+import { eventDescriptionScope } from "@/lib/translation-scope";
 import type { EventType } from "@/lib/types";
 
 export type EventFormProps = {
+  memorialId: string;
   submit: (e: React.FormEvent<HTMLFormElement>) => void;
   editing: string | null;
   form: EventFormData;
@@ -26,6 +29,7 @@ export type EventFormProps = {
 };
 
 export function EventForm({
+  memorialId,
   submit,
   editing,
   form,
@@ -136,6 +140,14 @@ export function EventForm({
             onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
           />
         </label>
+        {editing && form.description.trim() ? (
+          <AdminEnglishTranslationField
+            memorialId={memorialId}
+            scope={eventDescriptionScope(memorialId, editing)}
+            sourceText={form.description}
+            rows={3}
+          />
+        ) : null}
         <label className="text-sm text-stone-700 block">
           Reminder note (optional)
           <textarea

@@ -29,6 +29,7 @@ export function TributeContent({
   fillImages = false,
   fitMedia = false,
   showTranslate = true,
+  translateCacheScope,
 }: {
   content: string;
   /** When set, show a delete control on each voice/video clip (0-based AV index). */
@@ -39,11 +40,16 @@ export function TributeContent({
   /** Book photo + recording leaves: keep both on the same page. */
   fitMedia?: boolean;
   showTranslate?: boolean;
+  translateCacheScope?: string;
 }) {
   const plainForTranslate = biographyPlainText(content);
   const translateBlock =
     showTranslate && plainForTranslate ? (
-      <TranslateToEnglish source={plainForTranslate} className="mt-3" />
+      <TranslateToEnglish
+        source={plainForTranslate}
+        cacheScope={translateCacheScope}
+        className="mt-3"
+      />
     ) : null;
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
 

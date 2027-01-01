@@ -16,6 +16,10 @@ import { MediaGallery } from "@/components/MediaGallery";
 import { MediaAccessGate } from "@/components/MediaAccessGate";
 import { memorialMediaIsPrivate } from "@/lib/media-access";
 import { TranslateToEnglish } from "@/components/TranslateToEnglish";
+import {
+  eventDescriptionScope,
+  memorialTamilNameScope,
+} from "@/lib/translation-scope";
 import { biographyPlainText } from "@/lib/tribute-html";
 import { SiteHeader, SiteFooter } from "@/components/home/HomeChrome";
 import { BookMemorial } from "@/components/book/BookMemorial";
@@ -299,6 +303,7 @@ function MemorialContent({
             <p className="text-lg text-gold-100 sm:text-xl">{memorial.tamilName}</p>
             <TranslateToEnglish
               source={memorial.tamilName}
+              cacheScope={memorialTamilNameScope(memorial.memorialId)}
               className="mt-1"
               label="Show name in English"
               buttonClassName="text-xs font-medium text-gold-200 underline decoration-gold-400/60 underline-offset-2 hover:text-white disabled:opacity-60"
@@ -732,6 +737,10 @@ function ClassicMemorial({
                   {ev.description ? (
                     <TranslateToEnglish
                       source={ev.description}
+                      cacheScope={eventDescriptionScope(
+                        memorial.memorialId,
+                        ev.eventId
+                      )}
                       className="mt-1 px-0"
                     />
                   ) : null}

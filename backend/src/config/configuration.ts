@@ -22,6 +22,8 @@ export default () => ({
     billing: process.env.DYNAMODB_BILLING_TABLE ?? 'KalvettuBilling',
     hymnLibrary:
       process.env.DYNAMODB_HYMN_LIBRARY_TABLE ?? 'KalvettuHymnLibrary',
+    translations:
+      process.env.DYNAMODB_TRANSLATIONS_TABLE ?? 'KalvettuTranslations',
   },
   hymnLibrary: {
     curatorEmail:

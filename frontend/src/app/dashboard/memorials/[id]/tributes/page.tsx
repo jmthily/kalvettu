@@ -7,13 +7,16 @@ import { api } from "@/lib/api";
 import { SectionTitle } from "@/components/SectionTitle";
 import { TributeForm } from "@/components/TributeEditForm";
 import { formatDate } from "@/lib/utils";
+import { AdminEnglishTranslationField } from "@/components/AdminEnglishTranslationField";
 import { TributeContent } from "@/components/TributeContent";
+import { biographyPlainText } from "@/lib/tribute-html";
 import { TributeViewScale } from "@/components/TributeViewScale";
 import { MemorialAdminTabs } from "@/components/MemorialAdminTabs";
 import { mergeTributeHtml, splitTributeAv } from "@/lib/tribute-html";
 import { getPlan, memorialHasFeature } from "@/lib/plans";
 import type { Memorial, Tribute } from "@/lib/types";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { tributeBodyScope } from "@/lib/translation-scope";
 
 function sortTributes(tributes: Tribute[]): Tribute[] {
   return [...tributes].sort((a, b) => {
@@ -366,6 +369,10 @@ export default function MemorialTributesPage() {
                         >
                           <TributeContent
                             content={t.message}
+                            translateCacheScope={tributeBodyScope(
+                              id,
+                              t.tributeId
+                            )}
                             deleteLabel="Delete recording"
                             onDeleteMedia={
                               busyId === t.tributeId
@@ -374,6 +381,16 @@ export default function MemorialTributesPage() {
                             }
                           />
                         </TributeViewScale>
+                        {biographyPlainText(t.message) ? (
+                          <div className="mt-3">
+                            <AdminEnglishTranslationField
+                              memorialId={id}
+                              scope={tributeBodyScope(id, t.tributeId)}
+                              sourceText={biographyPlainText(t.message)}
+                              rows={4}
+                            />
+                          </div>
+                        ) : null}
                         {renderActions(
                           t,
                           <button
@@ -489,6 +506,10 @@ export default function MemorialTributesPage() {
                         >
                           <TributeContent
                             content={t.message}
+                            translateCacheScope={tributeBodyScope(
+                              id,
+                              t.tributeId
+                            )}
                             deleteLabel="Delete recording"
                             onDeleteMedia={
                               busyId === t.tributeId
@@ -497,6 +518,16 @@ export default function MemorialTributesPage() {
                             }
                           />
                         </TributeViewScale>
+                        {biographyPlainText(t.message) ? (
+                          <div className="mt-3 pl-11">
+                            <AdminEnglishTranslationField
+                              memorialId={id}
+                              scope={tributeBodyScope(id, t.tributeId)}
+                              sourceText={biographyPlainText(t.message)}
+                              rows={4}
+                            />
+                          </div>
+                        ) : null}
                         {renderActions(t)}
                       </>
                     )}

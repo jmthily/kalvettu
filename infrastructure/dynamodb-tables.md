@@ -135,6 +135,32 @@ aws dynamodb create-table \
 
 Env: `DYNAMODB_HYMN_LIBRARY_TABLE=KalvettuHymnLibrary`
 
+## KalvettuTranslations
+
+Saved English text for memorial content (biography, tributes, Tamil names,
+event text). Keyed by a stable `scope` string; invalidated when the source
+text hash changes. Writes are best-effort if the table is missing.
+
+| Key | Type |
+|-----|------|
+| PK: `scope` | String |
+| SK: `lang` | String (`en`) |
+
+```bash
+aws dynamodb create-table \
+  --table-name KalvettuTranslations \
+  --attribute-definitions \
+    AttributeName=scope,AttributeType=S \
+    AttributeName=lang,AttributeType=S \
+  --key-schema \
+    AttributeName=scope,KeyType=HASH \
+    AttributeName=lang,KeyType=RANGE \
+  --billing-mode PAY_PER_REQUEST \
+  --region ap-southeast-2
+```
+
+Env: `DYNAMODB_TRANSLATIONS_TABLE=KalvettuTranslations`
+
 ## KalvettuEvents
 
 Memorial remembrance events + RSVPs. Required for the Events dashboard

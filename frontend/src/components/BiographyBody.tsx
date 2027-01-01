@@ -9,11 +9,13 @@ export function BiographyBody({
   emptyLabel = "Biography will appear here when the family adds it.",
   className,
   showTranslate = true,
+  translateCacheScope,
 }: {
   content?: string | null;
   emptyLabel?: string;
   className?: string;
   showTranslate?: boolean;
+  translateCacheScope?: string;
 }) {
   const value = content?.trim() ?? "";
   const textClass =
@@ -25,7 +27,11 @@ export function BiographyBody({
   const plain = biographyPlainText(value);
   const translateBlock =
     showTranslate && plain ? (
-      <TranslateToEnglish source={plain} className="mt-3" />
+      <TranslateToEnglish
+        source={plain}
+        cacheScope={translateCacheScope}
+        className="mt-3"
+      />
     ) : null;
 
   if (!isHtmlContent(value)) {
@@ -40,7 +46,11 @@ export function BiographyBody({
   }
   return (
     <div className={textClass}>
-      <TributeContent content={value} showTranslate={showTranslate} />
+      <TributeContent
+        content={value}
+        showTranslate={showTranslate}
+        translateCacheScope={translateCacheScope}
+      />
     </div>
   );
 }

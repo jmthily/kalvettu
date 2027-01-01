@@ -7,7 +7,9 @@ import { downloadRsvpCsv } from "@/lib/rsvp-csv";
 import { MAX_EVENT_PHOTOS } from "@/components/dashboard/events/event-form";
 import type { Memorial, MemorialEvent } from "@/lib/types";
 import type { Dispatch, SetStateAction } from "react";
+import { AdminEnglishTranslationField } from "@/components/AdminEnglishTranslationField";
 import { TranslateToEnglish } from "@/components/TranslateToEnglish";
+import { eventDescriptionScope } from "@/lib/translation-scope";
 
 function downloadVenueSignInsCsv(ev: MemorialEvent) {
   const rows = ev.venueSignIns ?? [];
@@ -99,7 +101,28 @@ export function EventList({
               {ev.description && (
                 <>
                   <p className="mt-3 text-sm text-stone-700">{ev.description}</p>
-                  <TranslateToEnglish source={ev.description} className="mt-2" />
+                  <TranslateToEnglish
+                    source={ev.description}
+                    cacheScope={
+                      memorial
+                        ? eventDescriptionScope(memorial.memorialId, ev.eventId)
+                        : undefined
+                    }
+                    className="mt-2"
+                  />
+                  {memorial ? (
+                    <div className="mt-3">
+                      <AdminEnglishTranslationField
+                        memorialId={memorial.memorialId}
+                        scope={eventDescriptionScope(
+                          memorial.memorialId,
+                          ev.eventId
+                        )}
+                        sourceText={ev.description}
+                        rows={3}
+                      />
+                    </div>
+                  ) : null}
                 </>
               )}
               <div className="mt-4">
