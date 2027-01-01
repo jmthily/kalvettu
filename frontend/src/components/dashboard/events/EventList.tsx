@@ -7,6 +7,7 @@ import { downloadRsvpCsv } from "@/lib/rsvp-csv";
 import { MAX_EVENT_PHOTOS } from "@/components/dashboard/events/event-form";
 import type { Memorial, MemorialEvent } from "@/lib/types";
 import type { Dispatch, SetStateAction } from "react";
+import { TranslateToEnglish } from "@/components/TranslateToEnglish";
 
 function downloadVenueSignInsCsv(ev: MemorialEvent) {
   const rows = ev.venueSignIns ?? [];
@@ -95,7 +96,12 @@ export function EventList({
                 </div>
                 <div className="text-xs text-stone-500">{rsvps.length} RSVP(s)</div>
               </div>
-              {ev.description && <p className="mt-3 text-sm text-stone-700">{ev.description}</p>}
+              {ev.description && (
+                <>
+                  <p className="mt-3 text-sm text-stone-700">{ev.description}</p>
+                  <TranslateToEnglish source={ev.description} className="mt-2" />
+                </>
+              )}
               <div className="mt-4">
                 <p className="text-xs font-medium uppercase tracking-wider text-stone-500">
                   Photos ({photos.length}/{MAX_EVENT_PHOTOS})

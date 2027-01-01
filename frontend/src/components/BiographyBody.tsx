@@ -1,16 +1,19 @@
 "use client";
 
 import { TributeContent } from "@/components/TributeContent";
-import { isHtmlContent } from "@/lib/tribute-html";
+import { TranslateToEnglish } from "@/components/TranslateToEnglish";
+import { biographyPlainText, isHtmlContent } from "@/lib/tribute-html";
 
 export function BiographyBody({
   content,
   emptyLabel = "Biography will appear here when the family adds it.",
   className,
+  showTranslate = true,
 }: {
   content?: string | null;
   emptyLabel?: string;
   className?: string;
+  showTranslate?: boolean;
 }) {
   const value = content?.trim() ?? "";
   const textClass =
@@ -19,16 +22,25 @@ export function BiographyBody({
   if (!value) {
     return <p className="text-center text-sm text-stone-500">{emptyLabel}</p>;
   }
+  const plain = biographyPlainText(value);
+  const translateBlock =
+    showTranslate && plain ? (
+      <TranslateToEnglish source={plain} className="mt-3" />
+    ) : null;
+
   if (!isHtmlContent(value)) {
     return (
-      <p className={`whitespace-pre-wrap break-words ${textClass}`}>
-        {value}
-      </p>
+      <>
+        <p className={`whitespace-pre-wrap break-words ${textClass}`}>
+          {value}
+        </p>
+        {translateBlock}
+      </>
     );
   }
   return (
     <div className={textClass}>
-      <TributeContent content={value} />
+      <TributeContent content={value} showTranslate={showTranslate} />
     </div>
   );
 }

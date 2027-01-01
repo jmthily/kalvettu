@@ -21,6 +21,7 @@ import { EventsModule } from './events/events.module';
 import { BillingModule } from './billing/billing.module';
 import { HymnLibraryModule } from './hymn-library/hymn-library.module';
 import { BooksModule } from './books/books.module';
+import { TranslateModule } from './translate/translate.module';
 import { HealthController } from './health/health.controller';
 
 @Module({
@@ -46,6 +47,7 @@ import { HealthController } from './health/health.controller';
     BillingModule,
     HymnLibraryModule,
     BooksModule,
+    TranslateModule,
   ],
   controllers: [HealthController],
 })

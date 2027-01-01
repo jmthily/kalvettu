@@ -299,6 +299,7 @@ export function TributeCard({
                   content={displayContent}
                   fillImages={imageOnly}
                   fitMedia={fitMedia}
+                  showTranslate={!bookMode}
                 />
               </div>
             </>

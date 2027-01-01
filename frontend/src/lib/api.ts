@@ -981,4 +981,17 @@ export const api = {
         { method: "POST" }
       ),
   },
+
+  translate: {
+    toEnglish: (text: string) =>
+      apiFetch<{
+        translatedText: string;
+        sourceLanguage?: string;
+        alreadyEnglish: boolean;
+      }>(
+        "/translate",
+        { method: "POST", body: JSON.stringify({ text }) },
+        false
+      ),
+  },
 };

@@ -15,6 +15,7 @@ import { TributeCard } from "@/components/TributeCard";
 import { MediaGallery } from "@/components/MediaGallery";
 import { MediaAccessGate } from "@/components/MediaAccessGate";
 import { memorialMediaIsPrivate } from "@/lib/media-access";
+import { TranslateToEnglish } from "@/components/TranslateToEnglish";
 import { biographyPlainText } from "@/lib/tribute-html";
 import { SiteHeader, SiteFooter } from "@/components/home/HomeChrome";
 import { BookMemorial } from "@/components/book/BookMemorial";
@@ -294,7 +295,15 @@ function MemorialContent({
         </div>
         <h1 className="font-serif text-2xl font-bold sm:text-4xl">{memorial.fullName}</h1>
         {memorial.tamilName && (
-          <p className="mt-2 text-lg text-gold-100 sm:text-xl">{memorial.tamilName}</p>
+          <div className="mt-2">
+            <p className="text-lg text-gold-100 sm:text-xl">{memorial.tamilName}</p>
+            <TranslateToEnglish
+              source={memorial.tamilName}
+              className="mt-1"
+              label="Show name in English"
+              buttonClassName="text-xs font-medium text-gold-200 underline decoration-gold-400/60 underline-offset-2 hover:text-white disabled:opacity-60"
+            />
+          </div>
         )}
         {memorial.knownAs && <p className="mt-1 text-sm text-gold-200 sm:text-base">Known as {memorial.knownAs}</p>}
         {formatGender(memorial.gender) && (
@@ -712,7 +721,18 @@ function ClassicMemorial({
                         {ev.location}
                       </p>
                     )}
+                    {ev.description ? (
+                      <p className="mt-2 break-words text-sm text-stone-700">
+                        {ev.description}
+                      </p>
+                    ) : null}
                   </Link>
+                  {ev.description ? (
+                    <TranslateToEnglish
+                      source={ev.description}
+                      className="mt-1 px-0"
+                    />
+                  ) : null}
                   <div className="mt-3 overflow-x-auto">
                     <EventPhotoGallery photos={ev.photos} size="md" />
                   </div>

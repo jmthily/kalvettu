@@ -3,7 +3,9 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
+import { TranslateToEnglish } from "@/components/TranslateToEnglish";
 import {
+  biographyPlainText,
   hasRenderableTributeBody,
   isHtmlContent,
   listTributeMedia,
@@ -26,6 +28,7 @@ export function TributeContent({
   deleteLabel = "Delete",
   fillImages = false,
   fitMedia = false,
+  showTranslate = true,
 }: {
   content: string;
   /** When set, show a delete control on each voice/video clip (0-based AV index). */
@@ -35,7 +38,13 @@ export function TributeContent({
   fillImages?: boolean;
   /** Book photo + recording leaves: keep both on the same page. */
   fitMedia?: boolean;
+  showTranslate?: boolean;
 }) {
+  const plainForTranslate = biographyPlainText(content);
+  const translateBlock =
+    showTranslate && plainForTranslate ? (
+      <TranslateToEnglish source={plainForTranslate} className="mt-3" />
+    ) : null;
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
 
   const { textHtml, mediaItems } = useMemo(() => {
@@ -105,7 +114,12 @@ export function TributeContent({
 
   if (!isHtmlContent(content)) {
     return (
-      <p className="whitespace-pre-wrap leading-relaxed text-stone-700">{content}</p>
+      <>
+        <p className="whitespace-pre-wrap leading-relaxed text-stone-700">
+          {content}
+        </p>
+        {translateBlock}
+      </>
     );
   }
 
@@ -187,6 +201,8 @@ export function TributeContent({
           )}
         </div>
       ))}
+
+      {translateBlock}
 
       {lightbox &&
         typeof document !== "undefined" &&
